@@ -133,6 +133,26 @@ final class ProcessTagsTest extends TestCase
 " . '[Fin]')['working_days']);
     }
 
+    /** Verrou 6 (08/12): « si échec → #x » is the way any block takes when it cannot go on. */
+    public function testAFailureWayIsRead(): void
+    {
+        $text = '[Processus : Devis]' . PHP_EOL
+            . '[Tâche : Chiffrer ; qui : @BUM ; si échec → #secours ; → #fin]' . PHP_EOL
+            . '[Tâche #secours : Chiffrer à la main ; qui : @BUM]' . PHP_EOL
+            . '[Fin #fin]';
+        $drawing = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($drawing['nodes'], null, 'label');
+        $ways = [];
+        foreach ($drawing['edges'] as $edge) {
+            if ($edge['from'] === $nodes['Chiffrer']['id']) {
+                $ways[$edge['port']] = $edge['to'];
+            }
+        }
+
+        self::assertSame($nodes['Chiffrer à la main']['id'], $ways['failed']);
+        self::assertSame('next', array_search($nodes['Fin']['id'] ?? $drawing['nodes'][array_key_last($drawing['nodes'])]['id'], $ways, true));
+    }
+
     /** 11/11: the client may refuse, a third way; reminders may follow a rhythm, then stop. */
     public function testTheClientRefusalAndARhythmOfRemindersAreRead(): void
     {

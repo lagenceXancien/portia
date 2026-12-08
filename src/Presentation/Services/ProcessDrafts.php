@@ -512,6 +512,13 @@ class ProcessDrafts
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
+            // The way a block takes when it cannot go on (verrou 6, 08/12), only when one is written.
+            if (($step['failed'] ?? '') !== '' && !in_array($node['type'], ['start', 'end', ProcessTemplates::TODO], true)) {
+                $goal = $target((string) $step['failed'], null, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => ProcessTemplates::FAILED];
+                }
+            }
             // The client's third answer (11/11): a refusal goes its own way, only when one is written.
             if ($node['type'] === 'client' && ($step['refused'] ?? '') !== '') {
                 $goal = $target((string) $step['refused'], null, $node['label']);
@@ -591,7 +598,7 @@ class ProcessDrafts
                 ? 'p' . $chunk . '-' . $ref
                 : (string) $ref;
             foreach ($drawn as $step) {
-                foreach (['id', 'then', 'yes', 'no', 'refused'] as $key) {
+                foreach (['id', 'then', 'yes', 'no', 'refused', 'failed'] as $key) {
                     if (isset($step[$key])) {
                         $step[$key] = $rename($step[$key]);
                     }

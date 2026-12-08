@@ -415,14 +415,16 @@ final class ProcessTags
             if ($part === '') {
                 continue;
             }
-            // « si refus → #x » (11/11): the third answer of the client, a refusal.
-            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
+            // « si refus → #x » (11/11): the third answer of the client, a refusal; « si échec → #x » (verrou 6,
+            // 08/12): the way any block takes when it cannot go on.
+            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*|[ée]chec|fail\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
             $named = '/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su';
             if (preg_match($answer, $part, $match)) {
                 $said = mb_strtolower($match[1]);
                 $step[match (true) {
                     in_array($said, ['oui', 'yes'], true) => 'yes',
                     in_array($said, ['non', 'no'], true) => 'no',
+                    in_array($said, ['echec', 'échec'], true) || str_starts_with($said, 'fail') => 'failed',
                     default => 'refused',
                 }] = $match[2];
             } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
