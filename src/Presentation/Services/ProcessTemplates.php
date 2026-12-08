@@ -60,6 +60,7 @@ class ProcessTemplates
     public const TOGETHER = 'together';
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
+    public const FAILED = 'failed';
     private const WAIT_EVENTS = [
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING, RoutineEvents::TASK_COMPLETED,
         RoutineEvents::FOLDER_CREATED,
@@ -926,12 +927,15 @@ class ProcessTemplates
                 throw new ValidationException(__('An arrow joins nothing.'), 'edges');
             }
             $ports = self::ports($nodes[$from]);
-            $port = count($ports) === 1 ? $ports[0] : (string) ($edge['port'] ?? '');
-            if (!in_array($port, $ports, true)) {
+            $port = (string) ($edge['port'] ?? '');
+            // The way taken when the block stops (verrou 6, 08/12): any working block, only when one is drawn.
+            $fails = $port === self::FAILED && !in_array($nodes[$from]['type'], ['start', 'end', self::TODO], true);
+            $port = $fails || count($ports) !== 1 ? $port : $ports[0];
+            if (!$fails && !in_array($port, $ports, true)) {
                 throw new ValidationException(__('An arrow leaving a yes / no block must say yes or no.'), 'edges');
             }
             $kept = ['from' => $from, 'to' => $target, 'port' => $port];
-            if ($nodes[$from]['type'] === self::CHOICE) {
+            if ($nodes[$from]['type'] === self::CHOICE && !$fails) {
                 $kept['label'] = $nodes[$from]['config']['options'][(int) substr($port, 7)];
             }
             // A block not built yet keeps the names of its answers on its arrows.

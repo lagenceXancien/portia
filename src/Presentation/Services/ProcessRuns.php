@@ -1136,7 +1136,7 @@ class ProcessRuns
             return $run;
         }
         if (str_starts_with($port, '!')) {
-            return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
+            return $this->failed($run, $nodeId, substr($port, 1), $folder, $taskFolder, $launcher);
         }
         if (str_starts_with($port, ProcessSteps::HELD_PORT)) {
             $run['payload']['steps'][$nodeId]['meeting_id'] = substr($port, strlen(ProcessSteps::HELD_PORT));
@@ -1148,7 +1148,7 @@ class ProcessRuns
             try {
                 return $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
         }
         if (str_starts_with($port, ProcessSteps::SILENT)) {
@@ -1160,7 +1160,7 @@ class ProcessRuns
             try {
                 $passed = $this->steps->passOn($run, $node, $run['payload']['steps'][$nodeId], $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
             $run['payload']['steps'][$nodeId] = $passed + $run['payload']['steps'][$nodeId];
 
@@ -1226,7 +1226,7 @@ class ProcessRuns
         try {
             $run = $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
         } catch (RuntimeException $error) {
-            return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+            return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
         }
 
         return match ($node['type']) {
@@ -1446,6 +1446,29 @@ class ProcessRuns
             }
         }
         $this->tasks->flush();
+    }
+
+    /**
+     * A step that could not go on (verrou 6, 08/12): it takes its « si échec » way when the process draws one,
+     * the reason kept on the step; otherwise the run stops there.
+     */
+    private function failed(
+        array $run,
+        string $nodeId,
+        string $reason,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        foreach ($run['payload']['edges'] as $edge) {
+            if ($edge['from'] === $nodeId && $edge['port'] === ProcessTemplates::FAILED) {
+                $run['payload']['steps'][$nodeId]['reason'] = $reason;
+
+                return $this->leave($run, $nodeId, ProcessTemplates::FAILED, $folder, $taskFolder, $launcher);
+            }
+        }
+
+        return $this->block($run, $nodeId, $reason, $taskFolder, $launcher);
     }
 
     /** The run stops on this step; whoever launched it hears why. */

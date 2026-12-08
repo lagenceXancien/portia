@@ -12,6 +12,24 @@ describe('process text', () => {
     const choices = { positions: [{ id: 'pos-bum', name: 'BUM' }], people: [] };
     const agents = [{ id: 'agent-1', name: 'Lecteur' }];
 
+    it('writes the way a block takes when it fails (verrou 6, 08/12)', () => {
+        const text = toText({
+            name: 'Secours',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'a', type: 'agent', label: 'Rédiger', config: { agent_id: 'agent-1', prompt: 'Écris.' } },
+                { id: 'm', type: 'task', label: 'Rédiger à la main', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'a', port: 'next' }, { from: 'a', to: 'e', port: 'next' },
+                { from: 'a', to: 'm', port: 'failed' }, { from: 'm', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        expect(text.split('\n')).toContain('[Agent : Rédiger ; agent : @Lecteur ; instruction : « Écris. » ; → #end ; if it fails → #rediger-a]');
+    });
+
     it('writes each block as a tag, with marks only where an arrow jumps', () => {
         const text = toText({
             name: 'Prospect',

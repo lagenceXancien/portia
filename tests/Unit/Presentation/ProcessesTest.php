@@ -1419,6 +1419,46 @@ final class ProcessesTest extends TestCase
         $runs->unblock($other, 'call', $owner, true);
     }
 
+    /** Verrou 6 (08/12): a step that cannot go on takes its « si échec » way when one is drawn. */
+    public function testAFailedStepTakesItsFailureWay(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'end' => 'end',
+            'task' => null,
+            'agent' => '!agent_failed',
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Secours',
+            'nodes' => [
+                self::node('start', 'start'), self::node('write', 'agent', ['agent_id' => 'a', 'prompt' => 'Écris.']),
+                self::node('send', 'task'), self::node('manual', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'send'],
+                ['from' => 'write', 'to' => 'manual', 'port' => 'failed'],
+                ['from' => 'send', 'to' => 'end'], ['from' => 'manual', 'to' => 'end'],
+            ],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame('active', $run['status']);
+        self::assertEquals(['status' => 'done', 'port' => 'failed', 'reason' => 'agent_failed'],
+            array_intersect_key($run['payload']['steps']['write'], ['status' => 1, 'port' => 1, 'reason' => 1]));
+        self::assertSame('active', $run['payload']['steps']['manual']['status']);
+        self::assertArrayNotHasKey('send', $run['payload']['steps']);
+
+        // Without the way, the run stops there, as before; an arrow « failed » never leaves an end.
+        $this->expectException(ValidationException::class);
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Faux', 'nodes' => [self::node('start', 'start'), self::node('end', 'end'), self::node('t', 'task')],
+            'edges' => [['from' => 'start', 'to' => 'end'], ['from' => 'end', 'to' => 't', 'port' => 'failed']],
+        ]);
+    }
+
     /** 08/11: a process that starts alone only in one folder, written by its path from the top. */
     public function testAProcessStartsAloneOnlyInItsFolder(): void
     {

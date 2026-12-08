@@ -63,7 +63,8 @@ final class ProcessSheet
         - Attendre: pendant : 3 jours
         - Jalon: a marker, nothing to do.
         - Fin: the process ends. Write it once, as [Fin #fin].
-        Any working block may add: facultatif : oui ; à la demande : oui.
+        Any working block may add: facultatif : oui ; à la demande : oui ;
+          si échec → #ref (the way taken when it cannot go on: an Agent that fails, a task deleted, nobody to take it).
 
         Phases group blocks; the blocks sit inside the phase's brackets, one per line:
         [Phase : Name ; délai : 21 jours

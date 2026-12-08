@@ -30,6 +30,7 @@ export function words() {
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
         refused: p__('process-tag', 'if refused'),
+        failed: p__('process-tag', 'if it fails'),
         if: p__('process-tag', 'if'),
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
@@ -232,6 +233,7 @@ export function toText(process, choices, agents) {
             } else if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
             else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
             else if (edge.port === 'refused') parts.push(`${w.refused} → #${mark[edge.to]}`);
+            else if (edge.port === 'failed') parts.push(`${w.failed} → #${mark[edge.to]}`);
             else if (following[node.id] !== edge.to || inRace.has(node.id)) parts.push(`→ #${mark[edge.to]}`);
         });
         return `[${parts.join(' ; ')}]`;

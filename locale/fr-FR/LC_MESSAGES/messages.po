@@ -54148,3 +54148,10 @@ msgstr "Refusé. L’Agent poursuit sans cette action."
 
 msgid "This step is no longer stopped."
 msgstr "Cette étape n’est plus arrêtée."
+
+msgctxt "process-tag"
+msgid "if it fails"
+msgstr "si échec"
+
+msgid "Failed, went on by the way planned: :reason"
+msgstr "Échec, suite par le chemin prévu : :reason"

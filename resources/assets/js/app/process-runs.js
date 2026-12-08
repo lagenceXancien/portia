@@ -339,6 +339,8 @@ export const folderProcesses = (folderId) => ({
     // Stopped by hand (09/11): the step stops with the run, its task closed.
     if (step.status === 'stopped') return p__('process', 'Stopped with the process');
     if (step.status === 'blocked') return this.reason(step.reason);
+    // It could not go on and took the way written for it (verrou 6, 08/12).
+    if (step.port === 'failed') return __('Failed, went on by the way planned: :reason', { ':reason': this.reason(step.reason) });
     // Another block of a « first to come » ended first (06/11).
     if (step.status === 'skipped') return p__('process', 'No longer needed');
     if (step.status === 'active' && item.node.config?.when && !step.opened) {
