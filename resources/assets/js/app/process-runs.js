@@ -5,7 +5,7 @@ import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { openTaskCard } from './task-pane.js';
-import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { BLOCKS, blockTitle, stepName, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
@@ -245,10 +245,8 @@ export const folderProcesses = (folderId) => ({
   },
 
   title(node) {
-    // A block named after an answer (« {Besoin} = recommandation ») reads without the braces (recette 08/12).
-    const label = (node.label || '').replace(/\{([^{}]+)\}/g, '$1');
-    if (node.type === 'each') return `${blockTitle('each')} : ${label}`;
-    return label || blockTitle(node.type);
+    if (node.type === 'each') return `${blockTitle('each')} : ${stepName(node)}`;
+    return stepName(node);
   },
 
   /**
