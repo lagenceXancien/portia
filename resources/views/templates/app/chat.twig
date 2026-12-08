@@ -347,7 +347,8 @@ chat(
 	<div class="sticky bottom-0 z-40 mt-auto">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
-		<div class="relative">
+		{# Opaque under the box (08/12): the thread no longer shows between the box, the project line and the footer. #}
+		<div class="relative bg-main">
 			{# Canvas comments waiting to be sent: their own strip above the box,
 			   the shape of the session-usage notice. #}
 			<template x-if="($store.canvas?.comments?.length || 0) > 0">
