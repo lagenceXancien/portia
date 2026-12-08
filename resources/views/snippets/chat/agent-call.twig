@@ -13,9 +13,10 @@
 				<x-avatar class="avatar-sm shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
 				<div class="min-w-0 grow basis-48">
 					<p class="font-semibold truncate" x-text="[agentName, title()].filter(Boolean).join(' · ')"></p>
-					<p class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed">
-						<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="yourTurn()" x-cloak></span>
-						<span class="truncate" :class="phase() === 'running' && 'shimmer'" x-text="cardLine()" data-testid="agent-card-line"></span>
+					<p class="flex gap-1.5 items-start min-w-0 text-xs text-content-dimmed">
+						<span class="rounded-full size-[7px] shrink-0 mt-[5px] bg-accent" x-show="yourTurn()" x-cloak></span>
+						{# What it asks to approve is read whole (08/12): cut, it hid what the approval was for. #}
+						<span :class="[phase() === 'running' && 'shimmer', phase() === 'waiting_approval' ? 'line-clamp-2' : 'truncate']" x-text="cardLine()" data-testid="agent-card-line"></span>
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 items-center ms-auto shrink-0">
