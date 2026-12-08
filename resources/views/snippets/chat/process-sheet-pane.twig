@@ -107,7 +107,7 @@
 										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
 										<button type="button" class="self-start text-xs underline text-content-dimmed hover:text-content" x-show="s.acting?.index !== index" @click="s.editAction(index)">{{ __('Set the action') }}</button>
 										<template x-if="s.acting?.index === index">
-											<span class="flex flex-col gap-2 p-3 mt-1 rounded-lg border border-line-dimmed">
+											<span class="flex flex-col gap-2 p-3 mt-1 text-left rounded-lg border border-line-dimmed">
 												<select class="input" x-model="s.acting.app" @change="s.loadActions()" aria-label="{{ __('Application') }}">
 													<option value="">{{ __('Application') }}</option>
 													<template x-for="one in s.acting.apps" :key="one.app"><option :value="one.app" x-text="one.label" :selected="one.app === s.acting.app"></option></template>
