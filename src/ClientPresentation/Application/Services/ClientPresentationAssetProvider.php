@@ -141,18 +141,26 @@ final class ClientPresentationAssetProvider
     }
 
     /**
-     * ponytail: the project's last 100 creations; page them if projects grow.
+     * The creations filed in the project and its subfolders (08/12): a process files the brief in « 1. Brief ».
+     * ponytail: the last 100 of each of 30 folders at most; page them if projects grow.
      *
      * @return iterable<\Ai\Domain\Entities\AbstractLibraryItemEntity>
      */
     private function filedItems(WorkFolderEntity $folder): iterable
     {
-        return $this->libraryItems
-            ->filterByWorkspace($folder->getWorkspace())
-            ->filterByMetaValue('work_folder_id', (string) $folder->getId())
-            ->excludeMetaKey('work_folder_task_id')
-            ->onlyCreations()
-            ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(100));
+        $queue = [$folder];
+        for ($seen = 0; $queue !== [] && $seen < 30; $seen++) {
+            $in = array_shift($queue);
+            yield from $this->libraryItems
+                ->filterByWorkspace($in->getWorkspace())
+                ->filterByMetaValue('work_folder_id', (string) $in->getId())
+                ->excludeMetaKey('work_folder_task_id')
+                ->onlyCreations()
+                ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(100));
+            foreach ($this->folders?->filterByParent($in)->filterNotTrashed() ?? [] as $child) {
+                $queue[] = $child;
+            }
+        }
     }
 
     public function assetById(
