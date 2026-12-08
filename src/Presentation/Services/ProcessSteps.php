@@ -489,7 +489,7 @@ class ProcessSteps
             return $this->ran($node, $arguments, $folder, $launcher);
         }
         $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $found['label']]),
-            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'action' => true]] + $node;
+            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
     }
