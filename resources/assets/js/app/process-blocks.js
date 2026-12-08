@@ -201,6 +201,11 @@ export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.
 
 /** « When a project is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
+    // At its call address (08/12): a form or another tool starts it.
+    if (starts?.event === 'call') {
+        const folder = (starts.on || '').trim();
+        return folder ? __('At its call address, on :folder', { ':folder': folder }) : __('At its call address');
+    }
     if (starts?.event === 'schedule') {
         // On a date (08/11), written as the server reads it back.
         const date = (starts.at || '').split('-').reverse().join('/');

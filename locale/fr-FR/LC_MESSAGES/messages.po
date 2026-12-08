@@ -54275,3 +54275,28 @@ msgstr "L’Agent attend une réponse, dans Mes tâches"
 
 msgid "a document of the folder"
 msgstr "un document du dossier"
+
+msgid "Say the folder the process starts on when it is called."
+msgstr "Dites le dossier sur lequel le processus démarre quand on l’appelle."
+
+msgid "This process does not start at a call address. Say it in the Chat first."
+msgstr "Ce processus ne démarre pas par une adresse d’appel. Dites-le d’abord au Chat."
+
+msgid "At its call address"
+msgstr "Par son adresse d’appel"
+
+msgid "At its call address, on :folder"
+msgstr "Par son adresse d’appel, sur :folder"
+
+msgid "Call address"
+msgstr "Adresse d’appel"
+
+msgid "Keep this key: it is shown only once. A form or another tool sends the answers to this address."
+msgstr "Gardez cette clé : elle ne s’affiche qu’une fois. Un formulaire ou un autre outil envoie les réponses à cette adresse."
+
+msgid "A form or another tool starts it here. A new key replaces the one before."
+msgstr "Un formulaire ou un autre outil le lance ici. Une nouvelle clé remplace la précédente."
+
+msgctxt "button"
+msgid "New key"
+msgstr "Nouvelle clé"

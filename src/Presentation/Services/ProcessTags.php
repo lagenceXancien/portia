@@ -976,6 +976,16 @@ final class ProcessTags
         if ($has('main|hand')) {
             return null;
         }
+        // At its call address (08/12), as n8n's webhook: « par adresse d'appel, sur Prospects », « par un formulaire, sur … ».
+        if ($has('appel|formulaire|webhook|call')) {
+            if (preg_match('/\b(?:sur|on)\s+(.+)$/iu', $value, $target) !== 1) {
+                self::warn($read, __('“:value” says no folder (« sur … »): it is launched by hand.', [':value' => $value]));
+
+                return null;
+            }
+
+            return ['event' => 'call', 'on' => trim($target[1], " \t\n/«»\"'")];
+        }
         // On a date (08/11): « le 01/12/2026, sur RH / Paie », « chaque mois à partir du 01/12/2026, sur Paie ».
         $date = preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})#', $value, $day) === 1
             ? sprintf('%04d-%02d-%02d', $day[3], $day[2], $day[1])
