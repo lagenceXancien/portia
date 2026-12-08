@@ -54300,3 +54300,9 @@ msgstr "Un formulaire ou un autre outil le lance ici. Une nouvelle clé remplace
 msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
+
+msgid "Stop this process? Its open tasks will be cancelled."
+msgstr "Arrêter ce processus ? Ses tâches en cours seront annulées."
+
+msgid "Folder opened: :name"
+msgstr "Dossier ouvert : :name"

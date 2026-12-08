@@ -166,6 +166,12 @@ class ProcessSteps
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
         }
+        if (is_array($node['config']['subfolders'] ?? null)) {
+            $node['config']['subfolders'] = array_map(
+                static fn (mixed $name): string => $fill((string) $name),
+                $node['config']['subfolders'],
+            );
+        }
         // The fields of an action (08/12), each written with the answers.
         foreach ((array) ($node['config']['arguments'] ?? []) as $field => $value) {
             $node['config']['arguments'][$field] = $fill((string) $value);

@@ -2,10 +2,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), confirm: vi.fn() }));
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: mocks.get, post: mocks.post } }));
 vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../../resources/assets/js/base/confirm', () => ({ confirmWindow: mocks.confirm }));
 
 import { workflowCard } from '../../resources/assets/js/app/process-runs.js';
 
@@ -84,5 +85,16 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     const step = { status: 'active' };
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
+  });
+
+  it('tells the truth when stopping a process: open tasks are cancelled, and shows opened folder name', async () => {
+    mocks.confirm.mockReset().mockResolvedValue(false);
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.stop();
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('cancelled'),
+    }));
+    expect(card.stepLabel({ node: { id: 'f', type: 'folder' }, step: { status: 'done', folder_name: 'Maison Kora', made: ['Brief', 'Reco'] } }))
+      .toContain('Maison Kora');
   });
 });

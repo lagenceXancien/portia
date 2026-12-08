@@ -501,6 +501,9 @@ final class ProcessTags
         if ($todo !== null) {
             return self::todo($raw, $title, $ref, $step['then'], $branches, $todo, $read, $step['label']);
         }
+        if ($type === 'folder' && ($step['name'] ?? '') === '' && preg_match('/\{[^{}\n]{1,60}\}/u', (string) $step['label']) === 1) {
+            $step['name'] = mb_substr(trim((string) $step['label']), 0, 120);
+        }
 
         return $type === 'wait' ? self::waited($step, $raw, $title, $read) : $step;
     }

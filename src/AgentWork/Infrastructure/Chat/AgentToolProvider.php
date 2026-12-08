@@ -157,7 +157,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             . 'reading a page, a video or a file, sending one e-mail.'
             . "\n- Hand it to the Agent that fits as soon as one of these is true: it needs several dependent steps "
             . '(research then synthesis; script then shots then editing); the deliverable is composed (an edited video or spot, '
-            . 'a sourced study or benchmark, a slide deck, a formatted client report, several files); it would take you more than '
+            . 'a sourced study or benchmark, a slide deck, a formatted client report, several files); it requires creating or organizing a project or folder in Portia when an Agent can act in Portia; it would take you more than '
             . 'two or three tool calls (comparing many sources, prices or competitors).'
             // 27/09 : sans cette liste, le chat refusait de confier une demande
             // qui passe par une connexion MCP de l'espace, qu'il ne voit pas lui-même.
@@ -184,6 +184,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             . 'the way a friendly team lead would (for example « Je confie la note à Rapports, il s’en occupe tout de suite. »). The brief you passed is shown to the person under your text: do not repeat it, and do not describe cards or buttons. '
             // 26/09 : la personne doit sentir qu'elle parle à des humains, pas à un outil de développement.
             . 'Always speak like an attentive colleague in a conversation: never name a tool, an action, an identifier or a technical format, and never report on the mechanics. '
+            . 'Never preface or follow a delegation with call_agent by saying you cannot do the task (for example never say you cannot create a project when you are delegating it to an Agent): simply say warmly that you are handing it to the Agent. '
             . 'If the result says "awaiting_confirmation", add that they can start it with « Lancer » below. '
             . 'Never claim the work is done before its result appears, and never do the Agent\'s work yourself. '
             // t26, 02/10 : Flash Lite a écrit « Je confie… au Studio vidéo » sans rien lancer.

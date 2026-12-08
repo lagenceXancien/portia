@@ -997,11 +997,23 @@ class ProcessRuns
         $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
         // Recette 09/11: a process launched on a client works in a project of its own; the project shows it too,
         // so whoever works there sees where it stands. Its steps are answered by the run, wherever it is shown.
-        $parent = $folder->getParent();
-        if ($parent !== null && $folder->getType() === WorkFolderType::PROJECT) {
-            foreach ($this->store->list(self::KIND, $workspaceId, (string) $parent->getId(), 50) as $run) {
-                if (($run['payload']['task_folder_id'] ?? '') === (string) $folder->getId()) {
-                    $runs[] = $run;
+        $seen = [];
+        foreach ($runs as $run) {
+            $seen[(string) $run['id']] = true;
+        }
+        if ($folder->getType() === WorkFolderType::PROJECT) {
+            foreach ($folder->getAncestors() as $ancestor) {
+                foreach ($this->store->list(self::KIND, $workspaceId, (string) $ancestor->getId(), 50) as $run) {
+                    if (
+                        !isset($seen[(string) $run['id']])
+                        && (
+                            ($run['payload']['task_folder_id'] ?? '') === (string) $folder->getId()
+                            || ($run['payload']['folder_id'] ?? '') === (string) $folder->getId()
+                        )
+                    ) {
+                        $seen[(string) $run['id']] = true;
+                        $runs[] = $run;
+                    }
                 }
             }
         }
