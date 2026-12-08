@@ -105,7 +105,7 @@
 								<template x-if="step.type === 'action'">
 									<span class="flex flex-col gap-1 mt-1">
 										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action && s.actionName(step)].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
-										<button type="button" class="self-start text-xs underline text-content-dimmed hover:text-content" x-show="s.acting?.index !== index" @click="s.editAction(index)">{{ __('Set the action') }}</button>
+										<button type="button" class="self-start button button-sm button-outline" x-show="s.acting?.index !== index" @click="s.editAction(index)"><i class="ti ti-adjustments-horizontal"></i>{{ __('Set the action') }}</button>
 										<template x-if="s.acting?.index === index">
 											<span class="flex flex-col gap-2 p-3 mt-1 text-left rounded-lg border border-line-dimmed">
 												<select class="input" x-model="s.acting.app" @change="s.loadActions()" aria-label="{{ __('Application') }}">
@@ -117,19 +117,23 @@
 													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.label" :title="one.description" :selected="one.action === s.acting.action"></option></template>
 												</select>
 												<p class="text-xs text-content-dimmed" x-show="s.acting.loading">{{ __('Reading the application…') }}</p>
-												<p class="text-xs text-content-dimmed" x-show="s.acting.description && !s.acting.loading" x-text="s.acting.description"></p>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.description && !s.acting.loading" x-text="s.acting.description"></p>
 												{# What most people fill first; identifiers, formats and switches wait under « More settings ». #}
 												<template x-for="field in s.acting.fields" :key="field.name">
-													<label class="flex flex-col gap-1 text-sm" x-show="!field.advanced || s.acting.more">
-														<span class="font-medium"><span x-text="field.label"></span><span class="text-content-dimmed" x-show="field.required"> *</span></span>
+													<label class="flex flex-col gap-1 items-stretch text-sm text-start" x-show="!field.advanced || s.acting.more">
+														<span class="font-medium text-start"><span x-text="field.label"></span><span class="text-content-dimmed" x-show="field.required"> *</span></span>
 														<input type="text" class="input" x-model="s.acting.values[field.name]" :placeholder="field.example ? '{{ __('e.g.')|e('js') }} ' + field.example : ''">
-														<span class="text-xs text-content-dimmed" x-show="field.help" x-text="field.help"></span>
+														<span class="text-xs text-start text-content-dimmed" x-show="field.help" x-text="field.help"></span>
 													</label>
 												</template>
-												<button type="button" class="self-start text-xs underline text-content-dimmed hover:text-content" x-show="s.acting.fields.some((field) => field.advanced)" @click="s.acting.more = !s.acting.more"
-													x-text="s.acting.more ? '{{ __('Fewer settings')|e('js') }}' : '{{ __('More settings')|e('js') }}'"></button>
-												<p class="text-xs text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
-												<label class="flex gap-2 items-center text-xs"><input type="checkbox" x-model="s.acting.approve"> {{ __('Ask whoever launches to approve it first') }}</label>
+												<button type="button" class="self-start button button-sm button-ghost" x-show="s.acting.fields.some((field) => field.advanced)" @click="s.acting.more = !s.acting.more" :aria-expanded="s.acting.more.toString()">
+													<span x-text="s.acting.more ? '{{ __('Fewer settings')|e('js') }}' : '{{ p__('button', 'More settings')|e('js') }}'"></span><i class="ti" :class="s.acting.more ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
+												</button>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
+												<label class="flex gap-4 items-center text-sm cursor-pointer text-start box hover:border-line">
+													<span>{{ __('Ask whoever launches to approve it first') }}</span>
+													<span class="ms-auto"><input type="checkbox" class="hidden peer" x-model="s.acting.approve"><span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span></span>
+												</label>
 												<p class="text-xs text-failure" x-show="s.acting.error" x-text="s.acting.error"></p>
 												<span class="flex gap-2">
 													<button type="button" class="button button-sm" @click="s.applyAction()" :disabled="!s.acting.app || !s.acting.action">{{ __('Apply') }}</button>

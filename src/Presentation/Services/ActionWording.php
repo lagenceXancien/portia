@@ -59,14 +59,17 @@ final class ActionWording
     {
         $lines = implode("\n", array_map(static fn (array $field): string => $field['name'] . ($field['required'] ? ' (required)' : '')
             . ': ' . mb_strimwidth($field['description'], 0, 200, '…'), $fields));
-        $words = $this->remember($workspace, 'action.' . $app . '.' . $action, $locale,
+        $words = $this->remember($workspace, 'action.v2.' . $app . '.' . $action, $locale,
             "The action {$action} of the software « {$app} »: " . mb_strimwidth($description, 0, 300, '…') . "\nIts fields, as `name: what it is`:\n{$lines}\n\n"
             . "Write them for a non-technical person, in the language of the locale {$locale}, with no technical words. "
             . 'name: the action in 2 to 6 words, starting with a verb. description: one plain sentence. For each field: label (1 to 4 words), '
             . 'help (one short sentence, never a field name, a type or « array »), example (a short realistic value, or ""), and advanced: '
             . 'true for what most people never fill (identifiers, formats, technical switches), never for a required field. '
-            . 'Answer only JSON: {"name": "", "description": "", "fields": {"field_name": {"label": "", "help": "", "example": "", "advanced": false}}}.');
+            . 'order: the field names in the order a person fills them (for an e-mail: recipients, subject, message, then the rest). '
+            . 'Answer only JSON: {"name": "", "description": "", "order": ["field_name"], "fields": {"field_name": {"label": "", "help": "", "example": "", "advanced": false}}}.');
         $said = (array) ($words['fields'] ?? []);
+        $order = array_flip(array_values(array_filter((array) ($words['order'] ?? []), 'is_string')));
+        usort($fields, static fn (array $a, array $b): int => ($order[$a['name']] ?? PHP_INT_MAX) <=> ($order[$b['name']] ?? PHP_INT_MAX));
 
         return [
             'label' => is_string($words['name'] ?? null) && trim($words['name']) !== '' ? trim($words['name']) : self::plain($action, $app),
