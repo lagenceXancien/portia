@@ -137,26 +137,29 @@ final class AgentConnectors
             catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
             $actions = $connection->offerOrder($actions, $priority);
 
-            // Beyond the 20 offered by name, the rest of the catalogue stays reachable by search (08/12, any application).
-            if (!is_array($only[$toolkit] ?? null) && count($actions) > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) {
-                $apps[$toolkit] = ['label' => $this->toolkits->label($toolkit), 'writes' => $writes];
-                $result['connections'][self::APP . $toolkit] = ['connection_id' => (string) $connection->getId()];
-            }
             $offered = 0;
+            $reachable = 0;
             foreach ($actions as $action) {
-                if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
                 $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
                 if (!$readOnly && !$writes) { continue; }
                 // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account,
                 // and one set to « Requires approval » waits for them, even a read (27/10).
                 $permission = $connection->permission($action['slug'], $readOnly);
                 if ($permission === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                ++$reachable;
+                if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
                 if (++$offered > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) { break; }
                 $name = ComposioToolProvider::key($action['slug']);
                 $result['tools'][$name] = ['handler' => 'composio', 'slug' => $action['slug'], 'label' => $this->toolkits->label($toolkit) . ' · ' . $action['slug'],
                     'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0,
                     'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK || (!$readOnly && $askWrites)];
                 $result['connections'][$name] = ['connection_id' => (string) $connection->getId()];
+            }
+            // What is not offered by name (past the 20, or not ticked on the Agent's sheet: a starting point, Yves 08/12)
+            // stays reachable by search, for any application.
+            if ($reachable > min($offered, ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT)) {
+                $apps[$toolkit] = ['label' => $this->toolkits->label($toolkit), 'writes' => $writes];
+                $result['connections'][self::APP . $toolkit] = ['connection_id' => (string) $connection->getId()];
             }
         }
 

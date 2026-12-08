@@ -49,17 +49,18 @@ final class AgentConnectorsTest extends TestCase
         self::assertTrue($run['tools'][AgentConnectors::READ]['read_only']);
         self::assertSame(['connection_id' => (string) $connection->getId()], $run['connections'][AgentConnectors::APP . 'gmail']);
 
-        // Without writing, nothing to act with; with the sheet's own choice, no search at all.
+        // Without writing, nothing to act with.
         $reads = $connectors->forRun($this->workspace(['composio' => true]), $this->user(), ['gmail'], ['gmail']);
         self::assertArrayHasKey(AgentConnectors::READ, $reads['tools']);
         self::assertArrayNotHasKey(AgentConnectors::ACT, $reads['tools']);
-        $ticked = $connectors->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'], true, ['gmail' => ['GMAIL_SEND_EMAIL']]);
-        self::assertArrayNotHasKey(AgentConnectors::FIND, $ticked['tools']);
 
-        // A small application keeps its actions by name only.
+        // A small application keeps its actions by name only, unless the sheet ticked some: they are a starting point.
         $this->actions = self::ACTIONS;
-        self::assertArrayNotHasKey(AgentConnectors::FIND, $this->connectors(['gmail' => ['mode' => 'write']], $connection)
-            ->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'])['tools']);
+        $small = $this->connectors(['gmail' => ['mode' => 'write']], $connection);
+        $workspace = $this->workspace(['composio' => true, 'composio_write' => true]);
+        self::assertArrayNotHasKey(AgentConnectors::FIND, $small->forRun($workspace, $this->user(), ['gmail'], ['gmail'])['tools']);
+        $ticked = $small->forRun($workspace, $this->user(), ['gmail'], ['gmail'], true, ['gmail' => ['GMAIL_FETCH_EMAILS']]);
+        self::assertSame(['composio__gmail_fetch_emails', AgentConnectors::FIND, AgentConnectors::READ, AgentConnectors::ACT], array_keys($ticked['tools']));
     }
 
     public function testAnActionFoundBySearchIsNamedForTheApproval(): void
@@ -106,7 +107,8 @@ final class AgentConnectorsTest extends TestCase
         $workspace = $this->workspace(['composio' => true, 'composio_write' => true]);
 
         $ticked = $connectors->forRun($workspace, $this->user(), ['gmail'], ['gmail'], true, ['gmail' => ['GMAIL_FETCH_EMAILS']]);
-        self::assertSame(['composio__gmail_fetch_emails'], array_keys($ticked['tools']));
+        // 08/12, Yves: the ticks are a starting point; the rest is found by search.
+        self::assertSame(['composio__gmail_fetch_emails', AgentConnectors::FIND, AgentConnectors::READ, AgentConnectors::ACT], array_keys($ticked['tools']));
         $other = $connectors->forRun($workspace, $this->user(), ['gmail'], ['gmail'], true, ['slack' => []]);
         self::assertCount(2, $other['tools']);
         // The sheet lists them in a run's order, reads told apart.
