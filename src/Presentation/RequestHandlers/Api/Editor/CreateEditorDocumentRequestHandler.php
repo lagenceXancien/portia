@@ -46,6 +46,7 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         private EntityManagerInterface $em,
         ?EditorDocumentFormatter $formatter = null,
         private ?WorkFolderRepositoryInterface $folders = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -116,6 +117,10 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
 
         $this->documents->add($document);
         $this->em->flush();
+        if ($document->getWorkFolder() !== null) {
+            $this->missionEvents?->documentAdded($document->getWorkFolder(), $document,
+                byAgent: isset($request->getServerParams()[\Presentation\Services\PortiaApi::AGENT]));
+        }
 
         return new JsonResponse(
             new EditorDocumentResource($document, $this->formatter),

@@ -216,7 +216,7 @@ final class MissionTools implements MissionToolRegistryInterface
             // Checked again at the last moment: the sheet or the rules may have changed while it waited.
             if (($refusal = $this->writeRefusal($mission, $name, $arguments)) !== null) { throw new MissionException('portia_write_refused', 403, $refusal); }
             $answer = $this->portia->call(strtoupper((string) $arguments['method']), $path, [], \Presentation\Services\PortiaApi::as($user, $workspace),
-                is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
+                is_array($arguments['body'] ?? null) ? $arguments['body'] : [], [\Presentation\Services\PortiaApi::AGENT => (string) $mission['id']]);
             // The route's own answer, success or refusal: the Agent reads which fields were wrong and corrects.
             return ['output' => json_encode(['status' => $answer['status'], 'ok' => $answer['status'] < 300,
                 'answer' => mb_substr(self::plain((string) $answer['body']), 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
