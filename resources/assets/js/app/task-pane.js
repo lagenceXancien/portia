@@ -46,8 +46,12 @@ export function isQuestion(task) {
  * forever; so its box opens the card instead, everywhere.
  */
 export function waitsForAnswer(task) {
+    const open = !['done', 'cancelled'].includes(task?.status);
     // A decision never reopens by hand, even done: its process has already gone on.
-    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+    return isDecision(task)
+        || isQuestion(task)
+        || (open && processKind(task) === 'present')
+        || (Boolean(task?.metadata?.agent_mission) && open);
 }
 
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
@@ -101,6 +105,11 @@ export function openTaskCard(detail) {
 
 const FAILED = () => __('The request didn’t go through. Your input has been kept: you can try again.');
 
+function todayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * Answers a process step from its task: `approve` / `refuse` (with a reason),
  * `choose` (option index) or `designate` (person id). Resolves true once the
@@ -131,6 +140,7 @@ export async function answerStep(task, action, extra = {}) {
         refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
+        present: __('Presentation recorded. The process goes on.'),
     }[action] || __('Done'));
 
     return true;
@@ -247,6 +257,7 @@ export function taskPaneView() {
         loading: false,
         busy: false,
         reason: '',
+        presentDate: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
         // An Agent's questions (17/11): what the person picks and writes, per question.
@@ -280,6 +291,7 @@ export function taskPaneView() {
             this.taskMenu = null;
             this.menuOpen = false;
             this.reason = '';
+            this.presentDate = todayIso();
             if (task) {
                 this.fill(task);
             } else if (this.task?.id !== taskId) {
@@ -446,6 +458,7 @@ export function taskPaneView() {
                 return;
             }
             this.reason = '';
+            this.presentDate = todayIso();
             this.changed({ ...task, status: 'done' });
             this.open({ id: task.id });
         },
@@ -503,6 +516,13 @@ export function taskPaneView() {
 
         waitsForAnswer() {
             return waitsForAnswer(this.task);
+        },
+
+        async markPresentedLive() {
+            if (!this.task) {
+                return;
+            }
+            await this.answer('present', { date: this.presentDate, note: this.reason.trim() });
         },
 
         pick(row, option) {

@@ -776,6 +776,40 @@ class ProcessRuns
     }
 
     /**
+     * A presentation delivered live in a meeting (08/12): recorded with its date and an optional note from
+     * the « Present » step's task, finishing the step without requiring an e-mail review request.
+     */
+    public function presentedLive(array $run, string $nodeId, UserEntity $person, string $date, string $note): array
+    {
+        $task = $this->waitingTask($run, $nodeId, 'present', $person);
+        $day = trim($date) !== '' ? trim($date) : date('Y-m-d');
+        if (
+            preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $part) !== 1
+            || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])
+        ) {
+            throw new ValidationException(__('Enter a valid presentation date.'), 'date');
+        }
+        $presented = [
+            'mode' => 'live',
+            'date' => $day,
+            'note' => mb_substr(trim($note), 0, 1000),
+            'by' => self::nameOf($person),
+            'at' => time(),
+        ];
+        $metadata = (array) $task->getMetadata();
+        $task->setMetadata($metadata + ['process_presented' => $presented, 'process_by' => (string) $person->getId()])
+            ->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
+        $run['payload']['steps'][$nodeId]['presented'] = $presented;
+        $step = $run['payload']['steps'][$nodeId];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
+
+        return $run;
+    }
+
+    /**
      * The answers of an « Ask » step (08/11): kept with those of the start, a question answered again
      * replaced; its task done, the process goes on with them.
      *

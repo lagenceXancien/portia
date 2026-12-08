@@ -1229,9 +1229,9 @@ class ProcessSteps
         if (isset($step['document_id'])) {
             return $this->eachOutcome('task', $taskIds);
         }
-        // « Client presentation » (08/11): over once a presentation of the folder is sent for the client's review.
+        // « Client presentation » (08/11, 08/12): over once sent for review OR delivered live in a meeting.
         $found = $type === 'present'
-            ? ($this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
+            ? (isset($step['presented']) || $this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
             : $this->eventFound(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']);
         if ($found !== null) {
             foreach ($taskIds as $taskId) {
