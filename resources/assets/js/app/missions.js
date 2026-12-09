@@ -9,6 +9,8 @@ const errors = { missions_disabled: 'New starts aren’t open yet for this works
 Object.assign(errors, {
     mission_resource_not_found: 'This job was deleted or no longer exists.',
     no_deliverable: 'This work stopped before handing over its film. What it made is kept: “Resume” picks up where it left off.',
+    agent_failed: 'The Agent reported that it could not complete this work.',
+    agent_blocked: 'The Agent reported that it is blocked and cannot continue.',
     insufficient_credits: 'Your workspace is out of credits. Add credits to start this job.',
     agents_api_key_missing: 'This Agent’s engine isn’t connected yet. Your admin needs to enter its key.',
     authorization_mode_not_allowed: 'This Agent doesn’t allow this mode. Choose another one in the composer.',

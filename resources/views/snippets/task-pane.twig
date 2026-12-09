@@ -139,6 +139,135 @@
 							</template>
 						</div>
 					</template>
+
+					<template x-if="kind() === 'client'">
+						<div class="flex flex-col gap-2" data-testid="task-pane-client">
+							<label class="sr-only" for="task-pane-client-note">{{ p__('label', 'Note') }}</label>
+							<textarea id="task-pane-client-note" rows="2" class="input input-sm bg-main" maxlength="1000"
+								placeholder="{{ __('Note (optional)') }}" x-model="reason"></textarea>
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="clientReply('yes')" data-testid="task-pane-client-yes">
+									<i class="ti ti-check"></i>{{ p__('button', 'The client said yes') }}
+								</button>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="clientReply('changes')" data-testid="task-pane-client-changes">
+									{{ p__('button', 'The client asks for changes') }}
+								</button>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="clientReply('no')" data-testid="task-pane-client-no">
+									{{ p__('button', 'The client said no') }}
+								</button>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="kind() === 'access'">
+						<div class="flex flex-col gap-3" data-testid="task-pane-access">
+							<p class="text-sm" x-text="`{{ __(':names cannot see this project. Share the project or reassign the step.')|e('js') }}`.replace(':names', missingAccessNames())"></p>
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="grantTaskAccess()" data-testid="task-pane-grant-access">
+									<i class="ti ti-share"></i>{{ p__('button', 'Share project') }}
+								</button>
+							</div>
+							<div class="flex flex-wrap gap-2 items-center pt-2 border-t border-line-dimmed">
+								<label class="sr-only" for="task-pane-reassign-person">{{ p__('label', 'Reassign to') }}</label>
+								<select id="task-pane-reassign-person" class="input input-sm bg-main grow min-w-40" x-model="reassignPerson" data-testid="task-pane-reassign-select">
+									<option value="">{{ __('Choose another person…') }}</option>
+									<template x-for="person in accessCandidates()" :key="person.id">
+										<option :value="person.id" x-text="person.name || person.email"></option>
+									</template>
+								</select>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy || !reassignPerson" @click.stop="reassignTaskStep()" data-testid="task-pane-reassign-submit">
+									{{ p__('button', 'Reassign') }}
+								</button>
+							</div>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Other process waits (08/12): event, document, meeting — always clear and actionable from My tasks. #}
+			<template x-if="kind() === 'wait' && task.metadata?.process_wait_event && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-wait">
+					<span class="text-xs font-semibold">{{ __('Waiting for an event') }}</span>
+					<p class="text-sm text-content-dimmed" x-text="waitEventLabel()"></p>
+					<a class="self-start button button-sm button-outline bg-main" :href="`/app/work-folders/${task.folder_id}`">
+						<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+					</a>
+				</div>
+			</template>
+
+			<template x-if="kind() === 'document' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-document">
+					<span class="text-xs font-semibold">{{ __('Waiting for a document') }}</span>
+					<p class="text-sm text-content-dimmed" x-text="task.metadata?.process_document_id ? `{{ __('Complete the prepared document, then tick this task.')|e('js') }}` : `{{ __('Add or create the document in the project folder: this step completes automatically.')|e('js') }}`"></p>
+					<template x-if="task.metadata?.process_document_id">
+						<a class="self-start button button-sm" :href="`/app/editor/${task.metadata.process_document_id}`">
+							<i class="ti ti-file-text"></i>{{ p__('button', 'Open the document') }}
+						</a>
+					</template>
+					<template x-if="!task.metadata?.process_document_id">
+						<a class="self-start button button-sm" :href="`/app/work-folders/${task.folder_id}`">
+							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+						</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="kind() === 'meeting' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-meeting">
+					<span class="text-xs font-semibold">{{ __('Waiting for a meeting') }}</span>
+					<p class="text-xs text-content-dimmed" x-show="meetingDateLabel()" x-text="`{{ __('Planned: :when')|e('js') }}`.replace(':when', meetingDateLabel())"></p>
+					<div class="flex flex-wrap gap-2">
+						<a class="button button-sm button-outline bg-main" href="/app/transcriber">
+							<i class="ti ti-microphone"></i>{{ p__('button', 'Transcribe meeting') }}
+						</a>
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="markMeetingHeld()">
+							<i class="ti ti-check"></i>{{ p__('button', 'Meeting held') }}
+						</button>
+					</div>
+				</div>
+			</template>
+
+			{# A process incident (08/12): readable motif, with retry / skip buttons when the step stopped the run. #}
+			<template x-if="incident()">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-incident">
+					<span class="flex gap-1.5 items-center text-xs font-semibold text-failure">
+						<i class="ti ti-alert-triangle"></i>{{ __('Process incident') }}
+					</span>
+					<p class="text-sm break-words" x-show="incident().detail || task.description" x-text="incident().detail || task.description"></p>
+					<template x-if="incident().blocked">
+						<div class="flex flex-wrap gap-2">
+							<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('retry')" data-testid="task-pane-incident-retry">
+								<i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}
+							</button>
+							<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="answer('pass')" data-testid="task-pane-incident-pass">
+								{{ p__('button', 'Skip this step') }}
+							</button>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# « Present » step (08/12): delivered live in a meeting (date + note) OR sent via Client Presentation. #}
+			<template x-if="kind() === 'present' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-present">
+					<span class="text-xs font-semibold">{{ __('Deliver the presentation') }}</span>
+					<div class="flex flex-col gap-1">
+						<label class="text-xs text-content-dimmed" for="task-pane-present-date">{{ p__('label', 'Meeting date') }}</label>
+						<input id="task-pane-present-date" type="date" class="input input-sm bg-main" x-model="presentDate">
+					</div>
+					<div class="flex flex-col gap-1">
+						<label class="sr-only" for="task-pane-present-note">{{ p__('label', 'Note') }}</label>
+						<textarea id="task-pane-present-note" rows="2" class="input input-sm bg-main" maxlength="1000"
+							placeholder="{{ __('Note (optional)') }}" x-model="reason"></textarea>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="markPresentedLive()" data-testid="task-pane-present-live">
+							<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
+						</button>
+						<a class="button button-sm button-outline bg-main" :href="`/app/work-folders/${task.folder_id}`">
+							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+						</a>
+					</div>
 				</div>
 			</template>
 

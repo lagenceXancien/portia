@@ -71,6 +71,11 @@ export const folderProcesses = (folderId) => ({
   loading: true,
   busy: false,
   reasons: {},
+  presentDates: {},
+  candidates: [],
+  candidatesLoaded: false,
+  reassigning: null,
+  reassignTo: '',
 
   init() {
     this.load();
@@ -200,13 +205,34 @@ export const folderProcesses = (folderId) => ({
     }
   },
 
+  /** A presentation delivered live in a meeting (08/12), with date and optional note. */
+  async presentedLive(run, nodeId) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const date = (this.presentDates[run.id + nodeId] || today).trim();
+      const note = (this.reasons[run.id + nodeId] || '').trim();
+      await api.post(`/processes/runs/${run.id}/present`, { node: nodeId, date, note }, { errorHandler: false });
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
   /** An answer received outside Portia (08/11), with what was said. */
   async clientAnswered(run, nodeId, answer) {
     if (this.busy) return;
     this.busy = true;
     try {
-      const note = (this.reasons[run.id + nodeId] || '').trim();
-      await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer, note }, { errorHandler: false });
+      const rawNote = (this.reasons[run.id + nodeId] || '').trim();
+      const canRefuse = (run.edges || []).some((edge) => edge.from === nodeId && edge.port === 'refused');
+      const finalAnswer = answer === 'refused' && !canRefuse ? 'no' : answer;
+      const note = answer === 'refused' && !canRefuse && !rawNote ? __('The client said no') : rawNote;
+      await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer: finalAnswer, note }, { errorHandler: false });
       await this.load();
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
@@ -257,9 +283,71 @@ export const folderProcesses = (folderId) => ({
     return run.launcher_id === this.me && !(item.step?.forbidden || []).includes(this.me);
   },
 
+  async loadCandidates(run = null) {
+    const targetFolder = run?.task_folder_id || run?.folder_id || folderId;
+    if (!targetFolder || (this.candidatesLoaded && this.candidatesFolder === targetFolder)) return;
+    this.candidatesFolder = targetFolder;
+    this.candidatesLoaded = true;
+    try {
+      const response = await api.get(`/work-folders/${targetFolder}/tasks/assignees`, {}, { errorHandler: false });
+      this.candidates = response.data.data || [];
+    } catch {
+      this.candidatesLoaded = false;
+    }
+  },
+
+  canReassign(run, item) {
+    if (!run || !['active', 'blocked'].includes(run.status)) return false;
+    if (item.step?.status === 'active') return Boolean(this.stepTask(item));
+    return item.step?.status === 'blocked' && ['no_folder_access', 'no_one', 'forbidden'].includes(item.step?.reason);
+  },
+
+  startReassign(run, nodeId) {
+    const key = `${run.id}:${nodeId}`;
+    this.reassigning = this.reassigning === key ? null : key;
+    this.reassignTo = '';
+    if (this.reassigning) this.loadCandidates(run);
+  },
+
+  async reassignStep(run, nodeId) {
+    if (this.busy || !this.reassignTo) return;
+    this.busy = true;
+    try {
+      await api.post(`/processes/runs/${run.id}/reassign`, { node: nodeId, person: this.reassignTo }, { errorHandler: false });
+      toast.success(__('Step reassigned.'));
+      this.reassigning = null;
+      this.reassignTo = '';
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  async grantStepAccess(run, item) {
+    if (this.busy) return;
+    const ids = (item.step?.missing_access || []).map((person) => person.id).filter(Boolean);
+    this.busy = true;
+    try {
+      await api.post(`/processes/runs/${run.id}/grant`, { node: item.node.id, user_ids: ids }, { errorHandler: false });
+      toast.success(__('Project shared. The process goes on.'));
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  missingNames(item) {
+    return (item.step?.missing_access || []).map((person) => person.name).filter(Boolean).join(', ');
+  },
+
   canChoose(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'choice' && item.step?.status === 'active'
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   /** One of the named answers of a choice (05/11): the process follows that answer's arrow. */
@@ -277,13 +365,15 @@ export const folderProcesses = (folderId) => ({
   },
 
   canDesignate(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   canShare(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
@@ -338,10 +428,13 @@ export const folderProcesses = (folderId) => ({
     if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });
     // Stopped by hand (09/11): the step stops with the run, its task closed.
     if (step.status === 'stopped') return p__('process', 'Stopped with the process');
-    if (step.status === 'blocked') return this.reason(step.reason);
+    if (step.status === 'blocked') return this.reason(step.reason, step);
     // It could not go on and took the way written for it (verrou 6, 08/12).
     // Its first sentence only: the advice that follows (try again, skip) is for a stopped step.
-    if (step.port === 'failed') return __('Failed, went on by the way planned: :reason', { ':reason': this.reason(step.reason).split(/(?<=\.)\s/)[0] });
+    if (step.port === 'failed') {
+      const text = this.reason(step.reason, step);
+      return __('Failed, went on by the way planned: :reason', { ':reason': step.reason_detail ? text : text.split(/(?<=\.)\s/)[0] });
+    }
     // Another block of a « first to come » ended first (06/11).
     if (step.status === 'skipped') return p__('process', 'No longer needed');
     if (step.status === 'active' && item.node.config?.when && !step.opened) {
@@ -352,9 +445,17 @@ export const folderProcesses = (folderId) => ({
       if (item.node.type === 'client') {
         return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
       }
-      // Its Agent asked something (recette 08/12): the question waits in « My tasks », not the Agent.
-      if (item.node.type === 'agent' && step.asking) return p__('process', 'The Agent waits for an answer, in My tasks');
-      if (item.node.type === 'agent') return p__('process', 'The Agent is working');
+      // Its Agent asked something (recette 08/12): the question waits in « My tasks », for the step's owner.
+      if (item.node.type === 'agent' && step.asking) {
+        return step.assignee_name
+          ? __('The Agent waits for :name, in My tasks', { ':name': step.assignee_name })
+          : p__('process', 'The Agent waits for an answer, in My tasks');
+      }
+      if (item.node.type === 'agent') {
+        return step.assignee_name
+          ? __('The Agent is working (for :name)', { ':name': step.assignee_name })
+          : p__('process', 'The Agent is working');
+      }
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.
       if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
@@ -379,6 +480,10 @@ export const folderProcesses = (folderId) => ({
     if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
     if (item.node.type === 'milestone') return p__('process', 'Reached');
     if (item.node.type === 'ask' && step.filled) return __('Answered by :name', { ':name': step.filled.by });
+    if (item.node.type === 'present' && step.presented) {
+      const day = String(step.presented.date || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+      return __('Presented in a meeting on :date by :name', { ':date': day, ':name': step.presented.by || '' });
+    }
     // « Folder » (08/11): what it made.
     if (item.node.type === 'folder') {
       const opened = step.folder_name ? __('Folder opened: :name', { ':name': step.folder_name }) : '';
@@ -403,11 +508,16 @@ export const folderProcesses = (folderId) => ({
     return p__('process', 'Done');
   },
 
-  reason(code) {
+  reason(code, step = null) {
+    if ((code === 'agent_failed' || code === 'agent_blocked') && step?.reason_detail) {
+      return __('Agent failed: :reason', { ':reason': step.reason_detail });
+    }
     return {
       no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
+      no_folder_access: __('The person for this step cannot see this project. Share the project with them or reassign the step.'),
       forbidden: __('Everyone who could take this step is forbidden from it.'),
       agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
+      agent_blocked: __('Agent failed. Look at its work in Agents, then try the step again or skip it.'),
       agent_unavailable: __('Agents are not available in this workspace.'),
       task_missing: __('The step’s task was deleted.'),
       loop_limit: __('This step came back too many times.'),
@@ -490,12 +600,13 @@ export const workflowCard = (part) => {
       // A stopped step (verrou 6, 08/12): tried again or skipped from here, or the only way out was to cancel.
       if (run?.status === 'blocked' && item.step?.status === 'blocked') return true;
       if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
+      if ((item.step?.missing_access || []).length > 0 && run.launcher_id === this.me) return true;
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)
         // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
-        || (['document', 'meeting'].includes(item.node.type) && theirs)
-        || (item.node.type === 'client' && run.launcher_id === this.me)
+        || (['document', 'meeting', 'present'].includes(item.node.type) && theirs)
+        || (item.node.type === 'client' && (this.mine(item) || run.launcher_id === this.me))
         || (Boolean(item.node.config?.optional) && theirs);
     },
 

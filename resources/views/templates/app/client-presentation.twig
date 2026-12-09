@@ -229,10 +229,16 @@ clientPresentationView({{ presentation|json_encode|raw }})
           </div>
         </div>
 
-        <button type="submit" class="button mt-6 w-full" :disabled="isSending">
-          <i class="ti ti-send"></i>
-          {{ p__('button', 'Send') }}
-        </button>
+        <div class="mt-6 flex flex-col gap-2">
+          <button type="submit" class="button w-full" :disabled="isSending">
+            <i class="ti ti-send"></i>
+            {{ p__('button', 'Send') }}
+          </button>
+          <button type="button" class="button button-outline w-full" @click="requestReview()" data-testid="presentation-modal-request-review">
+            <i class="ti ti-circle-check"></i>
+            {{ p__('button', 'Request approval') }}
+          </button>
+        </div>
       </form>
     </modal-element>
   </div>

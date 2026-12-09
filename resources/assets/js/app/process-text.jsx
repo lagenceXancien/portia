@@ -35,6 +35,8 @@ export function words() {
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
         type: p__('process-tag', 'type'),
+        assign: p__('process-tag', 'assign'),
+        assignModes: { all: p__('process-tag', 'everyone'), one: p__('process-tag', 'one person') },
         modes: { chain: p__('process-tag', 'in turn'), all: p__('process-tag', 'everyone'), first: p__('process-tag', 'first') },
         launcher: p__('process-tag', 'launcher'),
         remind: p__('process-tag', 'reminder'),
@@ -186,6 +188,7 @@ export function toText(process, choices, agents) {
             const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
+        if (config.assign && w.assignModes[config.assign]) parts.push(`${w.assign} : ${w.assignModes[config.assign]}`);
         if (node.type === 'share' && (config.among || []).length) parts.push(`${w.among} : ${config.among.map(named).join(', ')}`);
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
@@ -201,6 +204,7 @@ export function toText(process, choices, agents) {
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
+            if (config.who) parts.push(`${w.who} : ${named(config.who)}`);
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
             const gives = (config.gives || []).filter((one) => one.label?.trim());
             if (gives.length) parts.push(`${w.gives} : ${gives.map(asQuestion).join(', ')}`);
