@@ -54540,8 +54540,14 @@ msgstr "Bloqués"
 msgid "No process matches your search."
 msgstr "Aucun processus ne correspond à votre recherche."
 
-msgid "Approval needed"
-msgstr "Accord attendu"
+msgid "1 process under way"
+msgstr "1 processus en cours"
 
-msgid "Answer needed"
-msgstr "Réponse attendue"
+msgid ":count processes under way"
+msgstr ":count processus en cours"
+
+msgid "1 blocked"
+msgstr "1 bloqué"
+
+msgid ":count blocked"
+msgstr ":count bloqués"

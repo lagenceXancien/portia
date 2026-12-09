@@ -168,18 +168,11 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
       expect(todoTpl).not.toContain('w-3.5 h-1');
     });
 
-    it('replaces 44-dash progress segments in projects/at-a-glance.twig with a continuous V5 progress bar', () => {
-      const glanceTpl = readTemplate('snippets/projects/at-a-glance.twig');
+    it('uses a clean continuous V5 progress bar and non-truncating status in shared run-row.twig', () => {
       const rowTpl = readTemplate('snippets/projects/run-row.twig');
 
-      expect(glanceTpl).not.toContain('w-3.5 h-1');
-      expect(glanceTpl).not.toContain('w-36');
-      // One single feather-light borderless row language across VOUS ATTEND & EN COURS (no boxed cards, no redundant pills).
-      expect(glanceTpl).not.toContain('p-3 box');
-      expect(glanceTpl).not.toContain('agent-row.twig');
-      expect(glanceTpl).toContain('lg:divide-x');
-      expect(glanceTpl).toContain('border-b border-line-dimmed');
-      expect(glanceTpl).toContain('snippets/projects/run-row.twig');
+      expect(rowTpl).not.toContain('w-3.5 h-1');
+      expect(rowTpl).not.toContain('w-36');
       expect(rowTpl).toContain('percent');
       expect(rowTpl).toContain('data-testid="projects-run-row"');
       // Critical status (Blocked / waits for you) stays shrink-0 so long project names never truncate it away.
@@ -188,7 +181,7 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
     });
   });
 
-  describe('Scaling Projects › En cours to 1,000+ runs (4-row cap + searchable V5 #sidebar drawer)', () => {
+  describe('Scaling Projects › Option A (no at-a-glance clutter + 1-line subtitle link + searchable V5 #sidebar drawer)', () => {
     it('tracks true runsTotal/blockedCount/waitingCount in waitingStore and searches/filters/paginates in projectsRunsPane', async () => {
       expect(typeof chatHome.projectsRunsPane).toBe('function');
 
@@ -236,17 +229,18 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
       );
     });
 
-    it('caps at-a-glance En cours to 4 rows with true total + See all, and mounts searchable runs-pane in existing #sidebar', () => {
-      const glanceTpl = readTemplate('snippets/projects/at-a-glance.twig');
+    it('keeps work-folders.twig free of at-a-glance clutter with a 1-line subtitle link opening searchable runs-pane in #sidebar', () => {
       const foldersTpl = readTemplate('templates/app/work-folders.twig');
+      const glancePath = resolve(process.cwd(), 'resources/views/snippets/projects/at-a-glance.twig');
       const runsPanePath = resolve(process.cwd(), 'resources/views/snippets/projects/runs-pane.twig');
 
-      expect(glanceTpl).toContain('.slice(0, 4)');
-      expect(glanceTpl).toContain('runsTotal');
-      expect(glanceTpl).toContain('data-testid="projects-runs-see-all"');
-      expect(glanceTpl).toContain('openRunsPane()');
-
+      // Option A: Projects lands directly on Projects + Search + Grid (no VOUS ATTEND / EN COURS stacked block).
+      expect(foldersTpl).not.toContain('at-a-glance.twig');
+      expect(existsSync(glancePath)).toBe(false);
       expect(foldersTpl).toContain('$store.waiting.runsTotal');
+      expect(foldersTpl).toContain('$store.waiting.blockedCount');
+      expect(foldersTpl).toContain('data-testid="projects-runs-see-all"');
+      expect(foldersTpl).toContain('openRunsPane()');
       expect(foldersTpl).toContain('snippets/projects/runs-pane.twig');
 
       expect(existsSync(runsPanePath)).toBe(true);

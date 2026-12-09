@@ -18,27 +18,36 @@
 {% block template %}
 	<template x-if="!trash">
 		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
-			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()">
-				{# The page one lands on (23/11): it greets the person and says what waits, else it is « Projects » as before. #}
-				<div>
-					<h1 x-text="$store.waiting.shown() ? {{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim|json_encode|e('html_attr') }} : {{ p__('heading', 'Projects')|json_encode|e('html_attr') }}">{{ p__('heading', 'Projects') }}</h1>
-					<p class="mt-1 text-sm text-content-dimmed" x-show="$store.waiting.shown()" x-cloak
-						x-text="[$store.waiting.navCount() === 1 ? {{ __('1 thing waits for your answer.')|json_encode|e('html_attr') }} : ($store.waiting.navCount() > 1 ? {{ __(':count things wait for your answer.')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.navCount()) : ''), $store.waiting.runsTotal ? {{ __(':count under way')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.runsTotal) : ''].filter(Boolean).join(' · ')"></p>
-					<p class="hidden mt-1 text-sm sm:block text-content-dimmed" x-show="!$store.waiting.shown()">{{ __('Everything you create for one aim, in one place.') }}</p>
+			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()"
+				x-init="$store.waiting && !$store.waiting.loaded && $store.waiting.load()">
+				<div class="min-w-0">
+					<h1>{{ p__('heading', 'Projects') }}</h1>
+					<div class="mt-1 min-h-5 text-sm text-content-dimmed">
+						<p class="hidden sm:block" x-show="$store.waiting.loaded && !$store.waiting.runsTotal" x-cloak>{{ __('Everything you create for one aim, in one place.') }}</p>
+						<button type="button"
+							class="inline-flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-sm transition-colors cursor-pointer text-content-dimmed hover:text-content"
+							x-show="$store.waiting.runsTotal > 0" x-cloak
+							@click="$store.waiting.openRunsPane()"
+							data-testid="projects-runs-see-all">
+							<span class="rounded-full size-1.5 shrink-0"
+								:class="$store.waiting.blockedCount > 0 ? 'bg-failure' : ($store.waiting.waitingCount > 0 ? 'bg-accent' : 'bg-content-dimmed')"
+								aria-hidden="true"></span>
+							<span x-text="$store.waiting.runsTotal === 1 ? {{ __('1 process under way')|json_encode|e('html_attr') }} : {{ __(':count processes under way')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.runsTotal)"></span>
+							<span class="font-medium text-failure" x-show="$store.waiting.blockedCount > 0" x-cloak
+								x-text="'· ' + ($store.waiting.blockedCount === 1 ? {{ __('1 blocked')|json_encode|e('html_attr') }} : {{ __(':count blocked')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.blockedCount))"></span>
+							<i class="text-sm ti ti-arrow-right shrink-0" aria-hidden="true"></i>
+						</button>
+					</div>
 				</div>
-				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
+				<button type="button" class="hidden sm:inline-flex button button-sm shrink-0" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
 					{{ p__('button', 'New project') }}
 					<kbd dir="ltr" x-show="shortcuts.hint('create')" x-text="shortcuts.hint('create')"></kbd>
 				</button>
-				<button type="button" class="rounded-full sm:hidden button icon-only" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
+				<button type="button" class="rounded-full sm:hidden button icon-only shrink-0" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
 					<i class="ti ti-plus"></i>
 				</button>
 			</div>
-
-			<template x-if="!firstVisit()">
-				{% include "/snippets/projects/at-a-glance.twig" %}
-			</template>
 
 			{# Design system V2: the same search as the list toolbar (snippets/filters.twig). #}
 			<div class="flex flex-wrap gap-2 items-center" x-show="!firstVisit()">
