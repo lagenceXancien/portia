@@ -210,5 +210,9 @@ final class ListProcessesLaunchableTest extends TestCase
         $lastPage = $call(['launchable' => '1', 'limit' => '30', 'offset' => '90']);
         self::assertCount(15, $lastPage['data']);
         self::assertFalse($lastPage['has_more'] ?? true);
+
+        // 4. WorkflowTool explicitly directs missing launch questions to the existing ask_questions elicitation card.
+        $workflowTool = new \AgentWork\Infrastructure\Chat\WorkflowTool($runsSvc, $templates);
+        self::assertStringContainsString('ask_questions', $workflowTool->getDescription());
     }
 }

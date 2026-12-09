@@ -335,7 +335,7 @@
 					class="flex gap-3 items-center px-3 py-2 w-full text-sm text-start rounded-xl transition-colors cursor-pointer text-content"
 					:aria-selected="(index === processLaunchActive).toString()"
 					:data-active="(index === processLaunchActive).toString()"
-					:class="index === processLaunchActive ? 'bg-intermediate' : 'hover:bg-intermediate'"
+					:class="index === processLaunchActive ? 'bg-intermediate' : ''"
 					@mousemove="processLaunchActive = index"
 					@click="launchProcessInChat(proc)"
 					data-testid="process-launch-item">

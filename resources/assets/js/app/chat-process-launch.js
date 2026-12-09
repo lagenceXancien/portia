@@ -57,9 +57,9 @@ export function processLaunchMixin() {
             this.processLaunchQuery = '';
             this.processLaunchActive = 0;
             window.modal?.open(this.modalName('process-launch'));
-            this.$nextTick(() => {
-                document.querySelector('[data-testid="process-launch-search"]')?.focus();
-            });
+            const focus = () => document.querySelector('[data-testid="process-launch-search"]')?.focus({ preventScroll: true });
+            this.$nextTick(focus);
+            setTimeout(focus, 250);
             this.searchLaunchableProcesses(true);
         },
 
