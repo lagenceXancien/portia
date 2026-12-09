@@ -146,22 +146,38 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
     });
   });
 
-  describe('Template contracts: Project banner on Tout + À faire, continuous V5 bars (zero 44-dash overflow)', () => {
-    it('renders active-work.twig on both All and To do tabs in work-folder.twig without 44-dash bars in todo.twig', () => {
+  describe('Template contracts: Project 1-line active-work header link + V5 #sidebar drawer (Option 1 mirror, zero curved bracket cards)', () => {
+    it('renders 1-line active-work link in project/header.twig opening project/runs-pane.twig in #sidebar without stacked box cards or 44-dash bars', () => {
       const folderTpl = readTemplate('templates/app/work-folder.twig');
+      const headerTpl = readTemplate('snippets/project/header.twig');
       const todoTpl = readTemplate('snippets/project/todo.twig');
       const activeWorkPath = resolve(process.cwd(), 'resources/views/snippets/project/active-work.twig');
+      const runsPanePath = resolve(process.cwd(), 'resources/views/snippets/project/runs-pane.twig');
 
       expect(existsSync(activeWorkPath)).toBe(true);
+      expect(existsSync(runsPanePath)).toBe(true);
       const activeWorkTpl = readTemplate('snippets/project/active-work.twig');
+      const runsPaneTpl = readTemplate('snippets/project/runs-pane.twig');
 
-      expect(folderTpl).toContain('snippets/project/active-work.twig');
-      expect(activeWorkTpl).toContain("activePanel === 'all' || activePanel === 'todo'");
-      expect(activeWorkTpl).toContain('data-testid="folder-overview-run"');
-      expect(activeWorkTpl).toContain('data-testid="project-agent-line"');
-      expect(activeWorkTpl).toContain('Follow in Chat');
-      expect(activeWorkTpl).toContain('percent');
+      // 1-line link lives in project/header.twig, NOT stacked cards above tabs in work-folder.twig.
+      expect(headerTpl).toContain('snippets/project/active-work.twig');
+      expect(folderTpl).not.toContain('snippets/project/active-work.twig');
+      expect(folderTpl).toContain('snippets/project/runs-pane.twig');
+
+      // Zero stacked box cards and zero curved inset border artifact!
+      expect(activeWorkTpl).toContain('data-testid="project-runs-see-all"');
+      expect(activeWorkTpl).toContain('openProjectRunsPane()');
+      expect(activeWorkTpl).not.toContain('box-shadow: inset');
+      expect(activeWorkTpl).not.toContain('p-4 text-sm sm:flex-row sm:items-center box');
       expect(activeWorkTpl).not.toContain('w-3.5 h-1');
+
+      // Searchable/filterable #sidebar drawer uses light borderless rows and continuous hairline progress bars.
+      expect(runsPaneTpl).toContain('data-pane="project-runs"');
+      expect(runsPaneTpl).toContain('data-testid="folder-overview-run"');
+      expect(runsPaneTpl).toContain('data-testid="project-agent-line"');
+      expect(runsPaneTpl).toContain('tabs tabs-sm');
+      expect(runsPaneTpl).toContain('percent');
+      expect(runsPaneTpl).not.toContain('w-3.5 h-1');
 
       // todo.twig no longer duplicates the run strip or renders 44-dash bars.
       expect(todoTpl).not.toContain('folder-overview-run');

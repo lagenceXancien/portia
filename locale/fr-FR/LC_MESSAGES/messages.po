@@ -54551,3 +54551,48 @@ msgstr "1 bloqué"
 
 msgid ":count blocked"
 msgstr ":count bloqués"
+
+msgid "More details"
+msgstr "Plus de détails"
+
+msgctxt "button"
+msgid "Open in Chat"
+msgstr "Ouvrir dans le Chat"
+
+msgid "Approval needed"
+msgstr "Accord attendu"
+
+msgid "Answer needed"
+msgstr "Réponse attendue"
+
+msgid "Additional credits"
+msgstr "Crédits supplémentaires"
+
+msgctxt "button"
+msgid "Add and continue"
+msgstr "Ajouter et continuer"
+
+msgid "This Agent has used its planned budget."
+msgstr "Cet Agent a utilisé tout son budget prévu."
+
+msgid "Your credit balance is empty."
+msgstr "Votre solde de crédits est épuisé."
+
+msgid "Credits added. The Agent is resuming."
+msgstr "Crédits ajoutés. L’Agent reprend son travail."
+
+msgid "Agent stopped."
+msgstr "Agent arrêté."
+
+msgid "This Agent is no longer waiting for you."
+msgstr "Cet Agent n’attend plus votre réponse."
+
+msgid "Incident"
+msgstr "Incident"
+
+msgctxt "heading"
+msgid "Stop this Agent"
+msgstr "Arrêter cet Agent"
+
+msgid "It will stop its work where it stands. Everything it already made stays available."
+msgstr "Il arrêtera son travail ici. Tout ce qu’il a déjà créé reste disponible."

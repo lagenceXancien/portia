@@ -2,7 +2,7 @@
 
 import api from './api';
 import { __ } from '../base/translate';
-import { answerStep, isDecision, isQuestion, processKind } from './task-pane.js';
+import { answerStep, isDecision, isIncident, isQuestion, processKind } from './task-pane.js';
 import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
 
 /** The steps of a run in reading order, as its card reads them. */
@@ -43,7 +43,7 @@ export function waitingStore() {
                     api.get('/missions', { waiting: 1 }, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
                 ]);
                 this.agents = agents;
-                this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
+                this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || isIncident(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
                 this.runsTotal = Number(mine.total ?? this.runs.length);
                 this.blockedCount = Number(mine.blocked_count ?? this.runs.filter((run) => run.status === 'blocked').length);

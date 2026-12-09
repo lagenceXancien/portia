@@ -310,6 +310,8 @@ export const folderProcesses = (initialFolderId) => ({
   me: null,
   loading: true,
   busy: false,
+  q: '',
+  filter: 'all',
   reasons: {},
   presentDates: {},
   candidates: [],
@@ -318,6 +320,7 @@ export const folderProcesses = (initialFolderId) => ({
   reassigning: null,
   reassignTo: '',
   _onTaskChanged: null,
+  _onRunsOpen: null,
 
   init() {
     this.load();
@@ -326,13 +329,19 @@ export const folderProcesses = (initialFolderId) => ({
       const metadata = event.detail?.task?.metadata;
       if (metadata?.process_run || metadata?.agent_mission) this.load();
     };
+    this._onRunsOpen = () => this.load();
     window.addEventListener('task-changed', this._onTaskChanged);
+    window.addEventListener('project-runs-open', this._onRunsOpen);
   },
 
   destroy() {
     if (this._onTaskChanged) {
       window.removeEventListener('task-changed', this._onTaskChanged);
       this._onTaskChanged = null;
+    }
+    if (this._onRunsOpen) {
+      window.removeEventListener('project-runs-open', this._onRunsOpen);
+      this._onRunsOpen = null;
     }
   },
 
@@ -348,6 +357,56 @@ export const folderProcesses = (initialFolderId) => ({
 
   currentRuns() {
     return this.runs.filter((run) => !isPastRun(run));
+  },
+
+  sortedCurrentRuns() {
+    const rank = (run) => (run.status === 'blocked' ? 0 : (this.runWaitsForMe(run) ? 1 : 2));
+    return [...this.currentRuns()].sort((a, b) => rank(a) - rank(b));
+  },
+
+  blockedRunsCount() {
+    return this.currentRuns().filter((run) => run.status === 'blocked').length;
+  },
+
+  waitingRunsCount() {
+    const runs = this.currentRuns().filter((run) => run.status !== 'blocked' && this.runWaitsForMe(run)).length;
+    const waitingAgents = (this.agents || []).filter((line) => line.waiting).length;
+    return runs + waitingAgents;
+  },
+
+  activeWorkTotal() {
+    return this.currentRuns().length + (this.agents || []).length;
+  },
+
+  filteredCurrentRuns() {
+    const query = String(this.q || '').trim().toLowerCase();
+    return this.sortedCurrentRuns().filter((run) => {
+      if (this.filter === 'blocked' && run.status !== 'blocked') return false;
+      if (this.filter === 'waiting' && (run.status === 'blocked' || !this.runWaitsForMe(run))) return false;
+      if (!query) return true;
+      return `${run.name || ''} ${this.bannerStepLine(run)}`.toLowerCase().includes(query);
+    });
+  },
+
+  filteredAgents() {
+    if (this.filter === 'blocked') return [];
+    const query = String(this.q || '').trim().toLowerCase();
+    return (this.agents || []).filter((line) => {
+      if (this.filter === 'waiting' && !line.waiting) return false;
+      if (!query) return true;
+      return String(line.agent || '').toLowerCase().includes(query);
+    });
+  },
+
+  openProjectRunsPane() {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('project-runs-open'));
+      window.sidebar?.open('project-runs');
+    }
+  },
+
+  closeRunsPane() {
+    window.sidebar?.close();
   },
 
   isPast(run) {
