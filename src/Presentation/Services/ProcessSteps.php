@@ -1155,16 +1155,21 @@ class ProcessSteps
 
     private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string
     {
+        $workspaceId = (string) $folder->getWorkspace()->getId();
         try {
-            $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+            $mission = $this->store->get($missionId, $workspaceId);
         } catch (Throwable) {
+            return '!agent_failed';
+        }
+
+        if (MissionTools::reportedFailure($this->store->all('operation', $workspaceId, $missionId), $mission['payload']['attempt_id'] ?? null) !== null) {
             return '!agent_failed';
         }
 
         if ($mission['status'] === 'succeeded') {
             // An Agent that waits (lot 5 of « Processus par consigne », 14/11) ended its turn, not its work:
             // the step holds until it is woken and ends; a wake-up that failed (its cap reached) stops it.
-            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, (string) $folder->getWorkspace()->getId(), $missionId, 1)[0] ?? null;
+            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, $workspaceId, $missionId, 1)[0] ?? null;
             if ($wait !== null && in_array($wait['status'], ['active', 'blocked'], true)) {
                 return null;
             }
@@ -1191,12 +1196,17 @@ class ProcessSteps
         if (($node['type'] ?? '') !== 'agent' || $missionId === '') {
             return ['detail' => null, 'repeated' => false];
         }
+        $workspaceId = (string) $folder->getWorkspace()->getId();
         try {
-            $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+            $mission = $this->store->get($missionId, $workspaceId);
         } catch (Throwable) {
             return ['detail' => null, 'repeated' => false];
         }
         $detail = trim((string) ($mission['payload']['failure_reason'] ?? ''));
+        if ($detail === '') {
+            $reported = MissionTools::reportedFailure($this->store->all('operation', $workspaceId, $missionId), $mission['payload']['attempt_id'] ?? null);
+            $detail = trim((string) ($reported['reason'] ?? ''));
+        }
 
         return [
             'detail' => $detail !== '' ? mb_substr($detail, 0, 500) : null,
@@ -1317,6 +1327,12 @@ class ProcessSteps
         }
 
         return array_values($people);
+    }
+
+    /** Human-readable reason an Agent step failed or was blocked, if any. */
+    public function failureDetail(array $node, array $step, WorkFolderEntity $folder): ?string
+    {
+        return $this->failureInfo($node, $step, $folder)['detail'];
     }
 
     /** The client's answer on a presentation of the folder, given after the step began. */

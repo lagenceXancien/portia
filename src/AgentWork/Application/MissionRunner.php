@@ -321,11 +321,12 @@ final class MissionRunner
                     $this->store->save($mission, 'mission.provider_tool_retry', ['tools' => $names]);
                     return false;
                 }
+                $reported = !$stop ? MissionTools::reportedFailure($this->store->all('operation', $mission['workspace_id'], $mission['id']), $mission['payload']['attempt_id'] ?? null) : null;
                 // Un livrable annoncé mais jamais déposé reste dans le bac à sable, perdu
                 // pour la personne (22/09 : le modèle l'écrivait dans /workspace). On le
                 // redemande une fois ; un tour arrêté après sa réponse finale compte.
                 $answered = !$stop || ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
-                if (!$requestedStop && !$budgetStop && $answered && empty($mission['payload']['deposit_nudged'])
+                if (!$requestedStop && !$budgetStop && $reported === null && $answered && empty($mission['payload']['deposit_nudged'])
                     && ($latest['status'] ?? '') !== 'failed' && $this->announcesUndepositedFile($mission)) {
                     // 22/09 (recette) : fichier écrit au terminal, puis « Aucun fichier à déposer »
                     // à la relance générale. Un fichier vu écrit est nommé, sans échappatoire.
@@ -362,9 +363,14 @@ final class MissionRunner
                         $recovered = (new MissionRecovery($this->store, $this->access, $this->profile))->recover($mission);
                         if ($recovered !== null) { $mission = $recovered; return false; }
                     }
+                    if ($reported !== null) {
+                        $mission['payload']['error'] = $reported['status'] === 'blocked' ? 'agent_blocked' : 'agent_failed';
+                        $mission['payload']['failure_reason'] = $reported['reason'];
+                        $mission['payload']['reported_status'] = $reported['status'];
+                    }
                     // Un tour arrêté après sa réponse finale a fait son travail.
-                    $done = !$requestedStop && ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
-                    $mission['status'] = $done ? 'succeeded' : ($requestedStop || ($stop && ($latest['status'] ?? '') !== 'completed') ? 'cancelled' : match ($latest['status'] ?? 'failed') { 'completed' => 'succeeded', 'cancelled' => 'cancelled', default => 'failed' });
+                    $done = !$requestedStop && $reported === null && ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
+                    $mission['status'] = $done ? 'succeeded' : ($requestedStop || ($stop && ($latest['status'] ?? '') !== 'completed') ? 'cancelled' : ($reported !== null ? 'failed' : match ($latest['status'] ?? 'failed') { 'completed' => 'succeeded', 'cancelled' => 'cancelled', default => 'failed' }));
                     if ($observed !== null) {
                         $this->finish($mission, $run, $observed);
                         return true;

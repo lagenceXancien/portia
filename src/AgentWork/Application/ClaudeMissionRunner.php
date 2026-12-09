@@ -333,10 +333,18 @@ final class ClaudeMissionRunner
                     break;
                 }
             }
+            $reported = !$stop ? MissionTools::reportedFailure($this->store->all('operation', $mission['workspace_id'], $mission['id']), $mission['payload']['attempt_id'] ?? null) : null;
+            if ($reported !== null) {
+                $mission = $this->store->get($mission['id']);
+                $mission['payload']['error'] = $reported['status'] === 'blocked' ? 'agent_blocked' : 'agent_failed';
+                $mission['payload']['failure_reason'] = $reported['reason'];
+                $mission['payload']['reported_status'] = $reported['status'];
+                $mission = $this->store->save($mission);
+            }
             // Des plans produits et aucun film remis : ce n'est pas « C'est fait » (t25, 30/09 : 22 plans payés, la main
             // rendue sans montage). Un rappel dans la même session, une fois ; s'il rend encore la main sans film, le
             // travail est interrompu et se reprend d'un clic.
-            $undelivered = !$stop && ($session['stop_reason']['type'] ?? '') === 'end_turn' && MissionMedia::undelivered($this->store, $mission);
+            $undelivered = !$stop && $reported === null && ($session['stop_reason']['type'] ?? '') === 'end_turn' && MissionMedia::undelivered($this->store, $mission);
             if ($undelivered) {
                 $mission = $this->store->get($mission['id']);
                 if (empty($mission['payload']['delivery_reminded'])) {
@@ -351,7 +359,7 @@ final class ClaudeMissionRunner
             }
             // t14 : un film ne part pas sans avoir été vu. Remis sans visionnage, ou vu avec des défauts et pas revu, il
             // revient à l'Agent une fois, dans la même session ; les deux visionnages du travail bornent la boucle.
-            $unseen = !$stop && !$undelivered && ($session['stop_reason']['type'] ?? '') === 'end_turn' && $this->media?->canReview()
+            $unseen = !$stop && $reported === null && !$undelivered && ($session['stop_reason']['type'] ?? '') === 'end_turn' && $this->media?->canReview()
                 ? MissionMedia::unreviewed($this->store, $mission) : [];
             if ($unseen !== []) {
                 $mission = $this->store->get($mission['id']);
@@ -368,7 +376,7 @@ final class ClaudeMissionRunner
             }
             $cost = $this->total($mission, $current);
             if ($cost === null) { throw new MissionException('usage_pending'); }
-            return $this->finish($mission, $run, $stop ? 'cancelled' : (($session['status'] ?? '') === 'terminated' || $undelivered ? 'failed' : 'succeeded'), $cost);
+            return $this->finish($mission, $run, $stop ? 'cancelled' : (($session['status'] ?? '') === 'terminated' || $undelivered || $reported !== null ? 'failed' : 'succeeded'), $cost);
         } catch (\Throwable $error) {
             if ($error instanceof MissionException && $error->reason === 'mission_lease_lost') { return false; }
             // A send not yet seen in the session's history: the next pass looks again, then resends (Outbox, t19).
@@ -524,6 +532,9 @@ final class ClaudeMissionRunner
         }
         if ($name === MissionTools::FOLDER_DOCUMENTS) {
             return MissionTools::FOLDER_DOCUMENTS_LABEL;
+        }
+        if ($name === MissionTools::REPORT_FAILURE) {
+            return MissionTools::REPORT_FAILURE_LABEL;
         }
         if (isset(MissionTools::DOOR_LABELS[$name])) { return MissionTools::DOOR_LABELS[$name]; }
         if (isset(MissionGestures::LABELS[$name])) { return MissionGestures::LABELS[$name]; }
