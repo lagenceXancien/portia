@@ -181,7 +181,9 @@ class ProcessSteps
         }
         $who = is_array($node['config']['who'] ?? null)
             ? $node['config']['who']
-            : $this->followerWho($run, (string) $node['id'], $folder, $launcher);
+            : (is_array($node['config']['remind_who'] ?? null)
+                ? $node['config']['remind_who']
+                : $this->followerWho($run, (string) $node['id'], $folder, $launcher));
         $prepared = [
             'config' => ['who' => $who, 'due_days' => (int) ($node['config']['due_days'] ?? 0)] + (array) ($node['config'] ?? []),
         ] + $node;
@@ -189,26 +191,38 @@ class ProcessSteps
         return $this->task($run, $prepared, $folder, $launcher, $extraKind);
     }
 
-    /** Who follows the folder/client right before this wait step: the incoming step's assignee, else last human step, else launcher. */
+    /** Who follows the folder/client right before this wait step: incoming step's `who` or assignee, else last human step, else launcher. */
     private function followerWho(array $run, string $nodeId, WorkFolderEntity $folder, UserEntity $launcher): array
     {
+        $nodes = (array) ($run['payload']['nodes'] ?? []);
         $steps = (array) ($run['payload']['steps'] ?? []);
-        $candidateIds = [];
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $precedingNodeIds = [];
         foreach ((array) ($run['payload']['edges'] ?? []) as $edge) {
-            if (($edge['to'] ?? '') === $nodeId && isset($steps[$edge['from']]['assignee'])) {
-                $candidateIds[] = (string) $steps[$edge['from']]['assignee'];
+            if (($edge['to'] ?? '') === $nodeId && !empty($edge['from'])) {
+                $precedingNodeIds[] = (string) $edge['from'];
             }
         }
         foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
             $from = (string) ($entry['node'] ?? '');
-            if ($from !== '' && isset($steps[$from]['assignee'])) {
-                $candidateIds[] = (string) $steps[$from]['assignee'];
+            if ($from !== '') {
+                $precedingNodeIds[] = $from;
             }
         }
         $allowed = array_map(static fn (UserEntity $one): string => (string) $one->getId(), $this->assignees->candidates($folder));
-        foreach (array_unique($candidateIds) as $id) {
-            if (in_array($id, $allowed, true)) {
-                return ['type' => 'user', 'id' => $id];
+        foreach (array_unique($precedingNodeIds) as $from) {
+            $step = $steps[$from] ?? null;
+            if (!is_array($step)) {
+                continue;
+            }
+            $prevWho = $nodes[$from]['config']['who'] ?? null;
+            if (is_array($prevWho) && $this->people([$prevWho], $folder, $launcher, $roles) !== []) {
+                return $prevWho;
+            }
+            foreach ((array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null])) as $id) {
+                if (in_array((string) $id, $allowed, true)) {
+                    return ['type' => 'user', 'id' => (string) $id];
+                }
             }
         }
 

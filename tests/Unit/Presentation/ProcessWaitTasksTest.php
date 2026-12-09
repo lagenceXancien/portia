@@ -207,4 +207,42 @@ final class ProcessWaitTasksTest extends TestCase
         self::assertSame('document', $docTask->getMetadata()['process_kind']);
         self::assertTrue($docTask->getMetadata()['process_awaits_document'] ?? false);
     }
+
+    public function testClientWaitStepHonorsRemindWhoOverPrecedingSingleAssignee(): void
+    {
+        [$runs, $templates] = $this->engine();
+        $ws = (string) $this->workspace->getId();
+        $launcherId = (string) $this->launcher->getId();
+        $followerId = (string) $this->follower->getId();
+
+        $process = $templates->save($ws, $launcherId, [
+            'name' => 'Relance client',
+            'nodes' => [
+                ['id' => 's', 'type' => 'start', 'label' => 'Début', 'config' => []],
+                ['id' => 'prep', 'type' => 'task', 'label' => 'Préparer', 'config' => ['who' => ['type' => 'user', 'id' => $launcherId], 'due_days' => 0]],
+                [
+                    'id' => 'reply',
+                    'type' => 'client',
+                    'label' => 'Réponse du prospect',
+                    'config' => ['from' => 'le prospect', 'remind_days' => 7, 'remind_who' => ['type' => 'user', 'id' => $followerId]],
+                ],
+                ['id' => 'won', 'type' => 'end', 'label' => 'Gagné', 'config' => []],
+                ['id' => 'lost', 'type' => 'end', 'label' => 'Perdu', 'config' => []],
+            ],
+            'edges' => [
+                ['from' => 's', 'to' => 'prep', 'port' => 'next'],
+                ['from' => 'prep', 'to' => 'reply', 'port' => 'next'],
+                ['from' => 'reply', 'to' => 'won', 'port' => 'yes'],
+                ['from' => 'reply', 'to' => 'lost', 'port' => 'no'],
+            ],
+        ]);
+
+        $run = $runs->launch($process['id'], $this->folder, $this->launcher);
+        $this->tasks[$run['payload']['steps']['prep']['task_id']]->setStatus(WorkFolderTaskStatus::DONE);
+        $run = $runs->advance($run);
+
+        $replyStep = $run['payload']['steps']['reply'] ?? [];
+        self::assertSame('active', $replyStep['status']);
+        self::assertSame($followerId, $replyStep['assignee'], 'Client wait step must honor remind_who so whoever follows up receives the task');
+    }
 }
