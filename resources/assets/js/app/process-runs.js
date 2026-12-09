@@ -10,17 +10,148 @@ import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
 /*
- * A process run, read and answered (trou n°13): the project's Processes panel and, from lot 11 of « Projets », the
- * Chat's workflow card share this one component, so a step reads and answers the same everywhere.
+ * A process run, read and answered (trou n°13): the project's Processes panel, the Chat's unified workflow participant,
+ * and the Chat's dedicated right side pane share this one component, so a step reads and answers the same everywhere.
  */
 
-/** A run's progress: its steps done, the one under way, how many in all. */
-export function runProgress(items) {
-  const counted = items.filter((item) => !['milestone'].includes(item.node.type));
+const edgePort = (edge) => edge?.port || 'next';
+
+/**
+ * Node IDs on the real path of a run: follows taken decision ports once a step finishes,
+ * hides untriggered `failed` fallback branches unless taken, and always preserves any step
+ * that actually ran or is active/blocked.
+ */
+export function reachableNodeIds(run) {
+  const nodes = run?.nodes || [];
+  const edges = run?.edges || [];
+  const steps = run?.steps || {};
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const start = nodes.find((node) => node.type === 'start')?.id;
+  if (!start) {
+    return new Set(nodes.map((node) => node.id));
+  }
+
+  const visited = new Set();
+  const queue = [start];
+  while (queue.length) {
+    const id = queue.shift();
+    if (!id || visited.has(id)) continue;
+    visited.add(id);
+
+    const node = byId.get(id);
+    const step = stoppedWithRun(run, steps[id] || null);
+    if (step?.status === 'skipped') continue;
+
+    const outgoing = edges.filter((edge) => edge.from === id);
+    let follow = [];
+    if (step?.status === 'done') {
+      if (step.port) {
+        const isContainer = ['together', 'each', 'share'].includes(node?.type);
+        follow = outgoing.filter((edge) => {
+          const port = edgePort(edge);
+          if (port === step.port) return true;
+          return isContainer && ['next', 'each'].includes(port);
+        });
+      } else {
+        follow = outgoing.filter((edge) => edgePort(edge) !== 'failed');
+      }
+    } else {
+      follow = outgoing.filter((edge) => edgePort(edge) !== 'failed');
+    }
+
+    follow.forEach((edge) => {
+      if (edge.to && !visited.has(edge.to)) queue.push(edge.to);
+    });
+  }
+
+  // Never hide a step that genuinely executed or is currently active/blocked.
+  Object.entries(steps).forEach(([id, raw]) => {
+    const step = stoppedWithRun(run, raw || null);
+    if (step?.status && step.status !== 'skipped' && !step.not_asked) {
+      visited.add(id);
+    }
+  });
+
+  return visited;
+}
+
+const isOnPathItem = (item, reachable) => {
+  if (!item?.node) return false;
+  if (item.step?.not_asked || item.step?.status === 'skipped') return false;
+  return !reachable || reachable.has(item.node.id);
+};
+
+/**
+ * Groups a run's on-path steps into collapsible phases and separates off-path/untaken branches.
+ * Active and blocked phases open by default; completed and future phases start collapsed.
+ */
+export function runPhases(items, run = null) {
+  const reachable = run ? reachableNodeIds(run) : null;
+  const onPath = [];
+  const offPath = [];
+  items.forEach((item) => {
+    if (isOnPathItem(item, reachable)) onPath.push(item);
+    else offPath.push(item);
+  });
+
+  const rawPhases = [];
+  onPath.forEach((item) => {
+    const title = String(item.node?.item || item.node?.config?.phase || '').trim();
+    const norm = title.toLowerCase();
+    const prev = rawPhases.at(-1);
+    if (prev && prev.norm === norm) {
+      prev.items.push(item);
+    } else {
+      rawPhases.push({ norm, title, items: [item] });
+    }
+  });
+
+  const phases = rawPhases.map((group, index) => {
+    const counted = group.items.filter((item) => !['milestone'].includes(item.node.type));
+    const done = counted.filter((item) => ['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked).length;
+    const total = counted.length;
+    const hasBlocked = group.items.some((item) => item.step?.status === 'blocked');
+    const hasActive = group.items.some((item) => item.step?.status === 'active');
+    const allDone = total > 0 ? done === total : group.items.every((item) => item.step?.status === 'done');
+    const status = hasBlocked ? 'blocked' : hasActive ? 'active' : allDone ? 'done' : 'todo';
+    return {
+      key: `${index}:${group.norm || 'steps'}`,
+      index,
+      title: group.title,
+      items: group.items,
+      done,
+      total,
+      status,
+      defaultOpen: ['active', 'blocked'].includes(status) || (rawPhases.length === 1 && onPath.length <= 8),
+    };
+  });
+
+  const activeIdx = phases.findIndex((phase) => ['blocked', 'active'].includes(phase.status));
+  const activePhaseIndex = activeIdx >= 0
+    ? activeIdx
+    : (run?.status === 'done' && phases.length > 0 ? phases.length - 1 : 0);
+
+  return {
+    phases,
+    onPath,
+    offPath,
+    hiddenCount: offPath.length,
+    hasNamedPhases: phases.some((phase) => Boolean(phase.title)),
+    activePhaseIndex,
+  };
+}
+
+/** A run's progress along its real path: its steps done, the one under way, how many in all, and percentage. */
+export function runProgress(items, run = null) {
+  const reachable = run ? reachableNodeIds(run) : null;
+  const scoped = run ? items.filter((item) => isOnPathItem(item, reachable)) : items;
+  const counted = scoped.filter((item) => !['milestone'].includes(item.node.type));
   const done = counted.filter((item) => ['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked).length;
   const current = counted.find((item) => ['active', 'blocked'].includes(item.step?.status)) || null;
+  const total = counted.length;
+  const percent = run?.status === 'done' ? 100 : (total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0);
 
-  return { items: counted, done, total: counted.length, current };
+  return { items: counted, done, total, current, percent };
 }
 
 /** Still under way: shown first. Done, stopped: set apart, unfolded on demand. */
@@ -57,7 +188,8 @@ export function runChatHref(run, me) {
     : `/app/processes/runs/${run.id}/chat`;
 }
 
-export const folderProcesses = (folderId) => ({
+export const folderProcesses = (initialFolderId) => ({
+  folderId: initialFolderId || '',
   chatHref(run) {
     return runChatHref(run, this.me);
   },
@@ -74,16 +206,36 @@ export const folderProcesses = (folderId) => ({
   presentDates: {},
   candidates: [],
   candidatesLoaded: false,
+  candidatesFolder: null,
   reassigning: null,
   reassignTo: '',
+  _onTaskChanged: null,
 
   init() {
     this.load();
     // A step answered or ticked in the task card moves the run on (lot 1, 09/11).
-    window.addEventListener('task-changed', (event) => {
+    this._onTaskChanged = (event) => {
       const metadata = event.detail?.task?.metadata;
       if (metadata?.process_run || metadata?.agent_mission) this.load();
-    });
+    };
+    window.addEventListener('task-changed', this._onTaskChanged);
+  },
+
+  destroy() {
+    if (this._onTaskChanged) {
+      window.removeEventListener('task-changed', this._onTaskChanged);
+      this._onTaskChanged = null;
+    }
+  },
+
+  notifyRunUpdated(run) {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+    window.dispatchEvent(new CustomEvent('process-run-updated', {
+      detail: {
+        runId: run?.id || this.runId || '',
+        folderId: run?.folder_id || this.folderId || '',
+      },
+    }));
   },
 
   currentRuns() {
@@ -95,7 +247,64 @@ export const folderProcesses = (folderId) => ({
   },
 
   progress(run) {
-    return runProgress(this.steps(run));
+    return runProgress(this.steps(run), run);
+  },
+
+  phasesInfo(run) {
+    return runPhases(this.steps(run), run);
+  },
+
+  /** The step waits for the person reading: said plainly, as « À vous » (screen 19). */
+  mine(item) {
+    const step = item.step;
+    return step?.status === 'active' && (step.assignee === this.me || (step.assignees || []).includes(this.me));
+  },
+
+  dot(item) {
+    if (['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked) return 'done';
+    return ['active', 'blocked'].includes(item.step?.status) ? 'now' : 'todo';
+  },
+
+  stepDot(item) {
+    if (item.step?.status === 'blocked') return 'blocked';
+    return this.dot(item);
+  },
+
+  /**
+   * What a step says beside it: « À vous, maintenant » on the reader's, with what it waits for when that says more
+   * than who has it (« waiting for the answers », « meeting planned … »).
+   */
+  meta(item) {
+    if (!this.mine(item)) return this.stateLabel(item);
+    const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
+    const label = this.stepLabel(item);
+    return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
+  },
+
+  /** Compact progress summary line for the Chat thread and right side pane. */
+  summaryLine(run) {
+    if (!run) return '';
+    const p = this.progress(run);
+    const info = this.phasesInfo(run);
+    const parts = [];
+    if (['done', 'cancelled', 'blocked'].includes(run.status)) {
+      parts.push(this.runLabel(run));
+    }
+    if (info.hasNamedPhases && info.phases.length > 1 && ['active', 'blocked'].includes(run.status)) {
+      parts.push(__('Phase :current of :total', { ':current': info.activePhaseIndex + 1, ':total': info.phases.length }));
+    }
+    if (p.total > 0) {
+      parts.push(__(':done of :total steps', { ':done': p.done, ':total': p.total }));
+    }
+    return parts.join(' · ') || this.runLabel(run);
+  },
+
+  /** Calm 1-line live status when the process is moving on someone else or an Agent. */
+  liveSummary(run) {
+    if (!run || this.isPast(run)) return '';
+    const current = this.progress(run).current;
+    if (!current) return '';
+    return [this.title(current.node), this.meta(current)].filter(Boolean).join(' · ');
   },
 
   // The task behind a step, opened in the card on the right (lot 1, 09/11).
@@ -111,8 +320,12 @@ export const folderProcesses = (folderId) => ({
   },
 
   async load() {
+    if (!this.folderId) {
+      this.loading = false;
+      return;
+    }
     try {
-      const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
+      const data = (await api.get(`/work-folders/${this.folderId}/processes`, {}, { errorHandler: false })).data;
       this.runs = data.runs || [];
       this.agents = data.agents || [];
       this.me = data.me;
@@ -138,6 +351,7 @@ export const folderProcesses = (folderId) => ({
       await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason, ...(mail ? { mail } : {}) }, { errorHandler: false });
       if (mail) toast.success(__('Mail sent. The process goes on.'));
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -170,6 +384,7 @@ export const folderProcesses = (folderId) => ({
       await api.post(`/processes/runs/${run.id}/add`, { node, label, who, due_days: Number(due_days) || 0 }, { errorHandler: false });
       this.adding = null;
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -184,6 +399,7 @@ export const folderProcesses = (folderId) => ({
     try {
       await api.post(`/processes/runs/${run.id}/fill`, { node: nodeId, answers: values }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -198,6 +414,7 @@ export const folderProcesses = (folderId) => ({
     try {
       await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -216,6 +433,7 @@ export const folderProcesses = (folderId) => ({
       const note = (this.reasons[run.id + nodeId] || '').trim();
       await api.post(`/processes/runs/${run.id}/present`, { node: nodeId, date, note }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -234,6 +452,7 @@ export const folderProcesses = (folderId) => ({
       const note = answer === 'refused' && !canRefuse && !rawNote ? __('The client said no') : rawNote;
       await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer: finalAnswer, note }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -284,7 +503,7 @@ export const folderProcesses = (folderId) => ({
   },
 
   async loadCandidates(run = null) {
-    const targetFolder = run?.task_folder_id || run?.folder_id || folderId;
+    const targetFolder = run?.task_folder_id || run?.folder_id || this.folderId;
     if (!targetFolder || (this.candidatesLoaded && this.candidatesFolder === targetFolder)) return;
     this.candidatesFolder = targetFolder;
     this.candidatesLoaded = true;
@@ -318,6 +537,7 @@ export const folderProcesses = (folderId) => ({
       this.reassigning = null;
       this.reassignTo = '';
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -332,7 +552,11 @@ export const folderProcesses = (folderId) => ({
     try {
       await api.post(`/processes/runs/${run.id}/grant`, { node: item.node.id, user_ids: ids }, { errorHandler: false });
       toast.success(__('Project shared. The process goes on.'));
+      // Clear cached assignees/candidates so designate, share, and reassign immediately see newly granted members.
+      this.candidatesLoaded = false;
+      this.candidates = [];
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -357,6 +581,7 @@ export const folderProcesses = (folderId) => ({
     try {
       await api.post(`/processes/runs/${run.id}/choose`, { node: nodeId, option }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -384,6 +609,7 @@ export const folderProcesses = (folderId) => ({
       const tasks = rows.filter((row) => row.title.trim() || row.person);
       await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -398,6 +624,7 @@ export const folderProcesses = (folderId) => ({
     try {
       await api.post(`/processes/runs/${run.id}/designate`, { node: nodeId, person }, { errorHandler: false });
       await this.load();
+      this.notifyRunUpdated(run);
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
@@ -547,8 +774,8 @@ export const folderProcesses = (folderId) => ({
 });
 
 /**
- * A workflow launched from the Chat (lot 11.1 of « Projets », screen 19): its run, step by step, read live in the
- * conversation, and stopped from its « … ». The project's panel component, kept to that one run.
+ * A workflow launched from the Chat (lot 11.1 of « Projets », unified UX PR 2): speaks as a peer participant with one
+ * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
 export const workflowCard = (part) => {
   let launched = null;
@@ -562,8 +789,10 @@ export const workflowCard = (part) => {
   return {
     ...base,
     runId: launched?.id || '',
+    launchedName: launched?.name || '',
     menuOpen: false,
     timer: null,
+    _onRunUpdated: null,
 
     get run() {
       return this.runs.find((run) => run.id === this.runId) || null;
@@ -575,6 +804,10 @@ export const workflowCard = (part) => {
         return;
       }
       base.init.call(this);
+      this._onRunUpdated = (event) => {
+        if (event.detail?.runId === this.runId) this.load();
+      };
+      window.addEventListener('process-run-updated', this._onRunUpdated);
       // Read again while it runs and the page is looked at: a step done elsewhere shows here.
       this.timer = setInterval(() => {
         if (document.visibilityState === 'visible' && this.run && !this.isPast(this.run)) this.load();
@@ -583,17 +816,16 @@ export const workflowCard = (part) => {
 
     destroy() {
       clearInterval(this.timer);
-    },
-
-    /** The step waits for the person reading: said plainly, as « À vous » (screen 19). */
-    mine(item) {
-      const step = item.step;
-      return step?.status === 'active' && (step.assignee === this.me || (step.assignees || []).includes(this.me));
+      if (this._onRunUpdated) {
+        window.removeEventListener('process-run-updated', this._onRunUpdated);
+        this._onRunUpdated = null;
+      }
+      base.destroy.call(this);
     },
 
     /**
-     * A step under way that whoever reads may answer here (lot 11.2): theirs, or one whoever launched answers in
-     * another's place (06/11); the client's answer is noted by whoever launched.
+     * A step under way that whoever reads may answer inline here (lot 11.2): theirs, or one whoever launched answers
+     * in another's place (06/11); the client's answer is noted by whoever launched.
      */
     actionable(item) {
       const run = this.run;
@@ -610,23 +842,16 @@ export const workflowCard = (part) => {
         || (Boolean(item.node.config?.optional) && theirs);
     },
 
-    /**
-     * What a step says beside it: « À vous, maintenant » on the reader's, with what it waits for when that says more
-     * than who has it (« waiting for the answers », « meeting planned … »).
-     */
-    meta(item) {
-      if (!this.mine(item)) return this.stateLabel(item);
-      const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
-      const label = this.stepLabel(item);
-      return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
+    /** Every on-path step waiting on the current reader, including plain human tasks they can open in 1 click. */
+    yourTurnItems(run) {
+      if (!run) return [];
+      return this.phasesInfo(run).onPath.filter((item) => (
+        this.actionable(item)
+        || (run.status === 'active' && item.node.type === 'task' && this.mine(item) && Boolean(this.stepTask(item)))
+      ));
     },
 
-    dot(item) {
-      if (['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked) return 'done';
-      return ['active', 'blocked'].includes(item.step?.status) ? 'now' : 'todo';
-    },
-
-    /** « … › Stop », in the Chat's word: a workflow (Yves's, for the processes). */
+    /** Stop the process (truthfully confirms that open tasks are cancelled). */
     async stop() {
       this.menuOpen = false;
       if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
@@ -634,6 +859,90 @@ export const workflowCard = (part) => {
       try {
         await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });
         await this.load();
+        this.notifyRunUpdated(this.run || { id: this.runId, folder_id: this.folderId });
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+};
+
+/**
+ * Dedicated Process detail view in the Chat's existing right side pane (UX PR 2):
+ * collapsible phases (active/blocked open by default), off-path branch toggle, reassign, planning, and Stop.
+ */
+export const processSidePane = (initialTarget = null) => {
+  const base = folderProcesses(initialTarget?.folderId || '');
+
+  return {
+    ...base,
+    runId: initialTarget?.runId || '',
+    fallbackName: initialTarget?.name || '',
+    showOffPath: false,
+    toggledPhases: {},
+    timer: null,
+    _onRunUpdated: null,
+
+    get run() {
+      return this.runs.find((run) => run.id === this.runId) || null;
+    },
+
+    init() {
+      base.init.call(this);
+      this._onRunUpdated = (event) => {
+        if (event.detail?.runId === this.runId) this.load();
+      };
+      window.addEventListener('process-run-updated', this._onRunUpdated);
+      this.timer = setInterval(() => {
+        if (document.visibilityState === 'visible' && this.run && !this.isPast(this.run)) this.load();
+      }, 20000);
+    },
+
+    destroy() {
+      clearInterval(this.timer);
+      if (this._onRunUpdated) {
+        window.removeEventListener('process-run-updated', this._onRunUpdated);
+        this._onRunUpdated = null;
+      }
+      base.destroy.call(this);
+    },
+
+    syncTarget(target) {
+      if (!target?.runId || !target?.folderId) return;
+      if (target.runId === this.runId && target.folderId === this.folderId) return;
+      this.runId = target.runId;
+      this.folderId = target.folderId;
+      this.fallbackName = target.name || '';
+      this.showOffPath = false;
+      this.toggledPhases = {};
+      this.candidatesLoaded = false;
+      this.candidates = [];
+      this.reassigning = null;
+      this.adding = null;
+      this.loading = true;
+      this.load();
+    },
+
+    isPhaseOpen(phase) {
+      if (!phase) return false;
+      return Object.prototype.hasOwnProperty.call(this.toggledPhases, phase.key)
+        ? Boolean(this.toggledPhases[phase.key])
+        : Boolean(phase.defaultOpen);
+    },
+
+    togglePhase(key, currentOpen) {
+      this.toggledPhases = { ...this.toggledPhases, [key]: !currentOpen };
+    },
+
+    async stop() {
+      if (this.busy || !this.runId || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });
+        await this.load();
+        this.notifyRunUpdated(this.run || { id: this.runId, folder_id: this.folderId });
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
       } finally {

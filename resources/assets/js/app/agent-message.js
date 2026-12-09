@@ -149,9 +149,26 @@ export function linkAgentMentions(text, message) {
     let agentName = '';
     try { agentName = String(JSON.parse(call.result)?.agent || '').trim(); } catch { agentName = ''; }
     if (!agentName) return raw;
-    const escaped = agentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = agentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
     const pattern = new RegExp(`(\\[[^\\]]*\\]\\([^)]*\\))|(?<![\\p{L}\\p{N}_])(\\*\\*|\`)?@?(${escaped})\\2(?![\\p{L}\\p{N}_])`, 'gu');
     return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:agent)`);
+}
+
+/** Turn a launched process's name in the Chat's prose into a clickable @mention opening the right pane. */
+export function linkProcessMentions(text, message) {
+    const raw = String(text || '');
+    if (!raw) return raw;
+    const wf = (message?.parts || []).find(part => part?.name === 'workflow' && part?.result);
+    if (!wf) return raw;
+    let processName = '';
+    try {
+        const parsed = JSON.parse(wf.result);
+        if (parsed?.status === 'launched') processName = String(parsed?.run?.name || '').trim();
+    } catch { processName = ''; }
+    if (!processName) return raw;
+    const escaped = processName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+    const pattern = new RegExp(`(\\[[^\\]]*\\]\\([^)]*\\))|(?<![\\p{L}\\p{N}_])(\\*\\*|\`)?@?(${escaped})\\2(?![\\p{L}\\p{N}_])`, 'gu');
+    return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:process)`);
 }
 
 export function agentMessageFiles(artifacts = []) {

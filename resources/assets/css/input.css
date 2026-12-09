@@ -191,7 +191,8 @@ x-markdown a[href^="#open:"] {
     content: "\eaad";
   }
 
-  &[href="#open:agent"] {
+  &[href="#open:agent"],
+  &[href="#open:process"] {
     @apply inline border-transparent bg-line-dimmed font-semibold text-content px-1 py-px shadow-none hover:bg-intermediate hover:border-transparent hover:shadow-none;
     margin-inline: 0;
 

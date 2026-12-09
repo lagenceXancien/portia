@@ -294,6 +294,85 @@ final class ProcessStepPeopleTest extends TestCase
         self::assertSame('Koffi Mensah', $reloaded['payload']['steps']['step1']['assignee_name']);
     }
 
+    public function testGrantAccessRefreshesCandidatesOnActiveDesignateAndShareStepsWithoutMisassigningTask(): void
+    {
+        $owner = $this->user('Yves', 'Sieni', 'yves@example.com');
+        $awa = $this->user('Awa', 'Koné', 'awa@example.com');
+        $koffi = $this->user('Koffi', 'Mensah', 'koffi@example.com');
+        $aminata = $this->user('Aminata', 'Touré', 'aminata@example.com');
+        $workspace = $this->workspace($owner, [$awa, $koffi, $aminata]);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Maison Baobab', $owner);
+
+        // Awa (Head of Growth) & Koffi (BD) can see the folder; Aminata (BD) lacks folder access initially.
+        $hasAccess = [
+            (string) $owner->getId() => true,
+            (string) $awa->getId() => true,
+            (string) $koffi->getId() => true,
+            (string) $aminata->getId() => false,
+        ];
+        $tasksById = [];
+        $runs = $this->buildRuns($owner, $workspace, $folder, [$owner, $awa, $koffi, $aminata], [
+            'positions' => [
+                ['id' => 'hog', 'name' => 'Head of Growth', 'description' => ''],
+                ['id' => 'bd', 'name' => 'Business Developer', 'description' => ''],
+            ],
+            'members' => [
+                (string) $awa->getId() => ['hog'],
+                (string) $koffi->getId() => ['bd'],
+                (string) $aminata->getId() => ['bd'],
+            ],
+            'agents' => [],
+        ], $hasAccess, $tasksById, $templates, $grantCalls);
+
+        $process = $templates->save((string) $workspace->getId(), (string) $owner->getId(), [
+            'name' => 'Nouveau prospect',
+            'nodes' => [
+                ['id' => 'start', 'type' => 'start', 'label' => '', 'config' => []],
+                [
+                    'id' => 'pick_bd',
+                    'type' => 'designate',
+                    'label' => 'Désigner le Business Developer',
+                    'config' => [
+                        'who' => ['type' => 'position', 'id' => 'hog'],
+                        'among' => [['type' => 'position', 'id' => 'bd']],
+                        'becomes' => 'Commercial',
+                        'due_days' => 0,
+                    ],
+                ],
+                ['id' => 'end', 'type' => 'end', 'label' => '', 'config' => []],
+            ],
+            'edges' => [['from' => 'start', 'to' => 'pick_bd'], ['from' => 'pick_bd', 'to' => 'end']],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        // Step is active for Awa, initially only Koffi is in candidates, AND Aminata is flagged in missing_access.
+        self::assertSame('active', $run['status']);
+        self::assertSame([(string) $awa->getId()], $run['payload']['steps']['pick_bd']['assignees']);
+        self::assertSame([(string) $koffi->getId()], array_column($run['payload']['steps']['pick_bd']['candidates'] ?? [], 'id'));
+        self::assertSame(
+            [['id' => (string) $aminata->getId(), 'name' => 'Aminata Touré']],
+            $run['payload']['steps']['pick_bd']['missing_access'] ?? null,
+        );
+
+        // Launcher shares the project with Aminata -> candidates refresh in BOTH run payload AND task metadata,
+        // while Awa stays the sole assignee of the designate task (Aminata is NOT wrongly assigned to it).
+        $run = $runs->grantAccess($run, 'pick_bd', $owner, [(string) $aminata->getId()]);
+        $candidateIds = array_column($run['payload']['steps']['pick_bd']['candidates'] ?? [], 'id');
+        self::assertContains((string) $koffi->getId(), $candidateIds);
+        self::assertContains((string) $aminata->getId(), $candidateIds);
+        self::assertSame([(string) $awa->getId()], $run['payload']['steps']['pick_bd']['assignees']);
+
+        $task = $tasksById[$run['payload']['steps']['pick_bd']['task_id']];
+        self::assertSame([(string) $awa->getId()], array_map(static fn (UserEntity $u): string => (string) $u->getId(), $task->getAssignees()));
+        self::assertContains((string) $aminata->getId(), array_column((array) ($task->getMetadata()['process_candidates'] ?? []), 'id'));
+
+        // Awa can immediately designate Aminata without any error!
+        $run = $runs->designate($run, 'pick_bd', $awa, (string) $aminata->getId(), '');
+        self::assertSame('done', $run['status']);
+        self::assertSame((string) $aminata->getId(), $run['payload']['roles']['commercial'] ?? null);
+    }
+
     /**
      * @param list<UserEntity> $members
      * @param array<string, bool> $hasAccess

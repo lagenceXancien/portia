@@ -327,6 +327,34 @@ it('never force-opens the work pane when an Agent starts; opens it only on expli
     delete globalThis.window;
 });
 
+it('focuses a launched process in the existing right pane via focusProcessRun or @Process mention and clears cleanly', () => {
+    globalThis.window = { matchMedia: () => ({ matches: true }), sidebar: { open: vi.fn() } };
+    const instance = chatWith([]);
+    instance.openPanel = vi.fn();
+    instance.focusAgentThread({ missionId: 'm1' }, { name: 'Analyste marché' });
+    expect(instance.isAgentFocused).toBe(true);
+
+    const message = {
+        parts: [{
+            name: 'workflow',
+            result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'f-1', name: 'Nouveau prospect' } }),
+        }],
+    };
+    const fakeEvent = {
+        preventDefault: vi.fn(),
+        target: { closest: () => ({ getAttribute: () => '#open:process' }) },
+    };
+    instance.openMention(fakeEvent, message);
+
+    expect(instance.isAgentFocused).toBe(false);
+    expect(instance.focusedProcess).toEqual({ runId: 'run-44', folderId: 'f-1', name: 'Nouveau prospect' });
+    expect(instance.openPanel).toHaveBeenCalledWith('work');
+
+    instance.clearAgentFocus();
+    expect(instance.focusedProcess).toBeNull();
+    delete globalThis.window;
+});
+
 it('turns the deliverables and the folder an answer names into links, even wrapped in ** or `', () => {
     const instance = chatWith([]);
     instance.workFolder = { name: 'Client X', href: '/app/folders/1' };

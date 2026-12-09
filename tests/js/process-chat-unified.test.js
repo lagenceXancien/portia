@@ -1,0 +1,289 @@
+// @vitest-environment jsdom
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), confirm: vi.fn() }));
+
+vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: mocks.get, post: mocks.post } }));
+vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../../resources/assets/js/base/confirm', () => ({ confirmWindow: mocks.confirm }));
+vi.mock('../../resources/assets/js/base/translate', () => ({ __: (text, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.replaceAll(k, String(v)), text), p__: (_ctx, text) => text }));
+
+import * as processRuns from '../../resources/assets/js/app/process-runs.js';
+import * as agentMessage from '../../resources/assets/js/app/agent-message.js';
+
+const readTemplate = (rel) => readFileSync(resolve(process.cwd(), 'resources/views', rel), 'utf8');
+
+const branchedRun = {
+  id: 'run-44',
+  status: 'active',
+  name: 'Introduction d’un nouveau prospect',
+  folder_id: 'folder-1',
+  launcher_id: 'yves',
+  started_at: 1733700000,
+  answers: [],
+  asked: [],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'brief', type: 'task', label: 'Lire le brief', config: { phase: 'Cadrage' } },
+    { id: 'check_fit', type: 'if', label: 'Prospect qualifié ?', config: { phase: 'Cadrage' } },
+    { id: 'reject_mail', type: 'task', label: 'Envoyer un refus poli', config: { phase: 'Clôture refus' } },
+    { id: 'proposal', type: 'agent', label: 'Rédiger la recommandation', config: { phase: 'Proposition' } },
+    { id: 'fallback_human', type: 'task', label: 'Reprendre à la main', config: { phase: 'Proposition' } },
+    { id: 'validate', type: 'approval', label: 'Valider la recommandation', config: { phase: 'Proposition' } },
+    { id: 'present', type: 'present', label: 'Présenter au client', config: { phase: 'Présentation' } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [
+    { from: 'start', to: 'brief', port: 'next' },
+    { from: 'brief', to: 'check_fit', port: 'next' },
+    { from: 'check_fit', to: 'proposal', port: 'yes' },
+    { from: 'check_fit', to: 'reject_mail', port: 'no' },
+    { from: 'reject_mail', to: 'end', port: 'next' },
+    { from: 'proposal', to: 'validate', port: 'next' },
+    { from: 'proposal', to: 'fallback_human', port: 'failed' },
+    { from: 'fallback_human', to: 'validate', port: 'next' },
+    { from: 'validate', to: 'present', port: 'yes' },
+    { from: 'validate', to: 'proposal', port: 'no' },
+    { from: 'present', to: 'end', port: 'next' },
+  ],
+  steps: {
+    brief: { status: 'done', port: 'next' },
+    check_fit: { status: 'done', port: 'yes' },
+    proposal: { status: 'done', port: 'next' },
+    validate: { status: 'active', assignee: 'yves', assignee_name: 'Yves Sieni', task_id: 't-val' },
+  },
+};
+
+describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
+  beforeEach(() => {
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [branchedRun], me: 'yves', agents: [] } });
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+  });
+
+  describe('reachableNodeIds, runPhases, and accurate on-path progress', () => {
+    it('excludes untaken decision branches and untriggered failure fallbacks from reachable steps and progress', () => {
+      expect(typeof processRuns.reachableNodeIds).toBe('function');
+      expect(typeof processRuns.runPhases).toBe('function');
+
+      const reachable = processRuns.reachableNodeIds(branchedRun);
+      expect(reachable.has('brief')).toBe(true);
+      expect(reachable.has('check_fit')).toBe(true);
+      expect(reachable.has('proposal')).toBe(true);
+      expect(reachable.has('validate')).toBe(true);
+      expect(reachable.has('present')).toBe(true);
+      // Untaken "no" branch and untriggered "failed" branch stay off-path.
+      expect(reachable.has('reject_mail')).toBe(false);
+      expect(reachable.has('fallback_human')).toBe(false);
+
+      const card = processRuns.workflowCard({
+        result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1', name: branchedRun.name } }),
+      });
+      const items = card.steps(branchedRun);
+      const progress = card.progress(branchedRun);
+
+      // 5 on-path steps: brief, check_fit, proposal (done=3) + validate (active) + present (todo).
+      expect(progress.done).toBe(3);
+      expect(progress.total).toBe(5);
+      expect(progress.percent).toBe(60);
+
+      const grouped = processRuns.runPhases(items, branchedRun);
+      expect(grouped.hiddenCount).toBe(2);
+      expect(grouped.offPath.map((i) => i.node.id).sort()).toEqual(['fallback_human', 'reject_mail']);
+      expect(grouped.phases.map((p) => p.title)).toEqual(['Cadrage', 'Proposition', 'Présentation']);
+      // Completed and future phases start collapsed; active phase starts open.
+      expect(grouped.phases[0].status).toBe('done');
+      expect(grouped.phases[0].defaultOpen).toBe(false);
+      expect(grouped.phases[1].status).toBe('active');
+      expect(grouped.phases[1].defaultOpen).toBe(true);
+      expect(grouped.phases[2].status).toBe('todo');
+      expect(grouped.phases[2].defaultOpen).toBe(false);
+    });
+
+    it('reaches 100% on completion even when untaken branches exist', () => {
+      const finished = {
+        ...branchedRun,
+        status: 'done',
+        steps: {
+          brief: { status: 'done', port: 'next' },
+          check_fit: { status: 'done', port: 'yes' },
+          proposal: { status: 'done', port: 'next' },
+          validate: { status: 'done', port: 'yes' },
+          present: { status: 'done', port: 'next' },
+        },
+      };
+      const card = processRuns.workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1' } }) });
+      const progress = card.progress(finished);
+
+      expect(progress.done).toBe(5);
+      expect(progress.total).toBe(5);
+      expect(progress.percent).toBe(100);
+    });
+
+    it('brings the failed fallback branch on-path if the step actually takes port failed', () => {
+      const recovered = {
+        ...branchedRun,
+        steps: {
+          brief: { status: 'done', port: 'next' },
+          check_fit: { status: 'done', port: 'yes' },
+          proposal: { status: 'done', port: 'failed', reason: 'agent_failed' },
+          fallback_human: { status: 'active', assignee: 'yves' },
+        },
+      };
+      const reachable = processRuns.reachableNodeIds(recovered);
+      expect(reachable.has('fallback_human')).toBe(true);
+      expect(reachable.has('reject_mail')).toBe(false);
+    });
+  });
+
+  describe('linkProcessMentions (@Nom du processus clickable in Chat prose)', () => {
+    it('links the launched process name as a clickable @mention without breaking markdown links', () => {
+      expect(typeof agentMessage.linkProcessMentions).toBe('function');
+      const message = {
+        parts: [
+          {
+            name: 'workflow',
+            result: JSON.stringify({
+              status: 'launched',
+              run: { id: 'run-44', folder_id: 'folder-1', name: 'Introduction d’un nouveau prospect' },
+            }),
+          },
+        ],
+      };
+
+      expect(agentMessage.linkProcessMentions('Je lance **Introduction d’un nouveau prospect**, vous pouvez suivre ici.', message))
+        .toBe('Je lance [@Introduction d’un nouveau prospect](#open:process), vous pouvez suivre ici.');
+
+      expect(agentMessage.linkProcessMentions('Le processus @Introduction d’un nouveau prospect est lancé.', message))
+        .toBe('Le processus [@Introduction d’un nouveau prospect](#open:process) est lancé.');
+
+      expect(agentMessage.linkProcessMentions('Voir [Introduction d’un nouveau prospect](https://example.test).', message))
+        .toBe('Voir [Introduction d’un nouveau prospect](https://example.test).');
+    });
+  });
+
+  describe('workflowCard summary, calm live line, task actionability, and candidate cache reset', () => {
+    it('produces compact phase summary and calm live line when waiting on someone else', async () => {
+      const waitingOther = {
+        ...branchedRun,
+        steps: {
+          brief: { status: 'done', port: 'next' },
+          check_fit: { status: 'done', port: 'yes' },
+          proposal: { status: 'active', assignee: 'koffi', assignee_name: 'Koffi Mensah' },
+        },
+      };
+      mocks.get.mockReset().mockResolvedValue({ data: { runs: [waitingOther], me: 'yves', agents: [] } });
+      const card = processRuns.workflowCard({
+        result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1', name: branchedRun.name } }),
+      });
+      await card.load();
+
+      expect(card.summaryLine(card.run)).toContain('2');
+      expect(card.summaryLine(card.run)).toContain('5');
+      expect(card.liveSummary(card.run)).toContain('Rédiger la recommandation');
+      expect(card.liveSummary(card.run)).toContain('Koffi Mensah');
+      expect(card.yourTurnItems(card.run)).toEqual([]);
+    });
+
+    it('surfaces an active plain task assigned to the reader in yourTurnItems', async () => {
+      const myTaskRun = {
+        ...branchedRun,
+        steps: {
+          brief: { status: 'active', assignee: 'yves', assignee_name: 'Yves Sieni', task_id: 't-brief' },
+        },
+      };
+      mocks.get.mockReset().mockResolvedValue({ data: { runs: [myTaskRun], me: 'yves', agents: [] } });
+      const card = processRuns.workflowCard({
+        result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1', name: branchedRun.name } }),
+      });
+      await card.load();
+
+      expect(card.yourTurnItems(card.run).map((item) => item.node.id)).toEqual(['brief']);
+    });
+
+    it('resets cached candidates and dispatches process-run-updated on grantStepAccess', async () => {
+      const dispatched = [];
+      const handler = (event) => dispatched.push(event.detail);
+      window.addEventListener('process-run-updated', handler);
+
+      const card = processRuns.workflowCard({
+        result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1' } }),
+      });
+      await card.load();
+      card.candidatesLoaded = true;
+      card.candidates = [{ id: 'koffi', name: 'Koffi' }];
+
+      await card.grantStepAccess(card.run, {
+        node: { id: 'validate' },
+        step: { missing_access: [{ id: 'aminata', name: 'Aminata' }] },
+      });
+
+      window.removeEventListener('process-run-updated', handler);
+      expect(card.candidatesLoaded).toBe(false);
+      expect(card.candidates).toEqual([]);
+      expect(dispatched).toEqual([expect.objectContaining({ runId: 'run-44', folderId: 'folder-1' })]);
+    });
+
+    it('exposes processSidePane Alpine component with collapsible phase toggle and target sync', async () => {
+      expect(typeof processRuns.processSidePane).toBe('function');
+      const pane = processRuns.processSidePane({ runId: 'run-44', folderId: 'folder-1', name: branchedRun.name });
+      await pane.load();
+
+      const phases = pane.phasesInfo(pane.run).phases;
+      expect(pane.isPhaseOpen(phases[0])).toBe(false);
+      expect(pane.isPhaseOpen(phases[1])).toBe(true);
+
+      pane.togglePhase(phases[0].key, false);
+      expect(pane.isPhaseOpen(phases[0])).toBe(true);
+
+      pane.togglePhase(phases[1].key, true);
+      expect(pane.isPhaseOpen(phases[1])).toBe(false);
+
+      // Switching target resets toggles and reloads cleanly.
+      pane.syncTarget({ runId: 'run-99', folderId: 'folder-2', name: 'Autre processus' });
+      expect(pane.runId).toBe('run-99');
+      expect(pane.folderId).toBe('folder-2');
+      expect(pane.toggledPhases).toEqual({});
+      expect(pane.showOffPath).toBe(false);
+    });
+  });
+
+  describe('WhatsApp-style & zero-new-component template contracts', () => {
+    it('renders workflow-card.twig as a peer WhatsApp participant without 44-step inline wall, 44-dash bar, or floating Stop', () => {
+      const tpl = readTemplate('snippets/chat/workflow-card.twig');
+
+      // Peer WhatsApp participant geometry aligned flush with Chat & Agents.
+      expect(tpl).toContain('-ms-8');
+      expect(tpl).toContain('data-testid="workflow-card"');
+      expect(tpl).toContain('data-testid="workflow-step-yours"');
+      expect(tpl).toContain('focusProcessRun(');
+      expect(tpl).toContain('progress(run).percent');
+      // Removed noise: no 44-dash segments, no full inline <ol> step wall, no floating Stop in Chat feed.
+      expect(tpl).not.toContain('w-5 h-1');
+      expect(tpl).not.toContain('workflow-card-stop');
+      expect(tpl).not.toContain('workflow-card-menu');
+      expect(tpl).not.toContain('<ol ');
+    });
+
+    it('renders dedicated null-safe Process view inside the existing right side pane with collapsible phases and off-path toggle', () => {
+      const tpl = readTemplate('snippets/chat/side-panel.twig');
+
+      expect(tpl).toContain('!focusedProcess');
+      expect(tpl).toContain('data-testid="work-process"');
+      expect(tpl).toContain('processSidePane(');
+      expect(tpl).toContain('clearAgentFocus()');
+      expect(tpl).toContain('showOffPath');
+      expect(tpl).toContain('togglePhase(');
+    });
+
+    it('styles #open:process identically to #open:agent in input.css with flush punctuation', () => {
+      const css = readFileSync(resolve(process.cwd(), 'resources/assets/css/input.css'), 'utf8');
+      const openBlock = css.slice(css.indexOf('x-markdown a[href^="#open:"]'), css.indexOf('/* ---- Avatawork'));
+
+      expect(openBlock).toContain('&[href="#open:process"]');
+      expect(openBlock).not.toContain('mx-0.5');
+    });
+  });
+});

@@ -950,6 +950,7 @@ class ProcessRuns
             'node' => $nodeId, 'port' => 'access_granted', 'by' => self::nameOf($actor), 'at' => time(),
         ];
         if ($step['status'] === 'blocked') {
+            $run = $this->refreshActiveCandidates($run, $taskFolder, $launcher, $grantedIds);
             $run['status'] = 'active';
             $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
 
@@ -960,6 +961,8 @@ class ProcessRuns
             if ((int) $this->store->get($run['id'])['revision'] !== (int) $run['revision']) {
                 throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
             }
+            $node = $run['payload']['nodes'][$nodeId] ?? [];
+            $eligibleWhoIds = $this->steps->eligibleWhoIds($run, $node, $taskFolder, $launcher);
             $taskId = (string) ($step['task_id'] ?? ($step['task_ids'][0] ?? ''));
             if ($taskId !== '') {
                 try {
@@ -969,30 +972,99 @@ class ProcessRuns
                         $existingIds = array_map(static fn (UserEntity $person): string => (string) $person->getId(), $existing);
                         $added = array_values(array_filter(
                             $granted,
-                            static fn (UserEntity $person): bool => !in_array((string) $person->getId(), $existingIds, true),
+                            static fn (UserEntity $person): bool => in_array((string) $person->getId(), $eligibleWhoIds, true)
+                                && !in_array((string) $person->getId(), $existingIds, true),
                         ));
-                        $merged = [...$existing, ...$added];
-                        $task->setAssignees($merged);
-                        $this->tasks->flush();
                         if ($added !== []) {
+                            $merged = [...$existing, ...$added];
+                            $task->setAssignees($merged);
+                            $this->tasks->flush();
                             $this->steps->notifyAssigned($task, $actor, $added);
+                            $run['payload']['steps'][$nodeId]['assignee'] = (string) $merged[0]->getId();
+                            $run['payload']['steps'][$nodeId]['assignees'] = array_map(
+                                static fn (UserEntity $person): string => (string) $person->getId(),
+                                $merged,
+                            );
+                            $run['payload']['steps'][$nodeId]['assignee_name'] = implode(', ', array_map(self::nameOf(...), $merged));
                         }
-                        $run['payload']['steps'][$nodeId]['assignee'] = (string) $merged[0]->getId();
-                        $run['payload']['steps'][$nodeId]['assignees'] = array_map(
-                            static fn (UserEntity $person): string => (string) $person->getId(),
-                            $merged,
-                        );
-                        $run['payload']['steps'][$nodeId]['assignee_name'] = implode(', ', array_map(self::nameOf(...), $merged));
                     }
                 } catch (Throwable) {
                     // Task gone; the remaining state still saves cleanly.
                 }
             }
+            $run = $this->refreshActiveCandidates($run, $taskFolder, $launcher, $grantedIds);
 
             return $this->store->save($run);
         } finally {
             $this->store->release($run['id'], $lease);
         }
+    }
+
+    /**
+     * After folder access is granted, refreshes the candidate list on any active « Designate » or « Share out »
+     * step (both on the run payload and in its open task metadata) and clears newly granted users from sibling alerts.
+     *
+     * @param list<string> $grantedIds
+     */
+    private function refreshActiveCandidates(
+        array $run,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+        array $grantedIds,
+    ): array {
+        $flushed = false;
+        foreach ((array) ($run['payload']['steps'] ?? []) as $stepId => $stepState) {
+            if (($stepState['status'] ?? '') !== 'active') {
+                continue;
+            }
+            $stepNode = $run['payload']['nodes'][$stepId] ?? null;
+            if (!is_array($stepNode)) {
+                continue;
+            }
+            if (!empty($stepState['missing_access'])) {
+                $remaining = array_values(array_filter(
+                    (array) $stepState['missing_access'],
+                    static fn (array $one): bool => !in_array((string) ($one['id'] ?? ''), $grantedIds, true),
+                ));
+                if ($remaining === []) {
+                    unset($run['payload']['steps'][$stepId]['missing_access']);
+                    if (!empty($stepState['access_task_id'])) {
+                        $this->closeTasks([(string) $stepState['access_task_id']], WorkFolderTaskStatus::DONE);
+                        unset($run['payload']['steps'][$stepId]['access_task_id']);
+                    }
+                } else {
+                    $run['payload']['steps'][$stepId]['missing_access'] = $remaining;
+                }
+            }
+            if (!in_array($stepNode['type'] ?? '', [ProcessTemplates::DESIGNATE, 'share'], true)) {
+                continue;
+            }
+            $fresh = $this->steps->candidatesFor($run, $stepNode, $taskFolder, $launcher);
+            $run['payload']['steps'][$stepId]['candidates'] = $fresh;
+            $taskIds = array_values(array_unique(array_filter(
+                (array) ($stepState['task_ids'] ?? [$stepState['task_id'] ?? null]),
+                static fn (mixed $id): bool => is_string($id) && $id !== '',
+            )));
+            foreach ($taskIds as $openTaskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id($openTaskId));
+                    if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                        continue;
+                    }
+                    $metadata = (array) $task->getMetadata();
+                    $metadata['process_candidates'] = $fresh;
+                    $task->setMetadata($metadata);
+                    $flushed = true;
+                } catch (Throwable) {
+                    // Ignore missing task.
+                }
+            }
+        }
+        if ($flushed) {
+            $this->tasks->flush();
+        }
+
+        return $run;
     }
 
     /**

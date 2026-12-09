@@ -8,7 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
-import { normalizeMessageGroups, linkAgentMentions } from './agent-message.js';
+import { normalizeMessageGroups, linkAgentMentions, linkProcessMentions } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -3331,8 +3331,12 @@ ${edit.text}`;
                 return this.openConversation(conversation);
             }
 
+            const previousConversationId = this.conversation?.id || null;
             conversation = this.normalizeConversation(conversation);
             this.conversation = conversation;
+            if (previousConversationId && previousConversationId !== conversation?.id) {
+                this.focusedProcess = null;
+            }
 
             this.map = new Map();
             this.conversation.messages.forEach(message => {
@@ -3682,6 +3686,8 @@ ${edit.text}`;
         focusedThread: null,
         /** Fallback identity/brief when clicking an @AgentName mention in the Chat. */
         focusedAgentMeta: null,
+        /** A process run opened from @Nom du processus or its progress summary bar. */
+        focusedProcess: null,
 
         /** Whether the right Travail pane is showing a dedicated Agent detail view. */
         get isAgentFocused() {
@@ -3692,6 +3698,7 @@ ${edit.text}`;
             this.focusedStep = null;
             this.focusedThread = null;
             this.focusedAgentMeta = null;
+            this.focusedProcess = null;
             this.following = false;
         },
 
@@ -3700,6 +3707,7 @@ ${edit.text}`;
             this.focusedStep = null;
             this.focusedThread = null;
             this.focusedAgentMeta = null;
+            this.focusedProcess = null;
             if (on) this.openPanel('work');
         },
 
@@ -3709,7 +3717,24 @@ ${edit.text}`;
             this.focusedThread = thread || null;
             this.focusedAgentMeta = meta || null;
             this.focusedStep = null;
+            this.focusedProcess = null;
             this.following = false;
+            this.openPanel('work');
+            return true;
+        },
+
+        /** Clicking @ProcessName or its progress summary opens that Process in the existing right pane. */
+        focusProcessRun(detail) {
+            if (this.embedded || !window.sidebar || !detail?.runId || !detail?.folderId) return false;
+            this.focusedStep = null;
+            this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.following = false;
+            this.focusedProcess = {
+                runId: detail.runId,
+                folderId: detail.folderId,
+                name: detail.name || '',
+            };
             this.openPanel('work');
             return true;
         },
@@ -3789,7 +3814,7 @@ ${edit.text}`;
         },
 
         linkAgentMentions(text, message) {
-            return linkAgentMentions(text, message);
+            return linkProcessMentions(linkAgentMentions(text, message), message);
         },
 
         /** The icon and plain name of a deliverable's type, shared by every card that shows one. */
@@ -3866,6 +3891,19 @@ ${edit.text}`;
                 });
                 return;
             }
+            if (target === 'process') {
+                const wf = (message?.parts || []).find(part => part?.name === 'workflow' && part?.result);
+                let parsed = null;
+                try { parsed = wf?.result ? JSON.parse(wf.result) : null; } catch { parsed = null; }
+                if (parsed?.run?.id && parsed?.run?.folder_id) {
+                    this.focusProcessRun({
+                        runId: parsed.run.id,
+                        folderId: parsed.run.folder_id,
+                        name: parsed.run.name || '',
+                    });
+                }
+                return;
+            }
             if (target === 'folder') { if (this.workFolder?.href) window.location.href = this.workFolder.href; return; }
             const file = (message?.files || []).find(row => String(row.id) === target);
             if (file) this.openDeliverable(file);
@@ -3912,6 +3950,7 @@ ${edit.text}`;
             this.focusedStep = step;
             this.focusedThread = null;
             this.focusedAgentMeta = null;
+            this.focusedProcess = null;
             this.following = false;
             this.openPanel('work');
             return true;
