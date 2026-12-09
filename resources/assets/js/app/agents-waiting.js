@@ -91,12 +91,17 @@ export function agentsWaitingView() {
         },
 
         title(row) {
-            return (row.prompt || '').split('\n')[0];
+            const first = (row.prompt || '').split('\n')[0].trim();
+            if (row.agent_label && (!first || /^(?:l['’]utilisateur|the user)\b/i.test(first))) {
+                return row.agent_label;
+            }
+            return first || row.agent_label || __('Agent');
         },
 
         state(row) {
             if (WAITING.includes(row.status)) { return asks(row) || WHY()[row.status]; }
-            if (row.status === 'reconciliation' && !refusedForGood(row.error)) { return __('Portia is checking what was done'); }
+            if (row.status === 'reconciliation' && refusedForGood(row.error)) { return __('Did not finish'); }
+            if (row.status === 'reconciliation') { return __('Portia is checking what was done'); }
             if (LIVE.includes(row.status)) { return __('Working'); }
             if (row.status === 'succeeded') { return __('Done'); }
             if (row.status === 'cancelled') { return __('Stopped'); }

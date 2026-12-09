@@ -64,6 +64,7 @@ export function agentThread() {
 
     timer: null,
     clock: null,
+    clockOffset: 0,
     elapsed: 0,
     stream: null,
     streamCursor: 0,
@@ -142,7 +143,14 @@ export function agentThread() {
     publish() {
       this.projectMessage();
       window.dispatchEvent(new CustomEvent('agent-thread-refreshed', {
-        detail: { conversationId: this.conversationId, missionId: this.missionId, running: this.isRunning(), artifacts: (this.mission?.artifacts || []).length, chargedCredits: this.mission?.charged_credits },
+        detail: {
+          conversationId: this.conversationId,
+          missionId: this.missionId,
+          running: this.isRunning(),
+          status: this.executionStatus(),
+          artifacts: (this.mission?.artifacts || []).length,
+          chargedCredits: this.mission?.charged_credits,
+        },
       }));
     },
 
@@ -315,6 +323,7 @@ export function agentThread() {
     currentAction() {
       const action = [...this.history].reverse().find(entry => entry.role === 'action' && !entry.subagent_id);
       if (!action || ['done', 'failed', 'rejected'].includes(action.status) || action.id === this.refusedAction) return null;
+      if (['ask_user', 'ask_questions'].includes(action.tool?.name) && this.pendingQuestions().length === 0) return null;
       // La même phrase que dans le déroulé, pas « Claude · web_search » (recette 26/09).
       return (action.tool && (plainAction(action.tool.name, action.tool.arguments || {}) || action.tool.label)) || action.text;
     },
@@ -354,17 +363,24 @@ export function agentThread() {
       return typeof left === 'number' && left <= 20 ? left : null;
     },
 
-    /** Depuis combien de temps l'agent travaille, en minutes et secondes. */
+    /** Depuis combien de temps l'agent travaille, en minutes et secondes (ou heures/minutes au-delà d'une heure). */
     elapsedLabel() {
       const total = Math.max(0, Math.floor(this.elapsed));
+      if (total >= 3600) {
+        const hours = Math.floor(total / 3600);
+        const mins = Math.floor((total % 3600) / 60);
+        return mins > 0 ? `${hours} h ${String(mins).padStart(2, '0')} min` : `${hours} h`;
+      }
       return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
     },
 
     tick() {
-      const started = Number(this.mission?.created_at || 0);
-      this.elapsed = started ? Math.max(0, Math.floor(Date.now() / 1000) - started) : 0;
+      const started = Number(this.mission?.attempt_started_at || this.mission?.created_at || 0);
+      const waited = Math.max(0, Number(this.mission?.waited_seconds || 0));
+      const now = Math.floor(Date.now() / 1000) - (Number(this.clockOffset) || 0);
+      this.elapsed = started ? Math.max(0, now - started - waited) : 0;
 
-      if (!this.isRunning()) {
+      if (!this.isRunning() || WAITING.includes(this.executionStatus())) {
         clearInterval(this.clock);
         this.clock = null;
         return;
@@ -424,6 +440,17 @@ export function agentThread() {
       return this.mission?.error
         ? friendlyError({ code: this.mission.error })
         : __('An access this work needs has changed.');
+    },
+
+    /** Whether message-work-actions has anything to render (avoids phantom flex gaps in the thread). */
+    hasVisibleActions({ suppressStoppedReason = false, shareInMenu = false, budgetBannerDismissed = false, hasContent = false } = {}) {
+      if (this.error || this.notice || this.state === 'continued' || this.state === 'unavailable') return true;
+      if (!suppressStoppedReason && this.stoppedReason() && hasContent) return true;
+      if (this.revoked() || this.erased() || this.mission?.stream_gap || this.outOfCredits() || this.planReady()) return true;
+      if (this.exhausted() && !this.outOfCredits() && (!this.signedBudget() || (this.canSteer() && budgetBannerDismissed))) return true;
+      if (this.historyBefore || (this.mission?.routine_id && !this.isRunning())) return true;
+      if (this.resumable() && this.executionStatus() !== 'succeeded' && !this.planReady()) return true;
+      return (this.mission?.artifacts || []).some(item => item.path && (item.review_required || (!shareInMenu && item.share_fingerprint && this.canSteer())));
     },
 
     /** Le solde de l'espace est épuisé : la demande attend des crédits, rien d'autre. */
@@ -732,6 +759,9 @@ export function agentThread() {
         // Un suivi raté une fois (réseau, session) n'est pas un travail raté : « La demande n'a pas
         // abouti » restait sous un travail qui tournait très bien (recette 27/09).
         if (this.refreshFailed) { this.error = ''; this.refreshFailed = false; }
+        if (Number(snapshot?.server_now) > 0) {
+          this.clockOffset = Math.floor(Date.now() / 1000) - Number(snapshot.server_now);
+        }
         this.mission = snapshot;
         this.tick();
         await history;

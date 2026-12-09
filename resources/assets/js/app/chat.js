@@ -8,6 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
+import { normalizeMessageGroups, linkAgentMentions } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -890,12 +891,24 @@ export function chat() {
          * A paused job still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus()));
+            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus?.()));
         },
 
-        /** The composer stop control belongs to the chat response, not a separate Agent job. */
+        /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
         get composerShowsStop() {
-            return this.hasActiveGeneration;
+            return this.hasActiveGeneration || (this.agentWorking && !this.canSend);
+        },
+
+        /** Unified Stop handler: cancels the Chat stream when generating, otherwise confirms stopping the active Agent. */
+        stopActiveWork() {
+            if (this.hasActiveGeneration) {
+                return this.stopAllGenerations();
+            }
+            const thread = this.activeAgentThreads.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
+                || this.activeAgentThreads[0];
+            if (thread) {
+                this.confirmStop(thread);
+            }
         },
 
         composerRoute: 'chat',
@@ -3667,12 +3680,71 @@ ${edit.text}`;
         focusedStep: null,
         /** Une version ouverte depuis sa carte : le Suivi montre ce travail-là. */
         focusedThread: null,
+        /** Fallback identity/brief when clicking an @AgentName mention in the Chat. */
+        focusedAgentMeta: null,
+
+        /** Whether the right Travail pane is showing a dedicated Agent detail view. */
+        get isAgentFocused() {
+            return Boolean(this.focusedStep || this.focusedThread || this.focusedAgentMeta);
+        },
+
+        clearAgentFocus() {
+            this.focusedStep = null;
+            this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.following = false;
+        },
 
         setFollowing(on) {
             this.following = on;
             this.focusedStep = null;
             this.focusedThread = null;
+            this.focusedAgentMeta = null;
             if (on) this.openPanel('work');
+        },
+
+        /** Clicking @AgentName or its live line opens that Agent in the existing right pane. */
+        focusAgentThread(thread, meta = null) {
+            if (this.embedded || !window.sidebar) return false;
+            this.focusedThread = thread || null;
+            this.focusedAgentMeta = meta || null;
+            this.focusedStep = null;
+            this.following = false;
+            this.openPanel('work');
+            return true;
+        },
+
+        /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
+        agentStepsOf(thread) {
+            if (!thread) return [];
+            const parts = (thread.boundMessage?.parts || []).filter(part => part.step && part.type !== 'thinking');
+            return parts.map(part => {
+                const text = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const rawDetail = part.type === 'tool'
+                    ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n').trim()
+                    : '';
+                // Skip redundant "Détails" fold when the detail merely repeats the step label.
+                const detail = rawDetail && rawDetail !== text ? rawDetail : '';
+                return {
+                    id: part.id,
+                    kind: part.type === 'tool' ? 'action' : part.type === 'instruction' ? 'you' : 'note',
+                    text,
+                    running: part.type === 'tool' && part.result === null,
+                    detail,
+                };
+            }).filter(row => row.text);
+        },
+
+        /** Signed budget cap bar, kept in the right side pane instead of crowding the Chat feed. */
+        agentBudgetOf(thread) {
+            const mission = thread?.mission;
+            if (!mission || mission.auto_budget !== false || !Number(mission.credit_cap)) return null;
+            const cap = Number(mission.credit_cap);
+            const spent = Math.max(0, Number(mission.committed_credits || 0));
+            return {
+                text: __(':spent credits of :cap').replace(':spent', Math.ceil(spent).toLocaleString()).replace(':cap', Math.ceil(cap).toLocaleString()),
+                percent: Math.min(100, Math.round((spent / cap) * 100)),
+            };
         },
 
         /** Les travaux d'Agent de la conversation, le plus récent d'abord. */
@@ -3704,13 +3776,20 @@ ${edit.text}`;
             return [...stack.values()];
         },
 
-        /** Ce que montre l'onglet Suivi : l'étape choisie, sinon la dernière de l'Agent suivi. */
+        /** Ce que montre l'onglet Suivi : l'étape choisie, sinon la vue claire de l'Agent suivi. */
         followView() {
             const thread = this.focusedThread || this.followedThread;
-            if (this.focusedStep) return { thread, step: this.focusedStep };
-            if (!thread) return null;
-            const steps = (thread.boundMessage?.parts || []).filter(part => part.step && part.type === 'tool');
-            return { thread, step: steps.at(-1) || null };
+            if (this.focusedStep) return { thread, step: this.focusedStep, meta: this.focusedAgentMeta };
+            if (!thread && !this.focusedAgentMeta) return null;
+            return { thread, step: null, meta: this.focusedAgentMeta };
+        },
+
+        normalizeMessageGroups(groups, isProcessing) {
+            return normalizeMessageGroups(groups, isProcessing);
+        },
+
+        linkAgentMentions(text, message) {
+            return linkAgentMentions(text, message);
         },
 
         /** The icon and plain name of a deliverable's type, shared by every card that shows one. */
@@ -3775,6 +3854,18 @@ ${edit.text}`;
             if (!link) return;
             event.preventDefault();
             const target = link.getAttribute('href').slice('#open:'.length);
+            if (target === 'agent') {
+                const thread = this.messageController(message);
+                const call = (message?.parts || []).find(part => part.name === 'call_agent' && part.result);
+                let parsed = null;
+                try { parsed = call?.result ? JSON.parse(call.result) : null; } catch { parsed = null; }
+                const profile = (this.agents || []).find(agent => agent.id === call?.params?.agent_id) || this.agentOf(thread);
+                this.focusAgentThread(thread, {
+                    name: parsed?.agent || profile?.name || __('Agent'),
+                    avatar: profile?.avatar || null,
+                });
+                return;
+            }
             if (target === 'folder') { if (this.workFolder?.href) window.location.href = this.workFolder.href; return; }
             const file = (message?.files || []).find(row => String(row.id) === target);
             if (file) this.openDeliverable(file);
@@ -3820,6 +3911,7 @@ ${edit.text}`;
             if (this.embedded || !window.sidebar) return false;
             this.focusedStep = step;
             this.focusedThread = null;
+            this.focusedAgentMeta = null;
             this.following = false;
             this.openPanel('work');
             return true;
@@ -3944,16 +4036,14 @@ ${edit.text}`;
          * Refresh files silently. Only an explicit user gesture opens a pane;
          * generation stays in the conversation throughout the turn.
          */
-        followAgentThread({ conversationId, missionId, running, artifacts, chargedCredits }) {
+        followAgentThread({ conversationId, missionId, running, status, artifacts, chargedCredits }) {
             if (!missionId || conversationId !== this.conversation?.id) {
                 return;
             }
-            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, conversationId };
-            // Le panneau suit l'Agent qui part, comme chez Atoms : une fois par travail,
-            // sur un écran assez large pour que le fil reste lisible à côté.
-            if (running && this.following && !seen.followed && globalThis.window?.matchMedia?.('(min-width: 1024px)').matches) {
-                seen.followed = true;
-                this.openPanel('work');
+            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, status: null, conversationId };
+            // Never force-open the right panel when an Agent starts: it opens strictly on user click.
+            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status)) {
+                this.$nextTick(() => this.scrollToBottom?.());
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
                 seen.chargedCredits = chargedCredits;
@@ -3966,6 +4056,7 @@ ${edit.text}`;
             }
             seen.artifacts = artifacts;
             seen.running = running;
+            seen.status = status || seen.status;
         },
 
         async refreshAgentConversationCost(conversationId) {
@@ -4313,7 +4404,7 @@ ${edit.text}`;
                 queuedItemId: this.queuedChatItemId,
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
-            this.prompt = null;
+            this.prompt = '';
             this.quote = null;
 
             if (!this.conversation || String(this.conversation.id || '').startsWith('tmp-')) {
