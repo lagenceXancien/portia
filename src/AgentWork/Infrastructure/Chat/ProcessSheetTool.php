@@ -20,7 +20,7 @@ final class ProcessSheetTool implements ToolInterface
 {
     public const KEY = 'process_sheet';
 
-    public function __construct(private ProcessSheet $sheets)
+    public function __construct(private ProcessSheet $sheets, private ?\Presentation\Services\ProcessActions $actions = null)
     {
     }
 
@@ -70,14 +70,46 @@ final class ProcessSheetTool implements ToolInterface
         $agents = $this->sheets->workingAlone($workspace, $user);
         $sheet = $params['sheet'] ?? null;
         if (!is_array($sheet) || $sheet === []) {
-            return new CallResponse(ProcessSheet::guide($agents), new CreditCount(0));
+            $apps = $this->actions === null ? [] : array_column($this->actions->apps($workspace, $user), 'label');
+
+            return new CallResponse(ProcessSheet::guide($agents, $apps), new CreditCount(0));
         }
         $read = ProcessSheet::sheet($sheet, $agents);
+        // An Action block checked against what this person connected (08/12): a wrong name comes back with the right ones.
+        $wrong = $this->actions === null ? [] : $this->wrongActions($read['steps'], $workspace, $user);
+        $read['notes'] = [...$read['notes'], ...$wrong];
         // What the reader could not take: the model fixes it before the person sees a sheet that would not make.
-        $status = $read['name'] === '' || $read['steps'] === [] ? 'incomplete' : 'prepared';
+        $status = $read['name'] === '' || $read['steps'] === [] || $wrong !== [] ? 'incomplete' : 'prepared';
 
         return new CallResponse((string) json_encode(['status' => $status, 'sheet' => $read],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
+    }
+
+    /** @return list<string> what is wrong in the Action blocks, with the names that would be right */
+    private function wrongActions(array $steps, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $wrong = [];
+        foreach ($steps as $step) {
+            if (($step['type'] ?? '') !== 'action') {
+                continue;
+            }
+            try {
+                $found = $this->actions->find(['app' => (string) ($step['tool']['app'] ?? ''), 'action' => (string) ($step['tool']['action'] ?? '')], $workspace, $user);
+            } catch (\RuntimeException $error) {
+                $wrong[] = $step['label'] . ' : ' . $error->getMessage();
+                continue;
+            }
+            $fields = array_keys($found['fields']);
+            $unknown = array_diff(array_keys((array) ($step['with'] ?? [])), $fields);
+            $missing = array_diff($found['required'], array_keys((array) ($step['with'] ?? [])));
+            if ($unknown !== [] || $missing !== []) {
+                $wrong[] = $step['label'] . ' : ' . __('fields of :action: :fields (required: :required).', [
+                    ':action' => $found['label'], ':fields' => implode(', ', $fields), ':required' => implode(', ', $found['required']) ?: '—',
+                ]);
+            }
+        }
+
+        return $wrong;
     }
 
     public function getSystemInstructions(?MessageEntity $message = null): ?string

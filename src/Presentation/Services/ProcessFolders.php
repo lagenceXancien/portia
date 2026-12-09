@@ -29,10 +29,18 @@ class ProcessFolders
     ) {
     }
 
-    /** @return array{made: list<string>, team?: string} what the step keeps */
+    /**
+     * @return array{made: list<string>, team?: string, folder_id?: string} what the step keeps; « folder_id » is
+     *     the folder the run opened, where it goes on
+     */
     public function apply(array $config, WorkFolderEntity $folder, UserEntity $launcher): array
     {
-        $kept = ['made' => $this->subfolders((array) ($config['subfolders'] ?? []), $folder, $launcher)];
+        // « nom : {Nom du prospect} » (08/12): one folder per launch, found again when the same name comes back.
+        $name = trim((string) ($config['name'] ?? ''));
+        $opened = $name !== '' && !str_contains($name, '{') ? $this->open($name, $folder, $launcher) : null;
+        $folder = $opened ?? $folder;
+        $kept = ['made' => $this->subfolders((array) ($config['subfolders'] ?? []), $folder, $launcher)]
+            + ($opened === null ? [] : ['folder_id' => (string) $opened->getId()]);
         $team = trim((string) ($config['team'] ?? ''));
         if ($team !== '') {
             $this->putIn($team, $folder, $launcher);
@@ -40,6 +48,20 @@ class ProcessFolders
         }
 
         return $kept;
+    }
+
+    private function open(string $name, WorkFolderEntity $folder, UserEntity $launcher): WorkFolderEntity
+    {
+        foreach ($this->folders->filterByParent($folder)->filterNotTrashed() as $child) {
+            if (mb_strtolower($child->getName()) === mb_strtolower($name)) {
+                return $child;
+            }
+        }
+        if (!$this->access->isGranted(AccessCapability::CREATE_CHILD, $launcher, $folder)) {
+            throw new RuntimeException('folder_forbidden');
+        }
+
+        return $this->service->create($folder->getWorkspace(), WorkFolderType::PROJECT, mb_substr($name, 0, 120), $launcher, parent: $folder);
     }
 
     /** @return list<string> the subfolders made */

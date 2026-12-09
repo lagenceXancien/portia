@@ -44,6 +44,8 @@ final class ProcessSheet
         Types and their own settings:
         - Tâche: a person does something. qui ; délai : 3 jours (or « 5 jours ouvrés ») ; message : « … »
         - Agent: an AI Agent works alone on the folder. agent : exact name ; consigne : what to do
+          rend : what it hands to the blocks after it, written like the questions of the head
+          (rend : Statut (Gagné / Perdu), Montant). Later blocks read them as {Statut}, and « Si » decides on them.
         - Validation: a person approves or refuses. qui ; si oui → #ref ; si non → #ref
           Several people: qui : @A, @B ; type : en chaîne | tous | premier
         - Choix: a person picks an answer. qui ; si « Answer » → #ref (two answers at least)
@@ -56,12 +58,22 @@ final class ProcessSheet
           si pas de réponse : oui | non | refus | attendre ; si oui → #ref ; si non → #ref ; si refus → #ref
         - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
         - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
-        - Dossier: acts on the folder. sous-dossiers : A, B and/or ranger dans : Team name (one is required)
+        - Dossier: acts on the folder. nom : {Question} and/or sous-dossiers : A, B and/or ranger dans : Team name (one is required).
+          « nom » opens a folder of that name in the project, one per launch (a client, a prospect): the subfolders
+          are made in it, and every block after it works there.
+        - Action: one action of an application connected by whoever launches, done directly, without an Agent:
+          cheaper, quicker, always the same. outil : Application / ACTION_NAME ;
+          avec : field = « value » | other_field = « Devis {Question} » (the action's own field names) ;
+          accord : oui (whoever launches approves it first; leave it out otherwise) ;
+          rend : Name = field (fields of the application's answer, read by later blocks as {Name}).
+          A file field takes a document of the folder as { "portia_document_id": "…" }.
+          Prefer it to an Agent when the step is one known action with known fields; an Agent when it needs judgement.
         - Prévenir: tells a person. qui ; message : « … »
         - Attendre: pendant : 3 jours
         - Jalon: a marker, nothing to do.
         - Fin: the process ends. Write it once, as [Fin #fin].
-        Any working block may add: facultatif : oui ; à la demande : oui.
+        Any working block may add: facultatif : oui ; à la demande : oui ;
+          si échec → #ref (the way taken when it cannot go on: an Agent that fails, a task deleted, nobody to take it).
 
         Phases group blocks; the blocks sit inside the phase's brackets, one per line:
         [Phase : Name ; délai : 21 jours
@@ -79,14 +91,18 @@ final class ProcessSheet
     }
 
     /** @param list<string> $agents the names of the Agents that already work alone here */
-    public static function guide(array $agents): string
+    /** @param list<string> $apps the applications whoever writes it connected, for the Action blocks */
+    public static function guide(array $agents, array $apps = []): string
     {
         $names = $agents === [] ? '- none yet' : implode("\n", array_map(static fn (string $name): string => '- ' . $name, $agents));
+        $connected = $apps === [] ? '- none yet' : implode("
+", array_map(static fn (string $name): string => '- ' . $name, $apps));
 
         return <<<GUIDE
 How to write the sheet, then call process_sheet again with the whole of it each time it changes:
 - text: the process as tagged text, written as below. Head first: name, one-sentence description, and
-  « démarre : quand un projet est créé » (or a document, a meeting, a date) when it starts by itself;
+  « démarre : quand un projet est créé » (or a document, a meeting, a date, or « par adresse d'appel, sur
+  <folder> » when a form or another tool starts it) when it starts by itself;
   leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
   [Validation …]. Someone outside must answer (a client, an insurer…): [Réponse attendue … ; de : …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
@@ -103,6 +119,9 @@ at most two rounds. Never say it is made: the person makes it from the card.
 
 Agents that already work alone here:
 {$names}
+
+Applications connected, for Action blocks (a wrong action or field name comes back with the right ones):
+{$connected}
 
 GUIDE . self::TAGS;
     }
@@ -141,7 +160,11 @@ GUIDE . self::TAGS;
                 'label' => (string) ($step['label'] ?? ''),
                 // « @lanceur » as people say it, not as the tag writes it.
                 'who' => in_array(ProcessTags::plain($who), ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'], true) ? __('Whoever launches it') : $who,
-            ];
+            ] + (($step['type'] ?? '') === 'action' ? [
+                'tool' => (array) ($step['tool'] ?? []), 'with' => (array) ($step['with'] ?? []), 'approve' => !empty($step['approve']),
+                // The tag as written, so that the pane's menus rewrite it in the text.
+                'tag' => (string) ($step['tag'] ?? ''),
+            ] : []);
         }
 
         return [
@@ -269,8 +292,7 @@ GUIDE . self::TAGS;
             if ($operation['status'] !== 'done' || ($payload['read_only'] ?? true) !== false || ($payload['simulated'] ?? false) === true) {
                 continue;
             }
-            $name = (string) ($payload['name'] ?? '');
-            $did[] = (string) ($payload['context']['what'] ?? MissionTools::label($name) ?? $name);
+            $did[] = (string) ($payload['context']['what'] ?? MissionTools::operationLabel($operation));
         }
 
         return array_values(array_unique(array_filter($did)));
@@ -318,6 +340,7 @@ GUIDE . self::TAGS;
             'folder.document_added' => __('When a document arrives in a folder'),
             'meeting.transcribed' => __('When a meeting is transcribed'),
             'schedule' => __('On a date'),
+            'call' => __('At its call address'),
             default => __('Launched by hand'),
         };
     }
@@ -327,6 +350,7 @@ GUIDE . self::TAGS;
     {
         return match ($type) {
             'agent' => __('Agent'),
+            'action' => __('Action'),
             'approval' => __('Approval'),
             'client' => __('Awaited answer'),
             'wait' => __('Wait'),

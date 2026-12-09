@@ -95,6 +95,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         private ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
         private ?\AgentWork\Application\AgentConnectors $connectors = null,
         private ?\AgentWork\Application\ProcessSheet $processSheets = null,
+        private ?\Presentation\Services\ProcessActions $processActions = null,
     ) {}
 
     public function getToolsForMessage(MessageEntity $message): iterable
@@ -104,7 +105,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
         if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
         // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
-        if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets); }
+        if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets, $this->processActions); }
         $context = $this->context($message);
         if ($context === null) { return; }
 

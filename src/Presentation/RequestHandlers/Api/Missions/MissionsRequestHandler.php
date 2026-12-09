@@ -212,6 +212,15 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     }
                     unset($row);
                 }
+                // What an Agent waiting for approval asks to do, said on its row (08/12), not « waits for your approval ».
+                foreach ($rows as &$row) {
+                    if (($row['status'] ?? '') !== 'waiting_approval') { continue; }
+                    foreach ($this->store->all('operation', $ws, $row['id']) as $operation) {
+                        $what = trim((string) ($operation['payload']['context']['what'] ?? ''));
+                        if ($operation['status'] === 'waiting_approval' && $what !== '') { $row['asks'] = $what; break; }
+                    }
+                }
+                unset($row);
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {
@@ -223,6 +232,11 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             $mission = $this->store->get($missionId, $ws);
             if ($request->getAttribute('operationAction') === 'answer') {
                 return $this->answer($mission, (string) $request->getAttribute('operationId'), $workspace, $user, $input);
+            }
+            // An approval a process step's Agent asked for in a task (verrou 1, 07/12): its assignee decides, like a question.
+            if ($request->getAttribute('operationAction') === 'decision'
+                && ($decided = $this->decideAsAssignee($mission, (string) $request->getAttribute('operationId'), $workspace, $user, $input)) !== null) {
+                return $decided;
             }
             $stopping = in_array($request->getAttribute('action'), ['cancel', 'delete', 'resume'], true);
             $this->access->assert($mission, $workspace, $user, $stopping, !$stopping);
@@ -350,6 +364,38 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $this->store->get($question['id']), true);
         }
         return $this->json(['status' => 'answered']);
+    }
+
+    /**
+     * An approval asked in a task (verrou 1, 07/12): the task's assignee approves or refuses it, for this action
+     * alone, and the task closes. Null when the person is not that assignee: the usual rules then decide.
+     */
+    private function decideAsAssignee(array $mission, string $operationId, WorkspaceEntity $workspace, UserEntity $user, array $input): ?ResponseInterface
+    {
+        $asked = $this->store->byKey(\Presentation\Services\ProcessSteps::AGENT_QUESTION, (string) $workspace->getId(), $operationId);
+        if ($asked === null || $asked['parent_id'] !== $mission['id'] || $this->tasks === null) {
+            return null;
+        }
+        try {
+            $task = $this->tasks->ofId(new \Shared\Domain\ValueObjects\Id((string) ($asked['payload']['task_id'] ?? '')));
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($task->getAssignee()?->getId()->equals($user->getId()) !== true) {
+            return null;
+        }
+        $operation = $this->store->get($operationId, (string) $workspace->getId());
+        if ($operation['parent_id'] !== $mission['id']) { throw new MissionException('operation_not_found', 404); }
+        $approve = ($input['approve'] ?? false) === true;
+        if ($operation['status'] !== 'waiting_approval' || $asked['status'] === 'done') {
+            if ($asked['status'] !== 'done') { \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $asked, $operation['status'] !== 'rejected'); }
+            return $this->json(['status' => 'closed']);
+        }
+        // Never « always » from a task: a standing rule on someone's Agent stays its owner's call (A.1.4).
+        $this->operations->approve($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''), $approve, (string) ($input['reason'] ?? ''));
+        \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $this->store->get($asked['id']), $approve);
+
+        return $this->json(['status' => $approve ? 'approved' : 'refused']);
     }
 
     /**

@@ -16,6 +16,9 @@ const WHY = () => ({
     waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
 });
 
+/** What it asks to do, when the Agent said it (08/12). */
+const asks = agent => (agent.status === 'waiting_approval' && agent.asks ? __('Asks your approval: :what').replace(':what', agent.asks) : '');
+
 const WAITING = ['waiting_approval', 'waiting_user', 'waiting_budget'];
 const LIVE = ['queued', 'running', 'reconciliation'];
 
@@ -38,7 +41,7 @@ export function agentsWaitingView() {
         },
 
         why(agent) {
-            return WHY()[agent.status] || '';
+            return asks(agent) || WHY()[agent.status] || '';
         },
 
         href: hrefOf,
@@ -92,7 +95,7 @@ export function agentsWaitingView() {
         },
 
         state(row) {
-            if (WAITING.includes(row.status)) { return WHY()[row.status]; }
+            if (WAITING.includes(row.status)) { return asks(row) || WHY()[row.status]; }
             if (row.status === 'reconciliation' && !refusedForGood(row.error)) { return __('Portia is checking what was done'); }
             if (LIVE.includes(row.status)) { return __('Working'); }
             if (row.status === 'succeeded') { return __('Done'); }

@@ -71,6 +71,15 @@ TEXT;
         ]));
     }
 
+    /** 08/12: a connected software's action reads as words on the Chat's home, never as its code. */
+    public function testAnApplicationActionReadsAsWords(): void
+    {
+        $done = static fn (array $payload): array => ['status' => 'done', 'created_at' => 1, 'payload' => ['read_only' => false] + $payload];
+
+        self::assertSame(['Outlook · Create draft'], ProcessSheet::changes([$done(['name' => 'composio__outlook_create_draft'])]));
+        self::assertSame(['Outlook · Create draft'], ProcessSheet::changes([$done(['name' => 'x', 'label' => 'Outlook · OUTLOOK_CREATE_DRAFT'])]));
+    }
+
     public function testTheGuideNamesTheAgentsAlreadyAtWorkAndHowToWriteBlocks(): void
     {
         $guide = ProcessSheet::guide(['Assistant d’agence']);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
+import { approvalOf, isDecision, isLate, isQuestion, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
 
 describe('task card (lot 1, 09/11)', () => {
     const task = {
@@ -156,5 +156,21 @@ describe('waitsForAnswer (17/11)', () => {
         expect(waitsForAnswer({ status: 'todo', metadata: { agent_mission: 'm' } })).toBe(true);
         expect(waitsForAnswer({ status: 'done', metadata: { agent_mission: 'm' } })).toBe(false);
         expect(waitsForAnswer({ status: 'todo', metadata: {} })).toBe(false);
+    });
+});
+
+describe('an approval an Agent working alone asks for (verrou 1, 07/12)', () => {
+    const task = {
+        id: 't9',
+        status: 'todo',
+        metadata: { agent_question: { mission_id: 'm1', operation_id: 'o1', fingerprint: 'fp', approval: true,
+            question: 'HubSpot · Create contact', details: ['firstname : Awa', '', 'lastname : Koné'], options: [], more_questions: [] } },
+    };
+
+    it('waits like a question, shows the action and what it sends, and has no answer rows', () => {
+        expect(isQuestion(task)).toBe(true);
+        expect(approvalOf(task)).toEqual({ action: 'HubSpot · Create contact', details: ['firstname : Awa', 'lastname : Koné'] });
+        expect(questionRows(task)).toEqual([]);
+        expect(approvalOf({ metadata: { agent_question: { question: 'Où ?' } } })).toBeNull();
     });
 });

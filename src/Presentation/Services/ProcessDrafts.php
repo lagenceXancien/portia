@@ -23,7 +23,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share', 'action',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -303,12 +303,18 @@ class ProcessDrafts
                 ),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            // A direct action (08/12): checked against the person's applications when the sheet is read.
+            'action' => [
+                'tool' => (array) ($step['tool'] ?? []), 'arguments' => (array) ($step['with'] ?? []),
+                'approve' => !empty($step['approve']), 'gives' => (array) ($step['gives'] ?? []),
+            ],
             'ask' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'questions' => (array) ($step['questions'] ?? []),
             ],
             'folder' => [
+                'name' => mb_substr(trim((string) ($step['name'] ?? '')), 0, 120),
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
             ],
@@ -368,7 +374,7 @@ class ProcessDrafts
             'agent_id' => $agentId,
             'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
             'credit_cap' => $cap > 0 ? $cap : null,
-        ];
+        ] + (empty($step['gives']) ? [] : ['gives' => (array) $step['gives']]);
     }
 
     private function who(string $name, string $label, array $positions, array $people): array
@@ -512,6 +518,13 @@ class ProcessDrafts
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
+            // The way a block takes when it cannot go on (verrou 6, 08/12), only when one is written.
+            if (($step['failed'] ?? '') !== '' && !in_array($node['type'], ['start', 'end', ProcessTemplates::TODO], true)) {
+                $goal = $target((string) $step['failed'], null, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => ProcessTemplates::FAILED];
+                }
+            }
             // The client's third answer (11/11): a refusal goes its own way, only when one is written.
             if ($node['type'] === 'client' && ($step['refused'] ?? '') !== '') {
                 $goal = $target((string) $step['refused'], null, $node['label']);
@@ -591,7 +604,7 @@ class ProcessDrafts
                 ? 'p' . $chunk . '-' . $ref
                 : (string) $ref;
             foreach ($drawn as $step) {
-                foreach (['id', 'then', 'yes', 'no', 'refused'] as $key) {
+                foreach (['id', 'then', 'yes', 'no', 'refused', 'failed'] as $key) {
                     if (isset($step[$key])) {
                         $step[$key] = $rename($step[$key]);
                     }
@@ -639,7 +652,7 @@ class ProcessDrafts
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
-            - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
+            - "folder": acts on the folder. Add "name" (a folder to open for this run, e.g. "{Client name}", or ""), "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "ask": a person answers "questions" on the way (list of {"label","type":"text"|"yesno"}); later blocks use them like those of the start. Add "position".
             - "milestone": a marker such as « Interviews over »; nothing to do.
             A working block may add "when": one of the events above, to open only once it comes in the folder.

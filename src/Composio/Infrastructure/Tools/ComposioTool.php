@@ -47,6 +47,7 @@ final class ComposioTool extends AbstractTool implements ToolInterface, \Ai\Infr
         private array $parameters,
         private string $connectedAccountId,
         private bool $readOnly,
+        private ?\AgentWork\Application\MissionFiles $files = null,
     ) {
     }
 
@@ -140,6 +141,16 @@ final class ComposioTool extends AbstractTool implements ToolInterface, \Ai\Infr
         $user = $context->user;
         $params = $arguments;
         $startedAt = microtime(true);
+        // A document of Portia named in a file field (verrou 7, 08/12): sent to Composio first, as the person may read it.
+        if ($this->files !== null) {
+            try {
+                $params = $this->files->forComposio($params, $this->catalog, $this->toolkit, $this->slug, $workspace, $user);
+            } catch (\AgentWork\Domain\MissionException $exception) {
+                throw new CallException($exception->getMessage() ?: $exception->reason);
+            } catch (ComposioRequestException $exception) {
+                throw new CallException('The file could not be sent to ' . $this->toolkit . ': ' . $exception->getMessage());
+            }
+        }
 
         try {
             $result = $this->catalog->execute(

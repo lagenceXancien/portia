@@ -30,9 +30,10 @@ class ProcessTemplates
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
         'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
+        'action',
     ];
     /** The blocks a run may skip or leave out (08/11): those with one way on. */
-    public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
+    public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder', 'action'];
     /**
      * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
      * transcribed, or a document. A meeting held outside Portia ends it by hand; a document must come.
@@ -60,6 +61,7 @@ class ProcessTemplates
     public const TOGETHER = 'together';
     /** A block written as a tag the engine cannot run yet (05/11): kept, drawn in red, launching refused. */
     public const TODO = 'todo';
+    public const FAILED = 'failed';
     private const WAIT_EVENTS = [
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING, RoutineEvents::TASK_COMPLETED,
         RoutineEvents::FOLDER_CREATED,
@@ -68,6 +70,8 @@ class ProcessTemplates
     /** Starts alone on a date (08/11), once or every week or month, on the folder written. */
     public const SCHEDULE = 'schedule';
     public const SCHEDULE_KIND = 'process_schedule';
+    /** Started by a program at its call address (08/12), as n8n's webhook: a form, a site, another tool. */
+    public const CALL = 'call';
     public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
@@ -282,6 +286,14 @@ class ProcessTemplates
         $event = is_array($starts) ? (string) ($starts['event'] ?? '') : '';
         if ($event === self::SCHEDULE) {
             return self::scheduled($starts);
+        }
+        if ($event === self::CALL) {
+            $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
+            if ($folder === '') {
+                throw new ValidationException(__('Say the folder the process starts on when it is called.'), 'starts');
+            }
+
+            return ['event' => self::CALL, 'folder_type' => '', 'on' => $folder];
         }
         if (!in_array($event, self::STARTS, true)) {
             return null;
@@ -596,6 +608,7 @@ class ProcessTemplates
             self::IF => self::ifConfig($config),
             self::EACH => self::eachConfig($config),
             'agent' => self::agentConfig($config, $label),
+            'action' => self::actionConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
                 'message' => mb_substr(trim((string) ($config['message'] ?? '')), 0, 1000),
@@ -745,10 +758,13 @@ class ProcessTemplates
      */
     private static function assertConditions(array $nodes, array $ask): void
     {
-        // The questions of the start, and those asked on the way (08/11).
+        // The questions of the start, those asked on the way (08/11), and what an Agent hands on (07/12).
         foreach ($nodes as $node) {
             if ($node['type'] === 'ask') {
                 $ask = [...$ask, ...$node['config']['questions']];
+            }
+            if (in_array($node['type'], ['agent', 'action'], true)) {
+                $ask = [...$ask, ...($node['config']['gives'] ?? [])];
             }
         }
         $asked = array_map(static fn (array $question): string => ProcessTags::plain($question['label']), $ask);
@@ -856,7 +872,7 @@ class ProcessTemplates
         ];
     }
 
-    /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in. */
+    /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in; the folder it opens (08/12). */
     private static function folderConfig(array $config, string $label): array
     {
         $subfolders = [];
@@ -867,11 +883,12 @@ class ProcessTemplates
             }
         }
         $team = mb_substr(trim((string) ($config['team'] ?? '')), 0, 60);
-        if ($subfolders === [] && $team === '') {
+        $name = mb_substr(trim((string) ($config['name'] ?? '')), 0, 120);
+        if ($subfolders === [] && $team === '' && $name === '') {
             throw new ValidationException(__('Say what “:label” does to the folder.', [':label' => $label]), 'nodes');
         }
 
-        return ['subfolders' => $subfolders, 'team' => $team];
+        return ['subfolders' => $subfolders, 'team' => $team] + ($name === '' ? [] : ['name' => $name]);
     }
 
     private static function agentConfig(array $config, string $label): array
@@ -883,10 +900,42 @@ class ProcessTemplates
             throw new ValidationException($message, 'nodes');
         }
         $cap = (float) ($config['credit_cap'] ?? 0);
+        // What it hands to the blocks after it (verrou 2, 07/12): read like answers given on the way.
+        $gives = self::questions($config['gives'] ?? null);
 
         return [
             'agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null,
-        ];
+        ] + ($gives === [] ? [] : ['gives' => $gives]);
+    }
+
+    /**
+     * « Action » (08/12): one action of a connected application, its fields written with the {answers}, run as
+     * the person who launches; whether to ask them first; the fields of its answer handed on.
+     */
+    private static function actionConfig(array $config, string $label): array
+    {
+        $app = mb_substr(trim((string) ($config['tool']['app'] ?? '')), 0, 80);
+        $action = mb_substr(trim((string) ($config['tool']['action'] ?? '')), 0, 120);
+        if ($app === '' || $action === '') {
+            throw new ValidationException(__('Choose the application and its action for “:label”.', [':label' => $label]), 'nodes');
+        }
+        $arguments = [];
+        foreach (array_slice((array) ($config['arguments'] ?? []), 0, 40, true) as $field => $value) {
+            $field = mb_substr(trim((string) $field), 0, 80);
+            if ($field !== '' && is_scalar($value)) {
+                $arguments[$field] = mb_substr((string) $value, 0, 8000);
+            }
+        }
+        $gives = [];
+        foreach (array_slice((array) ($config['gives'] ?? []), 0, 12) as $one) {
+            $name = mb_substr(trim((string) ($one['label'] ?? '')), 0, 60);
+            if ($name !== '') {
+                $gives[] = ['label' => $name, 'type' => 'text', 'path' => mb_substr(trim((string) ($one['path'] ?? $name)), 0, 120)];
+            }
+        }
+
+        return ['tool' => ['app' => $app, 'action' => $action], 'arguments' => $arguments, 'approve' => !empty($config['approve'])]
+            + ($gives === [] ? [] : ['gives' => $gives]);
     }
 
     private static function waitConfig(array $config, string $label): array
@@ -921,12 +970,15 @@ class ProcessTemplates
                 throw new ValidationException(__('An arrow joins nothing.'), 'edges');
             }
             $ports = self::ports($nodes[$from]);
-            $port = count($ports) === 1 ? $ports[0] : (string) ($edge['port'] ?? '');
-            if (!in_array($port, $ports, true)) {
+            $port = (string) ($edge['port'] ?? '');
+            // The way taken when the block stops (verrou 6, 08/12): any working block, only when one is drawn.
+            $fails = $port === self::FAILED && !in_array($nodes[$from]['type'], ['start', 'end', self::TODO], true);
+            $port = $fails || count($ports) !== 1 ? $port : $ports[0];
+            if (!$fails && !in_array($port, $ports, true)) {
                 throw new ValidationException(__('An arrow leaving a yes / no block must say yes or no.'), 'edges');
             }
             $kept = ['from' => $from, 'to' => $target, 'port' => $port];
-            if ($nodes[$from]['type'] === self::CHOICE) {
+            if ($nodes[$from]['type'] === self::CHOICE && !$fails) {
                 $kept['label'] = $nodes[$from]['config']['options'][(int) substr($port, 7)];
             }
             // A block not built yet keeps the names of its answers on its arrows.

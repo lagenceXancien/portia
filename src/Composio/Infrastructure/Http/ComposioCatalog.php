@@ -26,6 +26,9 @@ final class ComposioCatalog
 {
     private const TOOLS_PATH = '/api/v3.1/tools';
     private const EXECUTE_PATH = '/api/v3.1/tools/execute/';
+    private const UPLOAD_PATH = '/api/v3.1/files/upload/request';
+    /** What an Agent writes in a file field for a document of Portia (verrou 7, 08/12): Portia sends the file. */
+    public const PORTIA_FILE = 'portia_document_id';
 
     /**
      * A toolkit's action list barely moves, and a chat message must not wait
@@ -50,7 +53,7 @@ final class ComposioCatalog
      */
     public function actions(string $toolkit): array
     {
-        $key = 'composio.tools.v3.' . preg_replace('/[^a-z0-9_]/', '_', $toolkit);
+        $key = 'composio.tools.v4.' . preg_replace('/[^a-z0-9_]/', '_', $toolkit);
 
         try {
             $cached = $this->cache?->get($key);
@@ -131,6 +134,27 @@ final class ComposioCatalog
     }
 
     /**
+     * A file sent to Composio for an action that takes one (verrou 7, 08/12): what goes in its file field instead.
+     *
+     * @return array{name:string,mimetype:string,s3key:string}
+     * @throws ComposioRequestException
+     */
+    public function upload(string $toolkit, string $slug, string $name, string $mimetype, string $bytes): array
+    {
+        $answer = $this->client->request('POST', self::UPLOAD_PATH, [
+            'toolkit_slug' => $toolkit, 'tool_slug' => $slug, 'filename' => $name, 'mimetype' => $mimetype, 'md5' => md5($bytes),
+        ]);
+        $url = $answer['new_presigned_url'] ?? $answer['newPresignedUrl'] ?? null;
+        $key = $answer['key'] ?? null;
+        if (!is_string($url) || !is_string($key) || $key === '') {
+            throw new ComposioRequestException('Composio gave no address to send the file to.');
+        }
+        $this->client->put($url, $bytes, $mimetype, ($answer['metadata']['storage_backend'] ?? '') === 'azure_blob_storage');
+
+        return ['name' => $name, 'mimetype' => $mimetype, 's3key' => $key];
+    }
+
+    /**
      * @param array<string,mixed> $response
      * @return list<array{slug:string,description:string,parameters:array<string,mixed>,read_only:null|bool}>
      */
@@ -157,6 +181,14 @@ final class ComposioCatalog
             if (is_array($kept[$choice] ?? null)) {
                 $kept[$choice] = array_map(static fn ($option) => is_array($option) ? self::forModel($option) : $option, $kept[$choice]);
             }
+        }
+        // A file field (verrou 7, 08/12): a document of Portia is named by its id, and Portia sends it.
+        if (($kept['file_uploadable'] ?? false) === true) {
+            return ['anyOf' => [[
+                'type' => 'object', 'required' => [self::PORTIA_FILE],
+                'properties' => [self::PORTIA_FILE => ['type' => 'string',
+                    'description' => 'The id of a document of Portia (as the list of the folder documents gives it): Portia sends its file.']],
+            ], $kept]];
         }
 
         return $kept;

@@ -80,6 +80,7 @@ final class PortiaApi
                 in_array($name, $schema['required'] ?? [], true) ? 'required' : null,
                 is_string($property['type'] ?? null) ? $property['type'] : null,
                 is_array($property['enum'] ?? null) ? 'in:' . implode(',', $property['enum']) : null,
+                is_string($property['description'] ?? null) ? $property['description'] : null,
             ]));
         }
         return $fields;
@@ -117,6 +118,9 @@ final class PortiaApi
     }
 
     /** Who asks, for a person inside Portia: a two-minute session made for this call only. */
+    /** Set on a call an Agent makes through the Portia gate: what it writes is not a person's doing. */
+    public const AGENT = 'PORTIA_AGENT_MISSION';
+
     public static function as(UserEntity $user, WorkspaceEntity $workspace): array
     {
         return ['Authorization' => 'Bearer ' . (new UserJwt($user, 120))->getJwtString(), 'X-Workspace-Id' => (string) $workspace->getId()];

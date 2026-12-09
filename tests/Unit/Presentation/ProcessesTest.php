@@ -152,6 +152,35 @@ final class ProcessesTest extends TestCase
         self::assertNotNull($store->claim($run['id']), 'The launch let the run go.');
     }
 
+    /** Recette 08/12: the approval and the minute's pass moved one run together; the Outlook draft was made twice. */
+    public function testARunMovedByAnotherIsNotMovedAgain(): void
+    {
+        $waiting = true;
+        $acted = 0;
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$waiting): ?string {
+            return match ($node['type']) { 'start' => 'next', 'end' => 'end', 'approval' => 'yes', default => $waiting ? null : 'next' };
+        });
+        $steps->method('start')->willReturnCallback(static function () use (&$acted): array { ++$acted; return []; });
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $read = $runs->launch($process['id'], $folder, $owner);
+        $before = $acted;
+
+        $waiting = false;
+        $runs->advance($store->get($read['id']));
+        $moved = $acted;
+        self::assertGreaterThan($before, $moved);
+        try {
+            $runs->advance($read);
+            self::fail('A run read before the other mover saved it was moved again.');
+        } catch (\AgentWork\Domain\MissionException $refused) {
+            self::assertSame('concurrent_update_retry', $refused->reason);
+        }
+        self::assertSame($moved, $acted);
+        self::assertNotNull($store->claim($read['id']), 'The run was let go.');
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {
@@ -1207,6 +1236,57 @@ final class ProcessesTest extends TestCase
         self::assertSame([], (new \ReflectionMethod($steps, 'drafted'))->invoke($steps, self::node('x', 'document', ['template' => 'nothing']), $folder, $owner));
     }
 
+    /** 08/12: a process started at its call address, as n8n's webhook: its key, the answers sent, its folder. */
+    public function testAProcessStartsAtItsCallAddress(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps, $store] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturn(null);
+        $steps->method('people')->willReturn([]);
+        $folders = (new \ReflectionProperty($runs, 'folders'))->getValue($runs);
+        $folders->method('filterByWorkspace')->willReturnSelf();
+        $folders->method('filterNotTrashed')->willReturnSelf();
+        $folders->method('search')->willReturnSelf();
+        $folders->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$folder]));
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $drawing = [
+            'name' => 'Prospect', 'starts' => ['event' => 'call', 'on' => 'Site'],
+            // « Launched by » is for hands: a call starts it anyway.
+            'launched_by' => [['type' => 'position', 'id' => 'nobody']],
+            'ask' => [['label' => 'Nom', 'type' => 'text']],
+            'nodes' => [self::node('start', 'start'), self::node('pay', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'pay'], ['from' => 'pay', 'to' => 'end']],
+        ];
+        $process = $templates->save($workspaceId, (string) $owner->getId(), $drawing);
+        $code = static function (callable $call): string {
+            try {
+                $call();
+            } catch (\AgentWork\Domain\MissionException $error) {
+                return $error->reason;
+            }
+
+            return 'started';
+        };
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], 'awp_x', ['Nom' => 'A'])));
+        $key = $runs->callKey($process['id'], $workspaceId, $owner);
+        self::assertStringStartsWith('awp_', $key);
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], 'awp_wrong', ['Nom' => 'A'])));
+
+        $run = $runs->called($process['id'], $key, ['nom' => 'Hôtel Lagune']);
+        self::assertSame('Hôtel Lagune', $run['payload']['answers'][0]['value']);
+        self::assertSame((string) $folder->getId(), $run['payload']['folder_id']);
+        self::assertSame('process_rate_limited', $code(fn () => $runs->called($process['id'], $key, ['Nom' => 'B'])));
+
+        // A new key: the one before stops. An answer missing is said.
+        $again = $runs->callKey($process['id'], $workspaceId, $owner);
+        $call = $store->byKey(ProcessRuns::CALL_KIND, $workspaceId, 'process-call:' . $process['id']);
+        $call['payload']['last_called_at'] = 0;
+        $store->save($call);
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], $key, ['Nom' => 'C'])));
+        $this->expectException(\Presentation\Validation\ValidationException::class);
+        $runs->called($process['id'], $again, []);
+    }
+
     /** 08/11: a process on a date: its schedule kept with it, launched on the folder written, then next month. */
     public function testAProcessStartsOnItsDate(): void
     {
@@ -1317,6 +1397,146 @@ final class ProcessesTest extends TestCase
 
         $this->expectException(ValidationException::class);
         ProcessTemplates::checked(['name' => 'P', 'nodes' => [self::node('start', 'start'), self::node('a', 'ask', ['who' => ['type' => 'launcher']]), self::node('end', 'end')], 'edges' => [['from' => 'start', 'to' => 'a'], ['from' => 'a', 'to' => 'end']]]);
+    }
+
+    /** Verrou 2 (07/12): what an Agent hands on feeds the blocks after it, like an answer given on the way. */
+    public function testWhatAnAgentHandsOnFeedsTheBlocksAfterIt(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'if'
+            ? ['result' => ProcessSteps::decided($node['config'], (array) $run['payload']['answers'])]
+            : []);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node, array $step): ?string => match ($node['type']) {
+            'end' => 'end',
+            'if' => $step['result'],
+            'task' => null,
+            default => 'next',
+        });
+        $status = ['label' => 'Statut', 'type' => 'choice', 'options' => ['Gagné', 'Perdu']];
+        $steps->method('handedOn')->willReturnCallback(static fn (array $node): array => $node['type'] === 'agent'
+            ? [$status + ['value' => 'Perdu']]
+            : []);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Qualification',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('qualify', 'agent', ['agent_id' => 'a', 'prompt' => 'Qualifie.', 'gives' => [$status]]),
+                self::node('check', 'if', ['question' => 'Statut', 'op' => '=', 'value' => 'perdu']),
+                self::node('lost', 'task'), self::node('won', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'qualify'], ['from' => 'qualify', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'lost', 'port' => 'yes'], ['from' => 'check', 'to' => 'won', 'port' => 'no'],
+                ['from' => 'lost', 'to' => 'end'], ['from' => 'won', 'to' => 'end'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame([$status + ['value' => 'Perdu']], $run['payload']['answers']);
+        self::assertSame('active', $run['payload']['steps']['lost']['status']);
+        self::assertArrayNotHasKey('won', $run['payload']['steps']);
+
+        // Without « rend », an « If » on what nobody gives is refused at saving.
+        $this->expectException(ValidationException::class);
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Sans rendu',
+            'nodes' => [
+                self::node('start', 'start'), self::node('qualify', 'agent', ['agent_id' => 'a', 'prompt' => 'Qualifie.']),
+                self::node('check', 'if', ['question' => 'Statut', 'op' => '=', 'value' => 'perdu']), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'qualify'], ['from' => 'qualify', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'end', 'port' => 'yes'], ['from' => 'check', 'to' => 'end', 'port' => 'no'],
+            ],
+        ]);
+    }
+
+    /** Verrou 6 (08/12): a stopped step is tried again, or passed, instead of cancelling the whole process. */
+    public function testAStoppedStepIsTriedAgainOrPassed(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $fails = true;
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step) use (&$fails): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'task' => null,
+                'agent' => isset($step['skipped']) ? 'next' : ($fails ? '!agent_failed' : 'next'),
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Reprise',
+            'nodes' => [
+                self::node('start', 'start'), self::node('write', 'agent', ['agent_id' => 'a', 'prompt' => 'Écris.']),
+                self::node('call', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('blocked', $run['status']);
+        // Still failing: tried again, it stops again.
+        $run = $runs->unblock($run, 'write', $owner, true);
+        self::assertSame('blocked', $run['status']);
+        self::assertSame(2, $run['payload']['steps']['write']['count']);
+        // It works the next time: the process goes on.
+        $fails = false;
+        $run = $runs->unblock($run, 'write', $owner, true);
+        self::assertSame('active', $run['status']);
+        self::assertSame('active', $run['payload']['steps']['call']['status']);
+
+        // Passed: the process goes on its usual way, the step marked as skipped by whoever did it.
+        $fails = true;
+        $other = $runs->unblock($runs->launch($process['id'], $folder, $owner), 'write', $owner, false);
+        self::assertSame('active', $other['status']);
+        self::assertSame('done', $other['payload']['steps']['write']['status']);
+        self::assertArrayHasKey('skipped', $other['payload']['steps']['write']);
+        self::assertSame('active', $other['payload']['steps']['call']['status']);
+
+        // A step that is not stopped cannot be.
+        $this->expectException(ValidationException::class);
+        $runs->unblock($other, 'call', $owner, true);
+    }
+
+    /** Verrou 6 (08/12): a step that cannot go on takes its « si échec » way when one is drawn. */
+    public function testAFailedStepTakesItsFailureWay(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'end' => 'end',
+            'task' => null,
+            'agent' => '!agent_failed',
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Secours',
+            'nodes' => [
+                self::node('start', 'start'), self::node('write', 'agent', ['agent_id' => 'a', 'prompt' => 'Écris.']),
+                self::node('send', 'task'), self::node('manual', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'send'],
+                ['from' => 'write', 'to' => 'manual', 'port' => 'failed'],
+                ['from' => 'send', 'to' => 'end'], ['from' => 'manual', 'to' => 'end'],
+            ],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame('active', $run['status']);
+        self::assertEquals(['status' => 'done', 'port' => 'failed', 'reason' => 'agent_failed'],
+            array_intersect_key($run['payload']['steps']['write'], ['status' => 1, 'port' => 1, 'reason' => 1]));
+        self::assertSame('active', $run['payload']['steps']['manual']['status']);
+        self::assertArrayNotHasKey('send', $run['payload']['steps']);
+
+        // Without the way, the run stops there, as before; an arrow « failed » never leaves an end.
+        $this->expectException(ValidationException::class);
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Faux', 'nodes' => [self::node('start', 'start'), self::node('end', 'end'), self::node('t', 'task')],
+            'edges' => [['from' => 'start', 'to' => 'end'], ['from' => 'end', 'to' => 't', 'port' => 'failed']],
+        ]);
     }
 
     /** 08/11: a process that starts alone only in one folder, written by its path from the top. */

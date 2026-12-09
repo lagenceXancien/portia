@@ -13,6 +13,8 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Composio\Application\ComposioUsageRecorder;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Tools\ComposioTool;
+use Composio\Infrastructure\Tools\ComposioToolProvider;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -34,18 +36,22 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
         private ?MissionGestures $gestures = null,
-        private ?\Presentation\Services\PortiaApi $portia = null) {}
+        private ?\Presentation\Services\PortiaApi $portia = null,
+        private ?MissionFiles $fileBridge = null) {}
 
     public function definitions(array $mission): array
     {
         $result = [];
         $names = [...$mission['payload']['configuration']['tools'], self::DELIVERABLE];
+        if (($mission['payload']['gives'] ?? []) !== []) { $names = [...$names, self::RESULTS]; }
         if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
         // The door to the whole of Portia (lot 1, 15/11): find, then read, as the person who launched the work.
         if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ, self::WRITE, self::CONFIRM]; }
+        // Files between Portia and the applications (verrou 7, 08/12): a link out, a file kept from a link.
+        if ($this->fileBridge !== null) { $names = [...$names, self::FILE_LINK, self::FILE_KEEP]; }
         // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
         if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
@@ -123,7 +129,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::WRITE && ($rule === 'sensitive' || $level === PortiaAccess::ASK)) {
             return 'Cette modification demande toujours l\'accord de la personne : refais-la avec ' . self::CONFIRM . ', mêmes arguments.';
         }
-        if ($name === self::CONFIRM && !in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)) {
+        // A routine or a process step waits for a person's approval (verrou 1, 07/12); only the admin's test has no one to ask.
+        if ($name === self::CONFIRM && ($mission['payload']['created_by_trigger'] ?? 'manual') === 'agent_test') {
             return 'Cette modification demande l\'accord d\'une personne, et personne n\'est là pour le donner. Ne réessaie pas ; dis dans ton compte rendu ce que tu aurais modifié.';
         }
         return null;
@@ -209,7 +216,7 @@ final class MissionTools implements MissionToolRegistryInterface
             // Checked again at the last moment: the sheet or the rules may have changed while it waited.
             if (($refusal = $this->writeRefusal($mission, $name, $arguments)) !== null) { throw new MissionException('portia_write_refused', 403, $refusal); }
             $answer = $this->portia->call(strtoupper((string) $arguments['method']), $path, [], \Presentation\Services\PortiaApi::as($user, $workspace),
-                is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
+                is_array($arguments['body'] ?? null) ? $arguments['body'] : [], [\Presentation\Services\PortiaApi::AGENT => (string) $mission['id']]);
             // The route's own answer, success or refusal: the Agent reads which fields were wrong and corrects.
             return ['output' => json_encode(['status' => $answer['status'], 'ok' => $answer['status'] < 300,
                 'answer' => mb_substr(self::plain((string) $answer['body']), 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
@@ -248,6 +255,34 @@ final class MissionTools implements MissionToolRegistryInterface
     public const FOLDER_DOCUMENTS = 'folder_documents';
     public const FOLDER_DOCUMENTS_LABEL = 'Lire les documents du dossier';
 
+    /**
+     * Files between Portia and the applications an Agent works with (verrou 7, 08/12), for any of them: a link of
+     * an hour to a document, for whatever takes an address; a file at an address kept in the work's folder. A
+     * Composio action's own file field takes { portia_document_id } and Portia sends the file (MissionFiles).
+     */
+    public const FILE_LINK = 'portia_file_link';
+    public const FILE_KEEP = 'keep_file_from_link';
+    public const FILE_LABELS = [self::FILE_LINK => 'Donner un lien vers un fichier', self::FILE_KEEP => 'Ranger un fichier depuis un lien'];
+
+    private static function fileTool(string $name): array
+    {
+        return $name === self::FILE_LINK ? [
+            'handler' => 'files', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::FILE_LABELS[$name],
+            'description' => 'Rend un lien https valable une heure vers le fichier d\'un document de Portia (id donné par la liste des '
+                . 'documents du dossier, ou par un livrable), pour un outil qui prend une adresse de fichier. Pour un champ fichier '
+                . 'd\'une action Composio, mets plutôt {"portia_document_id": "<id>"} dans ce champ : Portia envoie le fichier lui-même.',
+            'parameters' => ['type' => 'object', 'properties' => ['document_id' => ['type' => 'string']],
+                'required' => ['document_id'], 'additionalProperties' => false],
+        ] : [
+            'handler' => 'files', 'read_only' => false, 'preauthorized' => true, 'credits' => 0, 'label' => self::FILE_LABELS[$name],
+            'description' => 'Télécharge le fichier à une adresse https donnée par un outil (pièce jointe, export, lien de téléchargement) '
+                . 'et le range dans le dossier de ce travail, comme un livrable. 50 Mo au plus. Rend l\'id du document créé.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'url' => ['type' => 'string'], 'filename' => ['type' => 'string', 'maxLength' => 150],
+            ], 'required' => ['url', 'filename'], 'additionalProperties' => false],
+        ];
+    }
+
     /** @param list<string> $types the work's source types @return list<string> */
     private function trackingNames(array $types): array
     {
@@ -264,23 +299,36 @@ final class MissionTools implements MissionToolRegistryInterface
         $index = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
         $folder = $index === false ? null : ($this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0] ?? null);
         if (!$folder instanceof WorkFolderEntity || $this->libraryItems === null) { throw new MissionException('selected_source_required', 422); }
-        // ponytail: the 20 most recent documents, 20,000 characters each; a search when folders hold more.
-        $items = $this->libraryItems->filterByWorkspace($workspace)
-            ->filterByMetaValue('work_folder_id', (string) $folder->getId())
-            ->excludeMetaKey('work_folder_task_id')
-            ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
-            ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(20));
+        // The folder and its subfolders (recette 08/12): a process files the brief in « 1. Brief », and the Agent
+        // on the project said there was none. ponytail: 30 folders, the 20 most recent documents, 20,000 characters
+        // each; a search when folders hold more.
+        $folders = [$folder];
+        for ($i = 0; $i < count($folders) && count($folders) < 30; $i++) {
+            foreach ($folders[$i]->getChildren() as $child) { $folders[] = $child; }
+        }
+        $items = [];
+        foreach (array_slice($folders, 0, 30) as $each) {
+            foreach ($this->libraryItems->filterByWorkspace($workspace)
+                ->filterByMetaValue('work_folder_id', (string) $each->getId())
+                ->excludeMetaKey('work_folder_task_id')
+                ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
+                ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(20)) as $item) {
+                $items[] = [$item, $each];
+            }
+        }
+        usort($items, static fn (array $a, array $b): int => ($b[0]->getUpdatedAt() ?? $b[0]->getCreatedAt()) <=> ($a[0]->getUpdatedAt() ?? $a[0]->getCreatedAt()));
         $documents = [];
         $fresh = $this->records->get($mission['id']);
         $sources = [];
         foreach ($fresh['payload']['sources'] as $source) { $sources[MissionStore::fingerprint($source)] = $source; }
-        foreach ($items as $item) {
+        foreach (array_slice($items, 0, 20) as [$item, $in]) {
             $source = ['type' => 'library_item', 'id' => (string) $item->getId()];
             // Each one as the person who launched the work may read it; one they may not is left out.
             try { $entity = $this->access->sources([$source], $workspace, $user)[0]; } catch (MissionException) { continue; }
             if (!$entity instanceof DocumentEntity) { continue; }
             try { $text = $this->excerpts->plainText($entity, 20000); } catch (MissionException) { $text = mb_substr((string) $entity->getContent()->value, 0, 20000); }
-            $documents[] = ['title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'), 'text' => $text];
+            $documents[] = ['id' => (string) $entity->getId(), 'title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'),
+                'folder' => $in->getName(), 'text' => $text];
             $sources[MissionStore::fingerprint($source)] = $source;
         }
         $fresh['payload']['sources'] = array_values($sources);
@@ -297,7 +345,7 @@ final class MissionTools implements MissionToolRegistryInterface
         return [
             'handler' => 'folder_documents', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
             'label' => self::FOLDER_DOCUMENTS_LABEL,
-            'description' => 'Rend le titre et le texte des documents rangés dans le dossier de ce travail que la personne '
+            'description' => 'Rend le titre, le dossier et le texte des documents rangés dans le dossier de ce travail et ses sous-dossiers, que la personne '
                 . 'peut lire. Appelle-le avant de dire qu’un document manque.',
             'parameters' => [
                 'type' => 'object',
@@ -371,16 +419,54 @@ final class MissionTools implements MissionToolRegistryInterface
      */
     public const DELIVERABLE = 'deposit_deliverable';
 
+    /**
+     * An operation as a person reads it (08/12, shared by the approval tasks and the « done for you » card): what
+     * the Agent said it does, else the action's label (« Outlook · Create draft »), else its name made readable;
+     * never « composio__outlook_create_draft ».
+     */
+    public static function operationLabel(array $operation, array $mission = []): string
+    {
+        $name = (string) ($operation['payload']['name'] ?? '');
+        $what = trim((string) ($operation['payload']['arguments']['what'] ?? ''));
+        if ($what !== '') {
+            return mb_substr($what, 0, 140);
+        }
+        $action = $operation['payload']['arguments']['action'] ?? null;
+        $label = in_array($name, [AgentConnectors::READ, AgentConnectors::ACT], true) && is_string($action) && $action !== ''
+            ? ucfirst(strtolower((string) ($operation['payload']['arguments']['app'] ?? ''))) . ' · ' . strtoupper($action)
+            : (string) ($operation['payload']['label']
+                ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
+                ?? self::label($name) ?? '');
+        if ($label === '' && preg_match('/^composio_+([a-z0-9]+)_+(.+)$/i', $name, $match) === 1) {
+            $label = ucfirst(strtolower($match[1])) . ' · ' . strtoupper($match[2]);
+        }
+        if ($label === '') {
+            $label = ucfirst(trim(str_replace('_', ' ', $name)));
+        }
+        if (preg_match('/^(.+) · ([A-Z0-9_]+)$/u', $label, $match) === 1) {
+            $words = explode(' ', strtolower(str_replace('_', ' ', $match[2])));
+            if (count($words) > 1 && $words[0] === strtolower(explode(' ', $match[1])[0])) {
+                array_shift($words);
+            }
+            $label = $match[1] . ' · ' . ucfirst(implode(' ', $words));
+        }
+
+        return mb_substr($label, 0, 140);
+    }
+
     /** A built-in action in the person's words (« Déposer le livrable »), null for any other. */
     public static function label(string $name): ?string
     {
         return match ($name) {
             self::DELIVERABLE => self::deliverable()['label'],
+            self::RESULTS => self::RESULTS_LABEL,
             self::ELICITATION => self::elicitation()['label'],
             self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
             self::TRACKING => self::TRACKING_LABEL,
             self::FOLDER_DOCUMENTS => self::FOLDER_DOCUMENTS_LABEL,
+            self::FILE_LINK, self::FILE_KEEP => self::FILE_LABELS[$name],
             self::FIND, self::READ, self::WRITE, self::CONFIRM => self::DOOR_LABELS[$name],
+            AgentConnectors::FIND, AgentConnectors::READ, AgentConnectors::ACT => AgentConnectors::LABELS[$name],
             default => MissionGestures::LABELS[$name] ?? null,
         };
     }
@@ -415,6 +501,95 @@ final class MissionTools implements MissionToolRegistryInterface
                 'take_id' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Une image, une vidéo, une voix ou une musique terminée de ce travail, à remettre telle quelle.'],
             ], 'required' => ['filename'], 'additionalProperties' => false],
         ];
+    }
+    /**
+     * What a process step expects back (verrou 2, 07/12): the Agent hands each result by its name, and the blocks
+     * after it read them as answers given on the way ({Statut}, « Si : {Montant} > 10 000 »).
+     */
+    public const RESULTS = 'give_results';
+    public const RESULTS_LABEL = 'Rendre les résultats';
+
+    /** @param list<array{label:string,type:string,options?:list<string>}> $gives */
+    public static function results(array $gives): array
+    {
+        $lines = array_map(static fn (array $one): string => '- ' . $one['label'] . ' : ' . self::expects($one), $gives);
+
+        return [
+            'handler' => 'results', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+            'label' => self::RESULTS_LABEL,
+            'description' => 'Rend au processus les résultats que la suite attend. Appelle-la une fois, quand ton travail est fini, '
+                . 'avant ta réponse finale ; rappelle-la pour corriger une valeur. Résultats attendus :' . "\n" . implode("\n", $lines),
+            'parameters' => ['type' => 'object', 'properties' => [
+                'results' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'object', 'properties' => [
+                    'name' => ['type' => 'string', 'enum' => array_column($gives, 'label')],
+                    'value' => ['type' => 'string', 'maxLength' => 500],
+                ], 'required' => ['name', 'value'], 'additionalProperties' => false]],
+            ], 'required' => ['results'], 'additionalProperties' => false],
+        ];
+    }
+
+    /**
+     * The results as the process keeps them, each checked against what it expects; a wrong one comes back to the
+     * Agent, which corrects it.
+     *
+     * @return array<string,string> name => value
+     */
+    public static function handedOn(array $gives, array $arguments): array
+    {
+        $kept = [];
+        foreach ((array) ($arguments['results'] ?? []) as $result) {
+            $name = (string) ($result['name'] ?? '');
+            $value = trim((string) ($result['value'] ?? ''));
+            $expected = array_values(array_filter($gives, static fn (array $one): bool => $one['label'] === $name))[0] ?? null;
+            if ($expected === null) { throw new MissionException('unknown_result', 422, '« ' . $name . ' » n\'est pas un résultat attendu.'); }
+            $value = $expected['type'] === 'yesno' ? (['oui' => 'yes', 'non' => 'no'][mb_strtolower($value)] ?? mb_strtolower($value)) : $value;
+            $wrong = match ($expected['type']) {
+                'yesno' => !in_array($value, ['yes', 'no'], true),
+                'choice' => !in_array($value, (array) ($expected['options'] ?? []), true),
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1,
+                default => $value === '',
+            };
+            if ($wrong) { throw new MissionException('invalid_result', 422, '« ' . $name . ' » attend ' . self::expects($expected) . '.'); }
+            $kept[$name] = $value;
+        }
+
+        return $kept;
+    }
+
+    private static function expects(array $one): string
+    {
+        return match ($one['type']) {
+            'yesno' => 'yes ou no',
+            'date' => 'une date AAAA-MM-JJ',
+            'choice' => 'exactement l\'un de : ' . implode(' | ', (array) ($one['options'] ?? [])),
+            default => 'un texte court',
+        };
+    }
+
+    /** @return array<string,string> the results the Agent handed on, the last given for each name */
+    public static function resultsOf(iterable $operations): array
+    {
+        $kept = [];
+        $deposited = null;
+        foreach ($operations as $operation) {
+            if ($operation['status'] !== 'done') { continue; }
+            $output = json_decode((string) ($operation['payload']['result']['output'] ?? ''), true);
+            // The document the Agent deposited last (08/12), for a result that is a document.
+            $deposited ??= is_string($output['document_id'] ?? null) ? $output['document_id'] : null;
+            if (($operation['payload']['name'] ?? '') !== self::RESULTS) { continue; }
+            // Newest first (the store's order): a value given again wins over the one before.
+            $kept += (array) ($output['handed_on'] ?? []);
+        }
+        // « Devis (document) » (recette 08/12): the Agent wrote a sentence about the quote, and the attachment
+        // that read it found no document. A document result is the document it deposited, when it gave no id.
+        foreach ($kept as $label => $value) {
+            if ($deposited !== null && preg_match('/\((document|fichier|file)\)\s*$/iu', (string) $label) === 1
+                && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', trim((string) $value)) !== 1) {
+                $kept[$label] = $deposited;
+            }
+        }
+
+        return $kept;
     }
     public const MAX_QUESTION = 300;
     public const MAX_OPTION = 80;
@@ -519,6 +694,31 @@ final class MissionTools implements MissionToolRegistryInterface
         return null;
     }
 
+    /** An application's action, once the plan, the platform and the month's usage allow the application ; null asks only that. */
+    private function composioAction(WorkspaceEntity $workspace, string $toolkit, ?string $slug): array
+    {
+        $plan = $workspace->getSubscription()?->getPlan()->getConfig();
+        if (($plan?->tools['composio'] ?? false) !== true || !$this->toolkits->isAvailable($toolkit) || !$this->usage->allows($workspace)) { throw new MissionException('composio_not_available', 403); }
+        if ($slug === null) { return []; }
+        foreach ($this->catalog->actions($toolkit) as $candidate) {
+            if ($candidate['slug'] === $slug) {
+                $readOnly = $this->kind->isReadOnly($candidate['slug'], $candidate['read_only']);
+                if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
+                return $candidate;
+            }
+        }
+        throw new MissionException('composio_action_unavailable', 403, 'No such action: find it with ' . AgentConnectors::FIND . '.');
+    }
+
+    /** @return array{output:string} */
+    private function callComposio(array $mission, WorkspaceEntity $workspace, \Composio\Domain\Entities\ComposioConnectionEntity $connection, string $key, array $action, bool $readOnly, array $arguments): array
+    {
+        $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $key, $action['slug'], $connection->getToolkit(),
+            $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly, $this->fileBridge);
+
+        return ['output' => $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments)->content];
+    }
+
     public function definition(array $mission, string $name): array
     {
         // Called anyway, a closed tool is refused (trou n°10).
@@ -528,6 +728,10 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === self::RESULTS) {
+            if (($mission['payload']['gives'] ?? []) === []) { throw new MissionException('tool_not_allowed', 403); }
+            return self::results($mission['payload']['gives']);
+        }
         if ($name === self::TRACKING && $this->tracking !== null) {
             return $this->tracking->tool();
         }
@@ -538,6 +742,10 @@ final class MissionTools implements MissionToolRegistryInterface
         if (in_array($name, [self::FIND, self::READ, self::WRITE, self::CONFIRM], true)) {
             if ($this->portia === null) { throw new MissionException('tool_not_allowed', 403); }
             return self::doorTool($name);
+        }
+        if ($name === self::FILE_LINK || $name === self::FILE_KEEP) {
+            if ($this->fileBridge === null) { throw new MissionException('tool_not_allowed', 403); }
+            return self::fileTool($name);
         }
         if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
@@ -552,7 +760,7 @@ final class MissionTools implements MissionToolRegistryInterface
         $config = $mission['payload']['configuration'];
         if (!in_array($name, $config['tools'], true)) { throw new MissionException('tool_not_allowed', 403); }
         $tool = $config['profile']['tools'][$name] ?? [];
-        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
+        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'app_find', 'app_action', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
         if (in_array($tool['handler'], MissionMedia::HANDLERS, true) && !$this->media) { throw new MissionException('tool_handler_not_available', 422); }
         if (!isset($tool['description'], $tool['parameters'], $tool['credits']) || !is_numeric($tool['credits']) || $tool['credits'] < 0) { throw new MissionException('tool_configuration_incomplete', 422); }
         if (in_array($tool['handler'], ['render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
@@ -604,6 +812,17 @@ final class MissionTools implements MissionToolRegistryInterface
         [$workspace, $user] = $this->access->identities($mission);
         $tool = $this->definition($mission, $name);
         $this->validate($mission, $name, $arguments);
+        if ($tool['handler'] === 'files') {
+            if ($name === self::FILE_LINK) {
+                return ['output' => json_encode($this->fileBridge->link((string) $arguments['document_id'], $workspace, $user), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+            }
+            $file = $this->fileBridge->fetch((string) $arguments['url'], (string) $arguments['filename']);
+            $kept = $this->artifacts->rendered($mission, 'link:' . hash('sha256', (string) $arguments['url']), $file['name'], $file['bytes']);
+            return ['output' => json_encode(['kept' => $file['name'], 'document_id' => $kept['payload']['document_id'] ?? null], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if ($tool['handler'] === 'results') {
+            return ['output' => json_encode(['handed_on' => self::handedOn($mission['payload']['gives'], $arguments)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
         if ($tool['handler'] === 'deliverable' && trim((string) ($arguments['take_id'] ?? '')) !== '') {
             if (!$this->media) { throw new MissionException('deliverable_take_unavailable', 422); }
             $artifact = $this->media->deposit($mission, trim((string) $arguments['take_id']), trim((string) $arguments['filename']));
@@ -663,19 +882,38 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         if ($tool['handler'] === 'composio') {
             $connection = $this->connections->resolve($mission, $name, $workspace);
-            $plan = $workspace->getSubscription()?->getPlan()->getConfig();
-            $toolkit = $connection->getToolkit();
-            if (($plan?->tools['composio'] ?? false) !== true || !$this->toolkits->isAvailable($toolkit) || !$this->usage->allows($workspace)) { throw new MissionException('composio_not_available', 403); }
-            $action = null;
-            foreach ($this->catalog->actions($toolkit) as $candidate) { if ($candidate['slug'] === ($tool['slug'] ?? '')) { $action = $candidate; break; } }
-            if (!$action) { throw new MissionException('composio_action_unavailable', 403); }
+            $action = $this->composioAction($workspace, $connection->getToolkit(), (string) ($tool['slug'] ?? ''));
             $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
-            if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
             if (!$readOnly && ($tool['read_only'] ?? false) === true) { throw new MissionException('tool_policy_changed'); }
-            $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $name, $action['slug'], $toolkit,
-                $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly);
-            $response = $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments);
-            return ['output' => $response->content, 'credits' => (float) $tool['credits']];
+            return $this->callComposio($mission, $workspace, $connection, $name, $action, $readOnly, $arguments) + ['credits' => (float) $tool['credits']];
+        }
+        // Any action of an application, found by search (08/12): the person's « never » holds, a change waits for their approval.
+        if ($tool['handler'] === 'app_find' || $tool['handler'] === 'app_action') {
+            $app = (string) ($arguments['app'] ?? '');
+            if (!isset($tool['apps'][$app])) { throw new MissionException('composio_action_unavailable', 403); }
+            $connection = $this->connections->resolve($mission, AgentConnectors::APP . $app, $workspace);
+            if ($tool['handler'] === 'app_find') {
+                $this->composioAction($workspace, $app, null);
+                $actions = [];
+                foreach ($this->catalog->actions($app) as $action) {
+                    $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+                    if ($connection->permission($action['slug'], $readOnly) === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                    if (!$readOnly && ($tool['apps'][$app]['writes'] ?? false) !== true) { continue; }
+                    $actions[] = ['read_only' => $readOnly] + $action;
+                }
+                $found = AgentConnectors::search($actions, (string) ($arguments['query'] ?? ''));
+                return ['output' => json_encode($found === [] ? ['actions' => [], 'hint' => 'Nothing matches: try other English words.']
+                    : ['actions' => $found, 'next' => 'Run one with ' . AgentConnectors::READ . ' when it only reads, else with ' . AgentConnectors::ACT . '.'], JSON_THROW_ON_ERROR), 'credits' => 0.0];
+            }
+            $action = $this->composioAction($workspace, $app, (string) ($arguments['action'] ?? ''));
+            $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+            $permission = $connection->permission($action['slug'], $readOnly);
+            if ($permission === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { throw new MissionException('composio_action_refused', 403, 'The person refused this action.'); }
+            if (!$readOnly && ($tool['apps'][$app]['writes'] ?? false) !== true) { throw new MissionException('composio_write_forbidden', 403); }
+            if (($tool['read_only'] ?? false) === true && (!$readOnly || $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK)) {
+                throw new MissionException('app_action_needs_approval', 422, 'This action changes something or needs the person\'s approval: run it with ' . AgentConnectors::ACT . '.');
+            }
+            return $this->callComposio($mission, $workspace, $connection, ComposioToolProvider::key($action['slug']), $action, $readOnly, (array) ($arguments['arguments'] ?? [])) + ['credits' => 0.0];
         }
         if ($name === self::FOLDER_DOCUMENTS) {
             return $this->readFolderDocuments($mission, $workspace, $user);
@@ -794,6 +1032,11 @@ final class MissionTools implements MissionToolRegistryInterface
                 try { $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $context[$key . '_sha256'] = hash_final($hash); }
                 finally { fclose($stream); }
             }
+        }
+        // An application's action found by search (08/12): the card says what it does, in the person's words.
+        if ($tool['handler'] === 'app_action') {
+            $context['what'] = mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140)
+                ?: self::operationLabel(['payload' => ['name' => $name, 'arguments' => $arguments]]);
         }
         // The person approves « Create Work Folder Item » in Portia, not a bare address.
         if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {

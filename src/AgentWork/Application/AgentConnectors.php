@@ -19,7 +19,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * L'admin permet des connecteurs à un Agent, la personne en choisit parmi eux
  * pour sa routine (décision du 23/09), et chaque exécution reçoit leurs actions
  * avec la connexion de cette personne. Mêmes règles que le chat : forfait,
- * outils ouverts par la plateforme, écriture permise ou non, 20 actions au plus.
+ * outils ouverts par la plateforme, écriture permise ou non, 20 actions par leur nom ; les autres
+ * se trouvent par recherche (08/12).
  */
 final class AgentConnectors
 {
@@ -46,7 +47,7 @@ final class AgentConnectors
         }
 
         if (!$this->toolkits->isOpenAll()) {
-            // No `writes`: a routine run is unattended, and forRun then gives it read actions only (r03).
+            // No `writes`: whether a run may write is forRun's call (a run nobody watches writes only with an approval, 07/12).
             return array_map(fn (string $toolkit) => ['toolkit' => $toolkit, 'label' => $this->toolkits->label($toolkit), 'logo' => $this->toolkits->logo($toolkit), 'connected' => isset($connected[$toolkit])],
                 $this->toolkits->available());
         }
@@ -112,43 +113,119 @@ final class AgentConnectors
      * @param list<string> $selected ceux que la routine a choisis
      * @return array{tools: array<string,array<string,mixed>>, connections: array<string,array{connection_id:string}>}
      */
-    /** @param array<string,list<string>> $only the actions the Agent's sheet ticked, per toolkit; a toolkit absent keeps them all */
-    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true, array $only = []): array
+    /**
+     * @param array<string,list<string>> $only the actions the Agent's sheet ticked, per toolkit; a toolkit absent keeps them all
+     * @param bool $askWrites a run nobody watches (a routine, a process step): it may write, but each write waits for a
+     *                        person's approval, whatever the person chose for that action (verrou 1, 07/12). Before, it
+     *                        only read: an Agent working alone could fill no CRM, no Drive, no sheet.
+     */
+    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true, array $only = [], bool $askWrites = false): array
     {
         $result = ['tools' => [], 'connections' => []];
         $plan = self::plan($workspace);
         if ($plan['composio'] !== true) { return $result; }
         $priority = array_flip(ComposioToolProvider::MAIL_ACTIONS);
+        $apps = [];
 
         foreach (array_values(array_intersect($selected, $allowed)) as $toolkit) {
             if (!$this->toolkits->isAvailable($toolkit)) { continue; }
             $connection = $this->connections->findForUserAndToolkit($workspace->getId(), $user->getId(), $toolkit);
             if (!$connection || !$connection->isUsable() || $connection->getConnectedAccountId() === null) { continue; }
-            // Personne ne relit une routine : elle lit, elle n'envoie ni ne crée rien (Outlook envoyait, recette t07, 30/09).
+            // Outlook sent without anyone reading (recette t07, 30/09): a run nobody watches now writes only with an approval ($askWrites).
             $writes = $writable && $plan['composio_write'] === true && $this->toolkits->allowsWriting($toolkit);
             try { $actions = $this->catalog->actions($toolkit); }
             catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
             $actions = $connection->offerOrder($actions, $priority);
 
             $offered = 0;
+            $reachable = 0;
             foreach ($actions as $action) {
-                if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
                 $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
                 if (!$readOnly && !$writes) { continue; }
                 // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account,
                 // and one set to « Requires approval » waits for them, even a read (27/10).
                 $permission = $connection->permission($action['slug'], $readOnly);
                 if ($permission === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                ++$reachable;
+                if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
                 if (++$offered > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) { break; }
                 $name = ComposioToolProvider::key($action['slug']);
                 $result['tools'][$name] = ['handler' => 'composio', 'slug' => $action['slug'], 'label' => $this->toolkits->label($toolkit) . ' · ' . $action['slug'],
                     'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0,
-                    'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK];
+                    'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK || (!$readOnly && $askWrites)];
                 $result['connections'][$name] = ['connection_id' => (string) $connection->getId()];
+            }
+            // What is not offered by name (past the 20, or not ticked on the Agent's sheet: a starting point, Yves 08/12)
+            // stays reachable by search, for any application.
+            if ($reachable > min($offered, ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT)) {
+                $apps[$toolkit] = ['label' => $this->toolkits->label($toolkit), 'writes' => $writes];
+                $result['connections'][self::APP . $toolkit] = ['connection_id' => (string) $connection->getId()];
             }
         }
 
+        return self::withSearch($result, $apps);
+    }
+
+    public const FIND = 'find_app_action';
+    public const READ = 'read_with_app';
+    public const ACT = 'act_in_app';
+    /** The connection of an application reached by search, in the work's connections. */
+    public const APP = 'app:';
+    public const LABELS = [self::FIND => 'Chercher une action dans un logiciel', self::READ => 'Lire dans un logiciel', self::ACT => 'Agir dans un logiciel'];
+
+    /**
+     * Like Claude Code's deferred tools (08/12, Yves: « généralisé peu importe l'outil »): the Agent finds any action of
+     * an application it holds, then reads with it, or acts with it after the person's approval, every time.
+     *
+     * @param array{tools: array<string,array>, connections: array<string,array>} $result
+     * @param array<string,array{label:string,writes:bool}> $apps
+     */
+    public static function withSearch(array $result, array $apps): array
+    {
+        if ($apps === []) { return $result; }
+        $names = implode(', ', array_map(static fn (string $app, array $one): string => $app . ' (' . $one['label'] . ')', array_keys($apps), $apps));
+        $app = ['type' => 'string', 'enum' => array_keys($apps), 'description' => 'The application.'];
+        $run = ['type' => 'object', 'properties' => ['app' => $app, 'action' => ['type' => 'string', 'description' => 'The action ID that find_app_action gave.'],
+            'arguments' => ['type' => 'object', 'description' => 'Its arguments, as its parameters say.'],
+            // Like the door's « what » (15/11): the approval card says it as is (08/12, Yves: « la carte devrait le dire directement »).
+            'what' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 140, 'description' => 'What this does, in one short sentence for the person, in their language, '
+                . 'naming the thing it acts on, without any ID (e.g. « Supprimer le brouillon « Essai ACME » »).']], 'required' => ['app', 'action', 'arguments', 'what']];
+        $result['tools'][self::FIND] = ['handler' => 'app_find', 'label' => self::LABELS[self::FIND], 'read_only' => true, 'credits' => 0, 'apps' => $apps,
+            'description' => "Your tools hold only part of what these applications can do: {$names}. When the action you need is not among your tools "
+                . '(delete, move, archive, share…), search here, in English words such as « delete message »: you get the ID of each action, whether it only reads, and its parameters.',
+            'parameters' => ['type' => 'object', 'properties' => ['app' => $app, 'query' => ['type' => 'string', 'description' => 'What the action does, in English.']],
+                'required' => ['app', 'query'], 'additionalProperties' => false]];
+        $result['tools'][self::READ] = ['handler' => 'app_action', 'label' => self::LABELS[self::READ], 'read_only' => true, 'credits' => 0, 'apps' => $apps,
+            'description' => 'Run an action found with find_app_action that only reads.', 'parameters' => $run];
+        if (array_filter(array_column($apps, 'writes')) !== []) {
+            $result['tools'][self::ACT] = ['handler' => 'app_action', 'label' => self::LABELS[self::ACT], 'read_only' => false, 'asks' => true, 'credits' => 0, 'apps' => $apps,
+                'description' => 'Run an action found with find_app_action that changes something, or that the person wants to approve: the person approves it first.', 'parameters' => $run];
+        }
+
         return $result;
+    }
+
+    /**
+     * The actions that best match a few English words, those the person refused left out.
+     *
+     * @param list<array{slug:string,description:string,parameters:array,read_only:bool}> $actions
+     * @return list<array{action:string,read_only:bool,description:string,parameters:array}>
+     */
+    public static function search(array $actions, string $query, int $limit = 8): array
+    {
+        $words = array_values(array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: [], static fn (string $word): bool => strlen($word) >= 3));
+        $scored = [];
+        foreach ($actions as $action) {
+            $name = strtolower(str_replace('_', ' ', $action['slug']));
+            $text = $name . ' ' . strtolower($action['description']);
+            $score = 0;
+            foreach ($words as $word) { $score += (str_contains($name, $word) ? 2 : 0) + (str_contains($text, $word) ? 1 : 0); }
+            if ($score > 0) { $scored[] = [$score, $action]; }
+        }
+        usort($scored, static fn (array $a, array $b): int => [$b[0], strlen($a[1]['slug'])] <=> [$a[0], strlen($b[1]['slug'])]);
+
+        return array_map(static fn (array $one): array => ['action' => $one[1]['slug'], 'read_only' => $one[1]['read_only'],
+            'description' => mb_strimwidth((string) $one[1]['description'], 0, 300, '…'), 'parameters' => $one[1]['parameters']], array_slice($scored, 0, $limit));
     }
 
     /**

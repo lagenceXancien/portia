@@ -154,6 +154,10 @@ final class ProcessDryRun
         return match ($node['type']) {
             'wait' => isset($config['days']) ? __(':days days', [':days' => (int) $config['days']]) : '',
             'client' => __('Waits for the client up to :days days', [':days' => (int) ($config['due_days'] ?? 0)]),
+            // Not run in a trial (08/12): it would really act in the application.
+            'action' => __(':app · :action, not run in a trial', [
+                ':app' => (string) ($config['tool']['app'] ?? ''), ':action' => (string) ($config['tool']['action'] ?? ''),
+            ]),
             'task', 'approval' => (int) ($config['due_days'] ?? 0) > 0 ? __('Within :days days', [':days' => (int) $config['due_days']]) : '',
             default => '',
         };

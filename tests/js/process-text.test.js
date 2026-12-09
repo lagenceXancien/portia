@@ -12,6 +12,45 @@ describe('process text', () => {
     const choices = { positions: [{ id: 'pos-bum', name: 'BUM' }], people: [] };
     const agents = [{ id: 'agent-1', name: 'Lecteur' }];
 
+    it('writes the way a block takes when it fails (verrou 6, 08/12)', () => {
+        const text = toText({
+            name: 'Secours',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'a', type: 'agent', label: 'Rédiger', config: { agent_id: 'agent-1', prompt: 'Écris.' } },
+                { id: 'm', type: 'task', label: 'Rédiger à la main', config: { who: { type: 'launcher' } } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [
+                { from: 'start', to: 'a', port: 'next' }, { from: 'a', to: 'e', port: 'next' },
+                { from: 'a', to: 'm', port: 'failed' }, { from: 'm', to: 'e', port: 'next' },
+            ],
+        }, choices, agents);
+
+        expect(text.split('\n')).toContain('[Agent : Rédiger ; agent : @Lecteur ; instruction : « Écris. » ; → #end ; if it fails → #rediger-a]');
+    });
+
+    it('writes an action with its application, fields, approval and what it hands on, and the folder a run opens (08/12)', () => {
+        const text = toText({
+            name: 'Prospect',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'f', type: 'folder', label: '{Nom}', config: { name: '{Nom}', subfolders: ['Brief', 'Devis'], team: '' } },
+                { id: 'o', type: 'action', label: 'Brouillon', config: {
+                    tool: { app: 'Outlook', action: 'OUTLOOK_CREATE_DRAFT' },
+                    arguments: { to_recipients: '{E-mail}', subject: 'Votre « devis »', body: '' },
+                    approve: true, gives: [{ label: 'Id', path: 'id' }],
+                } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [{ from: 'start', to: 'f', port: 'next' }, { from: 'f', to: 'o', port: 'next' }, { from: 'o', to: 'e', port: 'next' }],
+        }, choices, agents);
+
+        const lines = text.split('\n');
+        expect(lines).toContain('[Folder : {Nom} ; folder name : {Nom} ; subfolders : Brief, Devis]');
+        expect(lines).toContain('[Action : Brouillon ; tool : Outlook / OUTLOOK_CREATE_DRAFT ; with : to_recipients = « {E-mail} » | subject = « Votre "devis" » ; approval : yes ; gives : Id = id]');
+    });
+
     it('writes each block as a tag, with marks only where an arrow jumps', () => {
         const text = toText({
             name: 'Prospect',
@@ -44,6 +83,22 @@ describe('process text', () => {
         expect(lines).toContain('[Choix : Quelle BU ? ; si « Stop » → #stop ; si « Go » → #go]');
         expect(lines).toContain('[Task #go : Suite ; who : @launcher]');
         expect(lines[lines.length - 1]).toBe('[End #stop]');
+    });
+
+    it('writes what an Agent hands on, like the questions of the head (verrou 2)', () => {
+        const text = toText({
+            name: 'Qualification',
+            nodes: [
+                { id: 'start', type: 'start', label: 'Départ' },
+                { id: 'q', type: 'agent', label: 'Qualifier', config: { agent_id: 'agent-1', prompt: 'Qualifie', gives: [
+                    { label: 'Statut', type: 'choice', options: ['Gagné', 'Perdu'] }, { label: 'Relancer', type: 'yesno' }, { label: 'Montant', type: 'text' },
+                ] } },
+                { id: 'end', type: 'end', label: 'Fin' },
+            ],
+            edges: [{ from: 'start', to: 'q', port: 'next' }, { from: 'q', to: 'end', port: 'next' }],
+        }, choices, agents);
+
+        expect(text).toContain('gives : Statut (Gagné / Perdu), Relancer yes/no, Montant]');
     });
 
     it('writes a designation with whom it picks among and the role it gives (lot 2)', () => {

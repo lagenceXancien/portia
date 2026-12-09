@@ -13,7 +13,7 @@ import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
-import { blockTitle, startsKey, startsText, whoText } from './process-blocks.js';
+import { blockTitle, startsKey, startsText, stepName, whoText } from './process-blocks.js';
 import { toText } from './process-text.jsx';
 import { readingOrder } from './process-layout.js';
 
@@ -35,7 +35,7 @@ function listed(process) {
     const phases = new Set(nodes.map((node) => (node.config?.phase || '').trim().toLowerCase()).filter(Boolean)).size;
     const starts = process.starts;
     // In a few words in its column, as a sentence when pointed at.
-    const short = !starts ? __('By hand') : starts.event === 'schedule'
+    const short = !starts ? __('By hand') : starts.event === 'call' ? __('Call address') : starts.event === 'schedule'
         ? ({ week: __('Every week'), month: __('Every month') }[starts.every] || (starts.at || '').split('-').reverse().join('/'))
         : {
             'folder.created|top': __('Project created'),
@@ -45,7 +45,7 @@ function listed(process) {
         }[startsKey(starts)] || startsText(starts);
     return {
         meta: [blocks === 1 ? __('1 block') : __(':count blocks', { ':count': blocks }), phases && (phases === 1 ? __('1 phase') : __(':count phases', { ':count': phases }))].filter(Boolean).join(' · '),
-        how: !starts ? 'hand' : starts.event === 'schedule' ? 'schedule' : 'event',
+        how: !starts ? 'hand' : ['schedule', 'call'].includes(starts.event) ? starts.event : 'event',
         starts: short,
         said: startsText(starts) || __('By hand, from the Chat'),
     };
@@ -59,7 +59,60 @@ function launchedText(seconds) {
     return date.toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 }
 
-const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-repeat' };
+const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-repeat', call: 'webhook' };
+
+/** The call address of a process (08/12), as n8n's webhook: a new key, shown once, with the call to copy. */
+function CallAddress({ process, version }) {
+    const [made, setMade] = useState(null);
+    const [busy, setBusy] = useState(false);
+    useEffect(() => setMade(null), [process.id]);
+    const make = async () => {
+        setBusy(true);
+        try {
+            setMade((await api.post('/processes/' + process.id + '/call-key', {}, quiet)).data);
+        } catch (error) {
+            toast.error(errorText(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const answers = Object.fromEntries((version.ask || []).map((question) => [question.label, '…']));
+    const call = made ? [
+        'curl -X POST ' + globalThis.location.origin + made.path,
+        '  -H "Authorization: Bearer ' + made.token + '"',
+        '  -H "Content-Type: application/json"',
+        "  -d '" + JSON.stringify({ answers }) + "'",
+    ].join(' \\\n') : '';
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(call);
+            toast.success(__('Token copied.'));
+        } catch (_) {
+            toast.error(__('Copy the token manually.'));
+        }
+    };
+    return (
+        <div className="flex flex-col gap-2 pt-4 border-t border-line-dimmed" data-testid="process-call">
+            <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Call address')}</h4>
+            {made ? (
+                <>
+                    <p className="text-xs text-content-dimmed">{__('Keep this key: it is shown only once. A form or another tool sends the answers to this address.')}</p>
+                    <pre className="overflow-x-auto p-3 text-xs whitespace-pre rounded-lg bg-intermediate" data-testid="process-call-text">{call}</pre>
+                    <div className="flex justify-end">
+                        <button type="button" className="button button-sm button-outline" onClick={copy}><i className="ti ti-copy"></i> {p__('button', 'Copy')}</button>
+                    </div>
+                </>
+            ) : (
+                <div className="flex gap-3 justify-between items-center">
+                    <p className="text-xs text-content-dimmed">{__('A form or another tool starts it here. A new key replaces the one before.')}</p>
+                    <button type="button" className="button button-sm button-outline shrink-0" disabled={busy} onClick={make} data-testid="process-call-key">
+                        <i className="ti ti-key"></i> {p__('button', 'New key')}
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
 
 /**
  * A process read as a sentence (lot 5, 16/11), as the Chat's sheet shows it: what starts it, its steps in
@@ -112,13 +165,14 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                                 <li key={node.id} className="flex gap-3 items-start text-sm">
                                     <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
                                     <span className="flex flex-col pt-0.5 min-w-0">
-                                        <span className="font-medium">{node.label || blockTitle(node.type)}</span>
+                                        <span className="font-medium">{stepName(node)}</span>
                                         <span className="text-xs text-content-dimmed">{[blockTitle(node.type), who(node)].filter(Boolean).join(' · ')}</span>
                                     </span>
                                 </li>
                             ))}
                         </ol>
                     </div>
+                    {canChange && version.starts?.event === 'call' && process.published !== false && <CallAddress process={process} version={version} />}
                     {canChange ? (
                         <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed">
                             <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>

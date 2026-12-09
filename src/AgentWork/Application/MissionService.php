@@ -132,10 +132,11 @@ final class MissionService
                 // Les actions choisies pour l'Agent, pas toutes celles de son modèle.
                 'tools' => array_values(array_intersect($published, $agent['definition']['tools'] ?? $published)),
             ], 'execution_profile' => $agent['execution_profile']]];
-            // A routine names its connectors; a work someone launches (chat, by hand) takes the Agent's own,
-            // those the person connected (pilot « Nouveau prospect », 14/11: Outlook never reached the chat).
+            // A routine names its connectors; any other work takes the Agent's own, those the person connected
+            // (pilot « Nouveau prospect », 14/11: Outlook never reached the chat). A process step too (verrou 1, 07/12):
+            // it had none at all. Only the admin's automated test keeps none.
             $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors']
-                : ($unattended ? [] : array_values((array) ($agent['definition']['connectors'] ?? [])));
+                : ($triggerId === 'agent_test' ? [] : array_values((array) ($agent['definition']['connectors'] ?? [])));
             $input = array_replace($input, $version['payload']['definition']);
             $input['sources'] = $confirmedSources;
             // Who launched it, by name: a mail it drafts is signed, not left « [Votre prénom et nom] » (14/11).
@@ -166,7 +167,9 @@ final class MissionService
             // Les connecteurs d'une routine (Gmail, Agenda…) : leurs actions rejoignent
             // celles de l'Agent pour cette exécution, liées à la connexion de la personne.
             if ($selectedConnectors !== [] && $this->connectors) {
-                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, !$unattended && $triggerId !== 'agent_test', (array) ($agent['definition']['connector_actions'] ?? []));
+                // Alone, it writes too, each write waiting for a person's approval (verrou 1, 07/12); the admin's test only reads.
+                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, $triggerId !== 'agent_test',
+                    (array) ($agent['definition']['connector_actions'] ?? []), $unattended);
                 $version['payload']['execution_profile']['profile']['tools'] = ($version['payload']['execution_profile']['profile']['tools'] ?? []) + $extra['tools'];
                 $input['tools'] = array_values(array_unique([...$input['tools'], ...array_keys($extra['tools'])]));
                 $input['connections'] = ($input['connections'] ?? []) + $extra['connections'];
@@ -311,6 +314,9 @@ final class MissionService
         $target = $page !== null ? ['document_id' => $page, 'routine_label' => mb_substr(trim((string) ($input['routine_label'] ?? '')), 0, 120)] : [];
         $fingerprint = MissionStore::fingerprint(['configuration' => $configuration, 'prompt' => $prompt, 'cap' => $cap, 'notify_email' => $notify, 'authorization_mode' => $mode]);
         $run = null;
+        // What a process step expects back (verrou 2, 07/12): checked when the process was saved.
+        $target += $triggerId === 'process' && is_array($input['gives'] ?? null) && $input['gives'] !== []
+            ? ['gives' => array_slice(array_values($input['gives']), 0, 12)] : [];
         $mission = $this->store->transaction(function () use ($ws, $workspace, $user, $key, $prompt, $cap, $autoBudget, $mode, $configuration, $fingerprint, $triggerId, $notify, $retention, $conversation, $preparation, $brief, $target, &$run) {
             $mission = $this->store->create('mission', $ws, (string) $user->getId(), (string) $user->getId() . ':' . $key,
                 ['configuration' => $configuration, 'sources' => $configuration['sources'], 'fingerprint' => $fingerprint,

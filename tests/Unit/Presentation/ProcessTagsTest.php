@@ -133,6 +133,26 @@ final class ProcessTagsTest extends TestCase
 " . '[Fin]')['working_days']);
     }
 
+    /** Verrou 6 (08/12): « si échec → #x » is the way any block takes when it cannot go on. */
+    public function testAFailureWayIsRead(): void
+    {
+        $text = '[Processus : Devis]' . PHP_EOL
+            . '[Tâche : Chiffrer ; qui : @BUM ; si échec → #secours ; → #fin]' . PHP_EOL
+            . '[Tâche #secours : Chiffrer à la main ; qui : @BUM]' . PHP_EOL
+            . '[Fin #fin]';
+        $drawing = ProcessTemplates::checked($this->drawn($text));
+        $nodes = array_column($drawing['nodes'], null, 'label');
+        $ways = [];
+        foreach ($drawing['edges'] as $edge) {
+            if ($edge['from'] === $nodes['Chiffrer']['id']) {
+                $ways[$edge['port']] = $edge['to'];
+            }
+        }
+
+        self::assertSame($nodes['Chiffrer à la main']['id'], $ways['failed']);
+        self::assertSame('next', array_search($nodes['Fin']['id'] ?? $drawing['nodes'][array_key_last($drawing['nodes'])]['id'], $ways, true));
+    }
+
     /** 11/11: the client may refuse, a third way; reminders may follow a rhythm, then stop. */
     public function testTheClientRefusalAndARhythmOfRemindersAreRead(): void
     {
@@ -211,6 +231,37 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('{Équipe}', $folder['config']['team']);
         $filled = ProcessSteps::filled($folder, [['label' => 'Équipe', 'type' => 'choice', 'value' => 'BU Essai']]);
         self::assertSame('BU Essai', $filled['config']['team']);
+    }
+
+    /**
+     * 08/12, seen on the recette: the Chat named the question « Brief (document) » and the Agent's instruction said
+     * {Brief}, so the brief never reached it; an arrow after the message was read as part of it; the folder of the
+     * prospect could not be named.
+     */
+    public function testWhatTheChatWroteForANewProspectIsReadAsMeant(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Prospect ; au lancement, demander : Nom du prospect, Brief (document)]' . PHP_EOL
+            . '[Dossier : {Nom du prospect} ; nom : {Nom du prospect} ; sous-dossiers : Brief, Devis]' . PHP_EOL
+            . '[Agent : Lire le brief ; agent : @Lecteur de brief ; consigne : « Lis le brief ({Brief}). » ; rend : Besoin (devis / recommandation)]' . PHP_EOL
+            . '[Si : {Besoin} = devis ; si oui → #devis ; si non → #reco]' . PHP_EOL
+            . '[Tâche #reco : Préparer la reco ; qui : @BUM ; message : « Pour {Nom du prospect}. » → #fin]' . PHP_EOL
+            . '[Tâche #devis : Chiffrer ; qui : @BUM]' . PHP_EOL . '[Fin #fin]',
+        );
+        $nodes = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label');
+        $answers = [
+            ['label' => 'Nom du prospect', 'type' => 'text', 'value' => 'Dupain'],
+            ['label' => 'Brief (document)', 'type' => 'text', 'value' => 'Brief-Dupain.docx'],
+            ['label' => 'Besoin', 'type' => 'choice', 'value' => 'devis'],
+        ];
+
+        self::assertSame('Lis le brief (Brief-Dupain.docx).', ProcessSteps::filled($nodes['Lire le brief'], $answers)['config']['prompt']);
+        self::assertSame('Dupain', ProcessSteps::filled($nodes['{Nom du prospect}'], $answers)['config']['name']);
+        self::assertSame(['Brief', 'Devis'], $nodes['{Nom du prospect}']['config']['subfolders']);
+        self::assertSame('Pour {Nom du prospect}.', $nodes['Préparer la reco']['config']['message']);
+        // The arrow after the message ends the block: the task goes to the end, not on to « Chiffrer ».
+        self::assertContains('Préparer la reco>:next', self::arrows($drawing));
+        self::assertSame('yes', ProcessSteps::decided(['question' => 'Besoin (devis / recommandation)', 'op' => '=', 'value' => 'devis'], $answers));
     }
 
     /** 11/11: « Répartir » is read with whom tasks may be handed to. */
@@ -306,6 +357,10 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
         self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
         self::assertNull($starts('à la main'));
+        // 08/12: a form or another tool starts it at its call address, on the folder said.
+        self::assertSame(['event' => 'call', 'folder_type' => '', 'on' => 'Agence X / Prospects'], $starts("par adresse d'appel, sur Agence X / Prospects"));
+        self::assertSame(['event' => 'call', 'folder_type' => '', 'on' => 'Prospects'], $starts('par un formulaire, sur Prospects'));
+        self::assertNull($starts("par adresse d'appel"));
 
         $drawing = $this->drawn("[Processus : P ; démarre : quand un document arrive dans RH / Fiches]\n[Tâche : Lire]");
         self::assertSame('folder.document_added', ProcessTemplates::checked($drawing)['starts']['event']);
@@ -447,6 +502,54 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('ask', $ask['type']);
         self::assertSame([['label' => 'Candidats', 'type' => 'text']], $ask['config']['questions']);
         self::assertFalse(ProcessTemplates::hasTodo($checked));
+    }
+
+    /** Verrou 2 (07/12): « rend » names what an Agent hands on; a « Si » after it may decide on it. */
+    public function testAnAgentHandsOnWhatItWasAskedForAndAnIfDecidesOnIt(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Qualification]
+            [Agent : Qualifier ; agent : @lecteur de brief ; consigne : « Qualifie le prospect » ; rend : Statut (Gagné / Perdu), Montant, Relancer oui/non]
+            [Si : {Statut} = Perdu ; si oui → #fin ; si non → #suite]
+            [Tâche #suite : Chiffrer {Montant} ; qui : @lanceur]
+            [Fin #fin]
+            TEXT));
+        $agent = array_column($checked['nodes'], null, 'label')['Qualifier'];
+        self::assertSame([
+            ['label' => 'Statut', 'type' => 'choice', 'options' => ['Gagné', 'Perdu']],
+            ['label' => 'Montant', 'type' => 'text'],
+            ['label' => 'Relancer', 'type' => 'yesno'],
+        ], $agent['config']['gives']);
+    }
+
+    /** 08/12: an « Action » names an application and its action, writes its fields with answers, hands on fields of its answer. */
+    public function testAnActionIsReadWithItsFieldsAndWhatItHandsOn(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Devis ; au lancement, demander : Nom]
+            [Action : Créer le brouillon ; outil : Outlook / OUTLOOK_CREATE_DRAFT ; avec : subject = « Devis {Nom} ; urgent » | body = « Bonjour | merci » ; accord : oui ; rend : Brouillon = id, Lien = webLink ; si échec → #fin]
+            [Tâche : Relire {Brouillon} ; qui : @lanceur]
+            [Fin #fin]
+            TEXT));
+        $action = array_column($checked['nodes'], null, 'label')['Créer le brouillon'];
+        self::assertSame('action', $action['type']);
+        self::assertSame(['app' => 'Outlook', 'action' => 'OUTLOOK_CREATE_DRAFT'], $action['config']['tool']);
+        self::assertSame(['subject' => 'Devis {Nom} ; urgent', 'body' => 'Bonjour | merci'], $action['config']['arguments']);
+        self::assertTrue($action['config']['approve']);
+        self::assertSame([
+            ['label' => 'Brouillon', 'type' => 'text', 'path' => 'id'],
+            ['label' => 'Lien', 'type' => 'text', 'path' => 'webLink'],
+        ], $action['config']['gives']);
+        $end = array_column($checked['nodes'], 'id', 'type')['end'];
+        self::assertContains(['from' => $action['id'], 'to' => $end, 'port' => 'failed'], array_map(
+            static fn (array $edge): array => array_intersect_key($edge, ['from' => 1, 'to' => 1, 'port' => 1]),
+            $checked['edges'],
+        ));
+        self::assertFalse(ProcessTemplates::hasTodo($checked));
+        // The fields take the answers when the step starts.
+        $filled = \Presentation\Services\ProcessSteps::filled($action, [['label' => 'Nom', 'type' => 'text', 'value' => 'ACME']]);
+        self::assertSame('Devis ACME ; urgent', $filled['config']['arguments']['subject']);
+        self::assertSame('42', \Presentation\Services\ProcessActions::at(['value' => [['id' => 42]]], 'value.0.id'));
     }
 
     /** 08/11: « quand : dans 2 jours à 16 h » plans a meeting; « quand » elsewhere still waits for an event. */

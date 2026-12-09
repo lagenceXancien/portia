@@ -21,6 +21,8 @@ final class ProcessTags
     private const BLOCKS = [
         'tache' => 'task', 'task' => 'task',
         'agent' => 'agent',
+        // A direct action in a connected application (08/12): no Agent, the action as written.
+        'action' => 'action',
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
@@ -70,8 +72,16 @@ final class ProcessTags
         'a la demande' => 'on_demand', 'on demand' => 'on_demand',
         'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
         'questions' => 'questions',
+        // What an Agent hands to the blocks after it (verrou 2, 07/12): « rend : Statut (Gagné / Perdu), Montant ».
+        // The direct action (08/12): « outil : Outlook / OUTLOOK_CREATE_DRAFT ; avec : subject = « Devis {Nom} » ».
+        'outil' => 'tool', 'logiciel' => 'tool', 'tool' => 'tool',
+        'avec' => 'with', 'with' => 'with',
+        'accord' => 'approve', 'demander l\'accord' => 'approve', 'approval' => 'approve', 'ask approval' => 'approve',
+        'rend' => 'gives', 'rendre' => 'gives', 'gives' => 'gives', 'returns' => 'gives',
         'modele' => 'template', 'template' => 'template', 'depuis le modele' => 'template',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
+        // The folder a run opens for itself (08/12): « nom : {Nom du prospect} ».
+        'nom' => 'folder_name', 'nom du dossier' => 'folder_name', 'folder name' => 'folder_name', 'name' => 'folder_name',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
@@ -103,7 +113,7 @@ final class ProcessTags
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
-    private const LATER_KEYS = ['avec', 'joindre', 'sur'];
+    private const LATER_KEYS = ['joindre', 'sur'];
     private const ARROW = '(?:→|->)';
     /** How « Si » compares (07/11), as written, to how it is kept. */
     private const OPERATORS = [
@@ -171,6 +181,15 @@ final class ProcessTags
             'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'œ' => 'oe',
             '’' => "'",
         ]);
+    }
+
+    /**
+     * A question or a result as a {tag} names it (08/12): « Brief (document) » is read as {Brief}. What sits in
+     * brackets at the end only says what kind of answer it is.
+     */
+    public static function key(string $label): string
+    {
+        return self::plain((string) preg_replace('/\s*\([^()]*\)\s*\??$/u', '', trim($label)) ?: $label);
     }
 
     /** « 3 jours », « 2 weeks », « 4 h »: [days, hours], or null when it is not a length of time. */
@@ -413,14 +432,16 @@ final class ProcessTags
             if ($part === '') {
                 continue;
             }
-            // « si refus → #x » (11/11): the third answer of the client, a refusal.
-            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
+            // « si refus → #x » (11/11): the third answer of the client, a refusal; « si échec → #x » (verrou 6,
+            // 08/12): the way any block takes when it cannot go on.
+            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*|[ée]chec|fail\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
             $named = '/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su';
             if (preg_match($answer, $part, $match)) {
                 $said = mb_strtolower($match[1]);
                 $step[match (true) {
                     in_array($said, ['oui', 'yes'], true) => 'yes',
                     in_array($said, ['non', 'no'], true) => 'no',
+                    in_array($said, ['echec', 'échec'], true) || str_starts_with($said, 'fail') => 'failed',
                     default => 'refused',
                 }] = $match[2];
             } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
@@ -428,7 +449,11 @@ final class ProcessTags
             } elseif (preg_match($named, $part, $match)) {
                 $branches[] = [$match[1], $match[2] ?? ''];
             } elseif (preg_match(self::SETTING, $part, $match)) {
-                $todo ??= self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
+                // « message : « … » → #fin » (08/12): the arrow ends the block, it is no part of the message.
+                if (preg_match('/^(.*?)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/su', $match[2], $end)) {
+                    [$match[2], $step['then']] = [$end[1], $end[2]];
+                }
+                $todo ??=self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
             } else {
                 self::warn($read, __('“:part” in “:tag” was not understood: left out.', [
                     ':part' => $part, ':tag' => $title,
@@ -607,6 +632,10 @@ final class ProcessTags
             // (« Head of Growth and Strategy », 11/11).
             preg_split('/,|\s(?:et|and)\s+(?=@)/u', $value) ?: [],
         )));
+        // The settings of an Action (08/12) mean nothing elsewhere: said, left out, as before.
+        if (in_array($key, ['tool', 'with', 'approve'], true) && ($step['type'] ?? '') !== 'action') {
+            $key = null;
+        }
         switch ($key) {
             case 'who':
                 // Several names (06/11): for an approval of a given type, checked once the tag is read.
@@ -683,6 +712,24 @@ final class ProcessTags
             case 'questions':
                 // « questions : Candidats, budget validé oui/non » (08/11).
                 $step['questions'] = self::questions($value);
+                break;
+            case 'gives':
+                // An action hands on fields of its answer (08/12): « rend : Id du brouillon = id ».
+                $step['gives'] = ($step['type'] ?? '') === 'action' ? self::fields($value, ',') : self::questions($value);
+                break;
+            case 'tool':
+                // « Outlook / OUTLOOK_CREATE_DRAFT » (08/12): the application, then its action.
+                [$app, $action] = array_pad(array_map('trim', preg_split('#\s*[/›>]\s*#u', $value, 2) ?: []), 2, '');
+                $step['tool'] = ['app' => $app, 'action' => $action];
+                break;
+            case 'with':
+                $step['with'] = array_column(self::fields($value, '|'), 'path', 'label');
+                break;
+            case 'approve':
+                $step['approve'] = !preg_match('/^(non|no)\b/u', self::plain($value));
+                break;
+            case 'folder_name':
+                $step['name'] = mb_substr(trim($value), 0, 120);
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));
@@ -789,6 +836,25 @@ final class ProcessTags
      *
      * @return list<array{label: string, type: string}>
      */
+    /**
+     * `name = value` pairs (08/12), parted by `$by` outside « quoted text »: an action's fields, or what it hands on.
+     *
+     * @return list<array{label:string,path:string}>
+     */
+    private static function fields(string $value, string $by): array
+    {
+        $kept = [];
+        foreach (preg_split('/' . preg_quote($by, '/') . '(?![^«]*»)/u', $value) ?: [] as $pair) {
+            [$name, $written] = array_pad(explode('=', $pair, 2), 2, null);
+            $name = trim((string) $name, " \t\n{}");
+            if ($name !== '') {
+                $kept[] = ['label' => $name, 'path' => self::unquote(trim($written ?? $name))];
+            }
+        }
+
+        return $kept;
+    }
+
     private static function questions(string $value): array
     {
         $questions = [];
@@ -909,6 +975,16 @@ final class ProcessTags
         $has = static fn (string $pattern): bool => preg_match('/\b(?:' . $pattern . ')/u', $plain) === 1;
         if ($has('main|hand')) {
             return null;
+        }
+        // At its call address (08/12), as n8n's webhook: « par adresse d'appel, sur Prospects », « par un formulaire, sur … ».
+        if ($has('appel|formulaire|webhook|call')) {
+            if (preg_match('/\b(?:sur|on)\s+(.+)$/iu', $value, $target) !== 1) {
+                self::warn($read, __('“:value” says no folder (« sur … »): it is launched by hand.', [':value' => $value]));
+
+                return null;
+            }
+
+            return ['event' => 'call', 'on' => trim($target[1], " \t\n/«»\"'")];
         }
         // On a date (08/11): « le 01/12/2026, sur RH / Paie », « chaque mois à partir du 01/12/2026, sur Paie ».
         $date = preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})#', $value, $day) === 1

@@ -78,6 +78,11 @@ export function blockHint(kind) {
     }[kind] || '';
 }
 
+/** A block named after an answer (« {Besoin} = recommandation ») reads without the braces (recette 08/12). */
+export function stepName(node) {
+  return (node.label || '').replace(/\{([^{}]+)\}/g, '$1') || blockTitle(node.type);
+}
+
 export function blockTitle(kind) {
     return {
         start: p__('process-block', 'Start'),
@@ -90,6 +95,7 @@ export function blockTitle(kind) {
         phase: p__('process-block', 'Phase'),
         ask: p__('process-block', 'Ask'),
         agent: p__('process-block', 'Agent'),
+        action: p__('process-block', 'Action'),
         approval: p__('process-block', 'Approval'),
         choice: p__('process-block', 'Choice'),
         designate: p__('process-block', 'Designate'),
@@ -195,6 +201,11 @@ export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.
 
 /** « When a project is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
+    // At its call address (08/12): a form or another tool starts it.
+    if (starts?.event === 'call') {
+        const folder = (starts.on || '').trim();
+        return folder ? __('At its call address, on :folder', { ':folder': folder }) : __('At its call address');
+    }
     if (starts?.event === 'schedule') {
         // On a date (08/11), written as the server reads it back.
         const date = (starts.at || '').split('-').reverse().join('/');

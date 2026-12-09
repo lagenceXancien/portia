@@ -47300,8 +47300,8 @@ msgstr "Faite"
 msgid "No one can take this step: nobody holds the position, or the person cannot see the folder."
 msgstr "Personne ne peut prendre cette étape : aucun membre n’occupe le poste, ou la personne ne voit pas le dossier."
 
-msgid "The Agent could not finish. Look at its work in Agents, then launch the process again."
-msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis relancez le processus."
+msgid "The Agent could not finish. Look at its work in Agents, then try the step again or skip it."
+msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis réessayez l’étape ou passez-la."
 
 msgid "Agents are not available in this workspace."
 msgstr "Les Agents ne sont pas disponibles dans cet espace. Demandez à votre administrateur."
@@ -48608,6 +48608,10 @@ msgctxt "process-tag"
 msgid "put in"
 msgstr "ranger dans"
 
+msgctxt "process-tag"
+msgid "folder name"
+msgstr "nom"
+
 msgid "Subfolders made: :names"
 msgstr "Sous-dossiers créés : :names"
 
@@ -48818,6 +48822,13 @@ msgstr "Questions posées"
 msgctxt "process-tag"
 msgid "questions"
 msgstr "questions"
+
+msgctxt "process-tag"
+msgid "gives"
+msgstr "rend"
+
+msgid "When your work is done, hand these results on with « :action »: :results."
+msgstr "Quand ton travail est fini, rends ces résultats avec « :action » : :results."
 
 msgid "With :name: waiting for the answers"
 msgstr "Confié à :name : en attente des réponses"
@@ -54032,3 +54043,260 @@ msgstr "Les e-mails partent en HTTPS par l'application de service Microsoft Grap
 #: /resources/views/templates/admin/settings/mail.twig
 msgid "The sender email below must be a Microsoft 365 mailbox of this tenant."
 msgstr "L'adresse d'envoi ci-dessous doit être une boîte Microsoft 365 de ce locataire."
+
+msgctxt "tab"
+msgid "Added models"
+msgstr "Modèles ajoutés"
+
+msgctxt "tab"
+msgid "Catalogs"
+msgstr "Catalogues"
+
+msgid "Each provider's own list of models, read from the provider. A text model works as soon as you add it. An image or video model can be added only when Portia knows its settings."
+msgstr "La liste des modèles de chaque fournisseur, lue chez lui. Un modèle de texte marche dès que vous l'ajoutez. Un modèle d'image ou de vidéo ne s'ajoute que si Portia connaît ses réglages."
+
+msgid "key missing"
+msgstr "clé manquante"
+
+msgid "Search: gpt, gemini, flux, video..."
+msgstr "Rechercher : gpt, gemini, flux, vidéo…"
+
+msgid "All types"
+msgstr "Tous les types"
+
+msgctxt "button"
+msgid "Read again from the provider"
+msgstr "Relire depuis le fournisseur"
+
+msgid "models"
+msgstr "modèles"
+
+msgid "catalog read on"
+msgstr "catalogue lu le"
+
+msgid "1 $ ="
+msgstr "1 $ ="
+
+msgid "credits, to price the text models you add"
+msgstr "crédits, pour fixer le prix des modèles de texte que vous ajoutez"
+
+msgid "Reading the catalog..."
+msgstr "Lecture du catalogue…"
+
+msgid "tokens"
+msgstr "jetons"
+
+msgid "Not supported yet"
+msgstr "Pas encore pris en charge"
+
+msgctxt "button"
+msgid "Turn on"
+msgstr "Activer"
+
+msgid "The catalog could not be read."
+msgstr "Le catalogue n'a pas pu être lu."
+
+msgid "input :in · output :out per million tokens"
+msgstr "entrée :in · sortie :out par million de jetons"
+
+msgid "Model added and active."
+msgstr "Modèle ajouté et actif."
+
+msgid "Model added. Set its price in credits on the Credit ratios page before anyone can use it."
+msgstr "Modèle ajouté. Fixez son prix en crédits sur la page Ratios de crédits pour qu'il soit utilisable."
+
+msgid "The model could not be added."
+msgstr "Le modèle n'a pas pu être ajouté."
+
+msgid "Failed to save."
+msgstr "Échec de l'enregistrement."
+
+msgid "Portia cannot use this model yet."
+msgstr "Portia ne sait pas encore utiliser ce modèle."
+
+msgid "Add the provider key first."
+msgstr "Ajoutez d'abord la clé de ce fournisseur."
+
+msgid "This provider has no catalog."
+msgstr "Ce fournisseur n'a pas de catalogue."
+
+msgid "The provider did not give its list of models."
+msgstr "Le fournisseur n'a pas donné sa liste de modèles."
+
+msgid "No online catalog at this provider: these are the models Portia knows."
+msgstr "Pas de catalogue en ligne chez ce fournisseur : voici les modèles que Portia connaît."
+
+msgid "model"
+msgstr "modèle"
+
+msgid "All providers"
+msgstr "Tous les fournisseurs"
+
+msgid ":agent asks for your approval: :action"
+msgstr ":agent demande votre accord : :action"
+
+msgid "The Agent waits for your approval"
+msgstr "L’Agent attend votre accord"
+
+msgid "Reason if refused, or what to do instead (optional)"
+msgstr "Raison du refus, ou ce qu’il doit faire à la place (facultatif)"
+
+msgid "This action was already decided or is no longer asked."
+msgstr "Cette action a déjà été décidée ou n’est plus demandée."
+
+msgid "Approved. The Agent goes on with its work."
+msgstr "Autorisé. L’Agent poursuit son travail."
+
+msgid "Refused. The Agent goes on without it."
+msgstr "Refusé. L’Agent poursuit sans cette action."
+
+msgid "This step is no longer stopped."
+msgstr "Cette étape n’est plus arrêtée."
+
+msgctxt "process-tag"
+msgid "if it fails"
+msgstr "si échec"
+
+msgid "Failed, went on by the way planned: :reason"
+msgstr "Échec, suite par le chemin prévu : :reason"
+
+msgid "The process :name stopped: see it in the Chat"
+msgstr "Le processus :name est arrêté : voir dans le Chat"
+
+msgid "“:app” is not an application you connected (yours: :names)."
+msgstr "« :app » n’est pas un logiciel que vous avez connecté (les vôtres : :names)."
+
+msgid "Writing in :app is not open to this workspace."
+msgstr "L’écriture dans :app n’est pas ouverte à cet espace."
+
+msgid "You refused “:action” in :app."
+msgstr "Vous avez refusé « :action » dans :app."
+
+msgid "“:action” is not an action of :app (some: :names)."
+msgstr "« :action » n’est pas une action de :app (en voici : :names)."
+
+msgid "The :app connection must be signed in again."
+msgstr "La connexion :app doit être reconnectée."
+
+msgid "“:action” could not run: :why"
+msgstr "« :action » n’a pas pu se faire : :why"
+
+msgid "Allow: :label (:action)"
+msgstr "Autoriser : :label (:action)"
+
+msgid "Choose the application and its action for “:label”."
+msgstr "Choisissez le logiciel et son action pour « :label »."
+
+msgid ":app · :action, not run in a trial"
+msgstr ":app · :action, pas lancée pendant un essai"
+
+msgid "fields of :action: :fields (required: :required)."
+msgstr "champs de :action : :fields (obligatoires : :required)."
+
+msgid "Your applications could not be read."
+msgstr "Vos logiciels n’ont pas pu être lus."
+
+msgid "Fill in: :fields"
+msgstr "À remplir : :fields"
+
+msgid "approved first"
+msgstr "avec accord avant"
+
+msgid "Set the action"
+msgstr "Régler l’action"
+
+msgid "Application"
+msgstr "Logiciel"
+
+msgid "Write {Question} to put in an answer given before."
+msgstr "Pour reprendre une réponse donnée plus tôt, écrivez son nom entre accolades, par exemple {Client}."
+
+msgid "Ask whoever launches to approve it first"
+msgstr "Demander l’accord de celui qui lance avant"
+
+msgctxt "process-tag"
+msgid "tool"
+msgstr "outil"
+
+msgctxt "process-tag"
+msgid "with"
+msgstr "avec"
+
+msgctxt "process-tag"
+msgid "approval"
+msgstr "accord"
+
+msgid "This application or action cannot be used here."
+msgstr "Ce logiciel ou cette action ne peut pas servir ici."
+
+msgid "Choose the application"
+msgstr "Choisir le logiciel"
+
+msgid "Choose what to do"
+msgstr "Choisir ce qu’il faut faire"
+
+msgid "Reading the application…"
+msgstr "Lecture du logiciel…"
+
+msgid "e.g."
+msgstr "ex."
+
+msgid "Fewer settings"
+msgstr "Moins de réglages"
+
+msgctxt "process-tag"
+msgid "no"
+msgstr "non"
+
+msgid "The file of :name"
+msgstr "Le fichier « :name »"
+
+msgid "A document of the Library"
+msgstr "Un document de la Bibliothèque"
+
+msgid "As the application decides"
+msgstr "Au choix du logiciel"
+
+msgid "Search the Library, or write {Question}"
+msgstr "Chercher dans la Bibliothèque, ou écrire {Question}"
+
+msgid "Several? Separate them with commas."
+msgstr "Plusieurs ? Séparez-les par des virgules."
+
+msgid "Asks your approval: :what"
+msgstr "Demande votre accord : :what"
+
+msgid "(and :n more)"
+msgstr "(et :n autre(s))"
+
+msgctxt "process"
+msgid "The Agent waits for an answer, in My tasks"
+msgstr "L’Agent attend une réponse, dans Mes tâches"
+
+msgid "a document of the folder"
+msgstr "un document du dossier"
+
+msgid "Say the folder the process starts on when it is called."
+msgstr "Dites le dossier sur lequel le processus démarre quand on l’appelle."
+
+msgid "This process does not start at a call address. Say it in the Chat first."
+msgstr "Ce processus ne démarre pas par une adresse d’appel. Dites-le d’abord au Chat."
+
+msgid "At its call address"
+msgstr "Par son adresse d’appel"
+
+msgid "At its call address, on :folder"
+msgstr "Par son adresse d’appel, sur :folder"
+
+msgid "Call address"
+msgstr "Adresse d’appel"
+
+msgid "Keep this key: it is shown only once. A form or another tool sends the answers to this address."
+msgstr "Gardez cette clé : elle ne s’affiche qu’une fois. Un formulaire ou un autre outil envoie les réponses à cette adresse."
+
+msgid "A form or another tool starts it here. A new key replaces the one before."
+msgstr "Un formulaire ou un autre outil le lance ici. Une nouvelle clé remplace la précédente."
+
+msgctxt "button"
+msgid "New key"
+msgstr "Nouvelle clé"

@@ -45,6 +45,8 @@ class ProcessRuns
     private const MAX_ITEMS = 20;
     /** Processes that start one another at their end (07/11): a chain this long is a loop, it stops. */
     private const MAX_CHAIN = 10;
+    /** The key of a process's call address (08/12): only its print is kept. */
+    public const CALL_KIND = 'process_call';
 
     public function __construct(
         private MissionStore $store,
@@ -63,6 +65,7 @@ class ProcessRuns
      * @param array<string, string> $answers the form filled at launch, by question; or those of the run before
      * @param bool $alone started by an event of the folder (07/11): no one chose it, no form was filled
      * @param string $conversationId the Chat conversation it was launched from (lot 11): where it is followed
+     * @param bool $called started at its call address (08/12): « launched by » is for hands, the answers still count
      *
      * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
      */
@@ -74,6 +77,7 @@ class ProcessRuns
         array $answers = [],
         bool $alone = false,
         string $conversationId = '',
+        bool $called = false,
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $row = $this->templates->get($processId, $workspaceId);
@@ -82,7 +86,7 @@ class ProcessRuns
         // happened to create the folder — Sana's client started nothing, the Agent being opened to Yves only.
         $agentsAs = $alone ? $this->author($row) ?? $launcher : $launcher;
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
-        if ($chain === 0 && !$alone && !$this->mayLaunch($process, $folder, $launcher)) {
+        if ($chain === 0 && !$alone && !$called && !$this->mayLaunch($process, $folder, $launcher)) {
             throw new ValidationException(__('This process is launched by other people.'), 'id');
         }
         if (in_array(ProcessTemplates::TODO, array_column($process['nodes'] ?? [], 'type'), true)) {
@@ -121,7 +125,7 @@ class ProcessRuns
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
         try {
-            return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+            return $this->move($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
         } finally {
             if ($lease !== null) {
                 $this->store->release($run['id'], $lease);
@@ -155,6 +159,65 @@ class ProcessRuns
                 $this->toldNotStarted($process, $folder, $error);
             }
         }
+    }
+
+    /** A new key for the process's call address (08/12): shown once, only its print kept; the old key stops. */
+    public function callKey(string $processId, string $workspaceId, UserEntity $user): string
+    {
+        $row = $this->templates->get($processId, $workspaceId);
+        if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
+            throw new ValidationException(__('This process does not start at a call address. Say it in the Chat first.'), 'id');
+        }
+        $token = 'awp_' . bin2hex(random_bytes(24));
+        $payload = ['process_id' => $processId, 'token_hash' => hash('sha256', $token), 'hint' => substr($token, -4), 'created_at' => time()];
+        $key = 'process-call:' . $processId;
+        $record = $this->store->byKey(self::CALL_KIND, $workspaceId, $key);
+        if ($record === null) {
+            $this->store->create(self::CALL_KIND, $workspaceId, (string) $user->getId(), $key, $payload, null, 'active');
+        } else {
+            $record['payload'] = $payload;
+            $this->store->save($record);
+        }
+
+        return $token;
+    }
+
+    /**
+     * Called at its address (08/12), as n8n's webhook: launched on the folder its start names, with the answers
+     * sent, for whoever wrote it. A wrong key and an unknown process answer alike.
+     *
+     * @param array<string, string> $answers
+     */
+    public function called(string $processId, string $token, array $answers): array
+    {
+        try {
+            $row = $this->store->get($processId);
+        } catch (Throwable) {
+            throw new \AgentWork\Domain\MissionException('process_not_found', 404);
+        }
+        $call = $this->store->byKey(self::CALL_KIND, (string) $row['workspace_id'], 'process-call:' . $processId);
+        $hash = $call['payload']['token_hash'] ?? null;
+        if ($call === null || $row['kind'] !== ProcessTemplates::KIND || !is_string($hash) || $token === ''
+            || !hash_equals($hash, hash('sha256', $token))) {
+            throw new \AgentWork\Domain\MissionException('process_not_found', 404);
+        }
+        $starts = (array) ($row['payload']['starts'] ?? []);
+        if (($starts['event'] ?? '') !== ProcessTemplates::CALL) {
+            throw new \AgentWork\Domain\MissionException('process_not_called', 409);
+        }
+        // ponytail: one call every 5 s per process; a quota by plan if real forms need more.
+        if (time() - (int) ($call['payload']['last_called_at'] ?? 0) < 5) {
+            throw new \AgentWork\Domain\MissionException('process_rate_limited', 429);
+        }
+        $call['payload']['last_called_at'] = time();
+        $this->store->save($call);
+        $folder = $this->folderAt((string) $row['workspace_id'], (string) ($starts['on'] ?? ''));
+        $launcher = $this->author($row) ?? $folder?->getOwner();
+        if ($folder === null || $launcher === null) {
+            throw new \AgentWork\Domain\MissionException('process_folder_not_found', 409);
+        }
+
+        return $this->launch($processId, $folder, $launcher, answers: $answers, called: true);
     }
 
     /** The person who wrote the process, while still a member; null otherwise. */
@@ -346,8 +409,47 @@ class ProcessRuns
         if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
             return $run;
         }
+        // Seen on the recette (08/12): an approval and the minute's pass moved one run together, and the approved
+        // Outlook draft was made twice. One mover at a time; a run saved since it was read is refused, as its
+        // save would be, but before any block acts again.
+        $lease = $this->hold($run['id']);
+        try {
+            if ((int) $this->store->get($run['id'])['revision'] !== (int) $run['revision']) {
+                throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+            }
+
+            return $this->move($run);
+        } finally {
+            $this->store->release($run['id'], $lease);
+        }
+    }
+
+    private function hold(string $runId): string
+    {
+        // ponytail: waits 5 s at most for the other mover; one still busy (an Agent starting) makes this one retry.
+        for ($try = 0; $try < 20; ++$try) {
+            $lease = $this->store->claim($runId, 300);
+            if ($lease !== null) {
+                return $lease;
+            }
+            usleep(250_000);
+        }
+
+        throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+    }
+
+    /** What advance does, for whoever already holds the run (its launch). */
+    private function move(array $run): array
+    {
+        if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
+            return $run;
+        }
         [$folder, $taskFolder, $launcher] = $this->context($run);
         for ($round = 0; $round < 50; ++$round) {
+            // A folder opened by the last round (08/12): what follows works in it.
+            if ($run['payload']['folder_id'] !== (string) $folder->getId()) {
+                [$folder, $taskFolder, $launcher] = $this->context($run);
+            }
             $ended = $this->endedSteps($run, $folder, $taskFolder);
             if ($ended === []) {
                 break;
@@ -359,7 +461,12 @@ class ProcessRuns
         $run = $this->followUps($run, $taskFolder, $launcher);
         // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
         try {
-            $this->steps->agentQuestions($run, $taskFolder, $launcher);
+            $asking = $this->steps->agentQuestions($run, $taskFolder, $launcher);
+            foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+                if (isset($step['mission_id'])) {
+                    $run['payload']['steps'][$nodeId]['asking'] = in_array((string) $nodeId, $asking, true);
+                }
+            }
         } catch (Throwable $error) {
             error_log('process run ' . $run['id'] . ' question: ' . $error->getMessage());
         }
@@ -681,17 +788,26 @@ class ProcessRuns
         if ($run['status'] !== 'active' || ($node['type'] ?? '') !== 'ask' || ($step['status'] ?? '') !== 'active') {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
-        $given = self::answered((array) $node['config']['questions'], $values, true);
-        $labels = array_map('mb_strtolower', array_column($given, 'label'));
-        $run['payload']['answers'] = [...array_values(array_filter(
+        $run['payload']['answers'] = self::merged(
             (array) ($run['payload']['answers'] ?? []),
-            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
-        )), ...$given];
+            self::answered((array) $node['config']['questions'], $values, true),
+        );
         $run['payload']['steps'][$nodeId]['filled'] = ['by' => self::nameOf($person), 'at' => time()];
         $run = $this->advance($run);
         $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
 
         return $run;
+    }
+
+    /** Answers given again replace those before them, whatever their case. */
+    private static function merged(array $answers, array $given): array
+    {
+        $labels = array_map('mb_strtolower', array_column($given, 'label'));
+
+        return [...array_values(array_filter(
+            $answers,
+            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
+        )), ...$given];
     }
 
     /** An optional step skipped by hand (08/11): its tasks closed, the process goes on. */
@@ -709,6 +825,31 @@ class ProcessRuns
         $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
 
         return $run;
+    }
+
+    /**
+     * A stopped step (verrou 6, 08/12): tried again from scratch, or passed so the process goes on its usual
+     * way. Cancelling the whole process was the only way out before.
+     */
+    public function unblock(array $run, string $nodeId, UserEntity $person, bool $retry): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if ($run['status'] !== 'blocked' || ($step['status'] ?? '') !== 'blocked') {
+            throw new ValidationException(__('This step is no longer stopped.'), 'node');
+        }
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        $run['status'] = 'active';
+        $by = ['by' => self::nameOf($person), 'at' => time()];
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => $retry ? 'retried' : 'passed'] + $by;
+        if ($retry) {
+            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
+        } else {
+            $run['payload']['steps'][$nodeId]['status'] = 'active';
+            $run['payload']['steps'][$nodeId]['skipped'] = $by;
+            $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+        }
+
+        return $this->advance($run);
     }
 
     /**
@@ -786,6 +927,11 @@ class ProcessRuns
             ? $this->steps->start($run, $node, $folder, $launcher)
             : $this->steps->start($run, $node, $taskFolder, $launcher);
         $run['payload']['steps'][$nodeId] += $started;
+        // A « Folder » block that opened a folder (08/12): the run goes on in it, its tasks and Agents with it.
+        if (isset($started['folder_id'])) {
+            $run['payload']['folder_id'] = $started['folder_id'];
+            $run['payload']['task_folder_id'] = $started['folder_id'];
+        }
 
         return $run;
     }
@@ -1018,7 +1164,8 @@ class ProcessRuns
         $step = $run['payload']['steps'][$nodeId] ?? null;
         $node = $run['payload']['nodes'][$nodeId] ?? null;
         $waiting = $run['status'] === 'active'
-            && ($node['type'] ?? '') === $type
+            // An action asks its approval like an approval block (08/12).
+            && (($node['type'] ?? '') === $type || ($type === 'approval' && ($node['type'] ?? '') === 'action'))
             && ($step['status'] ?? '') === 'active';
         if (!$waiting) {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
@@ -1102,7 +1249,7 @@ class ProcessRuns
             return $run;
         }
         if (str_starts_with($port, '!')) {
-            return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
+            return $this->failed($run, $nodeId, substr($port, 1), $folder, $taskFolder, $launcher);
         }
         if (str_starts_with($port, ProcessSteps::HELD_PORT)) {
             $run['payload']['steps'][$nodeId]['meeting_id'] = substr($port, strlen(ProcessSteps::HELD_PORT));
@@ -1114,7 +1261,7 @@ class ProcessRuns
             try {
                 return $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
         }
         if (str_starts_with($port, ProcessSteps::SILENT)) {
@@ -1126,7 +1273,7 @@ class ProcessRuns
             try {
                 $passed = $this->steps->passOn($run, $node, $run['payload']['steps'][$nodeId], $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
             $run['payload']['steps'][$nodeId] = $passed + $run['payload']['steps'][$nodeId];
 
@@ -1144,6 +1291,13 @@ class ProcessRuns
             && empty($step['enough_reached'])
         ) {
             return $this->repeat($run, $nodeId, $folder, $taskFolder, $launcher);
+        }
+        // What an Agent handed on (verrou 2, 07/12): the blocks after it read it like an answer.
+        $given = $port === 'next'
+            ? $this->steps->handedOn($run['payload']['nodes'][$nodeId], $run['payload']['steps'][$nodeId], $folder)
+            : [];
+        if ($given !== []) {
+            $run['payload']['answers'] = self::merged((array) ($run['payload']['answers'] ?? []), $given);
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;
@@ -1185,7 +1339,7 @@ class ProcessRuns
         try {
             $run = $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
         } catch (RuntimeException $error) {
-            return $this->block($run, $nodeId, $error->getMessage(), $taskFolder, $launcher);
+            return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
         }
 
         return match ($node['type']) {
@@ -1405,6 +1559,29 @@ class ProcessRuns
             }
         }
         $this->tasks->flush();
+    }
+
+    /**
+     * A step that could not go on (verrou 6, 08/12): it takes its « si échec » way when the process draws one,
+     * the reason kept on the step; otherwise the run stops there.
+     */
+    private function failed(
+        array $run,
+        string $nodeId,
+        string $reason,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        foreach ($run['payload']['edges'] as $edge) {
+            if ($edge['from'] === $nodeId && $edge['port'] === ProcessTemplates::FAILED) {
+                $run['payload']['steps'][$nodeId]['reason'] = $reason;
+
+                return $this->leave($run, $nodeId, ProcessTemplates::FAILED, $folder, $taskFolder, $launcher);
+            }
+        }
+
+        return $this->block($run, $nodeId, $reason, $taskFolder, $launcher);
     }
 
     /** The run stops on this step; whoever launched it hears why. */

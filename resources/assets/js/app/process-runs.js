@@ -5,7 +5,7 @@ import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { openTaskCard } from './task-pane.js';
-import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { BLOCKS, blockTitle, stepName, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
@@ -245,8 +245,8 @@ export const folderProcesses = (folderId) => ({
   },
 
   title(node) {
-    if (node.type === 'each') return `${blockTitle('each')} : ${node.label}`;
-    return node.label || blockTitle(node.type);
+    if (node.type === 'each') return `${blockTitle('each')} : ${stepName(node)}`;
+    return stepName(node);
   },
 
   /**
@@ -339,6 +339,9 @@ export const folderProcesses = (folderId) => ({
     // Stopped by hand (09/11): the step stops with the run, its task closed.
     if (step.status === 'stopped') return p__('process', 'Stopped with the process');
     if (step.status === 'blocked') return this.reason(step.reason);
+    // It could not go on and took the way written for it (verrou 6, 08/12).
+    // Its first sentence only: the advice that follows (try again, skip) is for a stopped step.
+    if (step.port === 'failed') return __('Failed, went on by the way planned: :reason', { ':reason': this.reason(step.reason).split(/(?<=\.)\s/)[0] });
     // Another block of a « first to come » ended first (06/11).
     if (step.status === 'skipped') return p__('process', 'No longer needed');
     if (step.status === 'active' && item.node.config?.when && !step.opened) {
@@ -349,6 +352,8 @@ export const folderProcesses = (folderId) => ({
       if (item.node.type === 'client') {
         return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
       }
+      // Its Agent asked something (recette 08/12): the question waits in « My tasks », not the Agent.
+      if (item.node.type === 'agent' && step.asking) return p__('process', 'The Agent waits for an answer, in My tasks');
       if (item.node.type === 'agent') return p__('process', 'The Agent is working');
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.
@@ -401,7 +406,7 @@ export const folderProcesses = (folderId) => ({
     return {
       no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
       forbidden: __('Everyone who could take this step is forbidden from it.'),
-      agent_failed: __('The Agent could not finish. Look at its work in Agents, then launch the process again.'),
+      agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
       agent_unavailable: __('Agents are not available in this workspace.'),
       task_missing: __('The step’s task was deleted.'),
       loop_limit: __('This step came back too many times.'),
@@ -481,6 +486,8 @@ export const workflowCard = (part) => {
      */
     actionable(item) {
       const run = this.run;
+      // A stopped step (verrou 6, 08/12): tried again or skipped from here, or the only way out was to cancel.
+      if (run?.status === 'blocked' && item.step?.status === 'blocked') return true;
       if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)

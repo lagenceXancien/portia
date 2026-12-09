@@ -20,11 +20,22 @@ final class MissionSourceEvents
         $folder = $link->getFolder();
         $document = $this->em->find(\Ai\Domain\Entities\AbstractLibraryItemEntity::class, $link->getResourceId());
         if (!$document || $document->hasMeta('agent_mission_id')) { return; }
-        $source = ['type' => 'library_item', 'id' => (string) $link->getResourceId()];
-        $this->emit(RoutineEvents::FOLDER_DOCUMENT, $folder, $source, (string) $link->getId());
+        $this->documentAdded($folder, $document, (string) $link->getId());
+    }
+
+    /**
+     * A document now in a folder (recette 08/12): a page created in it, by a person or an Agent through the
+     * Portia gate, had no link and told nothing, so a process step waiting for that document waited for ever.
+     */
+    public function documentAdded(WorkFolderEntity $folder, \Ai\Domain\Entities\AbstractLibraryItemEntity $document, ?string $version = null, bool $byAgent = false): void
+    {
+        $source = ['type' => 'library_item', 'id' => (string) $document->getId()];
+        $version ??= (string) $document->getId();
+        // Written by an Agent: a process waiting for it hears it, a routine or a process start does not (no loop).
+        $this->emit(RoutineEvents::FOLDER_DOCUMENT, $folder, $source, $version, [], $byAgent);
         // A transcript filed in a folder is also « a meeting transcribed » (trou n°12).
         if ($document instanceof TranscriptionEntity) {
-            $this->emit(RoutineEvents::MEETING, $folder, $source, (string) $link->getId());
+            $this->emit(RoutineEvents::MEETING, $folder, $source, $version);
         }
     }
 
@@ -87,6 +98,7 @@ final class MissionSourceEvents
         array $source,
         string $version,
         array $context = [],
+        bool $triggered = false,
     ): void {
         // Kept even where Agents are off (27/10): a process's « Wait for an event » reads these too,
         // and waited for ever there. With no routine in such a workspace, an event starts nothing.
@@ -97,7 +109,7 @@ final class MissionSourceEvents
         }
         $payload = [
             'type' => $type, 'folder_id' => (string) $folder->getId(), 'folders' => $folders,
-            'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => false,
+            'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => $triggered,
         ];
         $owner = (string) $folder->getWorkspace()->getOwner()->getId();
         try {
@@ -109,6 +121,9 @@ final class MissionSourceEvents
         }
         // The processes that start alone (07/11) hear it on the folder it is about: the new one, when created.
         // They tell a project from a folder themselves (`folder_type`), so a project is « folder.created » to them.
+        if ($triggered) {
+            return;
+        }
         $created = in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::PROJECT_CREATED], true);
         $target = $created ? (string) $source['id'] : (string) $folder->getId();
         $this->processEvent($created ? RoutineEvents::FOLDER_CREATED : $type, $folder, $target, $version);
