@@ -71,6 +71,7 @@ export const folderProcesses = (folderId) => ({
   loading: true,
   busy: false,
   reasons: {},
+  presentDates: {},
 
   init() {
     this.load();
@@ -192,6 +193,24 @@ export const folderProcesses = (folderId) => ({
     this.busy = true;
     try {
       await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId }, { errorHandler: false });
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  /** A presentation delivered live in a meeting (08/12), with date and optional note. */
+  async presentedLive(run, nodeId) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const date = (this.presentDates[run.id + nodeId] || today).trim();
+      const note = (this.reasons[run.id + nodeId] || '').trim();
+      await api.post(`/processes/runs/${run.id}/present`, { node: nodeId, date, note }, { errorHandler: false });
       await this.load();
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
@@ -385,6 +404,10 @@ export const folderProcesses = (folderId) => ({
     if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
     if (item.node.type === 'milestone') return p__('process', 'Reached');
     if (item.node.type === 'ask' && step.filled) return __('Answered by :name', { ':name': step.filled.by });
+    if (item.node.type === 'present' && step.presented) {
+      const day = String(step.presented.date || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+      return __('Presented in a meeting on :date by :name', { ':date': day, ':name': step.presented.by || '' });
+    }
     // « Folder » (08/11): what it made.
     if (item.node.type === 'folder') {
       const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
@@ -503,7 +526,7 @@ export const workflowCard = (part) => {
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)
         // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
-        || (['document', 'meeting'].includes(item.node.type) && theirs)
+        || (['document', 'meeting', 'present'].includes(item.node.type) && theirs)
         || (item.node.type === 'client' && (this.mine(item) || run.launcher_id === this.me))
         || (Boolean(item.node.config?.optional) && theirs);
     },

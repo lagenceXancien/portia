@@ -93,4 +93,14 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
   });
+
+  it('shows when a presentation was delivered live in a meeting', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const label = card.stepLabel({
+      node: { id: 'p', type: 'present' },
+      step: { status: 'done', port: 'next', presented: { mode: 'live', date: '2026-12-09', note: 'DG présent', by: 'Koffi Mensah' } },
+    });
+    expect(label).toContain('Koffi Mensah');
+    expect(label).toContain('09/12/2026');
+  });
 });

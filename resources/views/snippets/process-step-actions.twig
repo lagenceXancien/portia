@@ -109,6 +109,21 @@
 		</a>
 	</div>
 </template>
+{# A presentation delivered live in a meeting (08/12): date + optional note. #}
+<template x-if="run.status === 'active' && item.node.type === 'present' && item.step?.status === 'active'">
+	<div class="flex flex-col gap-2 {{ pad }}" data-testid="process-step-present">
+		<div class="flex flex-wrap gap-2 items-center">
+			<input type="date" class="input input-sm w-40" aria-label="{{ p__('label', 'Meeting date')|e('html_attr') }}"
+				x-model="presentDates[run.id + item.node.id]">
+			<input type="text" class="input grow" maxlength="1000"
+				placeholder="{{ __('Note (optional)') }}"
+				x-model="reasons[run.id + item.node.id]">
+			<button type="button" class="button button-sm" :disabled="busy" @click="presentedLive(run, item.node.id)">
+				<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
+			</button>
+		</div>
+	</div>
+</template>
 {# The answer came by e-mail or on the phone (08/11), from whoever the process names: noted here, it goes on. #}
 <template x-if="run.status === 'active' && item.node.type === 'client' && item.step?.status === 'active'">
 	<div class="flex flex-col gap-2 {{ pad }}">

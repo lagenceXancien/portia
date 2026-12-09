@@ -1023,6 +1023,7 @@ export function clientPresentationView() {
           }
         );
         this.setPresentation(response.data);
+        this.modal?.close();
         toast.success(__('Approval request sent.'));
       } catch (error) {
         // The API error handler already displayed the actionable message.

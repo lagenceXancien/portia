@@ -54301,6 +54301,19 @@ msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
 
+msgid "Enter a valid presentation date."
+msgstr "Indiquez une date de présentation valide."
+
+msgid "Presentation recorded. The process goes on."
+msgstr "Présentation enregistrée. Le processus continue."
+
+msgid "Deliver the presentation"
+msgstr "Présenter au client"
+
+msgctxt "label"
+msgid "Meeting date"
+msgstr "Date de la réunion"
+
 msgid "Answer noted. The process goes on."
 msgstr "Réponse enregistrée. Le processus continue."
 
@@ -54321,6 +54334,13 @@ msgstr "Le client demande des changements"
 
 msgid "Note (optional)"
 msgstr "Note (facultatif)"
+
+msgctxt "button"
+msgid "Presented in a meeting"
+msgstr "Présentée en réunion"
+
+msgid "Presented in a meeting on :date by :name"
+msgstr "Présentée en réunion le :date par :name"
 
 msgid "Waiting for an event"
 msgstr "En attente d’un événement"

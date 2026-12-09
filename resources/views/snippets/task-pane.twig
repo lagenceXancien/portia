@@ -224,6 +224,30 @@
 				</div>
 			</template>
 
+			{# « Present » step (08/12): delivered live in a meeting (date + note) OR sent via Client Presentation. #}
+			<template x-if="kind() === 'present' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-present">
+					<span class="text-xs font-semibold">{{ __('Deliver the presentation') }}</span>
+					<div class="flex flex-col gap-1">
+						<label class="text-xs text-content-dimmed" for="task-pane-present-date">{{ p__('label', 'Meeting date') }}</label>
+						<input id="task-pane-present-date" type="date" class="input input-sm bg-main" x-model="presentDate">
+					</div>
+					<div class="flex flex-col gap-1">
+						<label class="sr-only" for="task-pane-present-note">{{ p__('label', 'Note') }}</label>
+						<textarea id="task-pane-present-note" rows="2" class="input input-sm bg-main" maxlength="1000"
+							placeholder="{{ __('Note (optional)') }}" x-model="reason"></textarea>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="markPresentedLive()" data-testid="task-pane-present-live">
+							<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
+						</button>
+						<a class="button button-sm button-outline bg-main" :href="`/app/work-folders/${task.folder_id}`">
+							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+						</a>
+					</div>
+				</div>
+			</template>
+
 			{# An Agent asks (17/11): its question, its answers to choose from, and room to write one's own. #}
 			<template x-if="question()">
 				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-question">

@@ -51,6 +51,9 @@
 					<template x-if="item.node.type === 'client' && item.step?.answer?.note">
 						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
 					</template>
+					<template x-if="item.node.type === 'present' && item.step?.presented?.note">
+						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.presented.note} »`"></p>
+					</template>
 					{# Steps to come, for whoever may work in the project: shown on hover, or kept open while being written. #}
 					<template x-if="!isPast(run) && !item.step">
 						<div class="text-xs opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity" :class="adding && adding.node === item.node.id ? 'opacity-100' : ''">

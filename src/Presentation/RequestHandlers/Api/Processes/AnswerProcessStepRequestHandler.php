@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|skip|ask|unask|add|fill|cancel|retry|pass:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill|cancel|retry|pass:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -96,6 +96,12 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             }
             $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
             $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'present') {
+            // A presentation delivered live in a meeting (08/12): date + optional note from the step's task.
+            $run = $this->runs->presentedLive($run, $nodeId, $user, (string) ($body['date'] ?? ''), (string) ($body['note'] ?? ''));
 
             return new JsonResponse($this->runs->view($run));
         }
