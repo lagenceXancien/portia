@@ -129,7 +129,7 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
     });
 
     describe('WhatsApp-style & Claude-readability template contracts', () => {
-        it('removes nested box chrome, internal brief leak, MCP line, plug icon, stopwatch and robotic closing from agent-call.twig', () => {
+        it('removes nested box chrome, internal brief leak, MCP line, plug icon, stopwatch, isolated Stop and robotic closing from agent-call.twig', () => {
             const tpl = readTemplate('snippets/chat/agent-call.twig');
 
             expect(tpl).not.toContain('p-3.5 rounded-2xl border bg-main border-line');
@@ -139,8 +139,17 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
             expect(tpl).not.toContain('ti-plug-connected');
             expect(tpl).not.toContain('elapsedLabel()');
             expect(tpl).not.toContain('That’s done: :name has finished');
+            expect(tpl).not.toContain('confirmStop(');
+            // Peer WhatsApp participant geometry aligned flush with user & Chat messages.
+            expect(tpl).toContain('-ms-8');
             expect(tpl).toContain('focusAgentThread(');
-            expect(tpl).toContain("'@' + agentName");
+            expect(tpl).toContain('x-text="agentName"');
+        });
+
+        it('wires unified Stop control in composer.twig for both Chat and active Agent work', () => {
+            const tpl = readTemplate('snippets/chat/composer.twig');
+
+            expect(tpl).toContain('composerShowsStop ? stopActiveWork() : submit()');
         });
 
         it('keeps direct agent-steps.twig calm, collapsible, and free of plug icons or inline raw shell commands', () => {
@@ -158,13 +167,34 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
             expect(tpl).toContain('expanded');
         });
 
-        it('opens focused Agent detail in the existing right side pane in plain language', () => {
+        it('provides a recovery link when Agent questions are dismissed and a single Resume button on failure', () => {
+            const reqTpl = readTemplate('snippets/chat/message-requests.twig');
+            const actTpl = readTemplate('snippets/chat/message-work-actions.twig');
+
+            expect(reqTpl).toContain('agent-questions-dismissed');
+            expect(reqTpl).toContain('reopen the questions');
+            expect(actTpl).not.toContain('Resume with a note');
+        });
+
+        it('opens dedicated plain-language Agent detail in the existing right side pane with null-safe access and zero internal prompt leak', () => {
             const tpl = readTemplate('snippets/chat/side-panel.twig');
 
+            expect(tpl).toContain('!isAgentFocused');
+            expect(tpl).toContain('clearAgentFocus()');
             expect(tpl).toContain('agentStepsOf(');
             expect(tpl).toContain('agentBudgetOf(');
-            expect(tpl).toContain("p__('label', 'Request')");
+            expect(tpl).toContain('avatar-sm');
+            expect(tpl).not.toContain('followView().');
+            expect(tpl).not.toContain("p__('label', 'Request')");
             expect(tpl).not.toContain('ti-plug-connected');
+        });
+
+        it('removes horizontal margin on inline #open links so punctuation sits flush without a gap', () => {
+            const css = readFileSync(new URL('../../resources/assets/css/input.css', import.meta.url), 'utf8');
+            const openBlock = css.slice(css.indexOf('x-markdown a[href^="#open:"]'), css.indexOf('/* ---- Avatawork'));
+
+            expect(openBlock).not.toContain('mx-0.5');
+            expect(openBlock).toContain('&[href="#open:agent"]');
         });
 
         it('hides empty work-actions container so completed Agent turns have no phantom vertical gap', () => {
@@ -174,6 +204,20 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
 
             view.error = 'Erreur réseau';
             expect(view.hasVisibleActions({ suppressStoppedReason: true, shareInMenu: true, hasContent: true })).toBe(true);
+        });
+
+        it('labels permanently refused reconciliation missions as Did not finish and avoids raw 3rd-person meta-prompt titles in agents-waiting.js', async () => {
+            const { agentsWaitingView } = await import('../../resources/assets/js/app/agents-waiting.js');
+            agentsWaitingView();
+            const factory = mocks.data.mock.calls.findLast(([name]) => name === 'agentsAtWork')[1];
+            const list = factory();
+
+            const refused = { id: 'm1', status: 'reconciliation', error: 'anthropic_http_400', agent_label: 'Analyste marché', prompt: 'L’utilisateur souhaite réaliser une étude.' };
+            expect(list.state(refused)).toBe('Did not finish');
+            expect(list.title(refused)).toBe('Analyste marché');
+
+            const normal = { id: 'm2', status: 'running', agent_label: 'Nouveau prospect', prompt: 'Dans Outlook, crée un dossier.' };
+            expect(list.title(normal)).toBe('Dans Outlook, crée un dossier.');
         });
     });
 });

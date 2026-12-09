@@ -891,12 +891,24 @@ export function chat() {
          * A paused job still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus()));
+            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus?.()));
         },
 
-        /** The composer stop control belongs to the chat response, not a separate Agent job. */
+        /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
         get composerShowsStop() {
-            return this.hasActiveGeneration;
+            return this.hasActiveGeneration || (this.agentWorking && !this.canSend);
+        },
+
+        /** Unified Stop handler: cancels the Chat stream when generating, otherwise confirms stopping the active Agent. */
+        stopActiveWork() {
+            if (this.hasActiveGeneration) {
+                return this.stopAllGenerations();
+            }
+            const thread = this.activeAgentThreads.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
+                || this.activeAgentThreads[0];
+            if (thread) {
+                this.confirmStop(thread);
+            }
         },
 
         composerRoute: 'chat',
@@ -3671,6 +3683,18 @@ ${edit.text}`;
         /** Fallback identity/brief when clicking an @AgentName mention in the Chat. */
         focusedAgentMeta: null,
 
+        /** Whether the right Travail pane is showing a dedicated Agent detail view. */
+        get isAgentFocused() {
+            return Boolean(this.focusedStep || this.focusedThread || this.focusedAgentMeta);
+        },
+
+        clearAgentFocus() {
+            this.focusedStep = null;
+            this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.following = false;
+        },
+
         setFollowing(on) {
             this.following = on;
             this.focusedStep = null;
@@ -3839,7 +3863,6 @@ ${edit.text}`;
                 this.focusAgentThread(thread, {
                     name: parsed?.agent || profile?.name || __('Agent'),
                     avatar: profile?.avatar || null,
-                    task: call?.params?.task || '',
                 });
                 return;
             }
@@ -4013,16 +4036,14 @@ ${edit.text}`;
          * Refresh files silently. Only an explicit user gesture opens a pane;
          * generation stays in the conversation throughout the turn.
          */
-        followAgentThread({ conversationId, missionId, running, artifacts, chargedCredits }) {
+        followAgentThread({ conversationId, missionId, running, status, artifacts, chargedCredits }) {
             if (!missionId || conversationId !== this.conversation?.id) {
                 return;
             }
-            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, conversationId };
-            // Le panneau suit l'Agent qui part, comme chez Atoms : une fois par travail,
-            // sur un écran assez large pour que le fil reste lisible à côté.
-            if (running && this.following && !seen.followed && globalThis.window?.matchMedia?.('(min-width: 1024px)').matches) {
-                seen.followed = true;
-                this.openPanel('work');
+            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, status: null, conversationId };
+            // Never force-open the right panel when an Agent starts: it opens strictly on user click.
+            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status)) {
+                this.$nextTick(() => this.scrollToBottom?.());
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
                 seen.chargedCredits = chargedCredits;
@@ -4035,6 +4056,7 @@ ${edit.text}`;
             }
             seen.artifacts = artifacts;
             seen.running = running;
+            seen.status = status || seen.status;
         },
 
         async refreshAgentConversationCost(conversationId) {
@@ -4382,7 +4404,7 @@ ${edit.text}`;
                 queuedItemId: this.queuedChatItemId,
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
-            this.prompt = null;
+            this.prompt = '';
             this.quote = null;
 
             if (!this.conversation || String(this.conversation.id || '').startsWith('tmp-')) {

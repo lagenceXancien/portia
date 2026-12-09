@@ -53,6 +53,12 @@
 					</div>
 				</template>
 				{% include "snippets/cards/questions.twig" with { ref: ref } %}
+				<template x-if="dismissed">
+					<p class="flex flex-wrap gap-1.5 items-center text-sm text-content-dimmed" data-testid="agent-questions-dismissed">
+						<span>{{ __('Reply directly below, or') }}</span>
+						<button type="button" class="font-medium underline text-content hover:text-content-dimmed" @click="dismissed = false">{{ __('reopen the questions') }}</button>
+					</p>
+				</template>
 			</div>
 		</template>
 

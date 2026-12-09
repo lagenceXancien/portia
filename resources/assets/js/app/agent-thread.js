@@ -143,7 +143,14 @@ export function agentThread() {
     publish() {
       this.projectMessage();
       window.dispatchEvent(new CustomEvent('agent-thread-refreshed', {
-        detail: { conversationId: this.conversationId, missionId: this.missionId, running: this.isRunning(), artifacts: (this.mission?.artifacts || []).length, chargedCredits: this.mission?.charged_credits },
+        detail: {
+          conversationId: this.conversationId,
+          missionId: this.missionId,
+          running: this.isRunning(),
+          status: this.executionStatus(),
+          artifacts: (this.mission?.artifacts || []).length,
+          chargedCredits: this.mission?.charged_credits,
+        },
       }));
     },
 

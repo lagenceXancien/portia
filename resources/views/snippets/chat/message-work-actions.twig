@@ -59,13 +59,11 @@
 				</template>
 			</div>
 		</template>
-		<div class="flex flex-wrap gap-4 text-content-dimmed" x-show="work.historyBefore || (work.mission?.routine_id && !work.isRunning()) || (work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()) || (work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits())">
+		<div class="flex flex-wrap gap-3 items-center text-content-dimmed" x-show="work.historyBefore || (work.mission?.routine_id && !work.isRunning()) || (work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()) || (work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits())">
 			<button type="button" x-show="work.historyBefore" @click="work.loadHistory(true)" class="hover:text-content">{{ __('Show earlier messages') }}</button>
 			<a x-show="work.mission?.routine_id && !work.isRunning()" href="app/routines" class="hover:text-content">{{ __('View routine') }}</a>
-			<button type="button" x-show="work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()" :disabled="work.busy || (work.revoked() && !work.confirmResume)" @click="work.resume()" class="hover:text-content disabled:opacity-50">{{ __('Resume') }}</button>
-			{# La précision est facultative : « Reprendre » repart d'un clic, sans recharger la demande dans le champ (t25). #}
-			<button type="button" x-show="work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()" :disabled="work.busy || (work.revoked() && !work.confirmResume)" @click="prepareMessageResume({{ ref }})" class="hover:text-content disabled:opacity-50">{{ __('Resume with a note') }}</button>
-			<button type="button" x-show="work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits()" :disabled="work.busy" @click="work.continueBudget()" class="hover:text-content">{{ __('Continue') }}</button>
+			<button type="button" class="button button-xs button-outline" x-show="work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()" :disabled="work.busy || (work.revoked() && !work.confirmResume)" @click="work.resume()">{{ __('Resume') }}</button>
+			<button type="button" class="button button-xs button-outline" x-show="work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits()" :disabled="work.busy" @click="work.continueBudget()">{{ __('Continue') }}</button>
 		</div>
 		<template x-for="artifact in (work.mission?.artifacts || []).filter(item => item.path)" :key="artifact.id">
 			<div>

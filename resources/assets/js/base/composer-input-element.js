@@ -410,7 +410,11 @@ export class ComposerInputElement extends HTMLElement {
             {
                 tag: historyTag,
                 // Fires once Lexical has reconciled, not when update() returns.
-                onUpdate: onRendered || undefined,
+                onUpdate: () => {
+                    this._syncEmptyState();
+                    this._applyPlaceholder();
+                    onRendered?.();
+                },
             }
         );
 
