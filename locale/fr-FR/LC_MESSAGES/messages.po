@@ -54521,3 +54521,7 @@ msgstr "1 étape hors parcours masquée"
 
 msgid ":count steps outside this path hidden"
 msgstr ":count étapes hors parcours masquées"
+
+msgctxt "button"
+msgid "Follow in Chat"
+msgstr "Suivre dans le Chat"

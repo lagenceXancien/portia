@@ -29,7 +29,7 @@
 				<div class="flex flex-col gap-2 p-3 box" data-density="compact" data-testid="chat-home-item">
 					<div class="flex flex-wrap gap-3 items-center">
 						<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
-							<i class="text-base ti" :class="$store.waiting.isAgent(task) ? 'ti-sparkles' : 'ti-circle-check'"></i>
+							<i class="text-base ti" :class="$store.waiting.taskIcon(task)"></i>
 						</span>
 						<span class="flex flex-col min-w-0 grow">
 							<span class="text-sm font-semibold break-words" x-text="task.title"></span>
@@ -91,18 +91,30 @@
 		<section class="flex flex-col gap-1 min-w-0" aria-label="{{ p__('process', 'Under way') }}" data-testid="chat-home-runs">
 			<span class="mb-2 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('process', 'Under way') }}</span>
 			<template x-for="run in $store.waiting.runs" :key="run.id">
-				<a class="flex gap-3 items-center px-3 h-11 text-sm rounded-xl hover:bg-intermediate hover:no-underline" :href="$store.waiting.runHref(run)">
-					<span class="flex gap-2 items-center min-w-0 grow">
-						<span class="font-semibold truncate" x-text="run.name"></span>
-						<span class="truncate text-content-dimmed" x-text="'· ' + run.project.name"></span>
+				<a class="flex gap-3 items-center px-3 py-2.5 text-sm rounded-xl hover:bg-intermediate hover:no-underline min-w-0"
+					:href="$store.waiting.runHref(run)" data-testid="projects-run-row">
+					<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+						<i class="ti ti-route text-xs"></i>
 					</span>
-					<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
-						<template x-for="item in $store.waiting.progress(run).items" :key="item.node.id">
-							<i class="block w-3.5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent/60', todo: 'bg-line' }[$store.waiting.dot(item)]"></i>
-						</template>
+					<span class="flex flex-col min-w-0 grow">
+						<span class="flex gap-1.5 items-center min-w-0">
+							<span class="font-semibold truncate" x-text="run.name"></span>
+							<span class="rounded-full size-[7px] shrink-0"
+								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-accent'"
+								x-show="run.waits_for_me || run.status === 'blocked'" x-cloak aria-hidden="true"></span>
+						</span>
+						<span class="text-xs truncate text-content-dimmed"
+							x-text="[run.project?.name, run.status === 'blocked' ? `{{ p__('process', 'Stopped')|e('js') }}` : (run.waits_for_me ? `{{ p__('process', 'waits for you')|e('js') }}` : '')].filter(Boolean).join(' · ')"></span>
 					</span>
-					<span class="text-xs text-end shrink-0 text-content-dimmed w-36"
-						x-text="[`{{ __(':done of :total')|e('js') }}`.replace(':done', $store.waiting.progress(run).done).replace(':total', $store.waiting.progress(run).total), run.waits_for_me ? `{{ p__('process', 'waits for you')|e('js') }}` : ''].filter(Boolean).join(' · ')"></span>
+					<span class="flex gap-2 items-center shrink-0" x-show="$store.waiting.progress(run).total > 0">
+						<span class="hidden overflow-hidden w-16 sm:w-20 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+							<span class="block h-full rounded-full transition-all duration-300"
+								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
+								:style="`width: ${$store.waiting.progress(run).percent}%`"></span>
+						</span>
+						<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-10"
+							x-text="`${$store.waiting.progress(run).done}/${$store.waiting.progress(run).total}`"></span>
+					</span>
 				</a>
 			</template>
 		</section>

@@ -416,6 +416,32 @@ export const folderProcesses = (initialFolderId) => ({
     return [this.title(current.node), this.meta(current)].filter(Boolean).join(' · ');
   },
 
+  /** Whether an active run has an on-path step currently waiting on the person reading. */
+  runWaitsForMe(run) {
+    if (!run || run.status !== 'active') return false;
+    return this.phasesInfo(run).onPath.some((item) => (
+      this.mine(item)
+      || ((item.step?.missing_access || []).length > 0 && run.launcher_id === this.me)
+      || (item.node.type === 'client' && item.step?.status === 'active' && run.launcher_id === this.me)
+    ));
+  },
+
+  /** Concise 1-line phase + active step context for the Project banner. */
+  bannerStepLine(run) {
+    if (!run) return '';
+    const info = this.phasesInfo(run);
+    const current = this.progress(run).current;
+    const phaseTitle = info.hasNamedPhases ? (info.phases[info.activePhaseIndex]?.title || '') : '';
+    if (!current) return this.summaryLine(run);
+    const head = [phaseTitle, this.title(current.node)].filter(Boolean).join(' — ');
+    if (run.status === 'blocked') {
+      return [head, this.reason(current.step?.reason, current.step)].filter(Boolean).join(' · ');
+    }
+    if (this.mine(current)) return head;
+    const status = this.stepLabel(current);
+    return [head, status].filter(Boolean).join(' · ');
+  },
+
   // The task behind a step, opened in the card on the right (lot 1, 09/11).
   stepTask(item) {
     return item.step?.task_id || (item.step?.task_ids || []).find(Boolean) || '';

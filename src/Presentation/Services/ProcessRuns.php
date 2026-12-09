@@ -340,7 +340,11 @@ class ProcessRuns
         if (($run['status'] ?? '') !== 'active') {
             return false;
         }
-        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+        foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? null;
+            if (($node['type'] ?? '') === 'agent' && empty($step['asking'])) {
+                continue;
+            }
             $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
             if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
                 return true;

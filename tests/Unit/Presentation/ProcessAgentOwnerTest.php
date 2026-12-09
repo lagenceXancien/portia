@@ -295,6 +295,27 @@ final class ProcessAgentOwnerTest extends TestCase
         self::assertSame([(string) $koffi->getId(), (string) $aminata->getId()], $startedC['assignees']);
     }
 
+    public function testWaitsForExcludesAutonomouslyWorkingAgentStepUntilAsking(): void
+    {
+        $working = [
+            'status' => 'active',
+            'payload' => [
+                'nodes' => ['a1' => ['id' => 'a1', 'type' => 'agent', 'label' => 'Lire le brief']],
+                'steps' => ['a1' => ['status' => 'active', 'assignee' => 'yves']],
+            ],
+        ];
+        self::assertFalse(\Presentation\Services\ProcessRuns::waitsFor($working, 'yves'));
+
+        $asking = [
+            'status' => 'active',
+            'payload' => [
+                'nodes' => ['a1' => ['id' => 'a1', 'type' => 'agent', 'label' => 'Lire le brief']],
+                'steps' => ['a1' => ['status' => 'active', 'asking' => true, 'assignee' => 'yves']],
+            ],
+        ];
+        self::assertTrue(\Presentation\Services\ProcessRuns::waitsFor($asking, 'yves'));
+    }
+
     private function store(): MissionStore
     {
         $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);

@@ -52,7 +52,13 @@ export function waitingStore() {
         },
 
         clientWaits() {
-            return this.runs.filter((run) => run.client_waiting);
+            // Avoid showing a duplicate client-wait card when a real client task already exists in Mes tâches.
+            const coveredRuns = new Set(
+                this.tasks
+                    .filter((task) => processKind(task) === 'client' && task.metadata?.process_run)
+                    .map((task) => task.metadata.process_run),
+            );
+            return this.runs.filter((run) => run.client_waiting && !coveredRuns.has(run.id));
         },
 
         count() {
@@ -71,7 +77,7 @@ export function waitingStore() {
         },
 
         progress(run) {
-            return runProgress(reader.steps(run));
+            return runProgress(reader.steps(run), run);
         },
 
         /** A segment of a run's bar: done, under way, or still to come. */
@@ -99,8 +105,17 @@ export function waitingStore() {
         /** Answered here: a plain approval (no mail to read first), a choice, a designation, an Agent's approval. */
         answersHere(task) {
             const kind = processKind(task);
-            if (isQuestion(task) || ['share', 'ask'].includes(kind)) return false;
+            if (isQuestion(task) || !['approval', 'choice', 'designate'].includes(kind)) return false;
             return !(kind === 'approval' && task.metadata?.process_mail);
+        },
+
+        taskIcon(task) {
+            if (this.isAgent(task)) return 'ti-sparkles';
+            return {
+                client: 'ti-mail',
+                access: 'ti-user-plus',
+                incident: 'ti-alert-circle',
+            }[processKind(task)] || 'ti-circle-check';
         },
 
         isAgent(task) {
