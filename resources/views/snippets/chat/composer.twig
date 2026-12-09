@@ -292,6 +292,21 @@
 									</li>
 								</template>
 
+								{# Launch a published process directly in this Chat (UX PR 5): opens ⌘K-style instant search modal. #}
+								<template x-if="!$store.privateMode?.active && !$data.embedded && !$data.brainstorm && typeof $data.openProcessLauncher === 'function' && (!launchableProcessesLoaded || launchableProcessesTotal > 0)">
+									<li>
+										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-process-launch-open" :disabled="isProcessing || hasActiveGeneration || !canContinueConversation" @click="panel = null; openProcessLauncher()">
+											<i class="text-base ti ti-route" aria-hidden="true"></i>
+											<span class="flex flex-col min-w-0">
+												<span>{{ p__('button', 'Launch a process') }}</span>
+												<span class="text-xs truncate text-content-dimmed"
+													x-text="launchableProcessesTotal > 0 ? (launchableProcessesTotal === 1 ? {{ __('1 process available')|json_encode|e('html_attr') }} : {{ __(':count processes available')|json_encode|e('html_attr') }}.replace(':count', launchableProcessesTotal)) : {{ __('Guided steps in this chat')|json_encode|e('html_attr') }}"></span>
+											</span>
+											<i class="ti ti-chevron-right ms-auto text-content-dimmed" aria-hidden="true"></i>
+										</button>
+									</li>
+								</template>
+
 								{# Mode Image ou Vidéo : les réglages du Studio pour ce message, que le chat applique ou confie à l'Agent. #}
 								<template x-if="{{ (studio_islands is not defined or studio_islands) ? 'true' : 'false' }} && typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
 									<li>
