@@ -186,8 +186,13 @@
 										</template>
 									</span>
 									<div class="flex gap-3 justify-end items-center text-xs md:min-w-28 shrink-0">
+										<span class="hidden justify-center items-center w-4 md:inline-flex shrink-0">
+											<template x-if="priorityIcon(task)">
+												<i class="text-base ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)" x-tooltip="priorityLabel(task.priority)"></i>
+											</template>
+										</span>
 										<template x-if="priorityIcon(task)">
-											<i class="text-base ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)" x-tooltip="priorityLabel(task.priority)"></i>
+											<i class="text-base md:hidden ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)"></i>
 										</template>
 										<span class="hidden gap-1 items-center w-24 md:inline-flex" :class="late(task) ? 'text-failure font-semibold' : 'text-content-dimmed'" data-testid="task-due">
 											<template x-if="when(task)">

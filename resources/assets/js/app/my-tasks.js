@@ -331,10 +331,10 @@ export function myTasksView() {
 
         rowSubtitle(task) {
             if (task?.is_agent_mission) {
-                const why = task.metadata?.agent_asks || agentStatusLabel(task.metadata?.agent_waiting_status);
+                const asks = String(task.metadata?.agent_asks || '').trim();
                 const first = String(task.description || '').split('\n')[0].trim();
                 const prompt = first && !/^(?:l['’]utilisateur|the user)\b/i.test(first) ? first : '';
-                return [why, prompt].filter(Boolean).join(' · ');
+                return asks || prompt;
             }
             const process = stepLabel(task);
             if (process && String(task.title || '').toLowerCase().includes(process.toLowerCase())) {
