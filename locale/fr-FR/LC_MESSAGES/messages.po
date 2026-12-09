@@ -54521,3 +54521,33 @@ msgstr "1 étape hors parcours masquée"
 
 msgid ":count steps outside this path hidden"
 msgstr ":count étapes hors parcours masquées"
+
+msgctxt "button"
+msgid "Follow in Chat"
+msgstr "Suivre dans le Chat"
+
+msgid "Processes under way"
+msgstr "Processus en cours"
+
+msgctxt "placeholder"
+msgid "Search a process or project"
+msgstr "Rechercher un processus ou un projet"
+
+msgctxt "filter"
+msgid "Blocked"
+msgstr "Bloqués"
+
+msgid "No process matches your search."
+msgstr "Aucun processus ne correspond à votre recherche."
+
+msgid "1 process under way"
+msgstr "1 processus en cours"
+
+msgid ":count processes under way"
+msgstr ":count processus en cours"
+
+msgid "1 blocked"
+msgstr "1 bloqué"
+
+msgid ":count blocked"
+msgstr ":count bloqués"

@@ -148,6 +148,29 @@ final class MissionStore
     }
 
     /**
+     * Lists records of one kind in a workspace matching any of the given statuses, newest first.
+     * Filters by status directly in SQL so finished or cancelled history never crowds out live work.
+     *
+     * @param list<string> $statuses
+     * @return list<array<string,mixed>>
+     */
+    public function listByStatuses(string $kind, string $workspace, array $statuses, int $limit = 500, int $offset = 0): array
+    {
+        $clean = array_values(array_filter($statuses, static fn (mixed $s): bool => is_string($s) && $s !== ''));
+        if ($clean === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($clean), '?'));
+        $sql = "SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ? AND status IN ({$placeholders})"
+            . ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, min($limit, 500)) . ' OFFSET ' . max(0, $offset);
+
+        return array_map(
+            $this->decode(...),
+            $this->db->fetchAllAssociative($sql, [$kind, $workspace, ...$clean]),
+        );
+    }
+
+    /**
      * Les demandes terminées dans une fenêtre, tous espaces confondus.
      *
      * La date de fin vit dans le payload, que le stockage ne sait pas filtrer :

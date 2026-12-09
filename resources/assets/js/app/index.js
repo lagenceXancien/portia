@@ -25,7 +25,7 @@ import { companionExplorer } from './companion-explorer.js';
 import { projectLocalFolders } from './project-local-folders.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard, processSidePane } from './process-runs.js';
-import { waitingStore } from './chat-home.js';
+import { waitingStore, projectsRunsPane } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
@@ -360,6 +360,7 @@ async function bootstrap() {
     Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('processSidePane', processSidePane);
+    Alpine.data('projectsRunsPane', projectsRunsPane);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();

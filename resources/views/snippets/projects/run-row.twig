@@ -1,0 +1,32 @@
+{# Shared live process row for Projects › En cours and the right #sidebar runs drawer (UX PR 3).
+   Parameters: `prefix` — Alpine expression prefix for `runHref(run)` / `progress(run)` (e.g. `$store.waiting.` or ``). #}
+{% set prefix = prefix|default('') %}
+<a class="flex gap-3 items-center px-2.5 py-2 text-sm rounded-xl transition-colors hover:bg-intermediate hover:no-underline min-w-0"
+	:href="{{ prefix }}runHref(run)" data-testid="projects-run-row">
+	<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+		<i class="ti ti-route text-xs"></i>
+	</span>
+	<span class="flex flex-col min-w-0 grow">
+		<span class="font-medium truncate" :title="run.name" x-text="run.name"></span>
+		<span class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed">
+			<span class="truncate" :title="run.project?.name" x-text="run.project?.name"></span>
+			<span class="inline-flex gap-1 items-center shrink-0 font-medium text-failure" x-show="run.status === 'blocked'" x-cloak>
+				<span class="rounded-full size-1.5 bg-failure" aria-hidden="true"></span>
+				<span>{{ p__('process', 'Stopped') }}</span>
+			</span>
+			<span class="inline-flex gap-1 items-center shrink-0" x-show="run.status !== 'blocked' && run.waits_for_me" x-cloak>
+				<span class="rounded-full size-1.5 bg-accent" aria-hidden="true"></span>
+				<span>{{ p__('process', 'waits for you') }}</span>
+			</span>
+		</span>
+	</span>
+	<span class="flex gap-2 items-center shrink-0" x-show="{{ prefix }}progress(run).total > 0">
+		<span class="hidden overflow-hidden w-12 h-1 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+			<span class="block h-full rounded-full transition-all duration-300"
+				:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content/75'"
+				:style="'width: ' + {{ prefix }}progress(run).percent + '%'"></span>
+		</span>
+		<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-7"
+			x-text="{{ prefix }}progress(run).done + '/' + {{ prefix }}progress(run).total"></span>
+	</span>
+</a>
