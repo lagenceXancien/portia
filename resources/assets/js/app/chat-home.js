@@ -1,7 +1,7 @@
 'use strict';
 
 import api from './api';
-import { __, p__ } from '../base/translate';
+import { __ } from '../base/translate';
 import { answerStep, isDecision, isQuestion, processKind } from './task-pane.js';
 import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
 
@@ -140,7 +140,7 @@ export function waitingStore() {
         },
 
         meta(task) {
-            const from = this.isAgent(task) ? __('Agent work') : (task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : '');
+            const from = this.isAgent(task) ? __('Agent work') : (task.metadata?.process_name || '');
             return [from, task.folder_name].filter(Boolean).join(' · ');
         },
 

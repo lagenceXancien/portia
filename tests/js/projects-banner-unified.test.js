@@ -174,6 +174,11 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
 
       expect(glanceTpl).not.toContain('w-3.5 h-1');
       expect(glanceTpl).not.toContain('w-36');
+      // One single feather-light borderless row language across VOUS ATTEND & EN COURS (no boxed cards, no redundant pills).
+      expect(glanceTpl).not.toContain('p-3 box');
+      expect(glanceTpl).not.toContain('agent-row.twig');
+      expect(glanceTpl).toContain('lg:divide-x');
+      expect(glanceTpl).toContain('border-b border-line-dimmed');
       expect(glanceTpl).toContain('snippets/projects/run-row.twig');
       expect(rowTpl).toContain('percent');
       expect(rowTpl).toContain('data-testid="projects-run-row"');

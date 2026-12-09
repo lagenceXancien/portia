@@ -54539,3 +54539,9 @@ msgstr "Bloqués"
 
 msgid "No process matches your search."
 msgstr "Aucun processus ne correspond à votre recherche."
+
+msgid "Approval needed"
+msgstr "Accord attendu"
+
+msgid "Answer needed"
+msgstr "Réponse attendue"
