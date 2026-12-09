@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Presentation;
 
 use AgentWork\Application\AgentAudience;
-use AgentWork\Application\AgentComposition;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Infrastructure\Persistence\AgentWorkSchema;
 use AgentWork\Infrastructure\Persistence\MissionStore;
-use AgentWork\Infrastructure\RuntimeProfile;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
@@ -116,7 +114,7 @@ final class ListProcessesLaunchableTest extends TestCase
         $recentIds['onboarding'] = $insertProcess('Onboarding client', 'Démarrage et ouverture du dossier', 'active', [], 910);
         $recentIds['facture'] = $insertProcess('Validation facture', 'Contrôle comptable mensuel', 'active', [], 920);
 
-        // Seed 3 drafts and 2 processes restricted strictly to owner (member MUST NOT see either when launchable=1!).
+        // Seed 1 draft and 1 process restricted strictly to owner (member MUST NOT see either when launchable=1!).
         $insertProcess('Brouillon interne', 'Pas encore publié', ProcessTemplates::DRAFT, [], 2000);
         $insertProcess('Direction uniquement', 'Réservé au fondateur', 'active', [['type' => 'user', 'id' => $ownerId]], 2001);
 

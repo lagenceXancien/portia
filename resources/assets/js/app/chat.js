@@ -2328,7 +2328,7 @@ ${edit.text}`;
 
             this.$watch('workFolderQuery', () => this.fetchWorkFolders(true));
 
-            if (!this.embedded && !this.brainstorm && !Alpine.store('privateMode')?.active) {
+            if (!this.embedded && !this.brainstorm && !this.handoffPrefix && !Alpine.store('privateMode')?.active) {
                 this.loadLaunchableProcesses();
             }
 

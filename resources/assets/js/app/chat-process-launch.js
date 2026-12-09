@@ -52,12 +52,17 @@ export function processLaunchMixin() {
             }
         },
 
+        _processLaunchEl(selector) {
+            const modal = document.querySelector(`modal-element[name="${this.modalName('process-launch')}"]`);
+            return (modal || document).querySelector(selector);
+        },
+
         openProcessLauncher() {
             clearTimeout(this._processLaunchTimer);
             this.processLaunchQuery = '';
             this.processLaunchActive = 0;
             window.modal?.open(this.modalName('process-launch'));
-            const focus = () => document.querySelector('[data-testid="process-launch-search"]')?.focus({ preventScroll: true });
+            const focus = () => this._processLaunchEl('[data-testid="process-launch-search"]')?.focus({ preventScroll: true });
             this.$nextTick(focus);
             setTimeout(focus, 250);
             this.searchLaunchableProcesses(true);
@@ -74,7 +79,7 @@ export function processLaunchMixin() {
             this.processLaunchActive = 0;
             this.searchLaunchableProcesses(true);
             this.$nextTick(() => {
-                document.querySelector('[data-testid="process-launch-search"]')?.focus();
+                this._processLaunchEl('[data-testid="process-launch-search"]')?.focus({ preventScroll: true });
             });
         },
 
@@ -111,6 +116,8 @@ export function processLaunchMixin() {
                 } else if (this.processLaunchActive >= this.processLaunchResults.length) {
                     this.processLaunchActive = Math.max(0, this.processLaunchResults.length - 1);
                 }
+            } catch {
+                // Silent fallback: keep last results and clear loading state without unhandled rejection.
             } finally {
                 if (req === this._processLaunchReq) {
                     this.processLaunchLoading = false;
@@ -135,7 +142,7 @@ export function processLaunchMixin() {
             }
             this.processLaunchActive = (this.processLaunchActive + delta + count) % count;
             this.$nextTick(() => {
-                document.querySelector('[data-testid="process-launch-modal"] [data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+                this._processLaunchEl('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
             });
         },
 

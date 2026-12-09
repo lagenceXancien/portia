@@ -293,7 +293,7 @@
 								</template>
 
 								{# Launch a published process directly in this Chat (UX PR 5): opens ⌘K-style instant search modal. #}
-								<template x-if="!$store.privateMode?.active && !$data.embedded && !$data.brainstorm && typeof $data.openProcessLauncher === 'function' && (!launchableProcessesLoaded || launchableProcessesTotal > 0)">
+								<template x-if="!$store.privateMode?.active && !$data.embedded && !$data.brainstorm && !$data.handoffPrefix && typeof $data.openProcessLauncher === 'function' && (!launchableProcessesLoaded || launchableProcessesTotal > 0)">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-process-launch-open" :disabled="isProcessing || hasActiveGeneration || !canContinueConversation" @click="panel = null; openProcessLauncher()">
 											<i class="text-base ti ti-route" aria-hidden="true"></i>
