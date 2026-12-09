@@ -598,7 +598,7 @@ class ProcessTemplates
                     : [])
                 + self::others($config, $label),
             'approval' => self::approvalConfig($config, $label),
-            'client' => self::clientConfig($config),
+            'client' => self::clientConfig($config, $label),
             // « Ask » (08/11): questions answered on the way, by a person, like those of the start.
             'ask' => self::askConfig($config, $label),
             'folder' => self::folderConfig($config, $label),
@@ -844,18 +844,19 @@ class ProcessTemplates
      * The client's answer (08/11): awaited « due_days » at most; past it, « silent » says the way on
      * (« yes » or « no »), or nothing and it keeps waiting while « late_who » is told.
      */
-    private static function clientConfig(array $config): array
+    private static function clientConfig(array $config, string $label = ''): array
     {
         // Whose answer it is (19/11): anyone the process names, « the client » being only one of them.
         $from = mb_substr(trim((string) ($config['from'] ?? '')), 0, 60);
         $named = $from === '' ? [] : ['from' => $from];
+        $who = !empty($config['who']) ? ['who' => self::who($config['who'], $label)] : [];
         $due = max(0, min(365, (int) ($config['due_days'] ?? 0)));
         if ($due === 0) {
-            return $named;
+            return $named + $who;
         }
         $silent = (string) ($config['silent'] ?? '');
 
-        return $named + ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
+        return $named + $who + ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
     }
 
     private static function askConfig(array $config, string $label): array
@@ -947,7 +948,7 @@ class ProcessTemplates
                 throw new ValidationException(__('Choose what “:label” waits for.', [':label' => $label]), 'nodes');
             }
 
-            return ['event' => $event];
+            return ['event' => $event] + (!empty($config['who']) ? ['who' => self::who($config['who'], $label)] : []);
         }
         $days = max(0, min(365, (int) ($config['days'] ?? 0)));
         $hours = max(0, min(23, (int) ($config['hours'] ?? 0)));

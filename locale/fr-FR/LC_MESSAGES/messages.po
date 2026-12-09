@@ -54301,6 +54301,53 @@ msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
 
+msgid "Answer noted. The process goes on."
+msgstr "Réponse enregistrée. Le processus continue."
+
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client said yes"
+msgstr "Le client a dit oui"
+
+msgctxt "button"
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client asks for changes"
+msgstr "Le client demande des changements"
+
+msgid "Note (optional)"
+msgstr "Note (facultatif)"
+
+msgid "Waiting for an event"
+msgstr "En attente d’un événement"
+
+msgid "Waiting for a document"
+msgstr "En attente d’un document"
+
+msgid "Complete the prepared document, then tick this task."
+msgstr "Complétez le document préparé, puis cochez cette tâche."
+
+msgid "Add or create the document in the project folder: this step completes automatically."
+msgstr "Ajoutez ou créez le document dans le dossier du projet : cette étape se valide automatiquement."
+
+msgid "Waiting for a meeting"
+msgstr "En attente d’une réunion"
+
+msgid "Planned: :when"
+msgstr "Prévue : :when"
+
+msgctxt "button"
+msgid "Transcribe meeting"
+msgstr "Transcrire la réunion"
+
+msgctxt "button"
+msgid "Meeting held"
+msgstr "Réunion tenue"
+
 msgid "Agent failed: :reason"
 msgstr "Agent en échec : :reason"
 

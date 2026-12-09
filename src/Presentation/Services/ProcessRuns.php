@@ -771,8 +771,11 @@ class ProcessRuns
             'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
             'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
         ];
+        $step = $run['payload']['steps'][$nodeId];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
 
-        return $this->advance($run);
+        return $run;
     }
 
     /**
@@ -968,6 +971,7 @@ class ProcessRuns
                 $run['payload']['steps'][$nodeId]['ended_at'] = time();
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
                 $this->closeTasks((array) ($step['incident_task_ids'] ?? []));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
             $run = $this->store->save($run);
         }
@@ -1259,6 +1263,10 @@ class ProcessRuns
             $port = 'next';
         }
         if ($port === ProcessSteps::OPEN) {
+            $waitTaskIds = (array) ($run['payload']['steps'][$nodeId]['wait_task_ids'] ?? array_filter([$run['payload']['steps'][$nodeId]['wait_task_id'] ?? null]));
+            if ($waitTaskIds !== []) {
+                $this->closeTasks($waitTaskIds, WorkFolderTaskStatus::DONE);
+            }
             $run['payload']['steps'][$nodeId]['opened'] = time();
             $run['payload']['steps'][$nodeId]['started_at'] = time();
             try {
@@ -1335,8 +1343,24 @@ class ProcessRuns
 
             return $run;
         }
-        // « Opens when » (08/11): its work starts once the folder's event comes.
+        // « Opens when » (08/11): its work starts once the folder's event comes; a wait task keeps it visible in My tasks.
         if (!empty($node['config']['when'])) {
+            try {
+                $waiting = $this->steps->waitTask(
+                    $run,
+                    ['type' => 'wait'] + $node,
+                    $taskFolder,
+                    $launcher,
+                    ['process_wait_event' => (string) $node['config']['when']],
+                );
+                if (isset($waiting['task_id'])) {
+                    $run['payload']['steps'][$nodeId]['wait_task_id'] = $waiting['task_id'];
+                    $run['payload']['steps'][$nodeId]['wait_task_ids'] = $waiting['task_ids'] ?? [$waiting['task_id']];
+                }
+            } catch (Throwable) {
+                // Waiting stays active even if the task could not be created (e.g. unit mock).
+            }
+
             return $run;
         }
         try {
@@ -1543,6 +1567,7 @@ class ProcessRuns
                 $run['payload']['steps'][$rival['to']]['ended_at'] = time();
                 $run['payload']['history'][] = ['node' => $rival['to'], 'port' => 'skipped', 'at' => time()];
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
         }
 
