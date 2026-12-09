@@ -16,24 +16,40 @@
 				<span>{{ __('Back') }}</span>
 			</button>
 		</template>
-		<i class="text-lg ti ti-square-rounded-check text-content-dimmed" x-show="!returnPane"></i>
-		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane">{{ p__('heading', 'Task') }}</h2>
+		<i class="text-lg ti text-content-dimmed" :class="agentMission ? 'ti-sparkles' : 'ti-square-rounded-check'" x-show="!returnPane"></i>
+		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane" x-text="agentMission ? `{{ __('Agent')|e('js') }}` : `{{ p__('heading', 'Task')|e('js') }}`">{{ p__('heading', 'Task') }}</h2>
 		<span class="grow" x-show="returnPane" x-cloak></span>
 
 		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
 		<div class="relative" @click.outside="menuOpen = false">
-			<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
+			<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content cursor-pointer"
 				aria-label="{{ p__('label', 'More')|e('html_attr') }}"
 				@click="menuOpen = !menuOpen">
 				<i class="text-xl ti ti-dots"></i>
 			</button>
 			<div class="w-56 menu" :data-open="menuOpen">
 				<ul>
-					<li>
-						<a class="menu-item" :href="task ? `/app/work-folders/${task.folder_id}` : '#'">
-							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
-						</a>
-					</li>
+					<template x-if="agentMission">
+						<li>
+							<a class="menu-item" :href="agentHref()">
+								<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
+							</a>
+						</li>
+					</template>
+					<template x-if="agentMission?.folder_id">
+						<li>
+							<a class="menu-item" :href="`/app/work-folders/${agentMission.folder_id}`">
+								<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+							</a>
+						</li>
+					</template>
+					<template x-if="task">
+						<li>
+							<a class="menu-item" :href="`/app/work-folders/${task.folder_id}`">
+								<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+							</a>
+						</li>
+					</template>
 					<template x-if="task?.document_href">
 						<li>
 							<a class="menu-item" :href="task.document_href">
@@ -45,18 +61,155 @@
 			</div>
 		</div>
 
-		<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
+		<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content cursor-pointer"
 			aria-label="{{ p__('label', 'Close')|e('html_attr') }}"
 			@click="close()">
 			<i class="text-xl ti ti-x"></i>
 		</button>
 	</div>
 
-	<template x-if="!task">
+	<template x-if="!task && !agentMission">
 		<div class="flex flex-col gap-3 p-4">
 			<div class="h-7 rounded-lg loading"></div>
 			<div class="w-1/2 h-5 rounded-md loading"></div>
 			<div class="h-48 rounded-2xl loading"></div>
+		</div>
+	</template>
+
+	{# Unified right task pane for waiting Agent missions (UX PR 4): all explanations, buttons & inputs live here. #}
+	<template x-if="agentMission">
+		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" data-testid="task-pane-agent-mission">
+			<div class="flex flex-col gap-1">
+				<h3 class="text-lg font-semibold break-words" x-text="agentMission.agent_label || `{{ __('Agent')|e('js') }}`"></h3>
+				<p class="text-xs text-content-dimmed" x-show="agentStatusText()" x-text="agentStatusText()"></p>
+			</div>
+
+			{# Budget reached: top up / continue, recharge workspace credits, open in Chat, or stop cleanly. #}
+			<template x-if="agentStatus() === 'waiting_budget'">
+				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-budget">
+					<span class="flex gap-1.5 items-center text-xs font-semibold text-failure">
+						<i class="ti ti-coins" aria-hidden="true"></i>{{ __('Budget reached') }}
+					</span>
+					<p class="text-sm text-content" x-text="agentOutOfCredits() ? `{{ __('Your credit balance is empty.')|e('js') }}` : `{{ __('This Agent has used its planned budget.')|e('js') }}`"></p>
+					<p class="text-xs text-content-dimmed" x-show="agentBudgetSummary()" x-text="agentBudgetSummary()"></p>
+
+					<template x-if="!agentOutOfCredits() && agentSignedBudget()">
+						<div class="flex flex-col gap-2">
+							<label class="text-xs text-content-dimmed" for="task-pane-agent-credits">{{ __('Additional credits') }}</label>
+							<input id="task-pane-agent-credits" type="number" min="1" step="50" class="input input-sm bg-main"
+								placeholder="250" x-model="agentExtraBudget">
+						</div>
+					</template>
+
+					<div class="flex flex-wrap gap-2">
+						<template x-if="agentOutOfCredits()">
+							<button type="button" class="button button-sm" @click.stop="window.modal?.open('usage-credits')">
+								<i class="ti ti-coins"></i>{{ __('Add credits') }}
+							</button>
+						</template>
+						<template x-if="!agentOutOfCredits() && agentSignedBudget()">
+							<button type="button" class="button button-sm" :disabled="busy || !(Number(agentExtraBudget) > 0)" @click.stop="continueAgentBudget()">
+								<i class="ti ti-player-play"></i>{{ p__('button', 'Add and continue') }}
+							</button>
+						</template>
+						<template x-if="!agentOutOfCredits() && !agentSignedBudget()">
+							<button type="button" class="button button-sm" :disabled="busy" @click.stop="continueAgentBudget()">
+								<i class="ti ti-player-play"></i>{{ p__('button', 'Continue') }}
+							</button>
+						</template>
+						<a class="button button-sm button-outline bg-main" :href="agentHref()" data-testid="task-pane-agent-open-chat">
+							<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
+						</a>
+						<button type="button" class="button button-sm button-ghost text-content-dimmed hover:text-failure" :disabled="busy" @click.stop="stopAgentMission()" data-testid="task-pane-agent-stop">
+							{{ p__('button', 'Stop') }}
+						</button>
+					</div>
+				</div>
+			</template>
+
+			{# Agent waiting for tool / action approval. #}
+			<template x-if="agentStatus() === 'waiting_approval'">
+				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-approval">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
+					<template x-if="agentPendingApproval()">
+						<div class="flex flex-col gap-2.5">
+							<p class="text-sm font-medium break-words" x-text="agentPendingApproval().context?.what || agentPendingApproval().label || agentPendingApproval().name"></p>
+							<ul class="flex flex-col gap-1 text-xs text-content-dimmed" x-show="agentApprovalDetails(agentPendingApproval()).length">
+								<template x-for="(line, index) in agentApprovalDetails(agentPendingApproval())" :key="index">
+									<li class="break-words whitespace-pre-line" x-text="line"></li>
+								</template>
+							</ul>
+							<label class="sr-only" for="task-pane-mission-approval-reason">{{ p__('label', 'Reason') }}</label>
+							<textarea id="task-pane-mission-approval-reason" rows="2" class="input input-sm bg-main" maxlength="1000"
+								placeholder="{{ __('Reason if refused, or what to do instead (optional)') }}" x-model="reason"></textarea>
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="decideAgentApproval(false)">{{ p__('button', 'Refuse') }}</button>
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="decideAgentApproval(true)"><i class="ti ti-check"></i>{{ p__('button', 'Approve') }}</button>
+							</div>
+						</div>
+					</template>
+					<a class="self-start button button-sm button-outline bg-main" :href="agentHref()" data-testid="task-pane-agent-open-chat">
+						<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
+					</a>
+				</div>
+			</template>
+
+			{# Agent waiting for user answer. #}
+			<template x-if="agentStatus() === 'waiting_user'">
+				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-question">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for your answer') }}</span>
+					<template x-if="agentPendingQuestion() && agentAsked.length">
+						<div class="flex flex-col gap-3">
+							<template x-for="(row, index) in agentAsked" :key="index">
+								<div class="flex flex-col gap-2">
+									<p class="text-sm" x-text="row.question"></p>
+									<div class="flex flex-wrap gap-2" x-show="row.options.length">
+										<template x-for="option in row.options" :key="option">
+											<button type="button" class="button button-sm" :class="row.picked.includes(option) ? '' : 'button-outline bg-main'"
+												:aria-pressed="row.picked.includes(option)" :disabled="busy" @click.stop="pick(row, option)" x-text="option"></button>
+										</template>
+									</div>
+									<label class="sr-only" :for="`task-pane-agent-q-${index}`">{{ __('Your own answer') }}</label>
+									<textarea :id="`task-pane-agent-q-${index}`" rows="2" class="input input-sm bg-main" maxlength="2000"
+										placeholder="{{ __('Or write your answer…') }}" x-model="row.text"></textarea>
+								</div>
+							</template>
+							<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="answerAgentQuestion()">
+								<i class="ti ti-send"></i>{{ p__('button', 'Answer') }}
+							</button>
+						</div>
+					</template>
+					<a class="self-start button button-sm button-outline bg-main" :href="agentHref()" data-testid="task-pane-agent-open-chat">
+						<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
+					</a>
+				</div>
+			</template>
+
+			{# Already resumed / done / cancelled. #}
+			<template x-if="!['waiting_budget', 'waiting_approval', 'waiting_user'].includes(agentStatus())">
+				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate">
+					<p class="text-sm text-content-dimmed">{{ __('This Agent is no longer waiting for you.') }}</p>
+					<a class="self-start button button-sm button-outline bg-main" :href="agentHref()" data-testid="task-pane-agent-open-chat">
+						<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
+					</a>
+				</div>
+			</template>
+
+			<template x-if="agentMission.prompt">
+				<div class="flex flex-col gap-1">
+					<p class="text-sm whitespace-pre-line break-words text-content-dimmed" x-text="agentMission.prompt"></p>
+				</div>
+			</template>
+
+			<div class="flex flex-col gap-2 text-sm">
+				<template x-if="agentMission.folder_id && agentMission.folder">
+					<a class="flex gap-2 items-center min-w-0 text-content-dimmed hover:text-content" :href="`/app/work-folders/${agentMission.folder_id}`">
+						<i class="text-lg ti ti-folder"></i>
+						<span class="truncate" x-text="agentMission.folder"></span>
+					</a>
+				</template>
+				<span class="text-xs text-content-dimmed" x-show="agentCreatedLine()" x-text="agentCreatedLine()"></span>
+			</div>
 		</div>
 	</template>
 
@@ -336,35 +489,55 @@
 				</div>
 			</template>
 
-			<div>
-				<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
-				<textarea id="task-pane-description" rows="2"
-					class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden focus:ring-0 focus:border-0 resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
-					placeholder="{{ __('Add context, success criteria or blockers') }}"
-					x-model="model.description"
-					@blur="save()"></textarea>
-			</div>
+			{# Readable context for process/decision tasks when a description exists without duplicating the incident detail. #}
+			<template x-if="isSpecialTask() && !detailsOpen && model.description && model.description.trim() !== (incident()?.detail || '').trim()">
+				<p class="text-sm whitespace-pre-line break-words text-content-dimmed" x-text="model.description"></p>
+			</template>
 
-			<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
-				{{ taskFields.people('user', p__('label', 'Assignee'), 'model.assignee_ids', 'assignees', 'assigneePeople()', 'toggleAssignee', p__('input-value', 'Nobody yet')) }}
-				{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
-				<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
-					<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
-				</p>
-				<div x-show="!waitsForAnswer()">
-				{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'model.status', [
-					{value: 'todo', label: p__('input-value', 'To do')},
-					{value: 'in_progress', label: p__('input-value', 'In progress')},
-					{value: 'waiting', label: p__('input-value', 'Pending')},
-					{value: 'done', label: p__('input-value', 'Done')},
-					{value: 'cancelled', label: p__('input-value', 'Canceled')},
-				]) }}
+			{# Secondary fields folded under « More details » on decision/process/Agent tasks so the action stays front and center (UX PR 4). #}
+			<div class="flex flex-col gap-3">
+				<button type="button"
+					class="flex gap-1.5 items-center self-start text-xs font-medium transition-colors cursor-pointer text-content-dimmed hover:text-content"
+					x-show="isSpecialTask()" x-cloak
+					:aria-expanded="detailsOpen.toString()"
+					@click.stop="detailsOpen = !detailsOpen"
+					data-testid="task-pane-more-details">
+					<i class="text-sm ti" :class="detailsOpen ? 'ti-chevron-down' : 'ti-chevron-right'" aria-hidden="true"></i>
+					<span>{{ __('More details') }}</span>
+				</button>
+
+				<div class="flex flex-col gap-4" x-show="detailsOpen" x-cloak>
+					<div>
+						<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
+						<textarea id="task-pane-description" rows="2"
+							class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden focus:ring-0 focus:border-0 resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
+							placeholder="{{ __('Add context, success criteria or blockers') }}"
+							x-model="model.description"
+							@blur="save()"></textarea>
+					</div>
+
+					<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
+						{{ taskFields.people('user', p__('label', 'Assignee'), 'model.assignee_ids', 'assignees', 'assigneePeople()', 'toggleAssignee', p__('input-value', 'Nobody yet')) }}
+						{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
+						<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
+							<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
+						</p>
+						<div x-show="!waitsForAnswer()">
+						{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'model.status', [
+							{value: 'todo', label: p__('input-value', 'To do')},
+							{value: 'in_progress', label: p__('input-value', 'In progress')},
+							{value: 'waiting', label: p__('input-value', 'Pending')},
+							{value: 'done', label: p__('input-value', 'Done')},
+							{value: 'cancelled', label: p__('input-value', 'Canceled')},
+						]) }}
+						</div>
+						{{ taskFields.priority('model.priority') }}
+						<div :class="late() ? '[&_.input]:text-failure' : ''">
+							{{ taskFields.date('task-pane-due', 'calendar', p__('label', 'Due date'), 'model.due_at', __('No date')) }}
+						</div>
+						{{ taskFields.date('task-pane-remind', 'bell', p__('label', 'Reminder'), 'model.remind_at', __('No reminder'), true) }}
+					</div>
 				</div>
-				{{ taskFields.priority('model.priority') }}
-				<div :class="late() ? '[&_.input]:text-failure' : ''">
-					{{ taskFields.date('task-pane-due', 'calendar', p__('label', 'Due date'), 'model.due_at', __('No date')) }}
-				</div>
-				{{ taskFields.date('task-pane-remind', 'bell', p__('label', 'Reminder'), 'model.remind_at', __('No reminder'), true) }}
 			</div>
 
 			<div class="flex flex-col gap-2 text-sm">

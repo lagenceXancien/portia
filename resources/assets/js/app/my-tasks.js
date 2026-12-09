@@ -13,7 +13,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { answerStep, isDecision, isIncident, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
+import { agentStatusLabel, answerStep, isDecision, isIncident, isLate, isQuestion, openTaskCard, processKind, taskIconSpec, waitsForAnswer } from './task-pane.js';
 
 export const GROUPS = ['late', 'today', 'week', 'later', 'none'];
 
@@ -52,10 +52,44 @@ export function stepLabel(task) {
     return name && !same(task?.folder_name) && !same(task?.folder_parent_name) ? name : '';
 }
 
+/** Adapts a waiting Agent mission from /api/missions?waiting=1 into a unified task row (UX PR 4). */
+export function agentAsTask(mission) {
+    const status = String(mission?.status || '');
+    const label = String(mission?.agent_label || '').trim() || __('Agent');
+    return {
+        id: `mission:${mission.id}`,
+        is_agent_mission: true,
+        mission_id: mission.id,
+        mission,
+        title: label,
+        description: String(mission?.prompt || ''),
+        status: 'waiting',
+        priority: 'normal',
+        due_at: null,
+        folder_id: mission?.folder_id || null,
+        folder_name: String(mission?.folder || ''),
+        folder_parent_name: '',
+        created_at: mission?.created_at || null,
+        metadata: {
+            agent_waiting_status: status,
+            agent_asks: String(mission?.asks || ''),
+            conversation_id: mission?.conversation_id || null,
+            mission_id: mission.id,
+        },
+    };
+}
+
 /** The task kept by the search and the filters chosen. */
 export function matches(task, query = '', filters = {}) {
     const words = String(query || '').trim().toLowerCase();
-    if (words && !`${task.title} ${folderPath(task)} ${task.metadata?.process_name || ''}`.toLowerCase().includes(words)) {
+    const haystack = [
+        task.title,
+        folderPath(task),
+        task.metadata?.process_name || '',
+        task.is_agent_mission ? (task.metadata?.agent_asks || '') : '',
+        task.is_agent_mission ? (task.description || '') : '',
+    ].join(' ').toLowerCase();
+    if (words && !haystack.includes(words)) {
         return false;
     }
     if (filters.folder && task.folder_id !== filters.folder) {
@@ -73,7 +107,9 @@ export function filterChoices(tasks) {
     const folders = new Map();
     const processes = new Set();
     tasks.forEach((task) => {
-        folders.set(task.folder_id, folderPath(task));
+        if (task.folder_id && folderPath(task)) {
+            folders.set(task.folder_id, folderPath(task));
+        }
         if (task.metadata?.process_name) {
             processes.add(task.metadata.process_name);
         }
@@ -106,6 +142,7 @@ export function myTasksView() {
     Alpine.data('myTasks', () => ({
         view: 'todo',
         lists: { todo: [], waiting: [], done: [] },
+        agents: [],
         loaded: { todo: false, waiting: false, done: false },
         query: '',
         filters: { folder: '', process: '', priority: '' },
@@ -136,8 +173,17 @@ export function myTasksView() {
 
         async load(view) {
             try {
-                const response = await api.get('/work-folder-tasks/mine', { view }, { errorHandler: false });
-                this.lists[view] = response.data.data || [];
+                if (view === 'todo') {
+                    const [tasksRes, agentsRes] = await Promise.all([
+                        api.get('/work-folder-tasks/mine', { view }, { errorHandler: false }),
+                        api.get('/missions', { waiting: 1 }, { errorHandler: false }).catch(() => ({ data: { data: [] } })),
+                    ]);
+                    this.lists.todo = tasksRes.data?.data || [];
+                    this.agents = (agentsRes.data?.data || []).map(agentAsTask);
+                } else {
+                    const response = await api.get('/work-folder-tasks/mine', { view }, { errorHandler: false });
+                    this.lists[view] = response.data?.data || [];
+                }
             } catch {
                 toast.error(__('The tasks could not be read. Reload the page to try again.'));
             } finally {
@@ -154,20 +200,29 @@ export function myTasksView() {
             }
         },
 
+        allForView(view = this.view) {
+            return view === 'todo' ? [...this.agents, ...this.lists.todo] : this.lists[view];
+        },
+
         count(view) {
-            return this.lists[view].length;
+            return this.allForView(view).length;
         },
 
         shown() {
-            return this.lists[this.view].filter((task) => matches(task, this.query, this.filters));
+            return this.allForView(this.view).filter((task) => matches(task, this.query, this.filters));
+        },
+
+        isAttention(task) {
+            return Boolean(task?.is_agent_mission || isDecision(task) || isQuestion(task) || isIncident(task));
         },
 
         decisions() {
-            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task) || isIncident(task)) : [];
+            return this.view === 'todo' ? this.shown().filter((task) => this.isAttention(task)) : [];
         },
 
         groups() {
-            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task) && !isIncident(task)) : this.shown();
+            const attention = this.view === 'todo' ? this.shown().filter((task) => this.isAttention(task)) : [];
+            const plain = this.view === 'todo' ? this.shown().filter((task) => !this.isAttention(task)) : this.shown();
             const labels = {
                 late: p__('task-group', 'Late'),
                 today: p__('task-group', 'Today'),
@@ -176,9 +231,13 @@ export function myTasksView() {
                 none: p__('task-group', 'No date'),
             };
 
-            return GROUPS
+            const dateGroups = GROUPS
                 .map((key) => ({ key, label: labels[key], tasks: plain.filter((task) => dueGroup(task) === key) }))
                 .filter((group) => group.tasks.length > 0 || (group.key === 'today' && this.view === 'todo' && !this.filtered()));
+
+            return attention.length > 0
+                ? [{ key: 'attention', label: p__('task-group', 'To decide'), tasks: attention }, ...dateGroups]
+                : dateGroups;
         },
 
         toggle(key) {
@@ -189,7 +248,7 @@ export function myTasksView() {
         },
 
         choices() {
-            return filterChoices(this.lists[this.view]);
+            return filterChoices(this.allForView(this.view));
         },
 
         filtered() {
@@ -239,8 +298,17 @@ export function myTasksView() {
             return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(date);
         },
 
-        /** The task's state, in the words of its card's « State » (Yves 24/11: shown in the list). */
+        /** The task's state, unified across plain tasks, process decisions, incidents, and waiting Agents. */
         stateLabel(task) {
+            if (task?.is_agent_mission) {
+                return agentStatusLabel(task.metadata?.agent_waiting_status) || p__('input-value', 'Pending');
+            }
+            if (isIncident(task)) {
+                return task.metadata?.process_incident?.blocked ? __('Blocked') : __('Incident');
+            }
+            if (isDecision(task) || isQuestion(task)) {
+                return p__('task-group', 'To decide');
+            }
             return {
                 todo: p__('input-value', 'To do'),
                 in_progress: p__('input-value', 'In progress'),
@@ -248,6 +316,31 @@ export function myTasksView() {
                 done: p__('input-value', 'Done'),
                 cancelled: p__('input-value', 'Canceled'),
             }[task.status] || '';
+        },
+
+        stateTone(task) {
+            if (isIncident(task) || task?.metadata?.agent_waiting_status === 'waiting_budget') {
+                return 'bg-failure/10 text-failure';
+            }
+            return 'bg-intermediate text-content-dimmed';
+        },
+
+        rowIcon(task) {
+            return taskIconSpec(task);
+        },
+
+        rowSubtitle(task) {
+            if (task?.is_agent_mission) {
+                const why = task.metadata?.agent_asks || agentStatusLabel(task.metadata?.agent_waiting_status);
+                const first = String(task.description || '').split('\n')[0].trim();
+                const prompt = first && !/^(?:l['’]utilisateur|the user)\b/i.test(first) ? first : '';
+                return [why, prompt].filter(Boolean).join(' · ');
+            }
+            const process = stepLabel(task);
+            if (process && String(task.title || '').toLowerCase().includes(process.toLowerCase())) {
+                return '';
+            }
+            return process;
         },
 
         doneOn(task) {
@@ -269,11 +362,15 @@ export function myTasksView() {
         },
 
         waitsForAnswer(task) {
-            return waitsForAnswer(task);
+            return Boolean(task?.is_agent_mission) || waitsForAnswer(task);
         },
 
         openTask(task) {
             this.openTaskId = task.id;
+            if (task?.is_agent_mission) {
+                openTaskCard({ id: task.id, missionId: task.mission_id, mission: task.mission });
+                return;
+            }
             openTaskCard({ id: task.id, task });
         },
 
