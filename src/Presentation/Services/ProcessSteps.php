@@ -29,6 +29,7 @@ use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderTaskPriority;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -109,12 +110,10 @@ class ProcessSteps
             'approval' => ($node['config']['mode'] ?? 'one') === 'one'
                 ? $this->task($run, $node, $folder, $launcher)
                 : $this->approvals($run, $node, $folder, $launcher),
-            'document' => isset($node['config']['template'])
-                ? $this->task($run, $node, $folder, $launcher) + $this->drafted($node, $folder, $launcher)
-                : $this->task($run, $node, $folder, $launcher),
-            'meeting' => $this->task($run, $node, $folder, $launcher)
-                + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
+            'document' => $this->startDocument($run, $node, $folder, $launcher),
+            'meeting' => $this->startMeeting($run, $node, $folder, $launcher),
             'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
+            'client' => $this->startClient($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'action' => $this->act($run, $node, $folder, $launcher),
             'notify' => $this->notify($run, $node, $folder, $launcher),
@@ -122,10 +121,113 @@ class ProcessSteps
                 ?? throw new RuntimeException('folder_forbidden'),
             'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
             'wait' => isset($node['config']['event'])
-                ? []
+                ? $this->waitTask($run, $node, $folder, $launcher, ['process_wait_event' => (string) $node['config']['event']])
                 : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
             default => [],
         };
+    }
+
+    /** A document step: drafts from template first if configured, and marks whether it awaits a deposited document. */
+    private function startDocument(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $drafted = isset($node['config']['template']) ? $this->drafted($node, $folder, $launcher) : [];
+        $extra = isset($drafted['document_id'])
+            ? ['process_document_id' => $drafted['document_id']]
+            : ['process_awaits_document' => true];
+
+        return $this->task($run, $node, $folder, $launcher, $extra) + $drafted;
+    }
+
+    /** A meeting step: stores its planned timestamp both on the step and on its task metadata. */
+    private function startMeeting(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $meetAt = isset($node['config']['meet']) ? self::meetAt($node['config']['meet']) : null;
+        $extra = $meetAt !== null ? ['process_meet_at' => $meetAt] : [];
+
+        return $this->task($run, $node, $folder, $launcher, $extra) + ($meetAt !== null ? ['meet_at' => $meetAt] : []);
+    }
+
+    /**
+     * « Client's answer » (08/12): becomes a task in My tasks for whoever follows the client (explicit `who`,
+     * else the incoming step's assignee, else the launcher), with yes / no / changes buttons and a note.
+     */
+    private function startClient(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $canRefuse = false;
+        foreach ((array) ($run['payload']['edges'] ?? []) as $edge) {
+            if (($edge['from'] ?? '') === $node['id'] && ($edge['port'] ?? '') === 'refused') {
+                $canRefuse = true;
+                break;
+            }
+        }
+
+        return $this->waitTask($run, $node, $folder, $launcher, [
+            'process_client' => [
+                'from' => (string) ($node['config']['from'] ?? ''),
+                'can_refuse' => $canRefuse,
+            ],
+        ]);
+    }
+
+    /** Creates the task in My tasks for a step waiting on an external answer or event (08/12). */
+    public function waitTask(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        array $extraKind = [],
+    ): array {
+        if (empty($run['id'])) {
+            return [];
+        }
+        $who = is_array($node['config']['who'] ?? null)
+            ? $node['config']['who']
+            : (is_array($node['config']['remind_who'] ?? null)
+                ? $node['config']['remind_who']
+                : $this->followerWho($run, (string) $node['id'], $folder, $launcher));
+        $prepared = [
+            'config' => ['who' => $who, 'due_days' => (int) ($node['config']['due_days'] ?? 0)] + (array) ($node['config'] ?? []),
+        ] + $node;
+
+        return $this->task($run, $prepared, $folder, $launcher, $extraKind);
+    }
+
+    /** Who follows the folder/client right before this wait step: incoming step's `who` or assignee, else last human step, else launcher. */
+    private function followerWho(array $run, string $nodeId, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $nodes = (array) ($run['payload']['nodes'] ?? []);
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $precedingNodeIds = [];
+        foreach ((array) ($run['payload']['edges'] ?? []) as $edge) {
+            if (($edge['to'] ?? '') === $nodeId && !empty($edge['from'])) {
+                $precedingNodeIds[] = (string) $edge['from'];
+            }
+        }
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $from = (string) ($entry['node'] ?? '');
+            if ($from !== '') {
+                $precedingNodeIds[] = $from;
+            }
+        }
+        $allowed = array_map(static fn (UserEntity $one): string => (string) $one->getId(), $this->assignees->candidates($folder));
+        foreach (array_unique($precedingNodeIds) as $from) {
+            $step = $steps[$from] ?? null;
+            if (!is_array($step)) {
+                continue;
+            }
+            $prevWho = $nodes[$from]['config']['who'] ?? null;
+            if (is_array($prevWho) && $this->people([$prevWho], $folder, $launcher, $roles) !== []) {
+                return $prevWho;
+            }
+            foreach ((array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null])) as $id) {
+                if (in_array((string) $id, $allowed, true)) {
+                    return ['type' => 'user', 'id' => (string) $id];
+                }
+            }
+        }
+
+        return ['type' => 'launcher', 'id' => null];
     }
 
     /**
@@ -256,12 +358,12 @@ class ProcessSteps
                     : null
             ),
             'meeting', 'document', 'present' => $this->heldOutcome($node['type'], $step, $folders),
-            // An answer received outside Portia (08/11) counts as the client's own.
-            'client' => $step['answer']['port']
+            // An answer received outside Portia (08/11) counts as the client's own; its wait task closes as done.
+            'client' => $this->finishWaitTask($step, $step['answer']['port']
                 ?? $this->clientOutcome($folders, (int) $step['started_at'])
-                ?? self::silence($node['config'], $step, $working),
+                ?? self::silence($node['config'], $step, $working)),
             'wait' => isset($node['config']['event'])
-                ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
+                ? $this->finishWaitTask($step, $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at']))
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'if' => $step['result'] ?? 'no',
             // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
@@ -363,7 +465,7 @@ class ProcessSteps
         ];
     }
 
-    private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher, array $extraKind = []): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
         // An approval for one person keeps its « who » alone; its others are for the other modes.
@@ -371,7 +473,7 @@ class ProcessSteps
         $whos = [$node['config']['who'], ...$others];
         $people = count($whos) > 1 ? $this->everyone($run, $node, $whos, $folder, $launcher) : [];
         $assignee = $people[0] ?? $this->allowed($run, $node, $whos, $folder, $launcher)[0];
-        $kind = [];
+        $kind = $extraKind;
         if ($node['type'] === 'choice') {
             $kind = ['process_options' => $node['config']['options']];
         }
@@ -1154,16 +1256,21 @@ class ProcessSteps
 
     private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string
     {
+        $workspaceId = (string) $folder->getWorkspace()->getId();
         try {
-            $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+            $mission = $this->store->get($missionId, $workspaceId);
         } catch (Throwable) {
+            return '!agent_failed';
+        }
+
+        if (MissionTools::reportedFailure($this->store->all('operation', $workspaceId, $missionId), $mission['payload']['attempt_id'] ?? null) !== null) {
             return '!agent_failed';
         }
 
         if ($mission['status'] === 'succeeded') {
             // An Agent that waits (lot 5 of « Processus par consigne », 14/11) ended its turn, not its work:
             // the step holds until it is woken and ends; a wake-up that failed (its cap reached) stops it.
-            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, (string) $folder->getWorkspace()->getId(), $missionId, 1)[0] ?? null;
+            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, $workspaceId, $missionId, 1)[0] ?? null;
             if ($wait !== null && in_array($wait['status'], ['active', 'blocked'], true)) {
                 return null;
             }
@@ -1179,6 +1286,156 @@ class ProcessSteps
         };
     }
 
+    /**
+     * Readable failure information for an Agent step, if its mission stored one (08/12).
+     *
+     * @return array{detail:?string,repeated:bool}
+     */
+    public function failureInfo(array $node, array $step, WorkFolderEntity $folder): array
+    {
+        $missionId = (string) ($step['mission_id'] ?? '');
+        if (($node['type'] ?? '') !== 'agent' || $missionId === '') {
+            return ['detail' => null, 'repeated' => false];
+        }
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        try {
+            $mission = $this->store->get($missionId, $workspaceId);
+        } catch (Throwable) {
+            return ['detail' => null, 'repeated' => false];
+        }
+        $detail = trim((string) ($mission['payload']['failure_reason'] ?? ''));
+        if ($detail === '') {
+            $reported = MissionTools::reportedFailure($this->store->all('operation', $workspaceId, $missionId), $mission['payload']['attempt_id'] ?? null);
+            $detail = trim((string) ($reported['reason'] ?? ''));
+        }
+
+        return [
+            'detail' => $detail !== '' ? mb_substr($detail, 0, 500) : null,
+            'repeated' => !empty($mission['payload']['stopped_on_repeated_error']),
+        ];
+    }
+
+    /**
+     * Notifies the step's responsible person(s) AND the process launcher directly in « My tasks »
+     * when a step stops or an Agent hits a repeated error (08/12).
+     *
+     * @return list<string> created incident task ids
+     */
+    public function incidentTasks(
+        array $run,
+        array $node,
+        array $step,
+        string $reason,
+        ?string $detail,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        bool $blocked = true,
+    ): array {
+        $recipients = $this->incidentRecipients($run, $node, $step, $folder, $launcher);
+        $processName = (string) ($run['payload']['name'] ?? '');
+        $stepLabel = trim((string) ($node['label'] ?? '')) !== '' ? (string) $node['label'] : $processName;
+        $taskIds = [];
+        foreach ($recipients as $person) {
+            $title = mb_substr($this->notices->within($person, static fn (): string => __(
+                'Incident on “:step” (:process)',
+                [':step' => $stepLabel, ':process' => $processName],
+            )), 0, 255);
+            $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+            $document->setContent(new Content(''));
+            $document->setVisibility(Visibility::WORKSPACE);
+            $document->setWorkFolder($folder);
+            $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+            $task->setPriority(WorkFolderTaskPriority::HIGH);
+            if ($detail !== null && $detail !== '') {
+                $task->setDescription($detail);
+            }
+            $task->setAssignee($person)->setMetadata([
+                'process_run' => $run['id'],
+                'process_node' => $node['id'],
+                'process_kind' => 'incident',
+                'process_name' => $processName,
+                'process_incident' => [
+                    'reason' => $reason,
+                    'detail' => $detail ?? '',
+                    'blocked' => $blocked,
+                    'mission_id' => $step['mission_id'] ?? null,
+                ],
+            ] + FolderProgress::position($run, (string) $node['id']));
+            $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+            $document->addMeta('work_folder_id', (string) $folder->getId())
+                ->addMeta('work_folder_name', $folder->getName())
+                ->addMeta('work_folder_task_id', (string) $task->getId());
+            $this->documents->add($document);
+            $this->tasks->add($task)->flush();
+            if (!$blocked || !$person->getId()->equals($launcher->getId())) {
+                $this->notices->fromProcess($task, $processName);
+            }
+            $taskIds[] = (string) $task->getId();
+        }
+
+        return $taskIds;
+    }
+
+    /**
+     * Step owner(s) plus the process launcher, each once (08/12).
+     *
+     * @return list<UserEntity>
+     */
+    private function incidentRecipients(
+        array $run,
+        array $node,
+        array $step,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $people = [(string) $launcher->getId() => $launcher];
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $whos = array_values(array_filter([
+            $node['config']['who'] ?? null,
+            ...((array) ($node['config']['others'] ?? [])),
+        ], 'is_array'));
+        if ($whos !== []) {
+            foreach ($this->people($whos, $folder, $launcher, $roles) as $owner) {
+                $people[(string) $owner->getId()] = $owner;
+            }
+        }
+        $ids = array_values(array_unique(array_filter([
+            ...((array) ($step['assignees'] ?? [])),
+            $step['assignee'] ?? null,
+            $step['owner_id'] ?? null,
+        ], 'is_string')));
+        $missionId = (string) ($step['mission_id'] ?? '');
+        if ($missionId !== '') {
+            try {
+                $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+                if (is_string($mission['owner_id'] ?? null) && $mission['owner_id'] !== '') {
+                    $ids[] = $mission['owner_id'];
+                }
+            } catch (Throwable) {
+            }
+        }
+        foreach (array_unique($ids) as $userId) {
+            if (isset($people[$userId])) {
+                continue;
+            }
+            try {
+                $user = $this->entityManager->find(UserEntity::class, new Id($userId));
+                if ($user instanceof UserEntity) {
+                    $people[$userId] = $user;
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        return array_values($people);
+    }
+
+    /** Human-readable reason an Agent step failed or was blocked, if any. */
+    public function failureDetail(array $node, array $step, WorkFolderEntity $folder): ?string
+    {
+        return $this->failureInfo($node, $step, $folder)['detail'];
+    }
+
     /** The client's answer on a presentation of the folder, given after the step began. */
     /**
      * Whether the event a « Wait » block waits for came from the run's folders, or below them, since the step began.
@@ -1190,6 +1447,35 @@ class ProcessSteps
     private function eventOutcome(string $type, array $folders, int $since): ?string
     {
         return $this->eventFound($type, $folders, $since) === null ? null : 'next';
+    }
+
+    /** Closes the task(s) created for a client or event wait step once its outcome is known. */
+    private function finishWaitTask(array $step, ?string $port): ?string
+    {
+        if ($port === null) {
+            return null;
+        }
+        $taskIds = array_values(array_filter((array) ($step['task_ids'] ?? [$step['task_id'] ?? null]), 'is_string'));
+        if ($taskIds === []) {
+            return $port;
+        }
+        $changed = false;
+        foreach ($taskIds as $taskId) {
+            try {
+                $task = $this->tasks->ofId(new Id($taskId));
+            } catch (Throwable) {
+                continue;
+            }
+            if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                $task->setStatus(WorkFolderTaskStatus::DONE);
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $this->tasks->flush();
+        }
+
+        return $port;
     }
 
     /** The source of the event of this type come to the folder since then (a meeting, a document…). */

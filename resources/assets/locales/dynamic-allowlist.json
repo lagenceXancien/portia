@@ -575,6 +575,8 @@
     "Portia cannot use this model yet.",
     "Add the provider key first.",
     "This provider has no catalog.",
-    "The provider did not give its list of models."
+    "The provider did not give its list of models.",
+    "The Agent reported that it could not complete this work.",
+    "The Agent reported that it is blocked and cannot continue."
   ]
 }

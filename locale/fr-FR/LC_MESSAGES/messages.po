@@ -54314,6 +54314,24 @@ msgctxt "label"
 msgid "Meeting date"
 msgstr "Date de la réunion"
 
+msgid "Answer noted. The process goes on."
+msgstr "Réponse enregistrée. Le processus continue."
+
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client said yes"
+msgstr "Le client a dit oui"
+
+msgctxt "button"
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client asks for changes"
+msgstr "Le client demande des changements"
+
 msgid "Note (optional)"
 msgstr "Note (facultatif)"
 
@@ -54323,3 +54341,72 @@ msgstr "Présentée en réunion"
 
 msgid "Presented in a meeting on :date by :name"
 msgstr "Présentée en réunion le :date par :name"
+
+msgid "Waiting for an event"
+msgstr "En attente d’un événement"
+
+msgid "Waiting for a document"
+msgstr "En attente d’un document"
+
+msgid "Complete the prepared document, then tick this task."
+msgstr "Complétez le document préparé, puis cochez cette tâche."
+
+msgid "Add or create the document in the project folder: this step completes automatically."
+msgstr "Ajoutez ou créez le document dans le dossier du projet : cette étape se valide automatiquement."
+
+msgid "Waiting for a meeting"
+msgstr "En attente d’une réunion"
+
+msgid "Planned: :when"
+msgstr "Prévue : :when"
+
+msgctxt "button"
+msgid "Transcribe meeting"
+msgstr "Transcrire la réunion"
+
+msgctxt "button"
+msgid "Meeting held"
+msgstr "Réunion tenue"
+
+msgid "Agent failed: :reason"
+msgstr "Agent en échec : :reason"
+
+msgid "Agent failed. Look at its work in Agents, then try the step again or skip it."
+msgstr "Agent en échec. Regardez son travail dans Agents, puis réessayez l’étape ou passez-la."
+
+msgid "The process “:name” stopped at “:step”: :reason"
+msgstr "Le processus « :name » s’est arrêté à « :step » : :reason"
+
+msgid "The Agent reported that it could not complete this work."
+msgstr "L’Agent a signalé qu’il ne pouvait pas mener ce travail à bien."
+
+msgid "The Agent reported that it is blocked and cannot continue."
+msgstr "L’Agent a signalé qu’il est bloqué et ne peut pas continuer."
+
+msgid "The Agent’s engine refused the request :count times in a row (:code). The work was stopped."
+msgstr "Le moteur de l’Agent a refusé la requête :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The Agent’s engine refused access :count times in a row (:code). The work was stopped."
+msgstr "Le moteur de l’Agent a refusé l’accès :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The Agent’s service did not respond :count times in a row (:code). The work was stopped."
+msgstr "Le service de l’Agent n’a pas répondu :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The work stopped after the same error occurred :count times in a row (:code)."
+msgstr "Le travail s’est arrêté après la même erreur :count fois de suite (:code)."
+
+msgid "Incident on “:step” (:process)"
+msgstr "Incident sur « :step » (:process)"
+
+msgid "Process incident"
+msgstr "Incident de processus"
+
+msgctxt "button"
+msgid "See incident"
+msgstr "Voir l’incident"
+
+msgid "The step has been retried."
+msgstr "L’étape a été relancée."
+
+msgid "Step skipped. The process goes on."
+msgstr "Étape passée. Le processus continue."

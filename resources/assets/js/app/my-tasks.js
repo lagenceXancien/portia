@@ -13,7 +13,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { answerStep, isDecision, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
+import { answerStep, isDecision, isIncident, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
 
 export const GROUPS = ['late', 'today', 'week', 'later', 'none'];
 
@@ -163,11 +163,11 @@ export function myTasksView() {
         },
 
         decisions() {
-            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task)) : [];
+            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task) || isIncident(task)) : [];
         },
 
         groups() {
-            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task)) : this.shown();
+            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task) && !isIncident(task)) : this.shown();
             const labels = {
                 late: p__('task-group', 'Late'),
                 today: p__('task-group', 'Today'),
@@ -321,6 +321,14 @@ export function myTasksView() {
 
         approve(task, action) {
             return this.respond(task, action, { reason: (this.reasons[task.id] || '').trim() });
+        },
+
+        clientReply(task, choice) {
+            const note = (this.reasons[task.id] || '').trim();
+            const canRefuse = Boolean(task.metadata?.process_client?.can_refuse);
+            const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
+            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            return this.respond(task, 'client', { answer, note: finalNote });
         },
 
         // A task added from the list: in the person's own folder, given to them, dated by its group.

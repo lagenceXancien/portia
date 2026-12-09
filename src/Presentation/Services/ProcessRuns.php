@@ -771,8 +771,11 @@ class ProcessRuns
             'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
             'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
         ];
+        $step = $run['payload']['steps'][$nodeId];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
 
-        return $this->advance($run);
+        return $run;
     }
 
     /**
@@ -876,11 +879,13 @@ class ProcessRuns
         $by = ['by' => self::nameOf($person), 'at' => time()];
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $retry ? 'retried' : 'passed'] + $by;
         if ($retry) {
+            $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
             $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
         } else {
             $run['payload']['steps'][$nodeId]['status'] = 'active';
             $run['payload']['steps'][$nodeId]['skipped'] = $by;
             $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+            $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
         }
 
         return $this->advance($run);
@@ -999,6 +1004,8 @@ class ProcessRuns
                 $run['payload']['steps'][$nodeId]['status'] = 'stopped';
                 $run['payload']['steps'][$nodeId]['ended_at'] = time();
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+                $this->closeTasks((array) ($step['incident_task_ids'] ?? []));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
             $run = $this->store->save($run);
         }
@@ -1290,6 +1297,10 @@ class ProcessRuns
             $port = 'next';
         }
         if ($port === ProcessSteps::OPEN) {
+            $waitTaskIds = (array) ($run['payload']['steps'][$nodeId]['wait_task_ids'] ?? array_filter([$run['payload']['steps'][$nodeId]['wait_task_id'] ?? null]));
+            if ($waitTaskIds !== []) {
+                $this->closeTasks($waitTaskIds, WorkFolderTaskStatus::DONE);
+            }
             $run['payload']['steps'][$nodeId]['opened'] = time();
             $run['payload']['steps'][$nodeId]['started_at'] = time();
             try {
@@ -1366,8 +1377,24 @@ class ProcessRuns
 
             return $run;
         }
-        // « Opens when » (08/11): its work starts once the folder's event comes.
+        // « Opens when » (08/11): its work starts once the folder's event comes; a wait task keeps it visible in My tasks.
         if (!empty($node['config']['when'])) {
+            try {
+                $waiting = $this->steps->waitTask(
+                    $run,
+                    ['type' => 'wait'] + $node,
+                    $taskFolder,
+                    $launcher,
+                    ['process_wait_event' => (string) $node['config']['when']],
+                );
+                if (isset($waiting['task_id'])) {
+                    $run['payload']['steps'][$nodeId]['wait_task_id'] = $waiting['task_id'];
+                    $run['payload']['steps'][$nodeId]['wait_task_ids'] = $waiting['task_ids'] ?? [$waiting['task_id']];
+                }
+            } catch (Throwable) {
+                // Waiting stays active even if the task could not be created (e.g. unit mock).
+            }
+
             return $run;
         }
         try {
@@ -1574,6 +1601,7 @@ class ProcessRuns
                 $run['payload']['steps'][$rival['to']]['ended_at'] = time();
                 $run['payload']['history'][] = ['node' => $rival['to'], 'port' => 'skipped', 'at' => time()];
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
         }
 
@@ -1607,9 +1635,33 @@ class ProcessRuns
         WorkFolderEntity $taskFolder,
         UserEntity $launcher,
     ): array {
+        $node = $run['payload']['nodes'][$nodeId] ?? [];
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        $info = $this->steps->failureInfo($node, $step, $folder);
+        $detail = is_string($info['detail'] ?? null) && $info['detail'] !== '' ? $info['detail'] : null;
+        $repeated = !empty($info['repeated']);
+        if ($detail !== null) {
+            $run['payload']['steps'][$nodeId]['reason_detail'] = $detail;
+        }
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === ProcessTemplates::FAILED) {
                 $run['payload']['steps'][$nodeId]['reason'] = $reason;
+                if ($repeated) {
+                    try {
+                        $run['payload']['steps'][$nodeId]['incident_task_ids'] = $this->steps->incidentTasks(
+                            $run,
+                            $node,
+                            $run['payload']['steps'][$nodeId],
+                            $reason,
+                            $detail,
+                            $taskFolder,
+                            $launcher,
+                            false,
+                        );
+                    } catch (Throwable $error) {
+                        error_log('process incident tasks: ' . $error->getMessage());
+                    }
+                }
 
                 return $this->leave($run, $nodeId, ProcessTemplates::FAILED, $folder, $taskFolder, $launcher);
             }
@@ -1618,7 +1670,7 @@ class ProcessRuns
         return $this->block($run, $nodeId, $reason, $taskFolder, $launcher);
     }
 
-    /** The run stops on this step; whoever launched it hears why. */
+    /** The run stops on this step; step owner and launcher hear why, in My tasks and by notice. */
     private function block(
         array $run,
         string $nodeId,
@@ -1628,16 +1680,40 @@ class ProcessRuns
     ): array {
         $run['payload']['steps'][$nodeId]['status'] = 'blocked';
         $run['payload']['steps'][$nodeId]['reason'] = $reason;
-        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()];
+        $detail = trim((string) ($run['payload']['steps'][$nodeId]['reason_detail'] ?? ''));
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()]
+            + ($detail !== '' ? ['reason_detail' => $detail] : []);
         $name = $run['payload']['name'];
-        $label = $run['payload']['nodes'][$nodeId]['label'];
+        $node = $run['payload']['nodes'][$nodeId];
+        $label = $node['label'];
         try {
-            $line = static fn (): string => __('The process “:name” stopped at “:step”.', [
-                ':name' => $name, ':step' => $label,
-            ]);
+            $line = $detail !== ''
+                ? static fn (): string => __('The process “:name” stopped at “:step”: :reason', [
+                    ':name' => $name, ':step' => $label, ':reason' => $detail,
+                ])
+                : static fn (): string => __('The process “:name” stopped at “:step”.', [
+                    ':name' => $name, ':step' => $label,
+                ]);
             $this->steps->tell($launcher, $folder, $line);
         } catch (Throwable $error) {
             error_log('process blocked notice: ' . $error->getMessage());
+        }
+        try {
+            $incidentIds = $this->steps->incidentTasks(
+                $run,
+                $node,
+                $run['payload']['steps'][$nodeId],
+                $reason,
+                $detail !== '' ? $detail : null,
+                $folder,
+                $launcher,
+                true,
+            );
+            if ($incidentIds !== []) {
+                $run['payload']['steps'][$nodeId]['incident_task_ids'] = $incidentIds;
+            }
+        } catch (Throwable $error) {
+            error_log('process blocked incident tasks: ' . $error->getMessage());
         }
 
         return $run;
