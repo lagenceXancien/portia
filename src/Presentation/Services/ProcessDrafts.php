@@ -305,7 +305,7 @@ class ProcessDrafts
                     array_slice((array) ($step['among'] ?? []), 0, 12),
                 ),
             ],
-            'agent' => $this->agent($step, $label, $agents),
+            'agent' => $this->agent($step, $label, $agents, $named, $positions, $people),
             // A direct action (08/12): checked against the person's applications when the sheet is read.
             'action' => [
                 'tool' => (array) ($step['tool'] ?? []), 'arguments' => (array) ($step['with'] ?? []),
@@ -353,7 +353,7 @@ class ProcessDrafts
         return $days === 0 && $hours === 0 ? ['days' => 1, 'hours' => 0] : ['days' => $days, 'hours' => $hours];
     }
 
-    private function agent(array $step, string $label, array $agents): array
+    private function agent(array $step, string $label, array $agents, string $named = '', array $positions = [], array $people = []): array
     {
         $name = trim((string) ($step['agent'] ?? ''));
         $agentId = self::named($name, $agents);
@@ -377,7 +377,8 @@ class ProcessDrafts
             'agent_id' => $agentId,
             'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
             'credit_cap' => $cap > 0 ? $cap : null,
-        ] + (empty($step['gives']) ? [] : ['gives' => (array) $step['gives']]);
+        ] + ($named === '' ? [] : ['who' => $this->who($named, $label, $positions, $people)])
+            + (empty($step['gives']) ? [] : ['gives' => (array) $step['gives']]);
     }
 
     private function who(string $name, string $label, array $positions, array $people): array

@@ -89,10 +89,10 @@ class TaskNotices
      */
     public function question(WorkFolderTaskEntity $task, string $agent): void
     {
-        $assignee = $task->getAssignee();
-        if ($assignee !== null) {
-            $title = $task->getTitle();
-            $this->tell($task, $assignee, 'task', static fn (): string => $title !== '' ? $title : __(':agent asks you a question', [':agent' => $agent]));
+        $title = $task->getTitle();
+        $line = static fn (): string => $title !== '' ? $title : __(':agent asks you a question', [':agent' => $agent]);
+        foreach ($task->getAssignees() as $assignee) {
+            $this->tell($task, $assignee, 'task', $line);
         }
     }
 

@@ -445,9 +445,17 @@ export const folderProcesses = (folderId) => ({
       if (item.node.type === 'client') {
         return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
       }
-      // Its Agent asked something (recette 08/12): the question waits in « My tasks », not the Agent.
-      if (item.node.type === 'agent' && step.asking) return p__('process', 'The Agent waits for an answer, in My tasks');
-      if (item.node.type === 'agent') return p__('process', 'The Agent is working');
+      // Its Agent asked something (recette 08/12): the question waits in « My tasks », for the step's owner.
+      if (item.node.type === 'agent' && step.asking) {
+        return step.assignee_name
+          ? __('The Agent waits for :name, in My tasks', { ':name': step.assignee_name })
+          : p__('process', 'The Agent waits for an answer, in My tasks');
+      }
+      if (item.node.type === 'agent') {
+        return step.assignee_name
+          ? __('The Agent is working (for :name)', { ':name': step.assignee_name })
+          : p__('process', 'The Agent is working');
+      }
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.
       if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');

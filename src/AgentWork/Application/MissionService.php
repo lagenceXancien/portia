@@ -128,7 +128,11 @@ final class MissionService
             // Les documents sont propres à ce lancement. La définition de
             // l'agent ne peut donc ni les ajouter ni les effacer.
             $confirmedSources = $input['sources'] ?? [];
-            $agent = $this->agentDefinitions->resolveForMission((string) $input['agent_id'], $workspace, $user);
+            $agent = $this->agentDefinitions->resolveForMission(
+                (string) $input['agent_id'],
+                $workspace,
+                $triggerId === 'process' ? null : $user,
+            );
             $portiaAccess = $agent['definition']['portia_access'] ?? null;
             $published = array_keys($agent['execution_profile']['profile']['tools'] ?? []);
             $version = ['id' => 'agent:' . $agent['id'], 'payload' => ['definition' => [

@@ -204,6 +204,7 @@ export function toText(process, choices, agents) {
         if (node.type === 'agent') {
             const agent = agents.find((item) => item.id === config.agent_id);
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
+            if (config.who) parts.push(`${w.who} : ${named(config.who)}`);
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
             const gives = (config.gives || []).filter((one) => one.label?.trim());
             if (gives.length) parts.push(`${w.gives} : ${gives.map(asQuestion).join(', ')}`);

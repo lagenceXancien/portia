@@ -54301,6 +54301,12 @@ msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
 
+msgid "The Agent waits for :name, in My tasks"
+msgstr "L’Agent attend :name, dans Mes tâches"
+
+msgid "The Agent is working (for :name)"
+msgstr "L’Agent travaille (pour :name)"
+
 msgid "“:value” is not a known position assignment: all holders will receive the step."
 msgstr "« :value » n’est pas une règle d’attribution connue : tous les titulaires du poste recevront l’étape."
 
