@@ -98,13 +98,16 @@
 					</span>
 					<span class="flex flex-col min-w-0 grow">
 						<span class="flex gap-1.5 items-center min-w-0">
-							<span class="font-semibold truncate" x-text="run.name"></span>
+							<span class="font-semibold truncate" :title="run.name" x-text="run.name"></span>
 							<span class="rounded-full size-[7px] shrink-0"
 								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-accent'"
 								x-show="run.waits_for_me || run.status === 'blocked'" x-cloak aria-hidden="true"></span>
 						</span>
-						<span class="text-xs truncate text-content-dimmed"
-							x-text="[run.project?.name, run.status === 'blocked' ? `{{ p__('process', 'Stopped')|e('js') }}` : (run.waits_for_me ? `{{ p__('process', 'waits for you')|e('js') }}` : '')].filter(Boolean).join(' · ')"></span>
+						<span class="flex gap-1 items-center min-w-0 text-xs text-content-dimmed">
+							<span class="truncate" :title="run.project?.name" x-text="run.project?.name"></span>
+							<span class="shrink-0 font-medium text-failure" x-show="run.status === 'blocked'" x-cloak>· {{ p__('process', 'Stopped') }}</span>
+							<span class="shrink-0" x-show="run.status !== 'blocked' && run.waits_for_me" x-cloak>· {{ p__('process', 'waits for you') }}</span>
+						</span>
 					</span>
 					<span class="flex gap-2 items-center shrink-0" x-show="$store.waiting.progress(run).total > 0">
 						<span class="hidden overflow-hidden w-14 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">

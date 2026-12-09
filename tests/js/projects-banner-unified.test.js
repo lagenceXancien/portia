@@ -174,6 +174,9 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
       expect(glanceTpl).not.toContain('w-36');
       expect(glanceTpl).toContain('percent');
       expect(glanceTpl).toContain('data-testid="projects-run-row"');
+      // Critical status (Blocked / waits for you) stays shrink-0 so long project names never truncate it away.
+      expect(glanceTpl).toContain('shrink-0 font-medium text-failure');
+      expect(glanceTpl).toContain(':title="run.name"');
     });
   });
 });
