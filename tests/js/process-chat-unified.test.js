@@ -263,6 +263,18 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(card.liveSummary(card.run)).toContain('Rédiger la recommandation');
       expect(card.liveSummary(card.run)).toContain('Koffi Mensah');
       expect(card.yourTurnItems(card.run)).toEqual([]);
+
+      // When an Agent step is actively working for the reader (not asking a question), do NOT falsely claim "Yours, now".
+      const myWorkingAgent = {
+        ...branchedRun,
+        steps: {
+          brief: { status: 'done', port: 'next' },
+          check_fit: { status: 'done', port: 'yes' },
+          proposal: { status: 'active', assignee: 'yves', assignee_name: 'Yves Sieni' },
+        },
+      };
+      expect(card.liveSummary(myWorkingAgent)).not.toContain('Yours, now');
+      expect(card.liveSummary(myWorkingAgent)).toContain('The Agent is working');
     });
 
     it('surfaces an active plain task assigned to the reader in yourTurnItems', async () => {

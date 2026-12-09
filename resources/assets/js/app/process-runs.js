@@ -365,6 +365,7 @@ export const folderProcesses = (initialFolderId) => ({
   /** The step waits for the person reading: said plainly, as « À vous » (screen 19). */
   mine(item) {
     const step = item.step;
+    if (item.node?.type === 'agent' && !step?.asking) return false;
     return step?.status === 'active' && (step.assignee === this.me || (step.assignees || []).includes(this.me));
   },
 
