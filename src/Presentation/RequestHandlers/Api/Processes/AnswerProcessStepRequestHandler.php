@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill|cancel|retry|pass:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill|cancel|retry|pass|grant|reassign:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -75,6 +75,22 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
             return new JsonResponse($this->runs->view($this->runs->unblock($run, $nodeId, $user, $action === 'retry')));
+        }
+        if ($action === 'grant') {
+            $userIds = array_values(array_filter(array_map('strval', (array) ($body['user_ids'] ?? []))));
+
+            return new JsonResponse($this->runs->view($this->runs->grantAccess($run, $nodeId, $user, $userIds)));
+        }
+        if ($action === 'reassign') {
+            $step = (array) ($run['payload']['steps'][$nodeId] ?? []);
+            $assigned = in_array((string) $user->getId(), (array) ($step['assignees'] ?? [$step['assignee'] ?? null]), true);
+            $launcher = (string) ($run['payload']['launcher_id'] ?? '') === (string) $user->getId();
+            if (!$assigned && !$launcher) {
+                $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            }
+            $person = (string) ($body['person'] ?? '');
+
+            return new JsonResponse($this->runs->view($this->runs->reassign($run, $nodeId, $user, $person)));
         }
         if (in_array($action, ['skip', 'ask', 'unask'], true)) {
             // Optional and on-demand steps (08/11): by whoever may work in the folder.

@@ -86,6 +86,7 @@ final class ProcessTags
         'compte rendu' => 'report', 'report' => 'report',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
+        'attribution' => 'assign', 'assignation' => 'assign', 'assign' => 'assign', 'titulaires' => 'assign', 'holders' => 'assign',
         'delais' => 'working', 'les delais' => 'working', 'deadlines' => 'working',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
@@ -101,6 +102,11 @@ final class ProcessTags
         'everyone' => 'all',
         'premier' => 'first', 'la premiere reponse' => 'first', 'premiere reponse' => 'first', 'first' => 'first',
         'first answer' => 'first',
+    ];
+    /** How a position step is handed to its holders: everyone (default) or one of them. */
+    private const ASSIGN_MODES = [
+        'tous' => 'all', 'tous les titulaires' => 'all', 'tout le monde' => 'all', 'toutes' => 'all', 'all' => 'all', 'everyone' => 'all',
+        'un' => 'one', 'un seul' => 'one', 'une personne' => 'one', "l'un" => 'one', "l'un d'eux" => 'one', 'one' => 'one', 'single' => 'one', 'one person' => 'one',
     ];
     private const LAUNCHER = ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'];
     private const EVENTS = [
@@ -642,6 +648,14 @@ final class ProcessTags
                 $whos = self::launched($names);
                 $step['who'] = array_shift($whos) ?? '';
                 $step['others'] = $whos;
+                break;
+            case 'assign':
+                $assign = self::ASSIGN_MODES[self::plain($value)] ?? null;
+                if ($assign !== null) {
+                    $step['assign'] = $assign;
+                } else {
+                    self::warn($read, __('“:value” is not a known position assignment: all holders will receive the step.', [':value' => $value]));
+                }
                 break;
             case 'among':
                 $step['among'] = self::launched($names);

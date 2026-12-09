@@ -22,7 +22,7 @@ import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
 
 /** The kinds of process step a person answers rather than ticks. */
-export const DECISIONS = ['approval', 'choice', 'designate', 'client'];
+export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access'];
 
 /** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
@@ -154,6 +154,8 @@ export async function answerStep(task, action, extra = {}) {
         pass: __('Step skipped. The process goes on.'),
         client: __('Answer noted. The process goes on.'),
         present: __('Presentation recorded. The process goes on.'),
+        grant: __('Project shared. The process goes on.'),
+        reassign: __('Step reassigned.'),
     }[action] || __('Done'));
 
     return true;
@@ -271,6 +273,7 @@ export function taskPaneView() {
         busy: false,
         reason: '',
         presentDate: '',
+        reassignPerson: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
         // An Agent's questions (17/11): what the person picks and writes, per question.
@@ -305,6 +308,7 @@ export function taskPaneView() {
             this.menuOpen = false;
             this.reason = '';
             this.presentDate = todayIso();
+            this.reassignPerson = '';
             if (task) {
                 this.fill(task);
             } else if (this.task?.id !== taskId) {
@@ -476,6 +480,7 @@ export function taskPaneView() {
             }
             this.reason = '';
             this.presentDate = todayIso();
+            this.reassignPerson = '';
             this.changed({ ...task, status: 'done' });
             this.open({ id: task.id });
         },
@@ -577,6 +582,27 @@ export function taskPaneView() {
                 return;
             }
             await this.answer('present', { date: this.presentDate, note: this.reason.trim() });
+        },
+
+        accessCandidates() {
+            return this.assignees.length ? this.assignees : (this.task?.metadata?.process_candidates || []);
+        },
+
+        missingAccessNames() {
+            return (this.task?.metadata?.process_missing_access || []).map((person) => person.name).filter(Boolean).join(', ');
+        },
+
+        async grantTaskAccess() {
+            const ids = (this.task?.metadata?.process_missing_access || []).map((person) => person.id).filter(Boolean);
+            await this.answer('grant', { user_ids: ids });
+        },
+
+        async reassignTaskStep() {
+            if (!this.reassignPerson) {
+                toast.error(__('Choose a person to reassign this step to.'));
+                return;
+            }
+            await this.answer('reassign', { person: this.reassignPerson });
         },
 
         pick(row, option) {

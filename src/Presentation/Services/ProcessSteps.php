@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use Access\Application\Services\AccessGrantManager;
+use Access\Domain\ValueObjects\AccessRole;
 use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
@@ -21,7 +23,9 @@ use Ai\Domain\ValueObjects\Visibility;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use DomainException;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
+use Presentation\Validation\ValidationException;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Throwable;
@@ -75,6 +79,7 @@ class ProcessSteps
         private ?ProcessFolders $folderWork = null,
         private ?DocumentTemplates $documentTemplates = null,
         private ?ProcessActions $actions = null,
+        private ?AccessGrantManager $grants = null,
     ) {
     }
 
@@ -422,6 +427,157 @@ class ProcessSteps
     }
 
     /**
+     * Everyone in the workspace matching these « who », regardless of whether they can see the folder.
+     *
+     * @return list<UserEntity>
+     */
+    public function workspacePeople(array $whos, WorkFolderEntity $folder, UserEntity $launcher, array $roles = []): array
+    {
+        $workspace = $folder->getWorkspace();
+        $all = [$workspace->getOwner()];
+        foreach ($workspace->getUsers() as $member) {
+            $all[] = $member;
+        }
+        $members = $this->agents?->audience()->settings($workspace)['members'] ?? [];
+        $found = [];
+        foreach ($whos as $who) {
+            if ($who['type'] === 'launcher') {
+                $found[(string) $launcher->getId()] = $launcher;
+                continue;
+            }
+            $wanted = $who['type'] === 'role' ? ($roles[mb_strtolower((string) $who['id'])] ?? null) : $who['id'];
+            foreach ($all as $member) {
+                $memberId = (string) $member->getId();
+                $match = $who['type'] === 'position'
+                    ? in_array($wanted, AgentAudience::held($members, $memberId), true)
+                    : $memberId === $wanted;
+                if ($match) {
+                    $found[$memberId] = $member;
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    /**
+     * Workspace members matching these « who » who cannot see the folder (and are not forbidden).
+     *
+     * @param list<string> $forbiddenIds
+     * @return list<array{id: string, name: string}>
+     */
+    public function missingAccess(
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        array $roles = [],
+        array $forbiddenIds = [],
+    ): array {
+        $accessibleIds = self::ids($this->people($whos, $folder, $launcher, $roles));
+        $missing = [];
+        foreach ($this->workspacePeople($whos, $folder, $launcher, $roles) as $person) {
+            $id = (string) $person->getId();
+            if (!in_array($id, $accessibleIds, true) && !in_array($id, $forbiddenIds, true)) {
+                $missing[] = ['id' => $id, 'name' => self::name($person)];
+            }
+        }
+
+        return $missing;
+    }
+
+    /** Grants Editor access on the project folder to a workspace member. */
+    public function grantFolderAccess(UserEntity $actor, WorkFolderEntity $folder, UserEntity $member): void
+    {
+        if ($this->grants === null) {
+            throw new ValidationException(__('Project access cannot be updated here.'), 'node');
+        }
+        try {
+            $this->grants->setUserGrant($actor, $folder, $member, AccessRole::EDITOR);
+        } catch (DomainException $error) {
+            throw new ValidationException(
+                __('You cannot share this project. Ask its owner to share it, or reassign the step.'),
+                'node',
+                previous: $error,
+            );
+        }
+    }
+
+    /** Resolves a folder-accessible assignee by user id. */
+    public function resolveAssignee(string $userId, WorkFolderEntity $folder): UserEntity
+    {
+        $person = $this->assignees->resolve($userId, $folder);
+        if ($person === null) {
+            throw new ValidationException(__('Choose a person to reassign this step to.'), 'person');
+        }
+
+        return $person;
+    }
+
+    /** @param list<UserEntity> $people */
+    public function notifyAssigned(WorkFolderTaskEntity $task, UserEntity $actor, array $people): void
+    {
+        $this->notices->assigned($task, $actor, $people);
+    }
+
+    /**
+     * Creates an actionable alert task in « My tasks » for the launcher when one or more holders
+     * lack access to the project folder, with Share project and Reassign controls.
+     *
+     * @param list<array{id: string, name: string}> $missing
+     */
+    public function accessAlertTask(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        array $missing,
+    ): WorkFolderTaskEntity {
+        $names = implode(', ', array_column($missing, 'name'));
+        $stepLabel = $node['label'] !== '' ? $node['label'] : (string) $run['payload']['name'];
+        $folderName = $folder->getName();
+        $title = mb_substr($this->notices->within($launcher, static fn (): string => __(
+            ':names cannot see “:folder” for “:step”',
+            [':names' => $names, ':folder' => $folderName, ':step' => $stepLabel],
+        )), 0, 255);
+        $description = $this->notices->within($launcher, static fn (): string => __(
+            'Share the project with :names or reassign “:step” to someone else.',
+            [':names' => $names, ':step' => $stepLabel],
+        ));
+        $candidates = array_map(
+            static fn (UserEntity $person): array => ['id' => (string) $person->getId(), 'name' => self::name($person)],
+            $this->assignees->candidates($folder),
+        );
+        $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+        $document->setContent(new Content($description));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+        $task->setDescription($description)
+            ->setPriority(WorkFolderTaskPriority::HIGH)
+            ->setAssignee($launcher)
+            ->setMetadata([
+                'process_run' => $run['id'],
+                'process_node' => $node['id'],
+                'process_kind' => 'access',
+                'process_name' => $run['payload']['name'],
+                'process_missing_access' => $missing,
+                'process_candidates' => $candidates,
+            ] + FolderProgress::position($run, (string) $node['id']));
+        $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName())
+            ->addMeta('work_folder_task_id', (string) $task->getId());
+        $this->documents->add($document);
+        $this->tasks->add($task)->flush();
+        $this->tell($launcher, $folder, static fn (): string => __(
+            ':names cannot see “:folder” for “:step” in “:process”. Share the project or reassign the step.',
+            [':names' => $names, ':folder' => $folderName, ':step' => $stepLabel, ':process' => (string) $run['payload']['name']],
+        ));
+
+        return $task;
+    }
+
+    /**
      * Whether the person is among these launchers before any project is chosen (the Chat's home):
      * named, holding a named position, or « whoever launches ». A role is only known in a project.
      */
@@ -471,8 +627,16 @@ class ProcessSteps
         // An approval for one person keeps its « who » alone; its others are for the other modes.
         $others = $node['type'] === 'approval' ? [] : (array) ($node['config']['others'] ?? []);
         $whos = [$node['config']['who'], ...$others];
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
         $people = count($whos) > 1 ? $this->everyone($run, $node, $whos, $folder, $launcher) : [];
-        $assignee = $people[0] ?? $this->allowed($run, $node, $whos, $folder, $launcher)[0];
+        $eligible = $people === [] ? $this->allowed($run, $node, $whos, $folder, $launcher) : [];
+        $missing = $this->missingAccess($whos, $folder, $launcher, $roles, $banned);
+        $assignMode = (string) ($node['config']['assign'] ?? 'all');
+        $assigned = $people !== [] ? [] : (
+            $assignMode === 'one' && count($eligible) > 1
+                ? [self::pickBalanced($eligible, $run)]
+                : $eligible
+        );
         $kind = $extraKind;
         if ($node['type'] === 'choice') {
             $kind = ['process_options' => $node['config']['options']];
@@ -481,6 +645,10 @@ class ProcessSteps
             // The candidates are the choices, not the people who choose (recette 08/12: the task went to them all).
             $among = $this->people($node['config']['among'], $folder, $launcher, $roles);
             if ($among === []) {
+                $missingCandidates = $this->missingAccess($node['config']['among'], $folder, $launcher, $roles);
+                if ($missingCandidates !== []) {
+                    throw new ProcessAccessException($missingCandidates);
+                }
                 throw new RuntimeException('no_one');
             }
             $kind = ['process_candidates' => array_map(
@@ -497,6 +665,10 @@ class ProcessSteps
                 ? $this->assignees->candidates($folder)
                 : $this->people($among, $folder, $launcher, $roles);
             if ($offered === []) {
+                $missingCandidates = $among === [] ? [] : $this->missingAccess($among, $folder, $launcher, $roles);
+                if ($missingCandidates !== []) {
+                    throw new ProcessAccessException($missingCandidates);
+                }
                 throw new RuntimeException('no_one');
             }
             $kind = ['process_candidates' => array_map(
@@ -510,7 +682,8 @@ class ProcessSteps
         if ($node['type'] === 'approval' && empty($node['config']['action']) && ($mail = $this->preparedMail($run)) !== null) {
             $kind = ['process_mail' => $mail];
         }
-        $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
+        $extra = (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [])
+            + ($missing !== [] ? ['missing_access' => $missing] : []);
         // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
         // designation takes the first answer and closes the others.
         if ($people !== []) {
@@ -525,14 +698,49 @@ class ProcessSteps
                 'task_id' => $taskIds[0], 'task_ids' => $taskIds,
                 'assignee' => (string) $people[0]->getId(), 'assignees' => self::ids($people),
                 'assignee_name' => implode(', ', array_map(self::name(...), $people)),
-            ] + $candidates;
+            ] + $extra;
         }
-        $task = $this->giveTask($run, $node, $folder, $launcher, $assignee, $kind);
-        $name = self::name($assignee);
+        $task = $this->giveTask($run, $node, $folder, $launcher, $assigned, $kind);
 
         return [
-            'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
-        ] + $candidates;
+            'task_id' => (string) $task->getId(),
+            'assignee' => (string) $assigned[0]->getId(),
+            'assignees' => self::ids($assigned),
+            'assignee_name' => implode(', ', array_map(self::name(...), $assigned)),
+        ] + $extra;
+    }
+
+    /**
+     * Picks one holder among a position's holders: the one with the fewest prior steps in this run,
+     * preserving workspace order on ties rather than always picking index 0.
+     *
+     * @param non-empty-list<UserEntity> $people
+     */
+    private static function pickBalanced(array $people, array $run): UserEntity
+    {
+        $counts = [];
+        foreach ($people as $person) {
+            $counts[(string) $person->getId()] = 0;
+        }
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $stepIds = (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null]));
+            foreach ($stepIds as $id) {
+                if (array_key_exists((string) $id, $counts)) {
+                    ++$counts[(string) $id];
+                }
+            }
+        }
+        $best = $people[0];
+        $bestCount = $counts[(string) $best->getId()];
+        foreach (array_slice($people, 1) as $person) {
+            $count = $counts[(string) $person->getId()];
+            if ($count < $bestCount) {
+                $best = $person;
+                $bestCount = $count;
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -549,8 +757,13 @@ class ProcessSteps
         UserEntity $launcher,
     ): array {
         $roles = (array) ($run['payload']['roles'] ?? []);
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
         foreach ($whos as $who) {
             if ($this->people([$who], $folder, $launcher, $roles) === []) {
+                $missing = $this->missingAccess([$who], $folder, $launcher, $roles, $banned);
+                if ($missing !== []) {
+                    throw new ProcessAccessException($missing);
+                }
                 throw new RuntimeException('no_one');
             }
         }
@@ -565,7 +778,10 @@ class ProcessSteps
     private function approvals(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $whos = [$node['config']['who'], ...$node['config']['others']];
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
         $people = $this->everyone($run, $node, $whos, $folder, $launcher);
+        $missing = $this->missingAccess($whos, $folder, $launcher, $roles, $banned);
         $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
         $taskIds = [];
         foreach ($given as $person) {
@@ -577,7 +793,7 @@ class ProcessSteps
             'assignee' => (string) $given[0]->getId(), 'assignees' => self::ids($given),
             'assignee_name' => implode(', ', array_map(self::name(...), $given)),
             'queue' => self::ids(array_slice($people, count($given))),
-        ];
+        ] + ($missing !== [] ? ['missing_access' => $missing] : []);
     }
 
     /**
@@ -645,11 +861,16 @@ class ProcessSteps
         WorkFolderEntity $folder,
         UserEntity $launcher,
     ): array {
-        $people = $this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? []));
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $people = $this->people($whos, $folder, $launcher, $roles);
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
         if ($people === []) {
+            $missing = $this->missingAccess($whos, $folder, $launcher, $roles, $banned);
+            if ($missing !== []) {
+                throw new ProcessAccessException($missing);
+            }
             throw new RuntimeException('no_one');
         }
-        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
         $people = array_values(array_filter(
             $people,
             static fn (UserEntity $person): bool => !in_array((string) $person->getId(), $banned, true),
@@ -781,14 +1002,16 @@ class ProcessSteps
         return array_map(static fn (UserEntity $person): string => (string) $person->getId(), $people);
     }
 
+    /** @param UserEntity|non-empty-list<UserEntity> $assignee */
     private function giveTask(
         array $run,
         array $node,
         WorkFolderEntity $folder,
         UserEntity $launcher,
-        UserEntity $assignee,
+        UserEntity|array $assignee,
         array $kind = [],
     ): WorkFolderTaskEntity {
+        $assigned = is_array($assignee) ? $assignee : [$assignee];
         $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
         $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
         $document->setContent(new Content(''));
@@ -803,7 +1026,7 @@ class ProcessSteps
         if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }
-        $task->setAssignee($assignee)->setMetadata([
+        $task->setAssignees($assigned)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
         ] + FolderProgress::position($run, (string) $node['id']) + $kind);
@@ -1087,6 +1310,10 @@ class ProcessSteps
         $whos = [$node['config']['who'], ...($node['config']['others'] ?? [])];
         $people = $this->people($whos, $folder, $launcher, $roles);
         if ($people === []) {
+            $missing = $this->missingAccess($whos, $folder, $launcher, $roles);
+            if ($missing !== []) {
+                throw new ProcessAccessException($missing);
+            }
             throw new RuntimeException('no_one');
         }
         $message = $node['config']['message'] !== '' ? $node['config']['message'] : $node['label'];
