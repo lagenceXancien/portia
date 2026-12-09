@@ -92,11 +92,15 @@ foreach ($documents as $surface => $filename) {
                 || (is_array($existing)
                     && ($existing['x-avatawork-generated'] ?? false) === true)
             ) {
-                $document['paths'][$path][$method] = generatedOperation(
+                $regenerated = generatedOperation(
                     $method,
                     $path,
                     $handler,
                 );
+                if (is_array($existing) && isset($existing['requestBody']) && !isset($regenerated['requestBody'])) {
+                    $regenerated['requestBody'] = $existing['requestBody'];
+                }
+                $document['paths'][$path][$method] = $regenerated;
             }
         }
     }

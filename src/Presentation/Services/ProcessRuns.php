@@ -315,23 +315,54 @@ class ProcessRuns
      *
      * @return list<array<string, mixed>>
      */
-    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    /**
+     * Every live run (active or blocked) in the workspace that concerns « $me »,
+     * sorted by action priority: blocked first, then waits_for_me, then newest active.
+     * Pages SQL status-filtered batches so finished history or 500+ active runs never silently drop live work.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function allMine(string $workspaceId, string $me): array
     {
         $mine = [];
-        // ponytail: among the 500 latest runs, as figures(); an older run under way is not listed.
-        foreach ($this->store->list(self::KIND, $workspaceId, null, 500) as $run) {
-            if (!in_array($run['status'], ['active', 'blocked'], true)) {
-                continue;
+        $offset = 0;
+        $batchSize = 500;
+        do {
+            $batch = $this->store->listByStatuses(self::KIND, $workspaceId, ['active', 'blocked'], $batchSize, $offset);
+            foreach ($batch as $run) {
+                if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
+                    $mine[] = $run;
+                }
             }
-            if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
-                $mine[] = $run;
+            $offset += count($batch);
+        } while (count($batch) === $batchSize);
+
+        usort($mine, static function (array $a, array $b) use ($me): int {
+            $rank = static function (array $run) use ($me): int {
+                if (($run['status'] ?? '') === 'blocked') {
+                    return 0;
+                }
+
+                return self::waitsFor($run, $me) ? 1 : 2;
+            };
+            $byRank = $rank($a) <=> $rank($b);
+            if ($byRank !== 0) {
+                return $byRank;
             }
-            if (count($mine) >= $limit) {
-                break;
-            }
-        }
+            $byCreated = ((int) ($b['created_at'] ?? 0)) <=> ((int) ($a['created_at'] ?? 0));
+
+            return $byCreated !== 0 ? $byCreated : strcmp((string) ($b['id'] ?? ''), (string) ($a['id'] ?? ''));
+        });
 
         return $mine;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    {
+        return array_slice($this->allMine($workspaceId, $me), 0, max(1, $limit));
     }
 
     /** A step of the run under way waits for « $me », alone or among others (06/11). */
@@ -340,7 +371,11 @@ class ProcessRuns
         if (($run['status'] ?? '') !== 'active') {
             return false;
         }
-        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+        foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? null;
+            if (($node['type'] ?? '') === 'agent' && empty($step['asking'])) {
+                continue;
+            }
             $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
             if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
                 return true;
@@ -771,8 +806,45 @@ class ProcessRuns
             'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
             'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
         ];
+        $step = $run['payload']['steps'][$nodeId];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
 
-        return $this->advance($run);
+        return $run;
+    }
+
+    /**
+     * A presentation delivered live in a meeting (08/12): recorded with its date and an optional note from
+     * the « Present » step's task, finishing the step without requiring an e-mail review request.
+     */
+    public function presentedLive(array $run, string $nodeId, UserEntity $person, string $date, string $note): array
+    {
+        $task = $this->waitingTask($run, $nodeId, 'present', $person);
+        $day = trim($date) !== '' ? trim($date) : date('Y-m-d');
+        if (
+            preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $part) !== 1
+            || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])
+        ) {
+            throw new ValidationException(__('Enter a valid presentation date.'), 'date');
+        }
+        $presented = [
+            'mode' => 'live',
+            'date' => $day,
+            'note' => mb_substr(trim($note), 0, 1000),
+            'by' => self::nameOf($person),
+            'at' => time(),
+        ];
+        $metadata = (array) $task->getMetadata();
+        $task->setMetadata($metadata + ['process_presented' => $presented, 'process_by' => (string) $person->getId()])
+            ->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
+        $run['payload']['steps'][$nodeId]['presented'] = $presented;
+        $step = $run['payload']['steps'][$nodeId];
+        $run = $this->advance($run);
+        $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
+
+        return $run;
     }
 
     /**
@@ -841,15 +913,261 @@ class ProcessRuns
         $run['status'] = 'active';
         $by = ['by' => self::nameOf($person), 'at' => time()];
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $retry ? 'retried' : 'passed'] + $by;
+        if (!empty($step['access_task_id'])) {
+            $this->closeTasks([(string) $step['access_task_id']], WorkFolderTaskStatus::DONE);
+        }
+        unset($run['payload']['steps'][$nodeId]['missing_access'], $run['payload']['steps'][$nodeId]['access_task_id']);
         if ($retry) {
+            $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
             $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
         } else {
             $run['payload']['steps'][$nodeId]['status'] = 'active';
             $run['payload']['steps'][$nodeId]['skipped'] = $by;
             $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+            $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
         }
 
         return $this->advance($run);
+    }
+
+    /**
+     * Shares the project folder with the holder(s) who lacked access to it, then unblocks a stopped step
+     * or adds the newly granted holder(s) onto an active step's task.
+     *
+     * @param list<string> $userIds
+     */
+    public function grantAccess(array $run, string $nodeId, UserEntity $actor, array $userIds = []): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if (!in_array($step['status'] ?? '', ['active', 'blocked'], true)) {
+            throw new ValidationException(__('This step can no longer be updated.'), 'node');
+        }
+        $missing = (array) ($step['missing_access'] ?? []);
+        $ids = array_values(array_unique(array_filter(
+            $userIds !== [] ? $userIds : array_column($missing, 'id'),
+            static fn (mixed $id): bool => is_string($id) && trim($id) !== '',
+        )));
+        if ($ids === []) {
+            throw new ValidationException(__('Nobody needs project access for this step.'), 'node');
+        }
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        $granted = [];
+        foreach ($ids as $memberId) {
+            try {
+                $member = $this->users->ofId(new Id($memberId));
+            } catch (Throwable) {
+                continue;
+            }
+            $this->steps->grantFolderAccess($actor, $folder, $member);
+            if ((string) $taskFolder->getId() !== (string) $folder->getId()) {
+                $this->steps->grantFolderAccess($actor, $taskFolder, $member);
+            }
+            $granted[] = $member;
+        }
+        if ($granted === []) {
+            throw new ValidationException(__('Nobody needs project access for this step.'), 'node');
+        }
+        $grantedIds = array_map(static fn (UserEntity $person): string => (string) $person->getId(), $granted);
+        $remaining = array_values(array_filter(
+            $missing,
+            static fn (array $one): bool => !in_array((string) ($one['id'] ?? ''), $grantedIds, true),
+        ));
+        if (!empty($step['access_task_id']) && $remaining === []) {
+            $this->closeTasks([(string) $step['access_task_id']], WorkFolderTaskStatus::DONE);
+            unset($run['payload']['steps'][$nodeId]['access_task_id']);
+        }
+        if ($remaining === []) {
+            unset($run['payload']['steps'][$nodeId]['missing_access']);
+        } else {
+            $run['payload']['steps'][$nodeId]['missing_access'] = $remaining;
+        }
+        $run['payload']['history'][] = [
+            'node' => $nodeId, 'port' => 'access_granted', 'by' => self::nameOf($actor), 'at' => time(),
+        ];
+        if ($step['status'] === 'blocked') {
+            $run = $this->refreshActiveCandidates($run, $taskFolder, $launcher, $grantedIds);
+            $run['status'] = 'active';
+            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
+
+            return $this->advance($run);
+        }
+        $lease = $this->hold($run['id']);
+        try {
+            if ((int) $this->store->get($run['id'])['revision'] !== (int) $run['revision']) {
+                throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+            }
+            $node = $run['payload']['nodes'][$nodeId] ?? [];
+            $eligibleWhoIds = $this->steps->eligibleWhoIds($run, $node, $taskFolder, $launcher);
+            $taskId = (string) ($step['task_id'] ?? ($step['task_ids'][0] ?? ''));
+            if ($taskId !== '') {
+                try {
+                    $task = $this->tasks->ofId(new Id($taskId));
+                    if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                        $existing = $task->getAssignees();
+                        $existingIds = array_map(static fn (UserEntity $person): string => (string) $person->getId(), $existing);
+                        $added = array_values(array_filter(
+                            $granted,
+                            static fn (UserEntity $person): bool => in_array((string) $person->getId(), $eligibleWhoIds, true)
+                                && !in_array((string) $person->getId(), $existingIds, true),
+                        ));
+                        if ($added !== []) {
+                            $merged = [...$existing, ...$added];
+                            $task->setAssignees($merged);
+                            $this->tasks->flush();
+                            $this->steps->notifyAssigned($task, $actor, $added);
+                            $run['payload']['steps'][$nodeId]['assignee'] = (string) $merged[0]->getId();
+                            $run['payload']['steps'][$nodeId]['assignees'] = array_map(
+                                static fn (UserEntity $person): string => (string) $person->getId(),
+                                $merged,
+                            );
+                            $run['payload']['steps'][$nodeId]['assignee_name'] = implode(', ', array_map(self::nameOf(...), $merged));
+                        }
+                    }
+                } catch (Throwable) {
+                    // Task gone; the remaining state still saves cleanly.
+                }
+            }
+            $run = $this->refreshActiveCandidates($run, $taskFolder, $launcher, $grantedIds);
+
+            return $this->store->save($run);
+        } finally {
+            $this->store->release($run['id'], $lease);
+        }
+    }
+
+    /**
+     * After folder access is granted, refreshes the candidate list on any active « Designate » or « Share out »
+     * step (both on the run payload and in its open task metadata) and clears newly granted users from sibling alerts.
+     *
+     * @param list<string> $grantedIds
+     */
+    private function refreshActiveCandidates(
+        array $run,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+        array $grantedIds,
+    ): array {
+        $flushed = false;
+        foreach ((array) ($run['payload']['steps'] ?? []) as $stepId => $stepState) {
+            if (($stepState['status'] ?? '') !== 'active') {
+                continue;
+            }
+            $stepNode = $run['payload']['nodes'][$stepId] ?? null;
+            if (!is_array($stepNode)) {
+                continue;
+            }
+            if (!empty($stepState['missing_access'])) {
+                $remaining = array_values(array_filter(
+                    (array) $stepState['missing_access'],
+                    static fn (array $one): bool => !in_array((string) ($one['id'] ?? ''), $grantedIds, true),
+                ));
+                if ($remaining === []) {
+                    unset($run['payload']['steps'][$stepId]['missing_access']);
+                    if (!empty($stepState['access_task_id'])) {
+                        $this->closeTasks([(string) $stepState['access_task_id']], WorkFolderTaskStatus::DONE);
+                        unset($run['payload']['steps'][$stepId]['access_task_id']);
+                    }
+                } else {
+                    $run['payload']['steps'][$stepId]['missing_access'] = $remaining;
+                }
+            }
+            if (!in_array($stepNode['type'] ?? '', [ProcessTemplates::DESIGNATE, 'share'], true)) {
+                continue;
+            }
+            $fresh = $this->steps->candidatesFor($run, $stepNode, $taskFolder, $launcher);
+            $run['payload']['steps'][$stepId]['candidates'] = $fresh;
+            $taskIds = array_values(array_unique(array_filter(
+                (array) ($stepState['task_ids'] ?? [$stepState['task_id'] ?? null]),
+                static fn (mixed $id): bool => is_string($id) && $id !== '',
+            )));
+            foreach ($taskIds as $openTaskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id($openTaskId));
+                    if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                        continue;
+                    }
+                    $metadata = (array) $task->getMetadata();
+                    $metadata['process_candidates'] = $fresh;
+                    $task->setMetadata($metadata);
+                    $flushed = true;
+                } catch (Throwable) {
+                    // Ignore missing task.
+                }
+            }
+        }
+        if ($flushed) {
+            $this->tasks->flush();
+        }
+
+        return $run;
+    }
+
+    /**
+     * Reassigns an active or blocked step to another member who can see the project folder.
+     */
+    public function reassign(array $run, string $nodeId, UserEntity $actor, string $personId): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if (!in_array($step['status'] ?? '', ['active', 'blocked'], true)) {
+            throw new ValidationException(__('This step can no longer be reassigned.'), 'node');
+        }
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        $person = $this->steps->resolveAssignee($personId, $taskFolder);
+        if (in_array((string) $person->getId(), (array) ($step['forbidden'] ?? []), true)) {
+            throw new ValidationException(__('This person is forbidden from this step.'), 'person');
+        }
+        if (!empty($step['access_task_id'])) {
+            $this->closeTasks([(string) $step['access_task_id']], WorkFolderTaskStatus::DONE);
+        }
+        unset($run['payload']['steps'][$nodeId]['missing_access'], $run['payload']['steps'][$nodeId]['access_task_id']);
+        $run['payload']['history'][] = [
+            'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($person), 'by' => self::nameOf($actor), 'at' => time(),
+        ];
+        if ($step['status'] === 'blocked') {
+            $run['payload']['nodes'][$nodeId]['config']['who'] = ['type' => 'user', 'id' => (string) $person->getId()];
+            unset($run['payload']['nodes'][$nodeId]['config']['others']);
+            $run['status'] = 'active';
+            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
+
+            return $this->advance($run);
+        }
+        $lease = $this->hold($run['id']);
+        try {
+            if ((int) $this->store->get($run['id'])['revision'] !== (int) $run['revision']) {
+                throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+            }
+            $open = [];
+            foreach ((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])) as $taskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id((string) $taskId));
+                } catch (Throwable) {
+                    continue;
+                }
+                if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                    $open[] = $task;
+                }
+            }
+            if ($open !== []) {
+                $kept = $open[0];
+                $kept->setAssignees([$person]);
+                foreach (array_slice($open, 1) as $extra) {
+                    $extra->setStatus(WorkFolderTaskStatus::CANCELLED);
+                }
+                $this->tasks->flush();
+                $this->steps->notifyAssigned($kept, $actor, [$person]);
+                $run['payload']['steps'][$nodeId]['task_id'] = (string) $kept->getId();
+                if (isset($step['task_ids'])) {
+                    $run['payload']['steps'][$nodeId]['task_ids'] = [(string) $kept->getId()];
+                }
+            }
+            $run['payload']['steps'][$nodeId]['assignee'] = (string) $person->getId();
+            $run['payload']['steps'][$nodeId]['assignees'] = [(string) $person->getId()];
+            $run['payload']['steps'][$nodeId]['assignee_name'] = self::nameOf($person);
+
+            return $this->store->save($run);
+        } finally {
+            $this->store->release($run['id'], $lease);
+        }
     }
 
     /**
@@ -932,21 +1250,80 @@ class ProcessRuns
             $run['payload']['folder_id'] = $started['folder_id'];
             $run['payload']['task_folder_id'] = $started['folder_id'];
         }
+        if (!empty($started['missing_access']) && is_array($started['missing_access'])) {
+            $run = $this->alertMissingAccess($run, $nodeId, $taskFolder, $launcher, $started['missing_access']);
+        }
 
         return $run;
     }
 
-    /** A task given by a run changed: the run moves on at once. Its trouble is never the task's. */
+    /** A task given by a run changed: syncs its assignees onto the step and moves the run on at once. */
     public function taskChanged(WorkFolderTaskEntity $task): void
     {
-        $runId = $task->getMetadata()['process_run'] ?? null;
+        $metadata = $task->getMetadata() ?? [];
+        $runId = $metadata['process_run'] ?? null;
         if (!is_string($runId)) {
             return;
         }
         try {
-            $this->advance($this->get($runId, (string) $task->getFolder()->getWorkspace()->getId()));
+            $run = $this->get($runId, (string) $task->getFolder()->getWorkspace()->getId());
+            $run = $this->syncTaskAssignees($run, $task, (string) ($metadata['process_node'] ?? ''));
+            $this->advance($run);
         } catch (Throwable $error) {
             error_log('process run ' . $runId . ': ' . $error->getMessage());
+        }
+    }
+
+    /** Reflects task-card assignee edits directly on the active process step. */
+    private function syncTaskAssignees(array $run, WorkFolderTaskEntity $task, string $nodeId): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? null;
+        if (
+            $nodeId === '' || !is_array($step) || ($step['status'] ?? '') !== 'active'
+            || in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)
+        ) {
+            return $run;
+        }
+        $taskId = (string) $task->getId();
+        $stepTaskIds = array_map('strval', (array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+        if (!in_array($taskId, $stepTaskIds, true)) {
+            return $run;
+        }
+        $people = [];
+        foreach ($stepTaskIds as $id) {
+            try {
+                $one = $id === $taskId ? $task : $this->tasks->ofId(new Id($id));
+            } catch (Throwable) {
+                continue;
+            }
+            if (in_array($one->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                continue;
+            }
+            foreach ($one->getAssignees() as $person) {
+                $people[(string) $person->getId()] = $person;
+            }
+        }
+        if ($people === []) {
+            return $run;
+        }
+        $ids = array_keys($people);
+        $current = array_map('strval', (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null])));
+        if ($ids === $current) {
+            return $run;
+        }
+        $lease = $this->hold($run['id']);
+        try {
+            $fresh = $this->store->get($run['id']);
+            if ((int) $fresh['revision'] !== (int) $run['revision']) {
+                return $fresh;
+            }
+            $fresh['payload']['steps'][$nodeId]['assignee'] = $ids[0];
+            $fresh['payload']['steps'][$nodeId]['assignees'] = $ids;
+            $fresh['payload']['steps'][$nodeId]['assignee_name'] = implode(', ', array_map(self::nameOf(...), array_values($people)));
+
+            return $this->store->save($fresh);
+        } finally {
+            $this->store->release($run['id'], $lease);
         }
     }
 
@@ -964,7 +1341,13 @@ class ProcessRuns
                 }
                 $run['payload']['steps'][$nodeId]['status'] = 'stopped';
                 $run['payload']['steps'][$nodeId]['ended_at'] = time();
-                $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+                $toClose = (array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null]));
+                if (!empty($step['access_task_id'])) {
+                    $toClose[] = (string) $step['access_task_id'];
+                }
+                $this->closeTasks($toClose);
+                $this->closeTasks((array) ($step['incident_task_ids'] ?? []));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
             $run = $this->store->save($run);
         }
@@ -997,11 +1380,23 @@ class ProcessRuns
         $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
         // Recette 09/11: a process launched on a client works in a project of its own; the project shows it too,
         // so whoever works there sees where it stands. Its steps are answered by the run, wherever it is shown.
-        $parent = $folder->getParent();
-        if ($parent !== null && $folder->getType() === WorkFolderType::PROJECT) {
-            foreach ($this->store->list(self::KIND, $workspaceId, (string) $parent->getId(), 50) as $run) {
-                if (($run['payload']['task_folder_id'] ?? '') === (string) $folder->getId()) {
-                    $runs[] = $run;
+        $seen = [];
+        foreach ($runs as $run) {
+            $seen[(string) $run['id']] = true;
+        }
+        if ($folder->getType() === WorkFolderType::PROJECT) {
+            foreach ($folder->getAncestors() as $ancestor) {
+                foreach ($this->store->list(self::KIND, $workspaceId, (string) $ancestor->getId(), 50) as $run) {
+                    if (
+                        !isset($seen[(string) $run['id']])
+                        && (
+                            ($run['payload']['task_folder_id'] ?? '') === (string) $folder->getId()
+                            || ($run['payload']['folder_id'] ?? '') === (string) $folder->getId()
+                        )
+                    ) {
+                        $seen[(string) $run['id']] = true;
+                        $runs[] = $run;
+                    }
                 }
             }
         }
@@ -1184,7 +1579,7 @@ class ProcessRuns
             ),
         ));
         foreach ($open as $task) {
-            if ((string) $task->getAssignee()?->getId() === $userId) {
+            if ($task->isAssignee($user)) {
                 return $task;
             }
         }
@@ -1256,10 +1651,18 @@ class ProcessRuns
             $port = 'next';
         }
         if ($port === ProcessSteps::OPEN) {
+            $waitTaskIds = (array) ($run['payload']['steps'][$nodeId]['wait_task_ids'] ?? array_filter([$run['payload']['steps'][$nodeId]['wait_task_id'] ?? null]));
+            if ($waitTaskIds !== []) {
+                $this->closeTasks($waitTaskIds, WorkFolderTaskStatus::DONE);
+            }
             $run['payload']['steps'][$nodeId]['opened'] = time();
             $run['payload']['steps'][$nodeId]['started_at'] = time();
             try {
                 return $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
+            } catch (ProcessAccessException $error) {
+                $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
+
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
                 return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
@@ -1272,6 +1675,10 @@ class ProcessRuns
             $node = $run['payload']['nodes'][$nodeId];
             try {
                 $passed = $this->steps->passOn($run, $node, $run['payload']['steps'][$nodeId], $taskFolder, $launcher);
+            } catch (ProcessAccessException $error) {
+                $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
+
+                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
                 return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             }
@@ -1302,6 +1709,9 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;
         $run['payload']['steps'][$nodeId]['ended_at'] = time();
+        if (!empty($run['payload']['steps'][$nodeId]['access_task_id'])) {
+            $this->closeTasks([(string) $run['payload']['steps'][$nodeId]['access_task_id']], WorkFolderTaskStatus::DONE);
+        }
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
         $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
@@ -1332,12 +1742,32 @@ class ProcessRuns
 
             return $run;
         }
-        // « Opens when » (08/11): its work starts once the folder's event comes.
+        // « Opens when » (08/11): its work starts once the folder's event comes; a wait task keeps it visible in My tasks.
         if (!empty($node['config']['when'])) {
+            try {
+                $waiting = $this->steps->waitTask(
+                    $run,
+                    ['type' => 'wait'] + $node,
+                    $taskFolder,
+                    $launcher,
+                    ['process_wait_event' => (string) $node['config']['when']],
+                );
+                if (isset($waiting['task_id'])) {
+                    $run['payload']['steps'][$nodeId]['wait_task_id'] = $waiting['task_id'];
+                    $run['payload']['steps'][$nodeId]['wait_task_ids'] = $waiting['task_ids'] ?? [$waiting['task_id']];
+                }
+            } catch (Throwable) {
+                // Waiting stays active even if the task could not be created (e.g. unit mock).
+            }
+
             return $run;
         }
         try {
             $run = $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
+        } catch (ProcessAccessException $error) {
+            $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
+
+            return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
         } catch (RuntimeException $error) {
             return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
         }
@@ -1540,6 +1970,7 @@ class ProcessRuns
                 $run['payload']['steps'][$rival['to']]['ended_at'] = time();
                 $run['payload']['history'][] = ['node' => $rival['to'], 'port' => 'skipped', 'at' => time()];
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+                $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
         }
 
@@ -1573,9 +2004,33 @@ class ProcessRuns
         WorkFolderEntity $taskFolder,
         UserEntity $launcher,
     ): array {
+        $node = $run['payload']['nodes'][$nodeId] ?? [];
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        $info = $this->steps->failureInfo($node, $step, $folder);
+        $detail = is_string($info['detail'] ?? null) && $info['detail'] !== '' ? $info['detail'] : null;
+        $repeated = !empty($info['repeated']);
+        if ($detail !== null) {
+            $run['payload']['steps'][$nodeId]['reason_detail'] = $detail;
+        }
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === ProcessTemplates::FAILED) {
                 $run['payload']['steps'][$nodeId]['reason'] = $reason;
+                if ($repeated) {
+                    try {
+                        $run['payload']['steps'][$nodeId]['incident_task_ids'] = $this->steps->incidentTasks(
+                            $run,
+                            $node,
+                            $run['payload']['steps'][$nodeId],
+                            $reason,
+                            $detail,
+                            $taskFolder,
+                            $launcher,
+                            false,
+                        );
+                    } catch (Throwable $error) {
+                        error_log('process incident tasks: ' . $error->getMessage());
+                    }
+                }
 
                 return $this->leave($run, $nodeId, ProcessTemplates::FAILED, $folder, $taskFolder, $launcher);
             }
@@ -1584,7 +2039,7 @@ class ProcessRuns
         return $this->block($run, $nodeId, $reason, $taskFolder, $launcher);
     }
 
-    /** The run stops on this step; whoever launched it hears why. */
+    /** The run stops on this step; step owner and launcher hear why, in My tasks and by notice. */
     private function block(
         array $run,
         string $nodeId,
@@ -1594,16 +2049,72 @@ class ProcessRuns
     ): array {
         $run['payload']['steps'][$nodeId]['status'] = 'blocked';
         $run['payload']['steps'][$nodeId]['reason'] = $reason;
-        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()];
+        $detail = trim((string) ($run['payload']['steps'][$nodeId]['reason_detail'] ?? ''));
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()]
+            + ($detail !== '' ? ['reason_detail' => $detail] : []);
+        if ($reason === 'no_folder_access' && !empty($run['payload']['steps'][$nodeId]['missing_access'])) {
+            return $this->alertMissingAccess(
+                $run,
+                $nodeId,
+                $folder,
+                $launcher,
+                (array) $run['payload']['steps'][$nodeId]['missing_access'],
+            );
+        }
         $name = $run['payload']['name'];
-        $label = $run['payload']['nodes'][$nodeId]['label'];
+        $node = $run['payload']['nodes'][$nodeId];
+        $label = $node['label'];
         try {
-            $line = static fn (): string => __('The process “:name” stopped at “:step”.', [
-                ':name' => $name, ':step' => $label,
-            ]);
+            $line = $detail !== ''
+                ? static fn (): string => __('The process “:name” stopped at “:step”: :reason', [
+                    ':name' => $name, ':step' => $label, ':reason' => $detail,
+                ])
+                : static fn (): string => __('The process “:name” stopped at “:step”.', [
+                    ':name' => $name, ':step' => $label,
+                ]);
             $this->steps->tell($launcher, $folder, $line);
         } catch (Throwable $error) {
             error_log('process blocked notice: ' . $error->getMessage());
+        }
+        try {
+            $incidentIds = $this->steps->incidentTasks(
+                $run,
+                $node,
+                $run['payload']['steps'][$nodeId],
+                $reason,
+                $detail !== '' ? $detail : null,
+                $folder,
+                $launcher,
+                true,
+            );
+            if ($incidentIds !== []) {
+                $run['payload']['steps'][$nodeId]['incident_task_ids'] = $incidentIds;
+            }
+        } catch (Throwable $error) {
+            error_log('process blocked incident tasks: ' . $error->getMessage());
+        }
+
+        return $run;
+    }
+
+    /**
+     * Alerts the launcher via an actionable task in « My tasks » (and bell/email) when a holder lacks project access.
+     *
+     * @param list<array{id: string, name: string}> $missing
+     */
+    private function alertMissingAccess(
+        array $run,
+        string $nodeId,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        array $missing,
+    ): array {
+        $node = $run['payload']['nodes'][$nodeId] ?? ['id' => $nodeId, 'label' => ''];
+        try {
+            $task = $this->steps->accessAlertTask($run, $node, $folder, $launcher, $missing);
+            $run['payload']['steps'][$nodeId]['access_task_id'] = (string) $task->getId();
+        } catch (Throwable $error) {
+            error_log('process access alert: ' . $error->getMessage());
         }
 
         return $run;

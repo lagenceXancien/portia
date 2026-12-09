@@ -160,6 +160,7 @@ final class MissionRunner
             }
             $turns = iterator_to_array($this->client->pages('/agents/sessions/' . $sid . '/turns', ['order' => 'asc']), false);
             $latest = $turns === [] ? null : $turns[array_key_last($turns)];
+            if (isset($mission['payload']['repeated_error'])) { $mission = $this->store->save(MissionErrorLimit::clear($mission)); }
             if ($stop && $turns === [] && ($session['status'] ?? '') === 'idle') { $mission['status'] = 'cancelled'; $this->finish($mission, $run, 0); return true; }
             $known = 0.0;
             $observed = $this->usage($mission, $turns, $known);
@@ -320,11 +321,12 @@ final class MissionRunner
                     $this->store->save($mission, 'mission.provider_tool_retry', ['tools' => $names]);
                     return false;
                 }
+                $reported = !$stop ? MissionTools::reportedFailure($this->store->all('operation', $mission['workspace_id'], $mission['id']), $mission['payload']['attempt_id'] ?? null) : null;
                 // Un livrable annoncé mais jamais déposé reste dans le bac à sable, perdu
                 // pour la personne (22/09 : le modèle l'écrivait dans /workspace). On le
                 // redemande une fois ; un tour arrêté après sa réponse finale compte.
                 $answered = !$stop || ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
-                if (!$requestedStop && !$budgetStop && $answered && empty($mission['payload']['deposit_nudged'])
+                if (!$requestedStop && !$budgetStop && $reported === null && $answered && empty($mission['payload']['deposit_nudged'])
                     && ($latest['status'] ?? '') !== 'failed' && $this->announcesUndepositedFile($mission)) {
                     // 22/09 (recette) : fichier écrit au terminal, puis « Aucun fichier à déposer »
                     // à la relance générale. Un fichier vu écrit est nommé, sans échappatoire.
@@ -361,9 +363,14 @@ final class MissionRunner
                         $recovered = (new MissionRecovery($this->store, $this->access, $this->profile))->recover($mission);
                         if ($recovered !== null) { $mission = $recovered; return false; }
                     }
+                    if ($reported !== null) {
+                        $mission['payload']['error'] = $reported['status'] === 'blocked' ? 'agent_blocked' : 'agent_failed';
+                        $mission['payload']['failure_reason'] = $reported['reason'];
+                        $mission['payload']['reported_status'] = $reported['status'];
+                    }
                     // Un tour arrêté après sa réponse finale a fait son travail.
-                    $done = !$requestedStop && ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
-                    $mission['status'] = $done ? 'succeeded' : ($requestedStop || ($stop && ($latest['status'] ?? '') !== 'completed') ? 'cancelled' : match ($latest['status'] ?? 'failed') { 'completed' => 'succeeded', 'cancelled' => 'cancelled', default => 'failed' });
+                    $done = !$requestedStop && $reported === null && ($mission['payload']['finishing_turn'] ?? null) === (string) ($latest['id'] ?? '');
+                    $mission['status'] = $done ? 'succeeded' : ($requestedStop || ($stop && ($latest['status'] ?? '') !== 'completed') ? 'cancelled' : ($reported !== null ? 'failed' : match ($latest['status'] ?? 'failed') { 'completed' => 'succeeded', 'cancelled' => 'cancelled', default => 'failed' }));
                     if ($observed !== null) {
                         $this->finish($mission, $run, $observed);
                         return true;
@@ -401,14 +408,32 @@ final class MissionRunner
         } catch (\Throwable $error) {
             if (isset($mission)) {
                 $fresh = $this->store->get($mission['id']);
-                $fresh['payload']['error'] = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
-                $fresh['status'] = 'reconciliation';
-                // Le message du fournisseur sert à l'exploitation : il reste dans
-                // la demande, jamais dans ses événements, qui partent au navigateur.
-                // Une panne sans cause enregistrée ne se diagnostique pas : on garde
-                // la classe, le message et l'endroit.
+                $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $max = (int) $this->profile->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
+                $tracked = MissionErrorLimit::track($fresh, $reason, $max);
+                $fresh = $tracked['mission'];
+                $fresh['payload']['error'] = $reason;
                 $fresh['payload']['error_detail'] = $error instanceof MissionException && $error->detail !== null ? $error->detail
                     : mb_substr($error::class . ': ' . $error->getMessage() . ' @ ' . basename($error->getFile()) . ':' . $error->getLine(), 0, 1000);
+                if ($tracked['stopped'] && isset($run)) {
+                    $fresh['status'] = 'failed';
+                    $cost = empty($fresh['payload']['session_id']) ? ((new MissionAttempts($this->store))->previousCost($fresh) ?? 0.0) : null;
+                    if ($cost !== null) {
+                        $this->finish($fresh, $run, $cost);
+                        return true;
+                    }
+                    $this->store->releaseSessionSlot($fresh);
+                    $fresh['payload']['execution_status'] = 'failed';
+                    $fresh['payload']['financial_status'] = 'reconciliation';
+                    $fresh['payload']['finished_at'] = time();
+                    $this->store->save($fresh, 'mission.finished', ['status' => 'failed']);
+                    MissionRetention::schedule($this->store, $fresh);
+                    $this->store->create('trigger_event', $fresh['workspace_id'], $fresh['owner_id'], $fresh['id'] . ':finished',
+                        ['type' => 'mission.failed', 'triggered' => ($fresh['payload']['created_by_trigger'] ?? 'manual') !== 'manual'], $fresh['id']);
+                    $run['status'] = 'done'; $this->store->save($run);
+                    return true;
+                }
+                $fresh['status'] = 'reconciliation';
                 $this->store->save($fresh, 'mission.reconciliation', ['reason' => $fresh['payload']['error']]);
             }
             return false;

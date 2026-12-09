@@ -664,12 +664,14 @@
 						flush();
 
 						if (sources.length) { result.push({ type: 'sources', parts: sources }); }
-						// Le chat parle d'abord, l'Agent ensuite, comme le chef d'équipe puis l'ingénieur chez Atoms.
+						// Le chat parle d'abord, l'Agent et le processus ensuite, comme dans un groupe WhatsApp.
 						if (agentCall) { result.splice(result.indexOf(agentCall), 1); result.push(agentCall); }
+						const workflows = result.filter(g => g.type === 'workflow');
+						workflows.forEach(w => { result.splice(result.indexOf(w), 1); result.push(w); });
 
 						// A group can be emptied by a later revision claiming its
 						// only card. Canvas cards split by where they are read.
-						return result
+						return normalizeMessageGroups(result, {{ ref }}.isProcessing)
 							.filter(g => g && (g.type !== 'canvas' || g.cards.length > 0))
 							.filter(g => g && (g.type !== 'media' || g.cards.length > 0))
 							.map(g => {
@@ -851,10 +853,10 @@
 							</template>
 
 							<template x-if="group.type === 'text'">
-								<div class="content selection:bg-accent/50">
+								<div class="content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
 									{# setSources first: the chips are built during the render,
 									   so the sources have to be known by then. #}
-									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(group.content)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(linkAgentMentions(group.content, {{ ref }}))" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
 								</div>
 							</template>
 
@@ -1050,21 +1052,8 @@
 						</div>
 					</template>
 
-					{# Closes the message rather than sitting in the card: the
-					   turn is unfinished until the card is dealt with, and that
-					   is a fact about the message. isAnswerable() is false the
-					   moment it is answered, skipped or dismissed, so this
-					   disappears with it. The wording follows whichever card is
-					   open — "answer the questions" over a list of voices reads
-					   like a second, missing prompt. #}
-					<template x-if="isAnswerable({{ ref }})">
-						<div class="text-sm text-content-dimmed"
-							x-text="pendingPrompt === 'pick_voice'
-								? `{{ __('Choose a voice above to continue') }}`
-								: (pendingPrompt === 'approval'
-									? `{{ __('Allow or deny the request above to continue') }}`
-									: `{{ __('Answer the questions above to continue') }}`)"></div>
-					</template>
+					{# Active interactive cards (questions, approvals, voices) already show
+					   their own controls directly — no redundant caption underneath. #}
 				</div>
 			</template>
 

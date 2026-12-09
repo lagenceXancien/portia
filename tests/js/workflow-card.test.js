@@ -2,10 +2,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), confirm: vi.fn() }));
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: mocks.get, post: mocks.post } }));
 vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../../resources/assets/js/base/confirm', () => ({ confirmWindow: mocks.confirm }));
 
 import { workflowCard } from '../../resources/assets/js/app/process-runs.js';
 
@@ -79,10 +80,85 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(label).toBe('Failed, went on by the way planned: The Agent could not finish.');
   });
 
+  it('shows Agent failed with the explicit reason when an Agent reports failure or blockage', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const blocked = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'blocked', reason: 'agent_failed', reason_detail: 'Le brief est absent du dossier.' } });
+    expect(blocked).toBe('Agent failed: Le brief est absent du dossier.');
+    const routed = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'done', port: 'failed', reason: 'agent_failed', reason_detail: 'Le brief est absent du dossier.' } });
+    expect(routed).toBe('Failed, went on by the way planned: Agent failed: Le brief est absent du dossier.');
+  });
+
   it('says whose answer it waits for, the client or anyone named (19/11)', () => {
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
     const step = { status: 'active' };
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
+  });
+
+  it('shows when a presentation was delivered live in a meeting', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const label = card.stepLabel({
+      node: { id: 'p', type: 'present' },
+      step: { status: 'done', port: 'next', presented: { mode: 'live', date: '2026-12-09', note: 'DG présent', by: 'Koffi Mensah' } },
+    });
+    expect(label).toContain('Koffi Mensah');
+    expect(label).toContain('09/12/2026');
+  });
+
+  it('surfaces missing project access alerts, allows sharing or reassigning, and lets any holder in assignees act', async () => {
+    const shared = {
+      ...run,
+      steps: {
+        brief: { status: 'active', task_id: 't1', assignee: 'koffi', assignees: ['koffi', 'aminata'], missing_access: [{ id: 'fatou', name: 'Fatou' }] },
+        check: { status: 'active', task_id: 't2', assignee: 'koffi', assignees: ['koffi', 'aminata'] },
+      },
+      nodes: [
+        { id: 'start', type: 'start' },
+        { id: 'brief', type: 'task', label: 'Qualifier' },
+        { id: 'check', type: 'designate', label: 'Désigner', config: {} },
+        { id: 'end', type: 'end' },
+      ],
+    };
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [shared], me: 'me', processes: [] } });
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.load();
+
+    const items = card.steps(card.run);
+    const brief = items.find((item) => item.node.id === 'brief');
+    const check = items.find((item) => item.node.id === 'check');
+    expect(card.actionable(brief)).toBe(true);
+    expect(card.canReassign(card.run, brief)).toBe(true);
+    expect(card.reason('no_folder_access')).toContain('cannot see this project');
+
+    await card.grantStepAccess(card.run, brief);
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/grant', { node: 'brief', user_ids: ['fatou'] }, { errorHandler: false });
+
+    card.reassignTo = 'aminata';
+    await card.reassignStep(card.run, 'brief');
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/reassign', { node: 'brief', person: 'aminata' }, { errorHandler: false });
+
+    // Second holder in assignees can answer designate steps.
+    card.me = 'aminata';
+    expect(card.canDesignate(card.run, check)).toBe(true);
+  });
+
+  it('shows the step owner on an Agent step while working or waiting for an answer', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    expect(card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'active', assignee_name: 'Koffi Mensah' } }))
+      .toContain('Koffi Mensah');
+    expect(card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'active', asking: true, assignee_name: 'Koffi Mensah' } }))
+      .toContain('Koffi Mensah');
+  });
+
+  it('tells the truth when stopping a process: open tasks are cancelled, and shows opened folder name', async () => {
+    mocks.confirm.mockReset().mockResolvedValue(false);
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.stop();
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('cancelled'),
+    }));
+    expect(card.stepLabel({ node: { id: 'f', type: 'folder' }, step: { status: 'done', folder_name: 'Maison Kora', made: ['Brief', 'Reco'] } }))
+      .toContain('Maison Kora');
   });
 });

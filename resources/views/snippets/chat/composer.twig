@@ -624,7 +624,7 @@
 
 					{# Send, or stop while a generation runs. #}
 					<template x-if="adapter && (composerShowsStop || canSend || {{ dictation ? 'false' : 'true' }})">
-						<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-xl" :processing="isStoppingGeneration || sendingAgentMessage" :disabled="!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage)" :aria-label="composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }}" @click.prevent.stop="composerShowsStop ? stopAllGenerations() : submit()">
+						<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-xl" :processing="isStoppingGeneration || sendingAgentMessage" :disabled="!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage)" :aria-label="composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }}" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
 							{% include "/snippets/spinner.twig" %}
 
 							<template x-if="!isStoppingGeneration">

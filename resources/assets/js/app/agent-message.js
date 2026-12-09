@@ -106,6 +106,80 @@ export function agentStepSegments(steps = [], creations = []) {
     return segments;
 }
 
+/**
+ * Merge consecutive activity groups (e.g. two reasoning blocks that became adjacent once
+ * call_agent moved after the Chat's intro text) and drop empty finished reasoning rows.
+ */
+export function normalizeMessageGroups(groups = [], isProcessing = false) {
+    const hasVisiblePart = (part) => {
+        if (!part) return false;
+        if (part.type !== 'reasoning') return true;
+        if (Array.isArray(part.sections) && part.sections.length > 0) {
+            return part.sections.some(section => (section?.text || '').trim().length > 0 || Boolean(section?.title));
+        }
+        return (part.text || '').trim().length > 0;
+    };
+
+    const normalized = [];
+    for (const group of groups) {
+        if (!group) continue;
+        if (group.type === 'activity') {
+            const parts = group.parts || [];
+            const visible = isProcessing ? parts : parts.filter(hasVisiblePart);
+            if (!visible.length) continue;
+            const prev = normalized.at(-1);
+            if (prev?.type === 'activity') {
+                prev.parts = [...prev.parts, ...visible];
+                continue;
+            }
+            normalized.push({ ...group, parts: visible });
+            continue;
+        }
+        normalized.push(group);
+    }
+    return normalized;
+}
+
+/** Turn the called Agent's name in the Chat's prose into a clickable @mention. */
+export function linkAgentMentions(text, message) {
+    const raw = String(text || '');
+    if (!raw) return raw;
+    const call = (message?.parts || []).find(part => part?.name === 'call_agent' && part?.result);
+    if (!call) return raw;
+    let agentName = '';
+    try { agentName = String(JSON.parse(call.result)?.agent || '').trim(); } catch { agentName = ''; }
+    if (!agentName) return raw;
+    const escaped = agentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+    const pattern = new RegExp(`(\\[[^\\]]*\\]\\([^)]*\\))|(?<![\\p{L}\\p{N}_])(\\*\\*|\`)?@?(${escaped})\\2(?![\\p{L}\\p{N}_])`, 'gu');
+    return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:agent)`);
+}
+
+/** Find the launched workflow run payload inside a message (skipping earlier list/status workflow tool calls). */
+export function launchedWorkflowRun(message) {
+    for (const part of (message?.parts || [])) {
+        if (part?.name !== 'workflow' || !part?.result) continue;
+        try {
+            const parsed = JSON.parse(part.result);
+            if (parsed?.status === 'launched' && parsed?.run?.id) return parsed.run;
+        } catch {
+            // Ignore malformed tool payload.
+        }
+    }
+    return null;
+}
+
+/** Turn a launched process's name in the Chat's prose into a clickable @mention opening the right pane. */
+export function linkProcessMentions(text, message) {
+    const raw = String(text || '');
+    if (!raw) return raw;
+    const run = launchedWorkflowRun(message);
+    const processName = String(run?.name || '').trim();
+    if (!processName) return raw;
+    const escaped = processName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+    const pattern = new RegExp(`(\\[[^\\]]*\\]\\([^)]*\\))|(?<![\\p{L}\\p{N}_])(\\*\\*|\`)?@?(${escaped})\\2(?![\\p{L}\\p{N}_])`, 'gu');
+    return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:process)`);
+}
+
 export function agentMessageFiles(artifacts = []) {
     return artifacts.filter(artifact => !artifact.review_required && artifact.url).map(artifact => ({
         // Une image remise par l'Agent (un storyboard) s'affiche en vignette, comme dans le chat.

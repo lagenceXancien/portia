@@ -42,7 +42,7 @@ final class MissionTools implements MissionToolRegistryInterface
     public function definitions(array $mission): array
     {
         $result = [];
-        $names = [...$mission['payload']['configuration']['tools'], self::DELIVERABLE];
+        $names = [...$mission['payload']['configuration']['tools'], self::DELIVERABLE, self::REPORT_FAILURE];
         if (($mission['payload']['gives'] ?? []) !== []) { $names = [...$names, self::RESULTS]; }
         if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
@@ -459,6 +459,7 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         return match ($name) {
             self::DELIVERABLE => self::deliverable()['label'],
+            self::REPORT_FAILURE => self::REPORT_FAILURE_LABEL,
             self::RESULTS => self::RESULTS_LABEL,
             self::ELICITATION => self::elicitation()['label'],
             self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
@@ -590,6 +591,64 @@ final class MissionTools implements MissionToolRegistryInterface
         }
 
         return $kept;
+    }
+
+    /**
+     * Explicit failure or blockage declared by an Agent (08/12): instead of ending with « succeeded » while
+     * writing « I could not do it », the Agent signals failed or blocked with a human-readable reason.
+     */
+    public const REPORT_FAILURE = 'report_failure';
+    public const REPORT_FAILURE_LABEL = 'Signaler un échec ou un blocage';
+
+    /** @return array<string,mixed> */
+    public static function reportFailure(): array
+    {
+        return [
+            'handler' => 'report_failure', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+            'label' => self::REPORT_FAILURE_LABEL,
+            'description' => 'Signale explicitement que tu ne peux pas accomplir ce travail : utilise « failed » si la tâche est impossible '
+                . '(document ou donnée absente, accès refusé, consigne irréalisable) ou « blocked » si tu es bloqué faute d’un élément '
+                . 'ou d’une action extérieure que tu ne peux pas obtenir par ask_user. Appelle-la dès que tu constates l’impossibilité, '
+                . 'avec une raison claire pour la personne, au lieu de terminer normalement en écrivant que tu n’as pas pu.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'status' => ['type' => 'string', 'enum' => ['failed', 'blocked'], 'description' => 'failed (impossible à réaliser) ou blocked (bloqué en attente d’un élément manquant).'],
+                'reason' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 1000, 'description' => 'Raison claire et lisible, dans la langue de la personne, expliquant ce qui empêche d’accomplir le travail.'],
+            ], 'required' => ['status', 'reason'], 'additionalProperties' => false],
+        ];
+    }
+
+    /** @return array{status:string,reason:string} */
+    public static function validateFailureReport(array $arguments): array
+    {
+        $status = strtolower(trim((string) ($arguments['status'] ?? '')));
+        $reason = trim((string) ($arguments['reason'] ?? ''));
+        if (!in_array($status, ['failed', 'blocked'], true)) {
+            throw new MissionException('invalid_failure_status', 422, 'status doit être « failed » ou « blocked ».');
+        }
+        if ($reason === '' || mb_strlen($reason) < 3) {
+            throw new MissionException('invalid_failure_reason', 422, 'Indique une raison claire d’au moins 3 caractères.');
+        }
+
+        return ['status' => $status, 'reason' => mb_substr($reason, 0, 1000)];
+    }
+
+    /** @return ?array{status:string,reason:string} the latest explicit failure report for this attempt, if any */
+    public static function reportedFailure(iterable $operations, ?string $attemptId = null): ?array
+    {
+        foreach ($operations as $operation) {
+            if (($operation['status'] ?? '') !== 'done') { continue; }
+            if (($operation['payload']['name'] ?? '') !== self::REPORT_FAILURE) { continue; }
+            if (!empty($operation['payload']['superseded'])) { continue; }
+            if ($attemptId !== null && ($operation['payload']['attempt_id'] ?? null) !== $attemptId) { continue; }
+            $output = json_decode((string) ($operation['payload']['result']['output'] ?? ''), true);
+            $status = (string) ($output['status'] ?? '');
+            $reason = trim((string) ($output['reason'] ?? ''));
+            if (in_array($status, ['failed', 'blocked'], true) && $reason !== '') {
+                return ['status' => $status, 'reason' => mb_substr($reason, 0, 1000)];
+            }
+        }
+
+        return null;
     }
     public const MAX_QUESTION = 300;
     public const MAX_OPTION = 80;
@@ -728,6 +787,7 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === self::REPORT_FAILURE) { return self::reportFailure(); }
         if ($name === self::RESULTS) {
             if (($mission['payload']['gives'] ?? []) === []) { throw new MissionException('tool_not_allowed', 403); }
             return self::results($mission['payload']['gives']);
@@ -822,6 +882,9 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         if ($tool['handler'] === 'results') {
             return ['output' => json_encode(['handed_on' => self::handedOn($mission['payload']['gives'], $arguments)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if ($tool['handler'] === 'report_failure') {
+            return ['output' => json_encode(self::validateFailureReport($arguments), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
         if ($tool['handler'] === 'deliverable' && trim((string) ($arguments['take_id'] ?? '')) !== '') {
             if (!$this->media) { throw new MissionException('deliverable_take_unavailable', 422); }

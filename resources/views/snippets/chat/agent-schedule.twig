@@ -17,7 +17,7 @@
 	</template>
 
 	<template x-if="rhythm()">
-		<p class="text-xs text-content-dimmed"><span x-text="agentName"></span> · <span x-text="rhythm()"></span></p>
+		<p class="flex flex-wrap gap-1.5 items-center text-xs text-content-dimmed"><span class="composer-tag text-xs" x-text="'@' + agentName"></span><span>·</span><span x-text="rhythm()"></span></p>
 	</template>
 
 	<template x-if="proposal?.status === 'active'">

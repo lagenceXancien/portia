@@ -61,6 +61,10 @@ final class MissionService
         . 'Ne nomme jamais un fournisseur, un hébergeur ou un service technique : c’est toi, dans Avatawork, qui crées ; un modèle se désigne au besoin par son nom commercial (Kling, Flux…). '
         . 'Désigne chaque livrable par son nom de fichier exact ; si tu n’as rien à livrer, n’en parle pas. '        . 'Termine par une phrase utile pour la suite : ce que la personne peut en faire, ou ce que tu peux faire ensuite.';
 
+    /** Generic instruction so every Agent declares impossibility/blockage explicitly rather than succeeding with an apology. */
+    public const FAILURE_GUIDANCE = 'Si tu ne peux pas accomplir ce qui est demandé (document ou donnée absente, accès refusé, outil bloqué, consigne irréalisable), '
+        . 'appelle explicitement report_failure avec status « failed » ou « blocked » et la raison précise pour la personne, au lieu de terminer normalement en écrivant simplement que tu n’as pas pu.';
+
     public function __construct(private MissionStore $store, private MissionAccess $access, private RuntimeProfile $profile,
         #[\Easy\Container\Attributes\Inject(MissionBilling::class)] private MissionBillingInterface $billing, private WorkspaceModelAccessService $models, private MissionConfigurations $configurations,
         private ?MissionInputs $inputs = null, private ?\AgentWork\Infrastructure\OpenAi\AgentsClient $client = null, private ?Provider\ProviderRegistry $providers = null, private ?AgentMemories $memories = null,
@@ -124,7 +128,11 @@ final class MissionService
             // Les documents sont propres à ce lancement. La définition de
             // l'agent ne peut donc ni les ajouter ni les effacer.
             $confirmedSources = $input['sources'] ?? [];
-            $agent = $this->agentDefinitions->resolveForMission((string) $input['agent_id'], $workspace, $user);
+            $agent = $this->agentDefinitions->resolveForMission(
+                (string) $input['agent_id'],
+                $workspace,
+                $triggerId === 'process' ? null : $user,
+            );
             $portiaAccess = $agent['definition']['portia_access'] ?? null;
             $published = array_keys($agent['execution_profile']['profile']['tools'] ?? []);
             $version = ['id' => 'agent:' . $agent['id'], 'payload' => ['definition' => [
@@ -222,7 +230,7 @@ final class MissionService
             ? AuthorizationMode::acceptUnattended($input['authorization_mode'] ?? null)
             : AuthorizationMode::accept($input['authorization_mode'] ?? null);
         if ($mode === AuthorizationMode::PLAN) { $instructions .= "\n" . AuthorizationMode::PLAN_INSTRUCTIONS; }
-        $instructions .= "\n" . self::VOICE;
+        $instructions .= "\n" . self::VOICE . "\n" . self::FAILURE_GUIDANCE;
         if (strlen($instructions) > 100000) { throw new MissionException('instructions_too_large', 422); }
         $allowed = array_keys($modelProfile['tools'] ?? []);
         if (!is_array($input['tools'] ?? []) || array_filter($input['tools'] ?? [], fn ($v) => !is_string($v))) { throw new MissionException('invalid_tools', 422); }
@@ -575,6 +583,9 @@ final class MissionService
     {
         $p = $mission['payload'];
         return ['id' => $mission['id'], 'status' => $mission['status'], 'revision' => $mission['revision'], 'created_at' => $mission['created_at'],
+            'attempt_started_at' => (int) ($p['attempt_started_at'] ?? $mission['created_at']),
+            'waited_seconds' => (int) ($p['waited_seconds'] ?? 0),
+            'server_now' => time(),
             'finished_at' => $p['finished_at'] ?? null,
             // L'Agent qui fait ce travail : son visage et son rôle dans les Tâches du chat (25/09).
             'agent_id' => $p['configuration']['agent_definition_id'] ?? null,
@@ -591,6 +602,7 @@ final class MissionService
             'context_left' => $p['context_left'] ?? null,
             'observed_credits' => $p['observed_credits'], 'charged_credits' => $p['charged_credits'],
             'collaborators' => $p['collaborators'], 'error' => $p['error'] ?? null,
+            'failure_reason' => $p['failure_reason'] ?? null, 'reported_status' => $p['reported_status'] ?? null, 'repeated_error' => $p['repeated_error'] ?? null,
             // Safe progress flags for the chat: no provider session identifier is exposed.
             'session_creation_started' => !empty($p['session_creation_started']),
             'provider_session_ready' => !empty($p['session_id']),
@@ -713,7 +725,7 @@ final class MissionService
             // Rétablies depuis la configuration figée de cette mission, jamais
             // depuis l'assistant courant : une reprise garde les consignes sur
             // lesquelles le travail a été accepté.
-            $configuration['instructions'] .= (string) ($configuration['version_instructions'] ?? '') . "\n" . self::VOICE;
+            $configuration['instructions'] .= (string) ($configuration['version_instructions'] ?? '') . "\n" . self::VOICE . "\n" . self::FAILURE_GUIDANCE;
             $configuration['profile'] = $profile;
             $configuration['profile_combination'] = RuntimeProfile::combination((string) $configuration['model'], $profile);
             foreach ($configuration['tools'] ?? [] as $tool) { if (!isset($profile['tools'][$tool])) { throw new MissionException('tool_not_qualified', 422); } }

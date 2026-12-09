@@ -150,13 +150,19 @@
 		</template>
 
 		<template x-if="!isDeclined(group.part)">
-			<div class="box flex flex-col gap-3 w-full max-w-2xl">
-				<template x-for="(row, i) in summarize(group.part)" :key="i">
-					<div>
-						<div class="text-sm font-medium" x-text="row.question"></div>
-						<div class="text-sm text-content-dimmed" x-text="row.answer"></div>
-					</div>
-				</template>
+			<div class="max-w-2xl text-sm" x-data="{ expanded: false }">
+				<button type="button" class="flex gap-1 items-center py-1 text-left text-content-dimmed hover:text-content" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
+					<span>{{ __('Questions') }}</span>
+					<i class="inline-flex ti ti-chevron-right transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
+				</button>
+				<div x-show="expanded" x-cloak class="flex flex-col gap-3 mt-2 w-full box">
+					<template x-for="(row, i) in summarize(group.part)" :key="i">
+						<div>
+							<div class="font-medium" x-text="row.question"></div>
+							<div class="text-content-dimmed" x-text="row.answer"></div>
+						</div>
+					</template>
+				</div>
 			</div>
 		</template>
 	</div>

@@ -177,7 +177,7 @@ x-composer-input {
    .badge look (badge.css) at the text's size, with its type's icon, and it
    opens where it lives (chat.js, openMention). */
 x-markdown a[href^="#open:"] {
-  @apply inline-flex gap-1 items-center align-middle px-1.5 py-0.5 mx-0.5 text-sm leading-5 font-medium rounded-md border border-line bg-intermediate text-intermediate-content transition-shadow hover:shadow-xs hover:border-content-dimmed;
+  @apply inline-flex gap-1 items-center align-middle px-1.5 py-0.5 text-sm leading-5 font-medium rounded-md border border-line bg-intermediate text-intermediate-content transition-shadow hover:shadow-xs hover:border-content-dimmed;
   /* The answer's own link style (markdown) underlines every link. */
   text-decoration: none !important;
 
@@ -189,6 +189,17 @@ x-markdown a[href^="#open:"] {
 
   &[href^="#open:folder"]::before {
     content: "\eaad";
+  }
+
+  &[href="#open:agent"],
+  &[href="#open:process"] {
+    @apply inline border-transparent bg-line-dimmed font-semibold text-content px-1 py-px shadow-none hover:bg-intermediate hover:border-transparent hover:shadow-none;
+    margin-inline: 0;
+
+    &::before {
+      display: none;
+      content: none;
+    }
   }
 }
 

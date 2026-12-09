@@ -24362,7 +24362,7 @@
                     "Route inventory"
                 ],
                 "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\LaunchFolderProcessRequestHandler",
-                "x-avatawork-generated": true,
+                "x-avatawork-generated": false,
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
@@ -24387,6 +24387,29 @@
                     },
                     "5XX": {
                         "description": "Server failure"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "process_id"
+                                ],
+                                "properties": {
+                                    "process_id": {
+                                        "type": "string",
+                                        "description": "id of the process, from GET /api/processes"
+                                    },
+                                    "answers": {
+                                        "type": "object",
+                                        "description": "its launch questions (the process's \"ask\" list): {\"label exactly as in ask\": \"answer\"}"
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },

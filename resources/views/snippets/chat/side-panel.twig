@@ -59,7 +59,7 @@
 	</a>
 {% endmacro %}
 {% import _self as agentsUi %}
-<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'work'" x-cloak
+<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak
 	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" data-testid="agents-at-work">
 	<template x-if="yours().length">
 		<section>
@@ -103,40 +103,120 @@
 	</template>
 </div>
 
-{# Maintenant (Chat V2, was « Suivi ») : ce que l'Agent fait en ce moment, en tête de « En cours », comme l'espace
-   qui suit l'agent chez Atoms ; seulement pendant qu'il travaille, ou sur l'étape qu'on a cliquée dans le fil. #}
-<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && (focusedStep || focusedThread || (followView()?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())))" x-cloak data-testid="work-live">
+{# Dedicated plain-language view of the clicked Agent (opened on demand via @AgentName,
+   participant heading, or calm live line; hides the global list until « ← Retour »). #}
+<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && isAgentFocused" x-cloak data-testid="work-live">
 	<template x-if="followView()">
-		<div class="flex flex-col gap-3">
-			<div class="flex gap-2 items-center text-sm text-content-dimmed" x-show="agentOf(followView().thread) || focusedStep || focusedThread">
-				<x-avatar class="avatar-xs" :title="agentOf(followView().thread)?.name || ''" :src="agentOf(followView().thread)?.avatar"></x-avatar>
-				<span class="truncate" x-text="agentOf(followView().thread)?.name"></span>
-				<template x-if="focusedStep || focusedThread">
-					<button type="button" class="text-xs ms-auto hover:text-content" @click="setFollowing(true)">{{ __('Back to live') }}</button>
-				</template>
+		<div class="flex flex-col gap-3" x-data="{ get view() { return followView(); } }">
+			<div class="flex gap-2 items-center text-sm">
+				<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content" @click="clearAgentFocus()">
+					<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
+					<span>{{ __('Back') }}</span>
+				</button>
 			</div>
-			<template x-if="followView().step">
+
+			<div class="flex gap-2.5 items-center text-sm">
+				<x-avatar class="avatar-sm shrink-0" :title="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || ''" :src="agentOf(view?.thread)?.avatar || view?.meta?.avatar"></x-avatar>
+				<span class="font-bold truncate" x-text="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}'"></span>
+			</div>
+
+			{# Focused single step clicked from an expanded steps disclosure. #}
+			<template x-if="view?.step">
 				<div class="flex flex-col gap-2 box">
 					<div class="flex gap-2 items-center text-sm">
-						<i class="ti ti-terminal-2 text-content-dimmed" aria-hidden="true"></i>
-						<span class="font-semibold truncate" :class="followView().step.result === null && 'shimmer'" x-text="followView().step.label"></span>
+						<i class="ti ti-point text-content-dimmed" aria-hidden="true"></i>
+						<span class="font-semibold truncate" :class="view?.step?.result === null && 'shimmer'" x-text="view?.step?.label"></span>
 					</div>
-					<pre class="overflow-auto p-3 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[60vh] bg-line-dimmed border-line text-content"
-						x-effect="followView()?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
-						x-text="[followView().step.command, typeof followView().step.output === 'string' ? followView().step.output : ''].filter(Boolean).join('\n\n')"></pre>
+					<template x-if="view?.step?.command || (typeof view?.step?.output === 'string' && view?.step?.output)">
+						<details class="text-xs text-content-dimmed">
+							<summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary>
+							<pre class="overflow-auto p-3 mt-2 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[50vh] bg-line-dimmed border-line text-content"
+								x-effect="view?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
+								x-text="[view?.step?.command, typeof view?.step?.output === 'string' ? view?.step?.output : ''].filter(Boolean).join('\n\n')"></pre>
+						</details>
+					</template>
 				</div>
 			</template>
-			<template x-if="!followView().step && followView().thread?.isRunning()">
+
+			{# Plain-language Agent detail view (no internal prompt leak, no repeated Détails rows). #}
+			<template x-if="!view?.step">
 				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
-					<div class="min-w-0">
-						<p class="font-medium shimmer" x-text="followView().thread.summary(agentOf(followView().thread)?.name)"></p>
-						<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-text="followView().thread.elapsedLabel()"></p>
-						<p class="mt-1 text-xs text-content-dimmed" x-text="followView().thread.executionStatus() === 'queued' ? {{ __('The Agent is waiting for a slot. The work stays saved and this tracking will update by itself.')|json_encode|e('html_attr') }} : {{ __('Steps will show here as soon as the Agent starts acting.')|json_encode|e('html_attr') }}"></p>
-					</div>
+					<template x-if="view?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus())">
+						<div class="flex flex-wrap gap-2 items-start min-w-0">
+							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
+							<div class="min-w-0 grow">
+								<p class="font-medium shimmer" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
+								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="(view?.thread?.elapsed || 0) > 0 && (view?.thread?.elapsed || 0) < 86400" x-text="view?.thread?.elapsedLabel()"></p>
+							</div>
+							<template x-if="view?.thread?.canSteer()">
+								<button type="button" class="button button-xs button-outline shrink-0" :disabled="view?.thread?.busy" @click="confirmStop(view?.thread)">{{ __('Stop') }}</button>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="view?.thread?.mission && (!view?.thread?.isRunning() || ['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()))">
+						<div class="flex flex-col gap-1">
+							<p class="font-medium" x-text="view?.thread?.label(view?.thread?.executionStatus())"></p>
+							<p class="text-xs text-content-dimmed" x-show="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()" x-text="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()"></p>
+						</div>
+					</template>
+
+					<template x-if="agentBudgetOf(view?.thread)">
+						<div class="flex flex-col gap-1.5" data-testid="agent-budget">
+							<div class="flex justify-between items-center text-xs text-content-dimmed">
+								<span class="tabular-nums" x-text="agentBudgetOf(view?.thread)?.text"></span>
+							</div>
+							<span class="block overflow-hidden h-1.5 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${agentBudgetOf(view?.thread)?.percent || 0}%`"></span></span>
+						</div>
+					</template>
+
+					<template x-if="(view?.thread?.mission?.plan || []).length > 0">
+						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed" data-testid="agent-plan">
+							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ p__('agent', 'Plan') }}</p>
+							<ul class="flex flex-col gap-1 m-0 p-0 list-none">
+								<template x-for="(step, idx) in (view?.thread?.mission?.plan || [])" :key="idx">
+									<li class="flex gap-2 items-center text-xs"
+										:class="{ 'font-semibold text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+										<i class="ti shrink-0" :class="{ done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle'" aria-hidden="true"></i>
+										<span class="min-w-0 truncate" x-text="step.label" :title="step.note || step.label"></span>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					<template x-if="agentStepsOf(view?.thread).length > 0">
+						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed">
+							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ __('Steps') }}</p>
+							<div class="flex flex-col gap-1">
+								<template x-for="row in agentStepsOf(view?.thread)" :key="row.id">
+									<div class="min-w-0 text-xs" x-data="{ open: false }">
+										<template x-if="row.detail">
+											<div>
+												<button type="button" class="flex gap-2 items-start py-0.5 w-full min-w-0 text-start hover:text-content" @click="open = !open" :aria-expanded="open.toString()">
+													<i class="ti ti-point mt-0.5 shrink-0 text-content-dimmed" aria-hidden="true"></i>
+													<span class="min-w-0 grow break-words" :class="row.running ? 'shimmer text-content' : 'text-content-dimmed'" x-text="row.text"></span>
+													<i class="ti ti-chevron-right mt-0.5 shrink-0 text-content-dimmed transition-transform duration-150" :class="open && 'rotate-90'" aria-hidden="true"></i>
+												</button>
+												<pre x-show="open" x-cloak class="overflow-auto p-2 mt-1 ms-5 m-0 max-h-40 font-mono text-[11px] whitespace-pre-wrap break-all rounded-lg bg-line-dimmed text-content" x-text="row.detail"></pre>
+											</div>
+										</template>
+										<template x-if="!row.detail">
+											<div class="flex gap-2 items-start py-0.5 min-w-0">
+												<i class="ti ti-point mt-0.5 shrink-0 text-content-dimmed" aria-hidden="true"></i>
+												<p class="min-w-0 grow break-words" :class="row.running ? 'shimmer text-content' : (row.kind === 'you' ? 'text-content font-medium' : 'text-content-dimmed')" x-text="row.text"></p>
+											</div>
+										</template>
+									</div>
+								</template>
+							</div>
+						</div>
+					</template>
 				</div>
 			</template>
+
 			{# Ce qu'il vient de livrer, en grand. #}
-			<template x-for="file in (followView().thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
+			<template x-for="file in (view?.thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
 				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line">
 					<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="w-full"></template>
 					<template x-if="file.media == 'video'"><video :src="file.url" controls playsinline preload="metadata" class="w-full"></video></template>
@@ -144,6 +224,173 @@
 						<span class="flex gap-2 items-center p-3 text-sm"><i class="ti ti-file-text text-content-dimmed" aria-hidden="true"></i><span class="truncate" x-text="file.name"></span></span>
 					</template>
 				</a>
+			</template>
+		</div>
+	</template>
+</div>
+
+{# Dedicated Process view (opened on demand via @ProcessName or its progress summary bar;
+   reuses the existing right Travail pane with collapsible phases and hidden off-path branches). #}
+<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && focusedProcess" x-cloak data-testid="work-process">
+	<template x-if="focusedProcess">
+		<div class="flex flex-col gap-3" x-data="processSidePane(focusedProcess)" x-effect="syncTarget(focusedProcess)">
+			<div class="flex gap-2 items-center justify-between text-sm">
+				<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content cursor-pointer" @click="clearAgentFocus()">
+					<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
+					<span>{{ __('Back') }}</span>
+				</button>
+				<template x-if="run?.folder_id">
+					<a :href="`/app/work-folders/${run.folder_id}`" class="inline-flex gap-1 items-center text-xs text-content-dimmed hover:text-content">
+						<span>{{ __('Open project') }}</span>
+						<i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i>
+					</a>
+				</template>
+			</div>
+
+			<div class="flex gap-2.5 items-start text-sm min-w-0">
+				<span class="grid place-items-center mt-0.5 size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+					<i class="ti ti-route text-xs"></i>
+				</span>
+				<span class="font-bold leading-snug break-words grow" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
+			</div>
+
+			<template x-if="!run && loading">
+				<div class="h-14 rounded-lg loading"></div>
+			</template>
+
+			<template x-if="!run && !loading">
+				<p class="text-sm text-content-dimmed">{{ __('This process can no longer be read here.') }}</p>
+			</template>
+
+			<template x-if="run">
+				<div class="flex flex-col gap-3">
+					<div class="flex flex-col gap-1.5">
+						<div class="flex flex-wrap gap-x-2 gap-y-0.5 justify-between items-center text-xs text-content-dimmed">
+							<span x-text="summaryLine(run)"></span>
+							<span x-show="run.started_at" x-text="`{{ __('Launched on :date')|e('js') }}`.replace(':date', date(run.started_at))"></span>
+						</div>
+						<span class="block overflow-hidden h-1.5 w-full rounded-full bg-line-dimmed" aria-hidden="true">
+							<span class="block h-full rounded-full transition-all duration-300"
+								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
+								:style="`width: ${progress(run).percent}%`"></span>
+						</span>
+					</div>
+
+					<div class="flex flex-col divide-y divide-line-dimmed" data-testid="work-process-phases">
+						<template x-for="phase in phasesInfo(run).phases" :key="phase.key">
+							<section class="py-2 first:pt-0 last:pb-0" data-testid="work-process-phase">
+								<button type="button"
+									class="flex gap-2 items-center py-1 w-full text-start text-sm cursor-pointer group/phase"
+									:aria-expanded="isPhaseOpen(phase).toString()"
+									@click="togglePhase(phase.key, isPhaseOpen(phase))">
+									<i class="ti ti-chevron-right text-xs shrink-0 text-content-dimmed transition-transform duration-150" :class="{ 'rotate-90': isPhaseOpen(phase) }" aria-hidden="true"></i>
+									<span class="flex justify-center items-center size-4 shrink-0" aria-hidden="true">
+										<i class="ti ti-check text-xs text-content-dimmed" x-show="phase.status === 'done'"></i>
+										<span class="rounded-full size-[7px] bg-accent" x-show="phase.status === 'active'"></span>
+										<span class="rounded-full size-[7px] bg-failure" x-show="phase.status === 'blocked'"></span>
+										<span class="rounded-full size-[7px] border border-line" x-show="phase.status === 'todo'"></span>
+									</span>
+									<span class="truncate grow"
+										:class="{ 'font-semibold text-content': ['active', 'blocked'].includes(phase.status), 'text-content-dimmed': phase.status === 'todo' }"
+										x-text="phase.title || '{{ __('Steps')|e('js') }}'"></span>
+									<span class="text-xs tabular-nums shrink-0 text-content-dimmed" x-show="phase.total > 0" x-text="`${phase.done}/${phase.total}`"></span>
+								</button>
+
+								<ol class="flex flex-col gap-1.5 pt-2 ps-4 m-0 list-none" x-show="isPhaseOpen(phase)" x-cloak>
+									<template x-for="item in phase.items" :key="item.node.id">
+										<li class="flex flex-col gap-1 group/step" data-testid="work-process-step">
+											<div class="flex gap-2.5 items-start">
+												<span class="grid place-items-center mt-0.5 rounded-full size-4 shrink-0" aria-hidden="true"
+													:class="{ done: 'bg-content text-main', now: 'border-2 border-accent', blocked: 'border-2 border-failure', todo: 'border-[1.5px] border-line' }[stepDot(item)]">
+													<i class="text-[10px] ti ti-check" x-show="stepDot(item) === 'done'"></i>
+													<i class="block rounded-full size-1.5 bg-accent" x-show="stepDot(item) === 'now'"></i>
+													<i class="block rounded-full size-1.5 bg-failure" x-show="stepDot(item) === 'blocked'"></i>
+												</span>
+												<div class="min-w-0 grow">
+													<template x-if="stepTask(item)">
+														<button type="button"
+															class="block max-w-full text-sm text-start break-words hover:underline cursor-pointer"
+															:class="{ 'font-semibold text-content': ['now', 'blocked'].includes(stepDot(item)), 'text-content-dimmed': stepDot(item) === 'todo' }"
+															@click="openStepTask(item)"
+															x-text="title(item.node)"></button>
+													</template>
+													<template x-if="!stepTask(item)">
+														<span class="block text-sm break-words"
+															:class="{ 'font-semibold text-content': ['now', 'blocked'].includes(stepDot(item)), 'text-content-dimmed': stepDot(item) === 'todo' }"
+															x-text="title(item.node)"></span>
+													</template>
+													<p class="text-xs break-words"
+														x-show="Boolean(item.step || item.node.config?.on_demand || item.node.added)"
+														:class="stepDot(item) === 'blocked' ? 'text-failure' : (mine(item) ? 'font-medium text-content' : 'text-content-dimmed')"
+														x-text="meta(item)"></p>
+													<template x-if="item.node.type === 'client' && item.step?.answer?.note">
+														<p class="mt-0.5 text-xs text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
+													</template>
+													<template x-if="item.node.type === 'present' && item.step?.presented?.note">
+														<p class="mt-0.5 text-xs text-content-dimmed" x-text="`« ${item.step.presented.note} »`"></p>
+													</template>
+													<template x-if="item.step?.status === 'active' && canReassign(run, item)">
+														<div class="flex flex-col gap-1.5 pt-1">
+															<button type="button" class="self-start text-xs text-content-dimmed hover:text-content inline-flex items-center gap-1 cursor-pointer"
+																:disabled="busy" @click="startReassign(run, item.node.id)" data-testid="workflow-step-reassign">
+																<i class="ti ti-user-share" aria-hidden="true"></i>{{ p__('button', 'Reassign') }}
+															</button>
+															<template x-if="reassigning === `${run.id}:${item.node.id}`">
+																<div class="flex flex-wrap gap-1.5 items-center">
+																	<select class="input input-sm grow min-w-36" x-model="reassignTo" aria-label="{{ p__('label', 'Reassign to')|e('html_attr') }}" data-testid="workflow-step-reassign-select">
+																		<option value="">{{ __('Choose another person…') }}</option>
+																		<template x-for="person in candidates" :key="person.id">
+																			<option :value="person.id" x-text="person.name || person.email"></option>
+																		</template>
+																	</select>
+																	<button type="button" class="button button-xs" :disabled="busy || !reassignTo" @click="reassignStep(run, item.node.id)" data-testid="workflow-step-reassign-confirm">{{ p__('button', 'Confirm') }}</button>
+																</div>
+															</template>
+														</div>
+													</template>
+													<template x-if="!isPast(run) && !item.step">
+														<div class="pt-0.5 text-xs opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity" :class="adding && adding.node === item.node.id ? 'opacity-100' : ''">
+															{% include "/snippets/process-step-plan.twig" with { pad: '' } %}
+														</div>
+													</template>
+												</div>
+											</div>
+										</li>
+									</template>
+								</ol>
+							</section>
+						</template>
+					</div>
+
+					<template x-if="phasesInfo(run).hiddenCount > 0">
+						<div class="flex flex-col gap-2 pt-2 border-t border-line-dimmed" data-testid="work-process-offpath">
+							<div class="flex gap-2 justify-between items-center text-xs text-content-dimmed">
+								<span x-text="phasesInfo(run).hiddenCount === 1 ? '{{ __('1 step outside this path hidden')|e('js') }}' : '{{ __(':count steps outside this path hidden')|e('js') }}'.replace(':count', phasesInfo(run).hiddenCount)"></span>
+								<button type="button" class="font-medium shrink-0 hover:text-content cursor-pointer" @click="showOffPath = !showOffPath"
+									x-text="showOffPath ? '{{ __('Hide')|e('js') }}' : '{{ p__('button', 'Show all')|e('js') }}'"></button>
+							</div>
+							<ul class="flex flex-col gap-1 ps-2 m-0 list-none text-xs text-content-dimmed" x-show="showOffPath" x-cloak>
+								<template x-for="item in phasesInfo(run).offPath" :key="'off-' + item.node.id">
+									<li class="flex gap-2 items-baseline justify-between">
+										<span class="truncate" x-text="title(item.node)"></span>
+										<span class="shrink-0 opacity-75" x-text="item.node.config?.phase || stepLabel(item)"></span>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					<template x-if="!isPast(run)">
+						<div class="pt-3 border-t border-line-dimmed">
+							<button type="button"
+								class="inline-flex gap-1.5 items-center text-xs text-content-dimmed hover:text-failure transition-colors cursor-pointer"
+								:disabled="busy" @click="stop()" data-testid="work-process-stop">
+								<i class="ti ti-player-stop text-sm" aria-hidden="true"></i>
+								<span>{{ p__('heading', 'Stop the process') }}</span>
+							</button>
+						</div>
+					</template>
+				</div>
 			</template>
 		</div>
 	</template>
@@ -220,7 +467,7 @@
 </div>
 
 {# Routines (Chat V2) : un lien en bas de « En cours », qui déplie celles de cette conversation. #}
-<details class="pb-4 group/routines" x-show="panelTab === 'work'" x-cloak data-testid="work-routines" @toggle="$el.open && fetchAutomations()">
+<details class="pb-4 group/routines" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak data-testid="work-routines" @toggle="$el.open && fetchAutomations()">
 	<summary class="flex gap-2 items-center py-2 px-2.5 text-xs list-none rounded-xl cursor-pointer text-content-dimmed hover:bg-intermediate hover:text-content [&::-webkit-details-marker]:hidden">
 		<i class="ti ti-history" aria-hidden="true"></i>
 		<span class="grow">{{ __('Routines of this conversation') }}<span x-show="panelAutomationsLoaded" x-text="' · ' + panelAutomations.length"></span></span>
