@@ -4,6 +4,7 @@
 <div class="flex flex-col gap-2 min-w-0"
 	x-data="folderProcesses(folder.id)"
 	x-show="(activePanel === 'all' || activePanel === 'todo') && (currentRuns().length > 0 || agents.length > 0)"
+	:class="activePanel === 'todo' ? 'max-w-3xl' : ''"
 	x-cloak
 	data-testid="project-active-work">
 	<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run), mine: runWaitsForMe(run) }))" :key="entry.run.id">
@@ -30,7 +31,7 @@
 					</template>
 				</div>
 
-				<p class="text-xs break-words text-content-dimmed" x-text="bannerStepLine(entry.run)"></p>
+				<p class="text-xs break-words line-clamp-2 text-content-dimmed" :title="bannerStepLine(entry.run)" x-text="bannerStepLine(entry.run)"></p>
 
 				<div class="flex gap-2.5 items-center max-w-sm" x-show="entry.state.total > 0">
 					<span class="block overflow-hidden flex-1 h-1.5 rounded-full bg-line-dimmed" aria-hidden="true">

@@ -3,7 +3,7 @@
    Read from $store.waiting (chat-home.js). Hidden when nothing waits or runs: the page is then as before.
    It was the Chat's home (lot 11.3 of « Projets »); the Chat keeps only its welcome now. #}
 <div class="grid gap-6 w-full text-start" data-testid="projects-at-a-glance"
-	:class="$store.waiting.runs.length && $store.waiting.navCount() ? 'md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''"
+	:class="$store.waiting.runs.length && $store.waiting.navCount() ? 'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]' : ''"
 	x-init="$store.waiting.loaded || $store.waiting.load()" x-show="$store.waiting.shown()" x-cloak>
 	<div class="flex flex-col gap-3 min-w-0" x-show="$store.waiting.navCount() > 0">
 	<div class="flex gap-2 items-center text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
@@ -107,12 +107,12 @@
 							x-text="[run.project?.name, run.status === 'blocked' ? `{{ p__('process', 'Stopped')|e('js') }}` : (run.waits_for_me ? `{{ p__('process', 'waits for you')|e('js') }}` : '')].filter(Boolean).join(' · ')"></span>
 					</span>
 					<span class="flex gap-2 items-center shrink-0" x-show="$store.waiting.progress(run).total > 0">
-						<span class="hidden overflow-hidden w-16 sm:w-20 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+						<span class="hidden overflow-hidden w-14 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
 							<span class="block h-full rounded-full transition-all duration-300"
 								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
 								:style="`width: ${$store.waiting.progress(run).percent}%`"></span>
 						</span>
-						<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-10"
+						<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-8"
 							x-text="`${$store.waiting.progress(run).done}/${$store.waiting.progress(run).total}`"></span>
 					</span>
 				</a>
