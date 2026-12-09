@@ -13,7 +13,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { answerStep, isDecision, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
+import { answerStep, isDecision, isIncident, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
 
 export const GROUPS = ['late', 'today', 'week', 'later', 'none'];
 
@@ -163,11 +163,11 @@ export function myTasksView() {
         },
 
         decisions() {
-            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task)) : [];
+            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task) || isIncident(task)) : [];
         },
 
         groups() {
-            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task)) : this.shown();
+            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task) && !isIncident(task)) : this.shown();
             const labels = {
                 late: p__('task-group', 'Late'),
                 today: p__('task-group', 'Today'),

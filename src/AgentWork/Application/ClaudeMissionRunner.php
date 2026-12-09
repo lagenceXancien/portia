@@ -152,6 +152,9 @@ final class ClaudeMissionRunner
             $events = $history->read($mission);
             $session = $this->provider->session($sid);
             $session['stop_reason'] = EventHistory::stopReason($events);
+            if (isset($mission['payload']['repeated_error'])) {
+                $mission = $this->store->save(MissionErrorLimit::clear($mission));
+            }
             $indexed = [];
             foreach ($events as $event) { $indexed[$event['id']] = $event; $this->capture($mission, $event); }
             if (($team = $mission['payload']['configuration']['profile']['anthropic']['agents'] ?? []) !== []) {
@@ -330,10 +333,18 @@ final class ClaudeMissionRunner
                     break;
                 }
             }
+            $reported = !$stop ? MissionTools::reportedFailure($this->store->all('operation', $mission['workspace_id'], $mission['id']), $mission['payload']['attempt_id'] ?? null) : null;
+            if ($reported !== null) {
+                $mission = $this->store->get($mission['id']);
+                $mission['payload']['error'] = $reported['status'] === 'blocked' ? 'agent_blocked' : 'agent_failed';
+                $mission['payload']['failure_reason'] = $reported['reason'];
+                $mission['payload']['reported_status'] = $reported['status'];
+                $mission = $this->store->save($mission);
+            }
             // Des plans produits et aucun film remis : ce n'est pas « C'est fait » (t25, 30/09 : 22 plans payés, la main
             // rendue sans montage). Un rappel dans la même session, une fois ; s'il rend encore la main sans film, le
             // travail est interrompu et se reprend d'un clic.
-            $undelivered = !$stop && ($session['stop_reason']['type'] ?? '') === 'end_turn' && MissionMedia::undelivered($this->store, $mission);
+            $undelivered = !$stop && $reported === null && ($session['stop_reason']['type'] ?? '') === 'end_turn' && MissionMedia::undelivered($this->store, $mission);
             if ($undelivered) {
                 $mission = $this->store->get($mission['id']);
                 if (empty($mission['payload']['delivery_reminded'])) {
@@ -348,7 +359,7 @@ final class ClaudeMissionRunner
             }
             // t14 : un film ne part pas sans avoir été vu. Remis sans visionnage, ou vu avec des défauts et pas revu, il
             // revient à l'Agent une fois, dans la même session ; les deux visionnages du travail bornent la boucle.
-            $unseen = !$stop && !$undelivered && ($session['stop_reason']['type'] ?? '') === 'end_turn' && $this->media?->canReview()
+            $unseen = !$stop && $reported === null && !$undelivered && ($session['stop_reason']['type'] ?? '') === 'end_turn' && $this->media?->canReview()
                 ? MissionMedia::unreviewed($this->store, $mission) : [];
             if ($unseen !== []) {
                 $mission = $this->store->get($mission['id']);
@@ -365,14 +376,26 @@ final class ClaudeMissionRunner
             }
             $cost = $this->total($mission, $current);
             if ($cost === null) { throw new MissionException('usage_pending'); }
-            return $this->finish($mission, $run, $stop ? 'cancelled' : (($session['status'] ?? '') === 'terminated' || $undelivered ? 'failed' : 'succeeded'), $cost);
+            return $this->finish($mission, $run, $stop ? 'cancelled' : (($session['status'] ?? '') === 'terminated' || $undelivered || $reported !== null ? 'failed' : 'succeeded'), $cost);
         } catch (\Throwable $error) {
             if ($error instanceof MissionException && $error->reason === 'mission_lease_lost') { return false; }
             // A send not yet seen in the session's history: the next pass looks again, then resends (Outbox, t19).
             if ($error instanceof MissionException && $error->reason === 'provider_command_unconfirmed') { if (isset($run)) { $this->schedule($run); } return false; }
             if (isset($mission)) {
-                $mission = $this->store->get($mission['id']); $mission['status'] = 'reconciliation';
-                $mission['payload']['error'] = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $mission = $this->store->get($mission['id']);
+                $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $owner = null;
+                try { [, $owner] = $this->access->identities($mission, false); } catch (\Throwable) {}
+                $max = (int) $this->runtime->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
+                $tracked = MissionErrorLimit::track($mission, $reason, $max, fn (string $tpl, array $params): string => $this->text($tpl, $owner, $params));
+                $mission = $tracked['mission'];
+                $mission['payload']['error'] = $reason;
+                if ($tracked['stopped'] && isset($run)) {
+                    $this->store->save($mission, 'mission.provider_error', ['provider' => Provider::ANTHROPIC, 'reason' => $reason,
+                        'count' => $tracked['count'], 'stopped' => true, 'detail' => mb_substr(get_class($error) . ': ' . $error->getMessage(), 0, 300)]);
+                    return $this->stopOnRepeatedError($this->store->get($mission['id']), $run);
+                }
+                $mission['status'] = 'reconciliation';
                 if (($mission['payload']['error'] ?? '') === 'usage_pending') { $mission['payload']['financial_status'] = 'reconciliation'; }
                 // La cause reste lisible : sans elle, un premier échec masqué par une réconciliation ne se diagnostique pas.
                 $this->store->save($mission, 'mission.provider_error', ['provider' => Provider::ANTHROPIC, 'reason' => $mission['payload']['error'],
@@ -381,6 +404,35 @@ final class ClaudeMissionRunner
             if (isset($run)) { $this->schedule($run); }
             return false;
         } finally { $this->client->guard(null); $this->store->release($runId, $lease); }
+    }
+
+    /** Terminates the mission and its worker run when the same error repeats past the limit. */
+    private function stopOnRepeatedError(array $mission, array $run): bool
+    {
+        $cost = empty($mission['payload']['session_id'])
+            ? ((new MissionAttempts($this->store))->previousCost($mission) ?? 0.0)
+            : (isset($mission['payload']['current_provider_credits']) ? $this->total($mission, (float) $mission['payload']['current_provider_credits']) : null);
+        if ($cost !== null) {
+            return $this->finish($mission, $run, 'failed', $cost);
+        }
+        $mission['status'] = 'failed';
+        $mission['payload']['execution_status'] = 'failed';
+        $mission['payload']['financial_status'] = 'reconciliation';
+        $mission['payload']['finished_at'] = time();
+        $mission = $this->store->save($mission, 'mission.finished', ['status' => 'failed']);
+        (new MissionAttempts($this->store))->snapshot($mission);
+        foreach ($this->store->all('provider_session', 'provider', $mission['id']) as $mapping) { $mapping['status'] = 'idle'; $this->store->save($mapping); }
+        $this->store->releaseSessionSlot($mission);
+        MissionRetention::schedule($this->store, $mission);
+        foreach ($this->store->all('command', $mission['workspace_id'], $mission['id']) as $command) {
+            if ($command['status'] === 'pending') { $command['status'] = 'rejected'; $this->store->save($command); }
+        }
+        $this->store->create('trigger_event', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':finished',
+            ['type' => 'mission.failed', 'triggered' => ($mission['payload']['created_by_trigger'] ?? 'manual') !== 'manual'], $mission['id']);
+        $run['status'] = 'done';
+        $this->store->save($run);
+
+        return true;
     }
     /**
      * Le budget de la session Claude ne connaît que sa réflexion : fixé à l'ouverture,
@@ -480,6 +532,9 @@ final class ClaudeMissionRunner
         }
         if ($name === MissionTools::FOLDER_DOCUMENTS) {
             return MissionTools::FOLDER_DOCUMENTS_LABEL;
+        }
+        if ($name === MissionTools::REPORT_FAILURE) {
+            return MissionTools::REPORT_FAILURE_LABEL;
         }
         if (isset(MissionTools::DOOR_LABELS[$name])) { return MissionTools::DOOR_LABELS[$name]; }
         if (isset(MissionGestures::LABELS[$name])) { return MissionGestures::LABELS[$name]; }

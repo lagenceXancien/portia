@@ -204,6 +204,26 @@
 				</div>
 			</template>
 
+			{# A process incident (08/12): readable motif, with retry / skip buttons when the step stopped the run. #}
+			<template x-if="incident()">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-incident">
+					<span class="flex gap-1.5 items-center text-xs font-semibold text-failure">
+						<i class="ti ti-alert-triangle"></i>{{ __('Process incident') }}
+					</span>
+					<p class="text-sm break-words" x-show="incident().detail || task.description" x-text="incident().detail || task.description"></p>
+					<template x-if="incident().blocked">
+						<div class="flex flex-wrap gap-2">
+							<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('retry')" data-testid="task-pane-incident-retry">
+								<i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}
+							</button>
+							<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="answer('pass')" data-testid="task-pane-incident-pass">
+								{{ p__('button', 'Skip this step') }}
+							</button>
+						</div>
+					</template>
+				</div>
+			</template>
+
 			{# An Agent asks (17/11): its question, its answers to choose from, and room to write one's own. #}
 			<template x-if="question()">
 				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-question">
