@@ -24,7 +24,7 @@ import { companionComputers } from './companion-computers.js';
 import { companionExplorer } from './companion-explorer.js';
 import { projectLocalFolders } from './project-local-folders.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
-import { workflowCard } from './process-runs.js';
+import { workflowCard, processSidePane } from './process-runs.js';
 import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
@@ -359,6 +359,7 @@ async function bootstrap() {
     Alpine.data('projectLocalFolders', projectLocalFolders);
     Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
+    Alpine.data('processSidePane', processSidePane);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();

@@ -1,113 +1,98 @@
-{# A workflow launched from the Chat (workflow tool, lot 11.1 of « Projets », screen 19): its name, who launched it and
-   where it stands, its steps with who does them, and « … › Stop ». Under it, « À vous »: the steps that wait for
-   whoever reads, answered here (lot 11.2). Read live by workflowCard() (process-runs.js). #}
-<div x-data="workflowCard(group.part)" class="flex flex-col gap-3 max-w-2xl text-sm" data-testid="workflow">
-<section class="box flex flex-col" data-density="compact" data-testid="workflow-card" :aria-label="run ? run.name : ''">
-	<template x-if="run">
-		<div class="flex flex-col gap-2">
-			<div class="flex gap-3 items-center min-w-0">
-				<span class="grid place-items-center size-8 rounded-lg shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
-					<i class="ti ti-route text-base"></i>
-				</span>
-				<span class="flex flex-col min-w-0 grow">
-					<span class="font-semibold truncate" x-text="run.name"></span>
-					<span class="text-xs truncate text-content-dimmed"
-						x-text="[`{{ __('Launched on :date')|e('js') }}`.replace(':date', date(run.started_at)), `{{ __(':done of :total')|e('js') }}`.replace(':done', progress(run).done).replace(':total', progress(run).total), isPast(run) ? runLabel(run) : ''].filter(Boolean).join(' · ')"></span>
-				</span>
-				<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
-					<template x-for="item in progress(run).items" :key="item.node.id">
-						<i class="block w-5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent/60', todo: 'bg-line' }[dot(item)]"></i>
-					</template>
-				</span>
-				<template x-if="!isPast(run)">
-					<div class="relative shrink-0" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
-						<button type="button" class="button button-xs button-outline icon-only" :aria-expanded="menuOpen" aria-label="{{ p__('label', 'Process actions') }}" @click="menuOpen = !menuOpen" data-testid="workflow-card-menu">
-							<i class="ti ti-dots"></i>
-						</button>
-						<div class="z-20 menu min-w-40 end-0" :data-open="menuOpen ? '' : null">
-							<ul>
-								<li><button type="button" class="menu-item text-failure" :disabled="busy" @click="stop()" data-testid="workflow-card-stop"><i class="ti ti-player-stop"></i>{{ p__('button', 'Stop') }}</button></li>
-							</ul>
-						</div>
-					</div>
-				</template>
-			</div>
+{# A process launched from the Chat speaks as a peer participant in the group thread
+   (same left alignment, avatar gutter, and bold clickable name grammar as Chat and Agents),
+   with ONE compact continuous progress summary bar and ONLY the steps waiting for whoever
+   reads inline. All collapsible phases, planning, reassignment, and Stop live in the
+   existing right side pane when the user clicks the process name or progress summary. #}
+<div x-data="workflowCard(group.part)" class="flex gap-2 items-start mt-4 -ms-8 text-sm" data-testid="workflow">
+	<div class="sticky top-2 shrink-0">
+		<span class="grid place-items-center size-6 rounded-full bg-intermediate text-intermediate-content" aria-hidden="true">
+			<i class="ti ti-route text-xs"></i>
+		</span>
+	</div>
 
-			<ol class="flex flex-col pt-1 border-t border-line-dimmed">
-				<template x-for="item in steps(run)" :key="item.node.id">
-					<li class="flex flex-col py-1.5 group/step" data-testid="workflow-card-step">
-					<div class="flex gap-3 items-center min-h-7">
-						<span class="grid place-items-center rounded-full size-5 shrink-0" aria-hidden="true"
-							:class="{ done: 'bg-content text-main', now: 'border-2 border-accent ring-4 ring-accent/20', todo: 'border-[1.6px] border-line' }[dot(item)]">
-							<i class="text-xs ti ti-check" x-show="dot(item) === 'done'"></i>
-							{# The step under way: a ring and its centre, told apart from a done step whatever the accent colour. #}
-							<i class="block rounded-full size-2 bg-accent" x-show="dot(item) === 'now'"></i>
+	<div class="flex flex-col gap-2 min-w-0 grow max-w-2xl" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
+		{# Peer participant heading: bold clickable process name (same grammar as user, Chat & Agents). #}
+		<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
+			<button type="button"
+				class="font-bold text-base truncate text-start hover:underline cursor-pointer"
+				@click="focusProcessRun({ runId: run?.id || runId, folderId: run?.folder_id || folderId, name: run?.name || launchedName })"
+				:aria-label="{{ __('See :name’s details')|json_encode|e('html_attr') }}.replace(':name', run?.name || launchedName)"
+				data-testid="workflow-mention"
+				x-text="run?.name || launchedName"></button>
+			<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="run && yourTurnItems(run).length > 0" x-cloak aria-hidden="true"></span>
+		</div>
+
+		<template x-if="!run && loading">
+			<div class="h-10 rounded-lg loading"></div>
+		</template>
+
+		<template x-if="!run && !loading">
+			<p class="text-sm text-content-dimmed">{{ __('This process can no longer be read here.') }}</p>
+		</template>
+
+		<template x-if="run">
+			<div class="flex flex-col gap-2.5">
+				{# One compact, clickable borderless progress zone so only the user's actionable .box card stands out. #}
+				<button type="button"
+					class="flex flex-col gap-1.5 py-2.5 px-3 w-full text-start rounded-xl bg-line-dimmed/70 hover:bg-intermediate transition-colors cursor-pointer"
+					@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+					data-testid="workflow-progress-summary">
+					<div class="flex gap-2 items-center justify-between text-xs min-w-0">
+						<span class="truncate text-content-dimmed" x-text="summaryLine(run)"></span>
+						<span class="inline-flex gap-0.5 items-center shrink-0 font-medium text-content-dimmed">
+							<span>{{ __('Phases') }}</span>
+							<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
 						</span>
-						<span class="min-w-0 grow break-words" :class="{ 'font-semibold': dot(item) === 'now', 'text-content-dimmed': dot(item) === 'todo' }" x-text="title(item.node)"></span>
-						<span class="text-xs text-end shrink-0 max-w-[50%]" :class="mine(item) ? 'font-semibold' : 'text-content-dimmed'"
-							x-text="meta(item)"></span>
 					</div>
-					{# What the client said, noted by hand (08/11): kept under its step. #}
-					<template x-if="item.node.type === 'client' && item.step?.answer?.note">
-						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
-					</template>
-					<template x-if="item.node.type === 'present' && item.step?.presented?.note">
-						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.presented.note} »`"></p>
-					</template>
-					{# Reassign an already-assigned active step directly from the workflow card. #}
-					<template x-if="item.step?.status === 'active' && canReassign(run, item)">
-						<div class="flex flex-col gap-2 ps-8 pt-1">
-							<button type="button" class="self-start text-xs text-content-dimmed hover:text-content inline-flex items-center gap-1"
-								:disabled="busy" @click="startReassign(run, item.node.id)" data-testid="workflow-step-reassign">
-								<i class="ti ti-user-share"></i>{{ p__('button', 'Reassign') }}
-							</button>
-							<template x-if="reassigning === `${run.id}:${item.node.id}`">
-								<div class="flex flex-wrap gap-2 items-center">
-									<select class="input input-sm grow min-w-44" x-model="reassignTo" aria-label="{{ p__('label', 'Reassign to')|e('html_attr') }}" data-testid="workflow-step-reassign-select">
-										<option value="">{{ __('Choose another person…') }}</option>
-										<template x-for="person in candidates" :key="person.id">
-											<option :value="person.id" x-text="person.name || person.email"></option>
-										</template>
-									</select>
-									<button type="button" class="button button-xs" :disabled="busy || !reassignTo" @click="reassignStep(run, item.node.id)" data-testid="workflow-step-reassign-confirm">{{ p__('button', 'Confirm') }}</button>
-								</div>
+					<span class="block overflow-hidden h-1.5 w-full rounded-full bg-line-dimmed" aria-hidden="true">
+						<span class="block h-full rounded-full transition-all duration-300"
+							:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
+							:style="`width: ${progress(run).percent}%`"></span>
+					</span>
+				</button>
+
+				{# Calm Claude-style live line when the process is running on someone else or an Agent. #}
+				<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
+					<button type="button"
+						class="flex gap-2 items-center py-0.5 min-w-0 text-sm text-start text-content-dimmed hover:text-content cursor-pointer"
+						@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+						data-testid="workflow-live-line">
+						<span class="flex justify-center items-center w-4 shrink-0" aria-hidden="true">
+							<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+						</span>
+						<span class="min-w-0 truncate" x-text="liveSummary(run)"></span>
+						<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
+					</button>
+				</template>
+
+				{# Only the step(s) waiting for whoever reads render inline via the host .box primitive. #}
+				<template x-for="item in yourTurnItems(run)" :key="item.node.id">
+					<section class="box flex flex-col gap-3" data-density="compact" data-testid="workflow-step-yours" :aria-label="title(item.node)">
+						<div class="flex flex-wrap gap-2 items-center min-w-0">
+							<span class="rounded-full size-[7px] shrink-0 bg-failure" x-show="item.step?.status === 'blocked'" x-cloak aria-hidden="true"></span>
+							<span class="font-semibold break-words grow" x-text="title(item.node)"></span>
+							<template x-if="stepTask(item) && item.step?.assignee !== me && item.step?.assignee_name">
+								<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
 							</template>
 						</div>
-					</template>
-					{# Steps to come, for whoever may work in the project: shown on hover, or kept open while being written. #}
-					<template x-if="!isPast(run) && !item.step">
-						<div class="text-xs opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity" :class="adding && adding.node === item.node.id ? 'opacity-100' : ''">
-							{% include "/snippets/process-step-plan.twig" with { pad: 'ps-8' } %}
-						</div>
-					</template>
-					</li>
-				</template>
-			</ol>
-		</div>
-	</template>
-	<template x-if="!run && !loading">
-		<p class="text-content-dimmed">{{ __('This process can no longer be read here.') }}</p>
-	</template>
-	<template x-if="!run && loading">
-		<div class="h-10 rounded-lg loading"></div>
-	</template>
-</section>
 
-{# « À vous » (lot 11.2, screen 19): each step that waits for whoever reads, answered here, with what it made. #}
-<template x-if="run">
-	<div class="flex flex-col gap-3">
-		<template x-for="item in steps(run).filter((one) => actionable(one))" :key="item.node.id">
-			<section class="box flex flex-col gap-3" data-density="compact" data-testid="workflow-step-yours" :aria-label="title(item.node)">
-				<div class="flex flex-wrap gap-2 items-center min-w-0">
-					<span class="badge">{{ p__('process', 'Yours') }}</span>
-					<span class="font-semibold break-words grow" x-text="title(item.node)"></span>
-					<template x-if="stepTask(item) && item.step.assignee !== me && item.step.assignee_name">
-						<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
-					</template>
-				</div>
-				{% include "/snippets/process-step-actions.twig" %}
-			</section>
+						<template x-if="actionable(item)">
+							<div class="flex flex-col gap-3">
+								{% include "/snippets/process-step-actions.twig" %}
+							</div>
+						</template>
+
+						<template x-if="item.node.type === 'task' && mine(item) && stepTask(item)">
+							<div class="flex flex-wrap gap-2 justify-between items-center">
+								<span class="text-xs text-content-dimmed" x-text="meta(item)"></span>
+								<button type="button" class="button button-sm" @click="openStepTask(item)">
+									{{ p__('button', 'Open task') }}
+								</button>
+							</div>
+						</template>
+					</section>
+				</template>
+			</div>
 		</template>
 	</div>
-</template>
 </div>

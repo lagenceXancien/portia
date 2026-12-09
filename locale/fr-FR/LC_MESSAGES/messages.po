@@ -54499,3 +54499,25 @@ msgstr "Répondez directement ci-dessous, ou"
 
 msgid "reopen the questions"
 msgstr "rouvrez les questions"
+
+msgid "Phases"
+msgstr "Phases"
+
+msgid "Phase :current of :total"
+msgstr "Phase :current sur :total"
+
+msgid ":done of :total steps"
+msgstr ":done sur :total étapes"
+
+msgid "Open project"
+msgstr "Ouvrir le projet"
+
+msgctxt "button"
+msgid "Open task"
+msgstr "Ouvrir la tâche"
+
+msgid "1 step outside this path hidden"
+msgstr "1 étape hors parcours masquée"
+
+msgid ":count steps outside this path hidden"
+msgstr ":count étapes hors parcours masquées"

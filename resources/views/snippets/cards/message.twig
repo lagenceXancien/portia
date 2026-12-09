@@ -664,8 +664,10 @@
 						flush();
 
 						if (sources.length) { result.push({ type: 'sources', parts: sources }); }
-						// Le chat parle d'abord, l'Agent ensuite, comme le chef d'équipe puis l'ingénieur chez Atoms.
+						// Le chat parle d'abord, l'Agent et le processus ensuite, comme dans un groupe WhatsApp.
 						if (agentCall) { result.splice(result.indexOf(agentCall), 1); result.push(agentCall); }
+						const workflows = result.filter(g => g.type === 'workflow');
+						workflows.forEach(w => { result.splice(result.indexOf(w), 1); result.push(w); });
 
 						// A group can be emptied by a later revision claiming its
 						// only card. Canvas cards split by where they are read.

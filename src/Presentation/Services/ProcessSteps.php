@@ -491,6 +491,78 @@ class ProcessSteps
         return $missing;
     }
 
+    /**
+     * Recomputes the accessible candidate list for an active « Designate » or « Share out » step.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function candidatesFor(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $type = (string) ($node['type'] ?? '');
+        if ($type === 'designate') {
+            $people = $this->people((array) ($node['config']['among'] ?? []), $folder, $launcher, $roles);
+        } elseif ($type === 'share') {
+            $among = (array) ($node['config']['among'] ?? []);
+            $people = $among === []
+                ? $this->assignees->candidates($folder)
+                : $this->people($among, $folder, $launcher, $roles);
+        } else {
+            return [];
+        }
+
+        return array_map(
+            static fn (UserEntity $person): array => [
+                'id' => (string) $person->getId(),
+                'name' => self::name($person),
+            ],
+            $people,
+        );
+    }
+
+    /**
+     * Returns the user IDs currently eligible to be assigned to this step's task(s)
+     * (excluding candidate-only pools like designate/share `among`).
+     *
+     * @return list<string>
+     */
+    public function eligibleWhoIds(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        if (!isset($node['config']['who'])) {
+            return [];
+        }
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $others = ($node['type'] ?? '') === 'approval' ? [] : (array) ($node['config']['others'] ?? []);
+        $whos = [$node['config']['who'], ...$others];
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
+
+        return array_values(array_diff(
+            self::ids($this->people($whos, $folder, $launcher, $roles)),
+            $banned,
+        ));
+    }
+
+    /**
+     * @param list<array{id: string, name: string}> $base
+     * @param list<array{id: string, name: string}> $extra
+     * @return list<array{id: string, name: string}>
+     */
+    private static function mergeMissingAccess(array $base, array $extra): array
+    {
+        $seen = [];
+        $merged = [];
+        foreach ([...$base, ...$extra] as $entry) {
+            $id = (string) ($entry['id'] ?? '');
+            if ($id === '' || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $merged[] = $entry;
+        }
+
+        return $merged;
+    }
+
     /** Grants Editor access on the project folder to a workspace member. */
     public function grantFolderAccess(UserEntity $actor, WorkFolderEntity $folder, UserEntity $member): void
     {
@@ -650,13 +722,14 @@ class ProcessSteps
         if ($node['type'] === 'designate') {
             // The candidates are the choices, not the people who choose (recette 08/12: the task went to them all).
             $among = $this->people($node['config']['among'], $folder, $launcher, $roles);
+            $missingCandidates = $this->missingAccess($node['config']['among'], $folder, $launcher, $roles);
             if ($among === []) {
-                $missingCandidates = $this->missingAccess($node['config']['among'], $folder, $launcher, $roles);
                 if ($missingCandidates !== []) {
                     throw new ProcessAccessException($missingCandidates);
                 }
                 throw new RuntimeException('no_one');
             }
+            $missing = self::mergeMissingAccess($missing, $missingCandidates);
             $kind = ['process_candidates' => array_map(
                 static fn (UserEntity $person): array => [
                     'id' => (string) $person->getId(), 'name' => self::name($person),
@@ -670,13 +743,14 @@ class ProcessSteps
             $offered = $among === []
                 ? $this->assignees->candidates($folder)
                 : $this->people($among, $folder, $launcher, $roles);
+            $missingCandidates = $among === [] ? [] : $this->missingAccess($among, $folder, $launcher, $roles);
             if ($offered === []) {
-                $missingCandidates = $among === [] ? [] : $this->missingAccess($among, $folder, $launcher, $roles);
                 if ($missingCandidates !== []) {
                     throw new ProcessAccessException($missingCandidates);
                 }
                 throw new RuntimeException('no_one');
             }
+            $missing = self::mergeMissingAccess($missing, $missingCandidates);
             $kind = ['process_candidates' => array_map(
                 static fn (UserEntity $person): array => [
                     'id' => (string) $person->getId(), 'name' => self::name($person),

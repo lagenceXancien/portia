@@ -9,8 +9,16 @@
 {% import "/snippets/task-fields.twig" as taskFields %}
 <div class="hidden min-h-0 flex-col group-data-[key=task]/sidebar:flex grow" data-pane="task" data-testid="task-pane" x-data="taskPane">
 	<div class="flex gap-2 items-center px-4 h-head shrink-0 border-b border-line-dimmed">
-		<i class="text-lg ti ti-square-rounded-check text-content-dimmed"></i>
-		<h2 class="text-sm font-normal grow text-content-dimmed">{{ p__('heading', 'Task') }}</h2>
+		<template x-if="returnPane">
+			<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content cursor-pointer"
+				@click="back()" data-testid="task-pane-back">
+				<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
+				<span>{{ __('Back') }}</span>
+			</button>
+		</template>
+		<i class="text-lg ti ti-square-rounded-check text-content-dimmed" x-show="!returnPane"></i>
+		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane">{{ p__('heading', 'Task') }}</h2>
+		<span class="grow" x-show="returnPane" x-cloak></span>
 
 		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
 		<div class="relative" @click.outside="menuOpen = false">

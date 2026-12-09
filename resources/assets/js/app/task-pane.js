@@ -280,6 +280,7 @@ export function taskPaneView() {
         asked: [],
         taskMenu: null,
         menuOpen: false,
+        returnPane: null,
         saved: '',
         request: 0,
 
@@ -296,7 +297,7 @@ export function taskPaneView() {
             });
         },
 
-        async open({ id, task }) {
+        async open({ id, task, returnPane } = {}) {
             const taskId = id || task?.id;
             if (!taskId) {
                 return;
@@ -304,6 +305,17 @@ export function taskPaneView() {
 
             pending = null;
             const request = ++this.request;
+            // Remember the right pane we came from (e.g. the Chat's Work/Process pane) so Back restores it cleanly.
+            const activeKey = document.documentElement.dataset.sidebar
+                ? (document.getElementById('sidebar')?.dataset.key || '')
+                : '';
+            if (returnPane !== undefined) {
+                this.returnPane = returnPane || null;
+            } else if (activeKey && activeKey !== 'task') {
+                this.returnPane = activeKey === 'work' ? 'work' : null;
+            } else if (!activeKey) {
+                this.returnPane = null;
+            }
             this.taskMenu = null;
             this.menuOpen = false;
             this.reason = '';
@@ -351,7 +363,18 @@ export function taskPaneView() {
             this.loadAssignees(task.folder_id);
         },
 
+        back() {
+            const target = this.returnPane;
+            this.returnPane = null;
+            if (target) {
+                window.sidebar?.open(target);
+            } else {
+                window.sidebar?.close();
+            }
+        },
+
         close() {
+            this.returnPane = null;
             window.sidebar?.close();
         },
 
