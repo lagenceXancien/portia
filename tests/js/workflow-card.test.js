@@ -79,11 +79,29 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(label).toBe('Failed, went on by the way planned: The Agent could not finish.');
   });
 
+  it('shows Agent failed with the explicit reason when an Agent reports failure or blockage', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const blocked = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'blocked', reason: 'agent_failed', reason_detail: 'Le brief est absent du dossier.' } });
+    expect(blocked).toBe('Agent failed: Le brief est absent du dossier.');
+    const routed = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'done', port: 'failed', reason: 'agent_failed', reason_detail: 'Le brief est absent du dossier.' } });
+    expect(routed).toBe('Failed, went on by the way planned: Agent failed: Le brief est absent du dossier.');
+  });
+
   it('says whose answer it waits for, the client or anyone named (19/11)', () => {
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
     const step = { status: 'active' };
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
+  });
+
+  it('shows when a presentation was delivered live in a meeting', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const label = card.stepLabel({
+      node: { id: 'p', type: 'present' },
+      step: { status: 'done', port: 'next', presented: { mode: 'live', date: '2026-12-09', note: 'DG présent', by: 'Koffi Mensah' } },
+    });
+    expect(label).toContain('Koffi Mensah');
+    expect(label).toContain('09/12/2026');
   });
 
   it('surfaces missing project access alerts, allows sharing or reassigning, and lets any holder in assignees act', async () => {

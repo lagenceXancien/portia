@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|skip|ask|unask|add|fill|cancel|retry|pass|grant|reassign:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill|cancel|retry|pass|grant|reassign:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -102,10 +102,22 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             return new JsonResponse($this->runs->view($run));
         }
         if ($action === 'client') {
-            // The client's answer received outside Portia (08/11): by whoever may work in the folder.
-            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            // The client's answer received outside Portia (08/11): by the step's assignee, launcher, or folder editor.
+            $step = $run['payload']['steps'][$nodeId] ?? [];
+            $userId = (string) $user->getId();
+            $assigned = in_array($userId, (array) ($step['assignees'] ?? [$step['assignee'] ?? null]), true)
+                || ($run['payload']['launcher_id'] ?? '') === $userId;
+            if (!$assigned) {
+                $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            }
             $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
             $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'present') {
+            // A presentation delivered live in a meeting (08/12): date + optional note from the step's task.
+            $run = $this->runs->presentedLive($run, $nodeId, $user, (string) ($body['date'] ?? ''), (string) ($body['note'] ?? ''));
 
             return new JsonResponse($this->runs->view($run));
         }

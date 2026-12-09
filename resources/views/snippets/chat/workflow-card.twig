@@ -51,6 +51,9 @@
 					<template x-if="item.node.type === 'client' && item.step?.answer?.note">
 						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
 					</template>
+					<template x-if="item.node.type === 'present' && item.step?.presented?.note">
+						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.presented.note} »`"></p>
+					</template>
 					{# Reassign an already-assigned active step directly from the workflow card. #}
 					<template x-if="item.step?.status === 'active' && canReassign(run, item)">
 						<div class="flex flex-col gap-2 ps-8 pt-1">

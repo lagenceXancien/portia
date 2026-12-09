@@ -105,6 +105,7 @@
 {# A stopped step (verrou 6, 08/12): tried again, reassigned, or passed so the process goes on. #}
 <template x-if="run.status === 'blocked' && item.step?.status === 'blocked'">
 	<div class="flex flex-col gap-2 {{ pad }}">
+		<p class="text-xs text-failure" x-show="item.step?.reason_detail" x-text="reason(item.step.reason, item.step)"></p>
 		<div class="flex flex-wrap gap-2 items-center">
 			<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
 			<template x-if="canReassign(run, item) && !(item.step?.missing_access || []).length">
@@ -147,20 +148,32 @@
 		</a>
 	</div>
 </template>
+{# A presentation delivered live in a meeting (08/12): date + optional note. #}
+<template x-if="run.status === 'active' && item.node.type === 'present' && item.step?.status === 'active'">
+	<div class="flex flex-col gap-2 {{ pad }}" data-testid="process-step-present">
+		<div class="flex flex-wrap gap-2 items-center">
+			<input type="date" class="input input-sm w-40" aria-label="{{ p__('label', 'Meeting date')|e('html_attr') }}"
+				x-model="presentDates[run.id + item.node.id]">
+			<input type="text" class="input grow" maxlength="1000"
+				placeholder="{{ __('Note (optional)') }}"
+				x-model="reasons[run.id + item.node.id]">
+			<button type="button" class="button button-sm" :disabled="busy" @click="presentedLive(run, item.node.id)">
+				<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
+			</button>
+		</div>
+	</div>
+</template>
 {# The answer came by e-mail or on the phone (08/11), from whoever the process names: noted here, it goes on. #}
 <template x-if="run.status === 'active' && item.node.type === 'client' && item.step?.status === 'active'">
 	<div class="flex flex-col gap-2 {{ pad }}">
 		<span class="text-xs text-content-dimmed" x-text="item.node.config?.from ? `{{ __('Answer received from :who? Note it here.')|e('js') }}`.replace(':who', item.node.config.from) : `{{ __('Answer received? Note it here.')|e('js') }}`"></span>
 		<div class="flex flex-wrap gap-2 items-center">
 			<input type="text" class="input grow" maxlength="1000"
-				placeholder="{{ __('What was said (optional)') }}"
+				placeholder="{{ __('Note (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'Approved') }}</button>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'Changes asked') }}</button>
-			{# A refusal (11/11): offered only when the process draws its way. #}
-			<template x-if="run.edges.some((edge) => edge.from === item.node.id && edge.port === 'refused')">
-				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'Refused') }}</button>
-			</template>
+			<button type="button" class="button button-sm" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'The client said yes') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'The client asks for changes') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'The client said no') }}</button>
 		</div>
 	</div>
 </template>

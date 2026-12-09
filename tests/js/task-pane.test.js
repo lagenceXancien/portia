@@ -148,7 +148,7 @@ describe('an Agent asks in a task (17/11)', () => {
 
 describe('waitsForAnswer (17/11)', () => {
     it('keeps a decision, an open Agent question and an open Agent task from being ticked', async () => {
-        const { waitsForAnswer } = await import('../../resources/assets/js/app/task-pane.js');
+        const { isDecision, waitsForAnswer } = await import('../../resources/assets/js/app/task-pane.js');
         expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'choice' } })).toBe(true);
         expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'access' } })).toBe(true);
         expect(isDecision({ status: 'todo', metadata: { process_run: 'r', process_kind: 'access' } })).toBe(true);
@@ -157,6 +157,14 @@ describe('waitsForAnswer (17/11)', () => {
         expect(waitsForAnswer({ status: 'done', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(false);
         expect(waitsForAnswer({ status: 'todo', metadata: { agent_mission: 'm' } })).toBe(true);
         expect(waitsForAnswer({ status: 'done', metadata: { agent_mission: 'm' } })).toBe(false);
+        expect(isDecision({ status: 'todo', metadata: { process_run: 'r', process_kind: 'client' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'client' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'wait', process_wait_event: 'folder.document_added' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'document', process_awaits_document: true } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'incident', process_incident: { blocked: true } } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'incident', process_incident: { blocked: false } } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'present' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { process_run: 'r', process_kind: 'present' } })).toBe(false);
         expect(waitsForAnswer({ status: 'todo', metadata: {} })).toBe(false);
     });
 });

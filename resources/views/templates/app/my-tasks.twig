@@ -157,6 +157,11 @@
 								</span>
 							</button>
 
+							{# A process incident (08/12): readable in its card, with retry or skip when blocked. #}
+							<template x-if="kind(task) === 'incident'">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-alert-triangle"></i>{{ p__('button', 'See incident') }}</button>
+							</template>
+
 							{# An Agent's question (17/11): answered in its card, where its questions are laid out. #}
 							<template x-if="task.metadata?.agent_question && !task.metadata.agent_question.approval">
 								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-message-question"></i>{{ p__('button', 'Answer') }}</button>
@@ -191,6 +196,22 @@
 									<template x-for="person in task.metadata.process_candidates || []" :key="person.id">
 										<button type="button" class="button button-sm button-outline" :disabled="busy" @click="respond(task, 'designate', { person: person.id })" x-text="person.name"></button>
 									</template>
+								</div>
+							</template>
+							<template x-if="kind(task) === 'client'">
+								<div class="flex flex-wrap gap-2 items-center" data-testid="my-tasks-client">
+									<label class="sr-only" :for="`client-note-${task.id}`">{{ p__('label', 'Note') }}</label>
+									<input :id="`client-note-${task.id}`" type="text" class="w-56 input input-sm" maxlength="1000"
+										placeholder="{{ __('Note (optional)') }}" x-model="reasons[task.id]">
+									<button type="button" class="button button-sm" :disabled="busy" @click="clientReply(task, 'yes')">
+										<i class="ti ti-check"></i>{{ p__('button', 'The client said yes') }}
+									</button>
+									<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientReply(task, 'changes')">
+										{{ p__('button', 'The client asks for changes') }}
+									</button>
+									<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientReply(task, 'no')">
+										{{ p__('button', 'The client said no') }}
+									</button>
 								</div>
 							</template>
 							<template x-if="kind(task) === 'access'">

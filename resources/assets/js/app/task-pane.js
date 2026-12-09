@@ -19,10 +19,10 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
-import { blockTitle } from './process-blocks.js';
+import { blockTitle, waitEvents } from './process-blocks.js';
 
 /** The kinds of process step a person answers rather than ticks. */
-export const DECISIONS = ['approval', 'choice', 'designate', 'access'];
+export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access'];
 
 /** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
@@ -40,14 +40,28 @@ export function isQuestion(task) {
     return Boolean(task?.metadata?.agent_question) && !['done', 'cancelled'].includes(task?.status);
 }
 
+/** An incident task created when a process step stopped or an Agent hit a repeated error (08/12). */
+export function isIncident(task) {
+    return processKind(task) === 'incident' && !['done', 'cancelled'].includes(task?.status);
+}
+
 /**
- * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave.
+ * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave,
+ * or a blocked process incident.
  * Ticked or set to done, the process stopped, an approval passed without a reason, or the Agent waited
  * forever; so its box opens the card instead, everywhere.
  */
 export function waitsForAnswer(task) {
+    const open = !['done', 'cancelled'].includes(task?.status);
+    const kind = processKind(task);
     // A decision never reopens by hand, even done: its process has already gone on.
-    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+    return isDecision(task)
+        || isQuestion(task)
+        || (isIncident(task) && Boolean(task?.metadata?.process_incident?.blocked))
+        || (open && kind === 'wait' && Boolean(task?.metadata?.process_wait_event))
+        || (open && kind === 'document' && Boolean(task?.metadata?.process_awaits_document))
+        || (open && kind === 'present')
+        || (Boolean(task?.metadata?.agent_mission) && open);
 }
 
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
@@ -101,6 +115,11 @@ export function openTaskCard(detail) {
 
 const FAILED = () => __('The request didn’t go through. Your input has been kept: you can try again.');
 
+function todayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /**
  * Answers a process step from its task: `approve` / `refuse` (with a reason),
  * `choose` (option index) or `designate` (person id). Resolves true once the
@@ -131,6 +150,10 @@ export async function answerStep(task, action, extra = {}) {
         refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
+        retry: __('The step has been retried.'),
+        pass: __('Step skipped. The process goes on.'),
+        client: __('Answer noted. The process goes on.'),
+        present: __('Presentation recorded. The process goes on.'),
         grant: __('Project shared. The process goes on.'),
         reassign: __('Step reassigned.'),
     }[action] || __('Done'));
@@ -249,6 +272,7 @@ export function taskPaneView() {
         loading: false,
         busy: false,
         reason: '',
+        presentDate: '',
         reassignPerson: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
@@ -283,6 +307,7 @@ export function taskPaneView() {
             this.taskMenu = null;
             this.menuOpen = false;
             this.reason = '';
+            this.presentDate = todayIso();
             this.reassignPerson = '';
             if (task) {
                 this.fill(task);
@@ -409,6 +434,10 @@ export function taskPaneView() {
             return isDecision(this.task);
         },
 
+        incident() {
+            return isIncident(this.task) ? (this.task.metadata?.process_incident || {}) : null;
+        },
+
         processLabel() {
             const kind = this.kind();
             const { process_name: name, process_step: step, process_steps: steps } = this.task?.metadata || {};
@@ -450,6 +479,7 @@ export function taskPaneView() {
                 return;
             }
             this.reason = '';
+            this.presentDate = todayIso();
             this.reassignPerson = '';
             this.changed({ ...task, status: 'done' });
             this.open({ id: task.id });
@@ -508,6 +538,50 @@ export function taskPaneView() {
 
         waitsForAnswer() {
             return waitsForAnswer(this.task);
+        },
+
+        waitEventLabel() {
+            const event = this.task?.metadata?.process_wait_event;
+            if (!event) {
+                return '';
+            }
+            return Object.fromEntries(waitEvents())[event] || event;
+        },
+
+        meetingDateLabel() {
+            const ts = this.task?.metadata?.process_meet_at;
+            if (!ts) {
+                return '';
+            }
+            return new Date(ts * 1000).toLocaleString(document.documentElement.lang || undefined, {
+                weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+            });
+        },
+
+        async clientReply(choice) {
+            if (!this.task) {
+                return;
+            }
+            const note = this.reason.trim();
+            const canRefuse = Boolean(this.task.metadata?.process_client?.can_refuse);
+            const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
+            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            await this.answer('client', { answer, note: finalNote });
+        },
+
+        async markMeetingHeld() {
+            if (!this.task) {
+                return;
+            }
+            this.model.status = 'done';
+            await this.save();
+        },
+
+        async markPresentedLive() {
+            if (!this.task) {
+                return;
+            }
+            await this.answer('present', { date: this.presentDate, note: this.reason.trim() });
         },
 
         accessCandidates() {
