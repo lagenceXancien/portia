@@ -54306,3 +54306,181 @@ msgstr "L’Agent attend :name, dans Mes tâches"
 
 msgid "The Agent is working (for :name)"
 msgstr "L’Agent travaille (pour :name)"
+
+msgid "“:value” is not a known position assignment: all holders will receive the step."
+msgstr "« :value » n’est pas une règle d’attribution connue : tous les titulaires du poste recevront l’étape."
+
+msgid "Project access cannot be updated here."
+msgstr "L’accès au projet ne peut pas être modifié ici."
+
+msgid "You cannot share this project. Ask its owner to share it, or reassign the step."
+msgstr "Vous ne pouvez pas partager ce projet. Demandez à son propriétaire de le partager, ou confiez l’étape à quelqu’un d’autre."
+
+msgid "Choose a person to reassign this step to."
+msgstr "Choisissez une personne à qui confier cette étape."
+
+msgid ":names cannot see “:folder” for “:step”"
+msgstr ":names n’a pas accès à « :folder » pour « :step »"
+
+msgid "Share the project with :names or reassign “:step” to someone else."
+msgstr "Partagez le projet avec :names ou confiez « :step » à quelqu’un d’autre."
+
+msgid ":names cannot see “:folder” for “:step” in “:process”. Share the project or reassign the step."
+msgstr ":names n’a pas accès à « :folder » pour « :step » dans « :process ». Partagez le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "This step can no longer be updated."
+msgstr "Cette étape ne peut plus être mise à jour."
+
+msgid "Nobody needs project access for this step."
+msgstr "Personne n’a besoin d’accès au projet pour cette étape."
+
+msgid "This step can no longer be reassigned."
+msgstr "Cette étape ne peut plus être confiée à quelqu’un d’autre."
+
+msgid "This person is forbidden from this step."
+msgstr "Cette personne n’est pas autorisée pour cette étape."
+
+msgid "Project shared. The process goes on."
+msgstr "Projet partagé. Le processus continue."
+
+msgid "Step reassigned."
+msgstr "Étape confiée à la personne choisie."
+
+msgid ":names cannot see this project. Share the project or reassign the step."
+msgstr ":names n’a pas accès à ce projet. Partagez le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "The person for this step cannot see this project. Share the project with them or reassign the step."
+msgstr "Le titulaire de cette étape n’a pas accès à ce projet. Partagez-lui le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "Choose another person…"
+msgstr "Choisir une autre personne…"
+
+msgctxt "button"
+msgid "Share project"
+msgstr "Partager le projet"
+
+msgctxt "button"
+msgid "Reassign"
+msgstr "Confier à quelqu’un d’autre"
+
+msgctxt "label"
+msgid "Reassign to"
+msgstr "Confier à"
+
+msgctxt "process-tag"
+msgid "assign"
+msgstr "attribution"
+
+msgctxt "process-tag"
+msgid "one person"
+msgstr "un seul"
+
+msgid "Enter a valid presentation date."
+msgstr "Indiquez une date de présentation valide."
+
+msgid "Presentation recorded. The process goes on."
+msgstr "Présentation enregistrée. Le processus continue."
+
+msgid "Deliver the presentation"
+msgstr "Présenter au client"
+
+msgctxt "label"
+msgid "Meeting date"
+msgstr "Date de la réunion"
+
+msgid "Answer noted. The process goes on."
+msgstr "Réponse enregistrée. Le processus continue."
+
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client said yes"
+msgstr "Le client a dit oui"
+
+msgctxt "button"
+msgid "The client said no"
+msgstr "Le client a dit non"
+
+msgctxt "button"
+msgid "The client asks for changes"
+msgstr "Le client demande des changements"
+
+msgid "Note (optional)"
+msgstr "Note (facultatif)"
+
+msgctxt "button"
+msgid "Presented in a meeting"
+msgstr "Présentée en réunion"
+
+msgid "Presented in a meeting on :date by :name"
+msgstr "Présentée en réunion le :date par :name"
+
+msgid "Waiting for an event"
+msgstr "En attente d’un événement"
+
+msgid "Waiting for a document"
+msgstr "En attente d’un document"
+
+msgid "Complete the prepared document, then tick this task."
+msgstr "Complétez le document préparé, puis cochez cette tâche."
+
+msgid "Add or create the document in the project folder: this step completes automatically."
+msgstr "Ajoutez ou créez le document dans le dossier du projet : cette étape se valide automatiquement."
+
+msgid "Waiting for a meeting"
+msgstr "En attente d’une réunion"
+
+msgid "Planned: :when"
+msgstr "Prévue : :when"
+
+msgctxt "button"
+msgid "Transcribe meeting"
+msgstr "Transcrire la réunion"
+
+msgctxt "button"
+msgid "Meeting held"
+msgstr "Réunion tenue"
+
+msgid "Agent failed: :reason"
+msgstr "Agent en échec : :reason"
+
+msgid "Agent failed. Look at its work in Agents, then try the step again or skip it."
+msgstr "Agent en échec. Regardez son travail dans Agents, puis réessayez l’étape ou passez-la."
+
+msgid "The process “:name” stopped at “:step”: :reason"
+msgstr "Le processus « :name » s’est arrêté à « :step » : :reason"
+
+msgid "The Agent reported that it could not complete this work."
+msgstr "L’Agent a signalé qu’il ne pouvait pas mener ce travail à bien."
+
+msgid "The Agent reported that it is blocked and cannot continue."
+msgstr "L’Agent a signalé qu’il est bloqué et ne peut pas continuer."
+
+msgid "The Agent’s engine refused the request :count times in a row (:code). The work was stopped."
+msgstr "Le moteur de l’Agent a refusé la requête :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The Agent’s engine refused access :count times in a row (:code). The work was stopped."
+msgstr "Le moteur de l’Agent a refusé l’accès :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The Agent’s service did not respond :count times in a row (:code). The work was stopped."
+msgstr "Le service de l’Agent n’a pas répondu :count fois de suite (:code). Le travail a été arrêté."
+
+msgid "The work stopped after the same error occurred :count times in a row (:code)."
+msgstr "Le travail s’est arrêté après la même erreur :count fois de suite (:code)."
+
+msgid "Incident on “:step” (:process)"
+msgstr "Incident sur « :step » (:process)"
+
+msgid "Process incident"
+msgstr "Incident de processus"
+
+msgctxt "button"
+msgid "See incident"
+msgstr "Voir l’incident"
+
+msgid "The step has been retried."
+msgstr "L’étape a été relancée."
+
+msgid "Step skipped. The process goes on."
+msgstr "Étape passée. Le processus continue."

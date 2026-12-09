@@ -54,8 +54,8 @@ class TaskNotices
      */
     public function fromProcess(WorkFolderTaskEntity $task, string $process): void
     {
-        $assignee = $task->getAssignee();
-        if ($assignee === null) {
+        $assignees = $task->getAssignees();
+        if ($assignees === []) {
             return;
         }
 
@@ -63,7 +63,9 @@ class TaskNotices
             ':process' => $process,
             ':title' => $task->getTitle(),
         ]);
-        $this->tell($task, $assignee, 'task', $line);
+        foreach ($assignees as $assignee) {
+            $this->tell($task, $assignee, 'task', $line);
+        }
     }
 
     /** An Agent gives a task in its work's folder (14/11): said as the Agent's, not a process's. */

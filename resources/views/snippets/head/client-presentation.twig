@@ -192,6 +192,11 @@
       </div>
     </div>
 
+    {# Direct access to approval request outside « … > Share » (08/12), beside « Send ». #}
+    <button x-show="can('publish')" type="button" class="button button-sm button-outline h-8 ms-1" @click="requestReview()" data-testid="presentation-request-review">
+      <i class="ti ti-circle-check"></i>
+      {{ p__('button', 'Request approval') }}
+    </button>
     {# The one main button: what one does most here. #}
     <button x-show="can('publish')" type="button" class="button button-sm h-8 ms-1" @click="openSharePanel()" data-testid="presentation-send">
       <i class="ti ti-send"></i>
