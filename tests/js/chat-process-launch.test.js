@@ -107,9 +107,12 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     expect(chatTpl).toContain('data-testid="chat-process-all"');
     expect(chatTpl).toContain('launchableProcessesTotal > 3');
 
-    // ⌘K-style instant search modal with keyboard hints and pagination.
+    // ⌘K-style instant search modal with keyboard hints, clear & close buttons, backdrop dismiss, and pagination.
     expect(modalsTpl).toContain('data-testid="process-launch-modal"');
     expect(modalsTpl).toContain('data-testid="process-launch-search"');
+    expect(modalsTpl).toContain('data-testid="process-launch-clear"');
+    expect(modalsTpl).toContain('data-testid="process-launch-close"');
+    expect(modalsTpl).toContain("if ($event.target === $el) window.modal?.close()");
     expect(modalsTpl).toContain('data-testid="process-launch-load-more"');
     expect(modalsTpl).toContain('role="listbox"');
   });

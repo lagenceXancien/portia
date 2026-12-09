@@ -297,29 +297,37 @@
 </modal-element>
 
 {# Launch a process from the Chat (UX PR 5): reuses the exact V5 ⌘K palette shell, scaling cleanly to 100+ processes. #}
-<modal-element :name="modalName('process-launch')">
+<modal-element :name="modalName('process-launch')" @click="if ($event.target === $el) window.modal?.close()">
 	<div class="overflow-hidden !px-0 !pb-0 md:!p-0 modal md:!w-[min(40rem,calc(100%_-_3rem))]" role="dialog" aria-label="{{ p__('button', 'Launch a process') }}" data-testid="process-launch-modal">
-		<label class="flex gap-3 items-center px-4 h-14 border-b border-line-dimmed">
-			<i class="text-lg ti ti-search text-content-dimmed shrink-0" aria-hidden="true"></i>
-			<input type="search" autocomplete="off"
-				class="p-0 text-base bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
-				placeholder="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
-				aria-label="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
-				x-model="processLaunchQuery"
-				@input="onProcessLaunchInput()"
-				@keydown.arrow-down.prevent="moveProcessLaunch(1)"
-				@keydown.arrow-up.prevent="moveProcessLaunch(-1)"
-				@keydown.enter.prevent="confirmProcessLaunch()"
-				data-testid="process-launch-search">
+		<div class="flex gap-2 items-center px-4 h-14 border-b border-line-dimmed">
+			<label class="flex gap-3 items-center min-w-0 grow">
+				<i class="text-lg ti ti-search text-content-dimmed shrink-0" aria-hidden="true"></i>
+				<input type="search" autocomplete="off"
+					class="p-0 text-base bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
+					placeholder="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
+					aria-label="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
+					x-model="processLaunchQuery"
+					@input="onProcessLaunchInput()"
+					@keydown.arrow-down.prevent="moveProcessLaunch(1)"
+					@keydown.arrow-up.prevent="moveProcessLaunch(-1)"
+					@keydown.enter.prevent="confirmProcessLaunch()"
+					data-testid="process-launch-search">
+			</label>
 			<button type="button"
-				class="flex justify-center items-center rounded-md size-6 bg-intermediate text-content-dimmed hover:text-content cursor-pointer shrink-0"
+				class="px-2 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate shrink-0"
 				x-show="processLaunchQuery" x-cloak
-				@click.prevent="clearProcessLaunchQuery()"
-				aria-label="{{ p__('button', 'Reset') }}">
-				<i class="text-xs ti ti-x"></i>
+				@click="clearProcessLaunchQuery()"
+				data-testid="process-launch-clear">
+				{{ p__('button', 'Clear') }}
 			</button>
-			<kbd class="hidden sm:block shrink-0">{{ p__('key', 'Esc') }}</kbd>
-		</label>
+			<button type="button"
+				class="flex justify-center items-center rounded-lg transition-colors cursor-pointer size-8 text-content-dimmed hover:text-content hover:bg-intermediate shrink-0"
+				@click="window.modal?.close()"
+				aria-label="{{ p__('button', 'Close') }}"
+				data-testid="process-launch-close">
+				<i class="text-lg ti ti-x" aria-hidden="true"></i>
+			</button>
+		</div>
 
 		<div class="overflow-y-auto p-2 max-h-[60vh] scrollbar-hairline" role="listbox" aria-label="{{ p__('heading', 'Processes') }}">
 			<template x-if="processLaunchLoading && processLaunchResults.length === 0">
