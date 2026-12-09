@@ -23,9 +23,9 @@
 		<span class="hidden overflow-hidden w-14 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
 			<span class="block h-full rounded-full transition-all duration-300"
 				:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
-				:style="`width: ${{{ prefix }}progress(run).percent}%`"></span>
+				:style="'width: ' + {{ prefix }}progress(run).percent + '%'"></span>
 		</span>
 		<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-8"
-			x-text="`${{{ prefix }}progress(run).done}/${{{ prefix }}progress(run).total}`"></span>
+			x-text="{{ prefix }}progress(run).done + '/' + {{ prefix }}progress(run).total"></span>
 	</span>
 </a>
