@@ -300,6 +300,9 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(tpl).toContain('item.step || item.node.config?.on_demand || item.node.added');
       // Place workflow participant after AW - Chat prose so reasoning merges and Chat speaks first.
       expect(msgTpl).toContain("result.filter(g => g.type === 'workflow')");
+      // Mount the existing task-pane in chat.twig so clicking "Ouvrir la tâche" or a step opens the task right here.
+      const chatTpl = readTemplate('templates/app/chat.twig');
+      expect(chatTpl).toContain('snippets/task-pane.twig');
     });
 
     it('styles #open:process identically to #open:agent in input.css with flush punctuation', () => {
