@@ -17,7 +17,8 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { confirmWindow } from '../base/confirm';
+import { __, p__ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
 
@@ -82,6 +83,14 @@ export function agentStatusLabel(status) {
         waiting_user: __('Answer needed'),
         waiting_budget: __('Budget reached'),
     }[status] || '';
+}
+
+/** Suggested default credit top-up for a signed-budget waiting Agent so the primary CTA is active in 1 click. */
+export function suggestedExtraBudget(mission) {
+    const cap = Math.round(Number(mission?.credit_cap) || 0);
+    const committed = Math.round(Number(mission?.committed_credits) || 0);
+    const raw = Math.max(250, Math.max(0, committed - cap) + Math.max(200, cap));
+    return String(Math.ceil(raw / 50) * 50);
 }
 
 /**
@@ -387,6 +396,7 @@ export function taskPaneView() {
                 this.detailsTaskId = null;
                 const preview = mission || task?.mission || null;
                 this.agentMission = preview ? { ...preview } : null;
+                this.agentExtraBudget = this.agentStatus() === 'waiting_budget' ? suggestedExtraBudget(this.agentMission) : '';
                 this.syncAgentQuestions(this.agentMission);
                 window.sidebar?.open('task');
 
@@ -401,6 +411,9 @@ export function taskPaneView() {
                             ...(preview?.folder_id ? { folder_id: preview.folder_id } : {}),
                             ...fresh,
                         };
+                        if (this.agentStatus() === 'waiting_budget' && !this.agentExtraBudget) {
+                            this.agentExtraBudget = suggestedExtraBudget(this.agentMission);
+                        }
                         this.syncAgentQuestions(this.agentMission);
                     }
                 } catch {
@@ -880,6 +893,13 @@ export function taskPaneView() {
 
         async stopAgentMission() {
             if (this.busy || !this.agentMission) return;
+            const ok = await confirmWindow({
+                heading: p__('heading', 'Stop this Agent'),
+                message: __('It will stop its work where it stands. Everything it already made stays available.'),
+                confirm: p__('button', 'Stop'),
+                danger: false,
+            });
+            if (!ok) return;
             this.busy = true;
             const id = this.agentMission.id;
             const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `cancel-${Date.now()}`;

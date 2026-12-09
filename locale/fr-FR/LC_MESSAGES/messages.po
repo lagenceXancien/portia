@@ -54589,3 +54589,10 @@ msgstr "Cet Agent n’attend plus votre réponse."
 
 msgid "Incident"
 msgstr "Incident"
+
+msgctxt "heading"
+msgid "Stop this Agent"
+msgstr "Arrêter cet Agent"
+
+msgid "It will stop its work where it stands. Everything it already made stays available."
+msgstr "Il arrêtera son travail ici. Tout ce qu’il a déjà créé reste disponible."

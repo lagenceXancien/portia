@@ -164,29 +164,29 @@
 
 									<button type="button" class="flex flex-col gap-0.5 min-w-0 text-start grow cursor-pointer" @click="openTask(task)">
 										<span class="font-medium truncate" :title="task.title" x-text="task.title"></span>
-										{# Subtle subtitle: concise Agent reason or process name on desktop; plus folder/date/state on phone. #}
+										{# Subtle subtitle: concise Agent prompt or process name; also shows folder & date when the right pane is open or on phone. #}
 										<span class="flex gap-x-2.5 gap-y-0.5 items-center min-w-0 text-xs text-content-dimmed"
-											:class="rowSubtitle(task) ? '' : 'md:hidden'">
+											:class="rowSubtitle(task) || (openTaskId && (path(task) || when(task))) ? '' : 'md:hidden'">
 											<span class="truncate" x-show="rowSubtitle(task)" :title="rowSubtitle(task)" x-text="rowSubtitle(task)"></span>
-											<span class="inline-flex gap-1 items-center min-w-0 md:hidden" x-show="path(task)">
+											<span class="inline-flex gap-1 items-center min-w-0" :class="openTaskId ? '' : 'md:hidden'" x-show="path(task)">
 												<i class="ti ti-folder shrink-0" aria-hidden="true"></i><span class="truncate" x-text="path(task)"></span>
 											</span>
-											<span class="inline-flex gap-1 items-center shrink-0 md:hidden" :class="late(task) ? 'text-failure font-semibold' : ''" x-show="when(task)">
+											<span class="inline-flex gap-1 items-center shrink-0" :class="[openTaskId ? '' : 'md:hidden', late(task) ? 'text-failure font-semibold' : '']" x-show="when(task)">
 												<i class="ti ti-calendar-due" aria-hidden="true"></i><span x-text="when(task)"></span>
 											</span>
 											<span class="shrink-0 md:hidden" :class="stateTone(task).includes('text-failure') ? 'text-failure font-medium' : ''" x-text="stateLabel(task)"></span>
 										</span>
 									</button>
 
-									<span class="hidden gap-1.5 items-center w-44 text-xs md:inline-flex text-content-dimmed shrink-0">
+									<span class="hidden gap-1.5 items-center w-44 text-xs md:inline-flex text-content-dimmed shrink-0" x-show="!openTaskId">
 										<template x-if="path(task)">
 											<span class="inline-flex gap-1.5 items-center min-w-0">
 												<i class="ti ti-folder shrink-0" aria-hidden="true"></i><span class="truncate" :title="path(task)" x-text="path(task)"></span>
 											</span>
 										</template>
 									</span>
-									<div class="flex gap-3 justify-end items-center text-xs md:min-w-28 shrink-0">
-										<span class="hidden justify-center items-center w-4 md:inline-flex shrink-0">
+									<div class="flex gap-3 justify-end items-center text-xs shrink-0" :class="openTaskId ? '' : 'md:min-w-28'">
+										<span class="hidden justify-center items-center w-4 md:inline-flex shrink-0" x-show="!openTaskId || priorityIcon(task)">
 											<template x-if="priorityIcon(task)">
 												<i class="text-base ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)" x-tooltip="priorityLabel(task.priority)"></i>
 											</template>
@@ -194,14 +194,14 @@
 										<template x-if="priorityIcon(task)">
 											<i class="text-base md:hidden ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)"></i>
 										</template>
-										<span class="hidden gap-1 items-center w-24 md:inline-flex" :class="late(task) ? 'text-failure font-semibold' : 'text-content-dimmed'" data-testid="task-due">
+										<span class="hidden gap-1 items-center w-24 md:inline-flex" :class="late(task) ? 'text-failure font-semibold' : 'text-content-dimmed'" x-show="!openTaskId" data-testid="task-due">
 											<template x-if="when(task)">
 												<span class="inline-flex gap-1 items-center min-w-0">
 													<i class="ti ti-calendar-due shrink-0" aria-hidden="true"></i><span class="truncate" x-text="when(task)"></span>
 												</span>
 											</template>
 										</span>
-										<span class="hidden items-center px-2 w-28 h-[22px] rounded-[7px] font-medium md:inline-flex" :class="stateTone(task)" data-testid="task-state">
+										<span class="hidden items-center px-2 h-[22px] rounded-[7px] font-medium md:inline-flex" :class="[stateTone(task), openTaskId ? 'max-w-28' : 'w-28']" data-testid="task-state">
 											<span class="truncate" x-text="stateLabel(task)"></span>
 										</span>
 										{# Several people (24/11): their avatars, the first one's name and how many more. #}

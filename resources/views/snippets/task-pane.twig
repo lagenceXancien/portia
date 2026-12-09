@@ -93,26 +93,26 @@
 					<p class="text-xs text-content-dimmed" x-show="agentBudgetSummary()" x-text="agentBudgetSummary()"></p>
 
 					<template x-if="!agentOutOfCredits() && agentSignedBudget()">
-						<div class="flex flex-col gap-2">
+						<div class="flex flex-col gap-1.5">
 							<label class="text-xs text-content-dimmed" for="task-pane-agent-credits">{{ __('Additional credits') }}</label>
-							<input id="task-pane-agent-credits" type="number" min="1" step="50" class="input input-sm bg-main"
-								placeholder="250" x-model="agentExtraBudget">
+							<div class="flex gap-2 items-center">
+								<input id="task-pane-agent-credits" type="number" min="1" step="50" class="w-24 input input-sm bg-main shrink-0"
+									placeholder="250" x-model="agentExtraBudget">
+								<button type="button" class="button button-sm grow" :disabled="busy || !(Number(agentExtraBudget) > 0)" @click.stop="continueAgentBudget()" data-testid="task-pane-agent-continue">
+									<i class="ti ti-player-play"></i>{{ p__('button', 'Add and continue') }}
+								</button>
+							</div>
 						</div>
 					</template>
 
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap gap-2 items-center">
 						<template x-if="agentOutOfCredits()">
 							<button type="button" class="button button-sm" @click.stop="window.modal?.open('usage-credits')">
 								<i class="ti ti-coins"></i>{{ __('Add credits') }}
 							</button>
 						</template>
-						<template x-if="!agentOutOfCredits() && agentSignedBudget()">
-							<button type="button" class="button button-sm" :disabled="busy || !(Number(agentExtraBudget) > 0)" @click.stop="continueAgentBudget()">
-								<i class="ti ti-player-play"></i>{{ p__('button', 'Add and continue') }}
-							</button>
-						</template>
 						<template x-if="!agentOutOfCredits() && !agentSignedBudget()">
-							<button type="button" class="button button-sm" :disabled="busy" @click.stop="continueAgentBudget()">
+							<button type="button" class="button button-sm" :disabled="busy" @click.stop="continueAgentBudget()" data-testid="task-pane-agent-continue">
 								<i class="ti ti-player-play"></i>{{ p__('button', 'Continue') }}
 							</button>
 						</template>

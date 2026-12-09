@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  confirmWindow: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   toastShow: vi.fn(),
@@ -29,6 +30,9 @@ vi.mock('../../resources/assets/js/app/api', () => ({
 vi.mock('../../resources/assets/js/base/toast', () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError, show: mocks.toastShow },
 }));
+vi.mock('../../resources/assets/js/base/confirm', () => ({
+  confirmWindow: mocks.confirmWindow,
+}));
 vi.mock('../../resources/assets/js/base/translate', () => ({
   __: (text, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.replaceAll(k, String(v)), text),
   p__: (_ctx, text) => text,
@@ -44,6 +48,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
     mocks.get.mockReset();
     mocks.post.mockReset();
     mocks.patch.mockReset();
+    mocks.confirmWindow.mockReset().mockResolvedValue(true);
     mocks.toastSuccess.mockReset();
     mocks.toastError.mockReset();
     mocks.toastShow.mockReset();
@@ -181,9 +186,9 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
         status: 'waiting_budget',
         prompt: 'Générer une image verticale au format 9:16',
         conversation_id: 'conv-vid',
-        committed_credits: 240,
-        credit_cap: 240,
-        auto_budget: true,
+        committed_credits: 242,
+        credit_cap: 200,
+        auto_budget: false,
         operations: [],
       };
       mocks.get.mockResolvedValueOnce({ data: budgetMission });
@@ -193,8 +198,10 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(pane.agentMission?.id).toBe('m-video');
       expect(pane.task).toBeNull();
       expect(pane.agentHref()).toBe('/app/chat/conv-vid');
+      // Signed budget top-up pre-fills a smart default so « Add and continue » is immediately enabled in 1 click.
+      expect(pane.agentExtraBudget).toBe('250');
 
-      // Continue budget posts to /missions/:id/budget and dispatches task-changed.
+      // Continue budget posts to /missions/:id/budget with the pre-filled amount and dispatches task-changed.
       mocks.post.mockResolvedValueOnce({ data: { ...budgetMission, status: 'running' } });
       const changed = [];
       const onChanged = (e) => changed.push(e.detail);
@@ -204,12 +211,19 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
 
       expect(mocks.post).toHaveBeenCalledWith(
         '/missions/m-video/budget',
-        expect.objectContaining({ accept_credit_cap: true }),
+        expect.objectContaining({ additional_credits: 250, accept_credit_cap: true }),
         expect.objectContaining({ errorHandler: false }),
       );
       expect(changed.length).toBe(1);
 
-      // Stop waiting mission posts to /missions/:id/cancel.
+      // Stop waiting mission asks for confirmation first: cancelling the modal does NOT call /cancel.
+      mocks.confirmWindow.mockResolvedValueOnce(false);
+      await pane.stopAgentMission();
+      expect(mocks.confirmWindow).toHaveBeenCalledTimes(1);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+
+      // Confirming the sober modal posts to /missions/:id/cancel.
+      mocks.confirmWindow.mockResolvedValueOnce(true);
       mocks.post.mockResolvedValueOnce({ data: { ...budgetMission, status: 'cancelled' } });
       await pane.stopAgentMission();
       expect(mocks.post).toHaveBeenCalledWith(
@@ -232,6 +246,8 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(tpl).not.toContain('Share project');
       expect(tpl).not.toContain('box hover:border-line');
       expect(tpl).toContain('rowIcon(task)');
+      // Wide secondary columns tuck away when the right task pane is open so titles stay readable at 1280px+.
+      expect(tpl).toContain('x-show="!openTaskId"');
     });
 
     it('renders waiting Agent actions and collapsible More details inside the unified task-pane.twig', () => {
