@@ -435,6 +435,17 @@ export function agentThread() {
         : __('An access this work needs has changed.');
     },
 
+    /** Whether message-work-actions has anything to render (avoids phantom flex gaps in the thread). */
+    hasVisibleActions({ suppressStoppedReason = false, shareInMenu = false, budgetBannerDismissed = false, hasContent = false } = {}) {
+      if (this.error || this.notice || this.state === 'continued' || this.state === 'unavailable') return true;
+      if (!suppressStoppedReason && this.stoppedReason() && hasContent) return true;
+      if (this.revoked() || this.erased() || this.mission?.stream_gap || this.outOfCredits() || this.planReady()) return true;
+      if (this.exhausted() && !this.outOfCredits() && (!this.signedBudget() || (this.canSteer() && budgetBannerDismissed))) return true;
+      if (this.historyBefore || (this.mission?.routine_id && !this.isRunning())) return true;
+      if (this.resumable() && this.executionStatus() !== 'succeeded' && !this.planReady()) return true;
+      return (this.mission?.artifacts || []).some(item => item.path && (item.review_required || (!shareInMenu && item.share_fingerprint && this.canSteer())));
+    },
+
     /** Le solde de l'espace est épuisé : la demande attend des crédits, rien d'autre. */
     exhausted() {
       return this.executionStatus() === 'waiting_budget';

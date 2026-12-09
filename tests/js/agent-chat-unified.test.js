@@ -163,7 +163,17 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
 
             expect(tpl).toContain('agentStepsOf(');
             expect(tpl).toContain('agentBudgetOf(');
+            expect(tpl).toContain("p__('label', 'Request')");
             expect(tpl).not.toContain('ti-plug-connected');
+        });
+
+        it('hides empty work-actions container so completed Agent turns have no phantom vertical gap', () => {
+            const view = threadController();
+            view.mission = { execution_status: 'succeeded', cleanup_status: 'retained', can_steer: true, artifacts: [] };
+            expect(view.hasVisibleActions({ suppressStoppedReason: true, shareInMenu: true, hasContent: true })).toBe(false);
+
+            view.error = 'Erreur réseau';
+            expect(view.hasVisibleActions({ suppressStoppedReason: true, shareInMenu: true, hasContent: true })).toBe(true);
         });
     });
 });

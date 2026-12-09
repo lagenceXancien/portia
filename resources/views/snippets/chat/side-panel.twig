@@ -138,7 +138,7 @@
 			<template x-if="!followView().step">
 				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
 					<template x-if="followView().thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())">
-						<div class="flex gap-2.5 items-start min-w-0">
+						<div class="flex flex-wrap gap-2 items-start min-w-0">
 							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
 							<div class="min-w-0 grow">
 								<p class="font-medium shimmer" x-text="followView().thread.summary(agentOf(followView().thread)?.name || followView().meta?.name || followView().thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
@@ -205,7 +205,7 @@
 
 					<template x-if="followView().meta?.task || followView().thread?.mission?.prompt">
 						<details class="pt-2 text-xs border-t border-line-dimmed text-content-dimmed">
-							<summary class="cursor-pointer hover:text-content">{{ __('Request') }}</summary>
+							<summary class="cursor-pointer hover:text-content">{{ p__('label', 'Request') }}</summary>
 							<p class="mt-1.5 whitespace-pre-wrap break-words" x-text="(followView().meta?.task || followView().thread?.mission?.prompt || '').trim()"></p>
 						</details>
 					</template>

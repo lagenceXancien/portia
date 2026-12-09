@@ -122,7 +122,8 @@
 	<template x-if="waiting() && (!yourTurn() || phase() === 'waiting_budget')">
 		<div class="flex flex-wrap gap-2 items-center">
 			<p class="text-content-dimmed" x-text="stateLine() || (agentName + ' ' + headline())"></p>
-			<template x-if="phase() === 'waiting_budget' && yourTurn()">
+			{# Only show inline button when the composer budget bar is not already offering "Ajouter". #}
+			<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget() || budgetBannerDismissed?.[missionId])">
 				<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits() === 'raise' && (budgetBannerDismissed[missionId] = true)">{{ __('Add credits') }}</button>
 			</template>
 		</div>

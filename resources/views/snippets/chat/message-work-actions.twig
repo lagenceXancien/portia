@@ -1,6 +1,7 @@
 {# Native message actions, backed by the durable execution when present. #}
 <template x-if="messageController({{ ref }})">
-	<div class="grid gap-2 text-sm" x-data="{ get work() { return messageController({{ ref }}); } }">
+	<div class="grid gap-2 text-sm" x-data="{ get work() { return messageController({{ ref }}); } }"
+		x-show="work.hasVisibleActions({ suppressStoppedReason: {{ suppress_stopped_reason|default(false) ? 'true' : 'false' }}, shareInMenu: {{ share_in_menu|default(false) ? 'true' : 'false' }}, budgetBannerDismissed: Boolean(budgetBannerDismissed?.[work.missionId]), hasContent: Boolean({{ ref }}.content || {{ ref }}.parts?.length) })">
 		<p x-show="work.error" x-text="work.error" role="alert" class="text-failure"></p>
 		<p x-show="work.notice" x-text="work.notice" role="status" class="text-content-dimmed"></p>
 		<p x-show="work.state === 'continued'" class="text-content-dimmed">{{ __('Clarification sent to the assistant.') }}</p>
@@ -58,7 +59,7 @@
 				</template>
 			</div>
 		</template>
-		<div class="flex flex-wrap gap-4 text-content-dimmed">
+		<div class="flex flex-wrap gap-4 text-content-dimmed" x-show="work.historyBefore || (work.mission?.routine_id && !work.isRunning()) || (work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()) || (work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits())">
 			<button type="button" x-show="work.historyBefore" @click="work.loadHistory(true)" class="hover:text-content">{{ __('Show earlier messages') }}</button>
 			<a x-show="work.mission?.routine_id && !work.isRunning()" href="app/routines" class="hover:text-content">{{ __('View routine') }}</a>
 			<button type="button" x-show="work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()" :disabled="work.busy || (work.revoked() && !work.confirmResume)" @click="work.resume()" class="hover:text-content disabled:opacity-50">{{ __('Resume') }}</button>

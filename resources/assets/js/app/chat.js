@@ -3694,13 +3694,21 @@ ${edit.text}`;
         agentStepsOf(thread) {
             if (!thread) return [];
             const parts = (thread.boundMessage?.parts || []).filter(part => part.step && part.type !== 'thinking');
-            return parts.map(part => ({
-                id: part.id,
-                kind: part.type === 'tool' ? 'action' : part.type === 'instruction' ? 'you' : 'note',
-                text: part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim(),
-                running: part.type === 'tool' && part.result === null,
-                detail: part.type === 'tool' ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n') : '',
-            })).filter(row => row.text);
+            return parts.map(part => {
+                const text = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const rawDetail = part.type === 'tool'
+                    ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n').trim()
+                    : '';
+                // Skip redundant "Détails" fold when the detail merely repeats the step label.
+                const detail = rawDetail && rawDetail !== text ? rawDetail : '';
+                return {
+                    id: part.id,
+                    kind: part.type === 'tool' ? 'action' : part.type === 'instruction' ? 'you' : 'note',
+                    text,
+                    running: part.type === 'tool' && part.result === null,
+                    detail,
+                };
+            }).filter(row => row.text);
         },
 
         /** Signed budget cap bar, kept in the right side pane instead of crowding the Chat feed. */

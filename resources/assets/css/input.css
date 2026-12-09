@@ -192,7 +192,8 @@ x-markdown a[href^="#open:"] {
   }
 
   &[href="#open:agent"] {
-    @apply border-transparent bg-line-dimmed font-semibold text-content px-1.5 py-px mx-0 shadow-none hover:bg-intermediate hover:border-transparent hover:shadow-none;
+    @apply border-transparent bg-line-dimmed font-semibold text-content px-1 py-px shadow-none hover:bg-intermediate hover:border-transparent hover:shadow-none;
+    margin-inline: 0;
 
     &::before {
       display: none;
