@@ -54596,3 +54596,32 @@ msgstr "Arrêter cet Agent"
 
 msgid "It will stop its work where it stands. Everything it already made stays available."
 msgstr "Il arrêtera son travail ici. Tout ce qu’il a déjà créé reste disponible."
+
+msgctxt "button"
+msgid "Launch a process"
+msgstr "Lancer un processus"
+
+msgid "1 process available"
+msgstr "1 processus disponible"
+
+msgid ":count processes available"
+msgstr ":count processus disponibles"
+
+msgid "Guided steps in this chat"
+msgstr "Étapes guidées dans ce chat"
+
+msgid "All processes…"
+msgstr "Tous les processus…"
+
+msgctxt "placeholder"
+msgid "Search a process…"
+msgstr "Rechercher un processus…"
+
+msgid "Launch the process « :name »"
+msgstr "Lancer le processus « :name »"
+
+msgid "to launch"
+msgstr "pour lancer"
+
+msgid "1 step"
+msgstr "1 étape"

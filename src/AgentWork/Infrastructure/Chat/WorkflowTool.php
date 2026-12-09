@@ -40,8 +40,9 @@ final class WorkflowTool implements ToolInterface
     {
         return 'Launches and follows the workspace\'s workflows (its published processes) in the conversation\'s project. '
             . 'action "list": the workflows the person may launch, with the questions each asks at launch, and those under '
-            . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; ask the '
-            . 'missing answers first with the questions card). action "status": where the runs of the project stand. '
+            . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; when launch '
+            . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — for free-text '
+            . 'questions, provide concrete example options with allow_other=true). action "status": where the runs of the project stand. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
             . 'box, then « Projet » (recette 08/12: name no other button, there is none). When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
