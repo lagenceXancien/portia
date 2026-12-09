@@ -29,6 +29,7 @@ use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderTaskPriority;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -1184,26 +1185,154 @@ class ProcessSteps
         };
     }
 
-    /** Human-readable reason an Agent step failed or was blocked, if any. */
-    public function failureDetail(array $node, array $step, WorkFolderEntity $folder): ?string
+    /**
+     * Readable failure information for an Agent step, if its mission stored one (08/12).
+     *
+     * @return array{detail:?string,repeated:bool}
+     */
+    public function failureInfo(array $node, array $step, WorkFolderEntity $folder): array
     {
         $missionId = (string) ($step['mission_id'] ?? '');
         if (($node['type'] ?? '') !== 'agent' || $missionId === '') {
-            return null;
+            return ['detail' => null, 'repeated' => false];
         }
         $workspaceId = (string) $folder->getWorkspace()->getId();
         try {
             $mission = $this->store->get($missionId, $workspaceId);
         } catch (Throwable) {
-            return null;
+            return ['detail' => null, 'repeated' => false];
         }
-        $reason = trim((string) ($mission['payload']['failure_reason'] ?? ''));
-        if ($reason === '') {
+        $detail = trim((string) ($mission['payload']['failure_reason'] ?? ''));
+        if ($detail === '') {
             $reported = MissionTools::reportedFailure($this->store->all('operation', $workspaceId, $missionId), $mission['payload']['attempt_id'] ?? null);
-            $reason = trim((string) ($reported['reason'] ?? ''));
+            $detail = trim((string) ($reported['reason'] ?? ''));
         }
 
-        return $reason !== '' ? mb_substr($reason, 0, 500) : null;
+        return [
+            'detail' => $detail !== '' ? mb_substr($detail, 0, 500) : null,
+            'repeated' => !empty($mission['payload']['stopped_on_repeated_error']),
+        ];
+    }
+
+    /**
+     * Notifies the step's responsible person(s) AND the process launcher directly in « My tasks »
+     * when a step stops or an Agent hits a repeated error (08/12).
+     *
+     * @return list<string> created incident task ids
+     */
+    public function incidentTasks(
+        array $run,
+        array $node,
+        array $step,
+        string $reason,
+        ?string $detail,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        bool $blocked = true,
+    ): array {
+        $recipients = $this->incidentRecipients($run, $node, $step, $folder, $launcher);
+        $processName = (string) ($run['payload']['name'] ?? '');
+        $stepLabel = trim((string) ($node['label'] ?? '')) !== '' ? (string) $node['label'] : $processName;
+        $taskIds = [];
+        foreach ($recipients as $person) {
+            $title = mb_substr($this->notices->within($person, static fn (): string => __(
+                'Incident on “:step” (:process)',
+                [':step' => $stepLabel, ':process' => $processName],
+            )), 0, 255);
+            $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+            $document->setContent(new Content(''));
+            $document->setVisibility(Visibility::WORKSPACE);
+            $document->setWorkFolder($folder);
+            $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+            $task->setPriority(WorkFolderTaskPriority::HIGH);
+            if ($detail !== null && $detail !== '') {
+                $task->setDescription($detail);
+            }
+            $task->setAssignee($person)->setMetadata([
+                'process_run' => $run['id'],
+                'process_node' => $node['id'],
+                'process_kind' => 'incident',
+                'process_name' => $processName,
+                'process_incident' => [
+                    'reason' => $reason,
+                    'detail' => $detail ?? '',
+                    'blocked' => $blocked,
+                    'mission_id' => $step['mission_id'] ?? null,
+                ],
+            ] + FolderProgress::position($run, (string) $node['id']));
+            $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+            $document->addMeta('work_folder_id', (string) $folder->getId())
+                ->addMeta('work_folder_name', $folder->getName())
+                ->addMeta('work_folder_task_id', (string) $task->getId());
+            $this->documents->add($document);
+            $this->tasks->add($task)->flush();
+            if (!$blocked || !$person->getId()->equals($launcher->getId())) {
+                $this->notices->fromProcess($task, $processName);
+            }
+            $taskIds[] = (string) $task->getId();
+        }
+
+        return $taskIds;
+    }
+
+    /**
+     * Step owner(s) plus the process launcher, each once (08/12).
+     *
+     * @return list<UserEntity>
+     */
+    private function incidentRecipients(
+        array $run,
+        array $node,
+        array $step,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $people = [(string) $launcher->getId() => $launcher];
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        $whos = array_values(array_filter([
+            $node['config']['who'] ?? null,
+            ...((array) ($node['config']['others'] ?? [])),
+        ], 'is_array'));
+        if ($whos !== []) {
+            foreach ($this->people($whos, $folder, $launcher, $roles) as $owner) {
+                $people[(string) $owner->getId()] = $owner;
+            }
+        }
+        $ids = array_values(array_unique(array_filter([
+            ...((array) ($step['assignees'] ?? [])),
+            $step['assignee'] ?? null,
+            $step['owner_id'] ?? null,
+        ], 'is_string')));
+        $missionId = (string) ($step['mission_id'] ?? '');
+        if ($missionId !== '') {
+            try {
+                $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+                if (is_string($mission['owner_id'] ?? null) && $mission['owner_id'] !== '') {
+                    $ids[] = $mission['owner_id'];
+                }
+            } catch (Throwable) {
+            }
+        }
+        foreach (array_unique($ids) as $userId) {
+            if (isset($people[$userId])) {
+                continue;
+            }
+            try {
+                $user = $this->entityManager->find(UserEntity::class, new Id($userId));
+                if ($user instanceof UserEntity) {
+                    $people[$userId] = $user;
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        return array_values($people);
+    }
+
+    /** Human-readable reason an Agent step failed or was blocked, if any. */
+    public function failureDetail(array $node, array $step, WorkFolderEntity $folder): ?string
+    {
+        return $this->failureInfo($node, $step, $folder)['detail'];
     }
 
     /** The client's answer on a presentation of the folder, given after the step began. */
