@@ -33,9 +33,10 @@ class ToolCollection implements IteratorAggregate
      * half, then forgot the request and answered in English.
      */
     public const LIMITS = 'WHAT YOU CANNOT DO: when the person asks you to create, change or delete something in this '
-        . 'application (a folder, a contact, a task, a process…) and neither your tools nor an Agent listed to you can do it, say so at once '
+        . 'application (a folder, a project, a contact, a task, a process…) and neither your tools nor an Agent listed to you can do it, say so at once '
         . 'in one or two sentences: you cannot do it here, and how they can (on the page itself, or with an Agent opened to them'
-        . '). Do not look for a way round it. Never do it in another application through one of '
+        . '). If you hand the request to an Agent with call_agent, you ARE handling it: never say you cannot do it or that you cannot create a project or folder here. '
+        . 'Do not look for a way round it. Never do it in another application through one of '
         . 'the workspace\'s connections unless the person named that application. Always answer in the language the person '
         . 'wrote in.';
 

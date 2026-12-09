@@ -30,8 +30,8 @@ class ProcessFolders
     }
 
     /**
-     * @return array{made: list<string>, team?: string, folder_id?: string} what the step keeps; « folder_id » is
-     *     the folder the run opened, where it goes on
+     * @return array{made: list<string>, team?: string, folder_id?: string, folder_name?: string} what the step keeps;
+     *     « folder_id » is the folder the run opened, where it goes on
      */
     public function apply(array $config, WorkFolderEntity $folder, UserEntity $launcher): array
     {
@@ -40,7 +40,7 @@ class ProcessFolders
         $opened = $name !== '' && !str_contains($name, '{') ? $this->open($name, $folder, $launcher) : null;
         $folder = $opened ?? $folder;
         $kept = ['made' => $this->subfolders((array) ($config['subfolders'] ?? []), $folder, $launcher)]
-            + ($opened === null ? [] : ['folder_id' => (string) $opened->getId()]);
+            + ($opened === null ? [] : ['folder_id' => (string) $opened->getId(), 'folder_name' => $opened->getName()]);
         $team = trim((string) ($config['team'] ?? ''));
         if ($team !== '') {
             $this->putIn($team, $folder, $launcher);
@@ -61,7 +61,10 @@ class ProcessFolders
             throw new RuntimeException('folder_forbidden');
         }
 
-        return $this->service->create($folder->getWorkspace(), WorkFolderType::PROJECT, mb_substr($name, 0, 120), $launcher, parent: $folder);
+        $created = $this->service->create($folder->getWorkspace(), WorkFolderType::PROJECT, mb_substr($name, 0, 120), $launcher, parent: $folder);
+        $this->access->invalidateCache();
+
+        return $created;
     }
 
     /** @return list<string> the subfolders made */

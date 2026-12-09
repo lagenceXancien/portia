@@ -130,7 +130,7 @@ export const folderProcesses = (folderId) => ({
       toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
       return;
     }
-    if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
+    if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
     // An approval that shows a mail (lot 2, 15/11): « Send » sends it as corrected, then approves.
     const mail = action === 'approve' ? this.mailFor(run, nodeId) : null;
     this.busy = true;
@@ -486,9 +486,10 @@ export const folderProcesses = (folderId) => ({
     }
     // « Folder » (08/11): what it made.
     if (item.node.type === 'folder') {
+      const opened = step.folder_name ? __('Folder opened: :name', { ':name': step.folder_name }) : '';
       const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
       const team = step.team ? __('Put in :team', { ':team': step.team }) : '';
-      return [made, team].filter(Boolean).join(' · ') || p__('process', 'Done');
+      return [opened, made, team].filter(Boolean).join(' · ') || p__('process', 'Done');
     }
     // No answer in time (08/11): the way written for it.
     if (item.node.type === 'client' && step.silent) {
@@ -628,7 +629,7 @@ export const workflowCard = (part) => {
     /** « … › Stop », in the Chat's word: a workflow (Yves's, for the processes). */
     async stop() {
       this.menuOpen = false;
-      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
+      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });

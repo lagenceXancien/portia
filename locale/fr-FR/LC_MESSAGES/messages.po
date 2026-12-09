@@ -54301,6 +54301,12 @@ msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
 
+msgid "Stop this process? Its open tasks will be cancelled."
+msgstr "Arrêter ce processus ? Ses tâches en cours seront annulées."
+
+msgid "Folder opened: :name"
+msgstr "Dossier ouvert : :name"
+
 msgid "The Agent waits for :name, in My tasks"
 msgstr "L’Agent attend :name, dans Mes tâches"
 

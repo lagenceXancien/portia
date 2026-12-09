@@ -44,7 +44,7 @@ final class WorkflowTool implements ToolInterface
             . 'missing answers first with the questions card). action "status": where the runs of the project stand. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
-            . 'box, then « Projet » (recette 08/12: name no other button, there is none). Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . 'box, then « Projet » (recette 08/12: name no other button, there is none). When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
             . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
     }
 
