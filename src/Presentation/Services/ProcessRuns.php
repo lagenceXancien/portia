@@ -315,23 +315,54 @@ class ProcessRuns
      *
      * @return list<array<string, mixed>>
      */
-    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    /**
+     * Every live run (active or blocked) in the workspace that concerns « $me »,
+     * sorted by action priority: blocked first, then waits_for_me, then newest active.
+     * Pages SQL status-filtered batches so finished history or 500+ active runs never silently drop live work.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function allMine(string $workspaceId, string $me): array
     {
         $mine = [];
-        // ponytail: among the 500 latest runs, as figures(); an older run under way is not listed.
-        foreach ($this->store->list(self::KIND, $workspaceId, null, 500) as $run) {
-            if (!in_array($run['status'], ['active', 'blocked'], true)) {
-                continue;
+        $offset = 0;
+        $batchSize = 500;
+        do {
+            $batch = $this->store->listByStatuses(self::KIND, $workspaceId, ['active', 'blocked'], $batchSize, $offset);
+            foreach ($batch as $run) {
+                if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
+                    $mine[] = $run;
+                }
             }
-            if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
-                $mine[] = $run;
+            $offset += count($batch);
+        } while (count($batch) === $batchSize);
+
+        usort($mine, static function (array $a, array $b) use ($me): int {
+            $rank = static function (array $run) use ($me): int {
+                if (($run['status'] ?? '') === 'blocked') {
+                    return 0;
+                }
+
+                return self::waitsFor($run, $me) ? 1 : 2;
+            };
+            $byRank = $rank($a) <=> $rank($b);
+            if ($byRank !== 0) {
+                return $byRank;
             }
-            if (count($mine) >= $limit) {
-                break;
-            }
-        }
+            $byCreated = ((int) ($b['created_at'] ?? 0)) <=> ((int) ($a['created_at'] ?? 0));
+
+            return $byCreated !== 0 ? $byCreated : strcmp((string) ($b['id'] ?? ''), (string) ($a['id'] ?? ''));
+        });
 
         return $mine;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    {
+        return array_slice($this->allMine($workspaceId, $me), 0, max(1, $limit));
     }
 
     /** A step of the run under way waits for « $me », alone or among others (06/11). */

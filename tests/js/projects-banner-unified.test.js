@@ -15,7 +15,8 @@ vi.mock('../../resources/assets/js/base/translate', () => ({
 }));
 
 import { folderProcesses } from '../../resources/assets/js/app/process-runs.js';
-import { waitingStore } from '../../resources/assets/js/app/chat-home.js';
+import * as chatHome from '../../resources/assets/js/app/chat-home.js';
+const { waitingStore } = chatHome;
 
 const readTemplate = (rel) => readFileSync(resolve(process.cwd(), 'resources/views', rel), 'utf8');
 
@@ -169,14 +170,87 @@ describe('UX PR 3 — Unified Project Banner & Projects Landing Page', () => {
 
     it('replaces 44-dash progress segments in projects/at-a-glance.twig with a continuous V5 progress bar', () => {
       const glanceTpl = readTemplate('snippets/projects/at-a-glance.twig');
+      const rowTpl = readTemplate('snippets/projects/run-row.twig');
 
       expect(glanceTpl).not.toContain('w-3.5 h-1');
       expect(glanceTpl).not.toContain('w-36');
-      expect(glanceTpl).toContain('percent');
-      expect(glanceTpl).toContain('data-testid="projects-run-row"');
+      expect(glanceTpl).toContain('snippets/projects/run-row.twig');
+      expect(rowTpl).toContain('percent');
+      expect(rowTpl).toContain('data-testid="projects-run-row"');
       // Critical status (Blocked / waits for you) stays shrink-0 so long project names never truncate it away.
-      expect(glanceTpl).toContain('shrink-0 font-medium text-failure');
-      expect(glanceTpl).toContain(':title="run.name"');
+      expect(rowTpl).toContain('shrink-0 font-medium text-failure');
+      expect(rowTpl).toContain(':title="run.name"');
+    });
+  });
+
+  describe('Scaling Projects › En cours to 1,000+ runs (4-row cap + searchable V5 #sidebar drawer)', () => {
+    it('tracks true runsTotal/blockedCount/waitingCount in waitingStore and searches/filters/paginates in projectsRunsPane', async () => {
+      expect(typeof chatHome.projectsRunsPane).toBe('function');
+
+      mocks.get.mockImplementation((url, params = {}) => {
+        if (url === '/processes/runs/mine') {
+          const offset = Number(params.offset || 0);
+          return Promise.resolve({
+            data: {
+              me: 'yves',
+              total: 1000,
+              blocked_count: 14,
+              waiting_count: 37,
+              filtered_total: params.filter === 'blocked' ? 14 : 1000,
+              has_more: offset === 0,
+              runs: [
+                { ...branchedRun, id: offset === 0 ? 'run-1' : 'run-2', name: offset === 0 ? 'Run 1' : 'Run 2' },
+              ],
+            },
+          });
+        }
+        return Promise.resolve({ data: { data: [] } });
+      });
+
+      const store = waitingStore();
+      await store.load();
+      expect(store.runsTotal).toBe(1000);
+      expect(store.blockedCount).toBe(14);
+      expect(store.waitingCount).toBe(37);
+
+      const pane = chatHome.projectsRunsPane();
+      await pane.fetchRuns(true);
+      expect(pane.runs.map((r) => r.id)).toEqual(['run-1']);
+      expect(pane.total).toBe(1000);
+      expect(pane.hasMore).toBe(true);
+
+      await pane.loadMore();
+      expect(pane.runs.map((r) => r.id)).toEqual(['run-1', 'run-2']);
+      expect(pane.hasMore).toBe(false);
+
+      await pane.setFilter('blocked');
+      expect(mocks.get).toHaveBeenLastCalledWith(
+        '/processes/runs/mine',
+        expect.objectContaining({ filter: 'blocked', offset: 0 }),
+        { errorHandler: false },
+      );
+    });
+
+    it('caps at-a-glance En cours to 4 rows with true total + See all, and mounts searchable runs-pane in existing #sidebar', () => {
+      const glanceTpl = readTemplate('snippets/projects/at-a-glance.twig');
+      const foldersTpl = readTemplate('templates/app/work-folders.twig');
+      const runsPanePath = resolve(process.cwd(), 'resources/views/snippets/projects/runs-pane.twig');
+
+      expect(glanceTpl).toContain('.slice(0, 4)');
+      expect(glanceTpl).toContain('runsTotal');
+      expect(glanceTpl).toContain('data-testid="projects-runs-see-all"');
+      expect(glanceTpl).toContain('openRunsPane()');
+
+      expect(foldersTpl).toContain('$store.waiting.runsTotal');
+      expect(foldersTpl).toContain('snippets/projects/runs-pane.twig');
+
+      expect(existsSync(runsPanePath)).toBe(true);
+      const runsPaneTpl = readTemplate('snippets/projects/runs-pane.twig');
+      expect(runsPaneTpl).toContain('data-pane="runs"');
+      expect(runsPaneTpl).toContain('x-data="projectsRunsPane"');
+      expect(runsPaneTpl).toContain('tabs tabs-sm');
+      expect(runsPaneTpl).toContain('data-testid="projects-runs-load-more"');
+      expect(runsPaneTpl).toContain('snippets/projects/run-row.twig');
     });
   });
 });

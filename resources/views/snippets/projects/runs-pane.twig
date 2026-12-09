@@ -1,0 +1,78 @@
+{# Searchable, filterable, paginated right drawer inside existing V5 #sidebar (data-pane="runs")
+   opened from Projects › En cours › « Tout voir → ». Reuses exact V5 header, tabs, input, and run-row.twig. #}
+<div class="hidden min-h-0 flex-col group-data-[key=runs]/sidebar:flex grow px-4 gap-3"
+	data-pane="runs" data-testid="projects-runs-pane" x-data="projectsRunsPane">
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<div class="flex gap-2 items-center min-w-0">
+			<h2 class="truncate">{{ __('Processes under way') }}</h2>
+			<span class="px-1.5 rounded-md text-[11px] font-bold leading-[18px] bg-intermediate text-content tabular-nums shrink-0"
+				x-show="total > 0" x-text="total" x-cloak></span>
+		</div>
+		<button type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content cursor-pointer"
+			aria-label="{{ p__('label', 'Close') }}"
+			@click="close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<label class="flex relative items-center shrink-0">
+		<i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+		<input type="search" class="input input-sm ps-9 pe-8 [&::-webkit-search-cancel-button]:appearance-none"
+			placeholder="{{ p__('placeholder', 'Search a process or project')|e('html_attr') }}"
+			aria-label="{{ p__('placeholder', 'Search a process or project')|e('html_attr') }}"
+			x-model="q" @input="onQueryInput()" @keydown.escape="q && clearQuery()"
+			data-testid="projects-runs-search">
+		<button type="button"
+			class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content cursor-pointer"
+			x-show="q" x-cloak @click="clearQuery()" aria-label="{{ p__('button', 'Reset') }}">
+			<i class="text-[13px] ti ti-x"></i>
+		</button>
+	</label>
+
+	<div class="tabs tabs-sm shrink-0 [&>button]:flex-1" role="tablist">
+		<button type="button" role="tab" :aria-selected="(filter === 'all').toString()" :class="filter === 'all' ? 'active' : ''"
+			@click="setFilter('all')" data-testid="projects-runs-filter-all">
+			<span>{{ __('All') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="total > 0" x-text="total" x-cloak></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="(filter === 'blocked').toString()" :class="filter === 'blocked' ? 'active' : ''"
+			@click="setFilter('blocked')" data-testid="projects-runs-filter-blocked">
+			<span>{{ p__('filter', 'Blocked') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="blockedCount > 0" x-text="blockedCount" x-cloak></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="(filter === 'waiting').toString()" :class="filter === 'waiting' ? 'active' : ''"
+			@click="setFilter('waiting')" data-testid="projects-runs-filter-waiting">
+			<span>{{ __('Your turn') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="waitingCount > 0" x-text="waitingCount" x-cloak></span>
+		</button>
+	</div>
+
+	<div class="flex flex-col gap-1 min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4 pb-4">
+		<template x-if="loading && !runs.length">
+			<div class="flex flex-col gap-2 py-1" aria-hidden="true">
+				<div class="h-12 rounded-xl loading"></div>
+				<div class="h-12 rounded-xl loading"></div>
+				<div class="h-12 rounded-xl loading"></div>
+			</div>
+		</template>
+
+		<template x-for="run in runs" :key="run.id">
+			{% include "/snippets/projects/run-row.twig" with { prefix: '' } %}
+		</template>
+
+		<template x-if="loaded && !loading && runs.length === 0">
+			<p class="py-8 text-sm text-center text-content-dimmed" data-testid="projects-runs-empty">{{ __('No process matches your search.') }}</p>
+		</template>
+
+		<template x-if="hasMore">
+			<button type="button"
+				class="self-center mt-2 button button-xs button-outline cursor-pointer"
+				:disabled="loadingMore"
+				@click="loadMore()"
+				data-testid="projects-runs-load-more">
+				{{ p__('button', 'Show more') }}
+			</button>
+		</template>
+	</div>
+</div>

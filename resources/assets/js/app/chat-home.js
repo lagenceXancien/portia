@@ -21,6 +21,9 @@ export function waitingStore() {
         // The Chat's Agents waiting for me (A.1.3, 22/11): their answer, approval or credits.
         agents: [],
         runs: [],
+        runsTotal: 0,
+        blockedCount: 0,
+        waitingCount: 0,
         suggested: [],
         // Whether I make processes (20/11): the owner, or whoever the owner allowed.
         makesProcesses: false,
@@ -42,12 +45,22 @@ export function waitingStore() {
                 this.agents = agents;
                 this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
+                this.runsTotal = Number(mine.total ?? this.runs.length);
+                this.blockedCount = Number(mine.blocked_count ?? this.runs.filter((run) => run.status === 'blocked').length);
+                this.waitingCount = Number(mine.waiting_count ?? this.runs.filter((run) => run.status !== 'blocked' && run.waits_for_me).length);
                 this.suggested = mine.suggested || [];
                 this.makesProcesses = mine.makes_processes === true;
                 this.me = mine.me || null;
             } finally {
                 this.loading = false;
                 this.loaded = true;
+            }
+        },
+
+        openRunsPane() {
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('runs-pane-open'));
+                window.sidebar?.open('runs');
             }
         },
 
@@ -73,7 +86,7 @@ export function waitingStore() {
         /** The home replaces the Chat's welcome once something waits or runs. */
         shown() {
             // Chat V2 (23/11): the Agents waiting for the person count too, as « Waits for you » shows them.
-            return this.loaded && (this.navCount() > 0 || this.runs.length > 0);
+            return this.loaded && (this.navCount() > 0 || this.runsTotal > 0 || this.runs.length > 0);
         },
 
         progress(run) {
@@ -151,6 +164,112 @@ export function waitingStore() {
                 return;
             }
             this.answer(task, 'refuse');
+        },
+    };
+}
+
+/**
+ * Searchable, filterable, paginated right drawer (in existing #sidebar, data-pane="runs")
+ * for browsing all live process runs from Projects › En cours (scales cleanly to 1,000+ runs).
+ */
+export function projectsRunsPane() {
+    return {
+        runs: [],
+        me: null,
+        total: 0,
+        blockedCount: 0,
+        waitingCount: 0,
+        filteredTotal: 0,
+        hasMore: false,
+        q: '',
+        filter: 'all',
+        limit: 20,
+        loading: false,
+        loadingMore: false,
+        loaded: false,
+        _timer: null,
+        _req: 0,
+        _onOpen: null,
+
+        init() {
+            this._onOpen = () => this.fetchRuns(true);
+            window.addEventListener('runs-pane-open', this._onOpen);
+            if (window.sidebar?.isOpen('runs')) {
+                this.fetchRuns(true);
+            }
+        },
+
+        destroy() {
+            clearTimeout(this._timer);
+            if (this._onOpen) {
+                window.removeEventListener('runs-pane-open', this._onOpen);
+                this._onOpen = null;
+            }
+        },
+
+        async setFilter(next) {
+            if (this.filter === next && this.loaded) return;
+            this.filter = next;
+            await this.fetchRuns(true);
+        },
+
+        onQueryInput() {
+            clearTimeout(this._timer);
+            this._timer = setTimeout(() => this.fetchRuns(true), 200);
+        },
+
+        async clearQuery() {
+            clearTimeout(this._timer);
+            this.q = '';
+            await this.fetchRuns(true);
+        },
+
+        async fetchRuns(reset = true) {
+            const req = ++this._req;
+            const offset = reset ? 0 : this.runs.length;
+            if (reset) this.loading = true;
+            else this.loadingMore = true;
+            try {
+                const response = await api.get('/processes/runs/mine', {
+                    q: this.q.trim(),
+                    filter: this.filter,
+                    limit: this.limit,
+                    offset,
+                }, { errorHandler: false });
+                if (req !== this._req) return;
+                const data = response.data || {};
+                const page = data.runs || [];
+                this.me = data.me || this.me;
+                this.runs = reset ? page : [...this.runs, ...page];
+                this.total = Number(data.total ?? this.runs.length);
+                this.blockedCount = Number(data.blocked_count ?? 0);
+                this.waitingCount = Number(data.waiting_count ?? 0);
+                this.filteredTotal = Number(data.filtered_total ?? this.runs.length);
+                this.hasMore = Boolean(data.has_more);
+            } finally {
+                if (req === this._req) {
+                    this.loading = false;
+                    this.loadingMore = false;
+                    this.loaded = true;
+                }
+            }
+        },
+
+        async loadMore() {
+            if (!this.hasMore || this.loadingMore || this.loading) return;
+            await this.fetchRuns(false);
+        },
+
+        progress(run) {
+            return runProgress(reader.steps(run), run);
+        },
+
+        runHref(run) {
+            return runChatHref(run, this.me);
+        },
+
+        close() {
+            window.sidebar?.close();
         },
     };
 }

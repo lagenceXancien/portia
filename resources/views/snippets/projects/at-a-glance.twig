@@ -87,38 +87,23 @@
 	</template>
 	</div>
 
-	<template x-if="$store.waiting.runs.length > 0">
+	<template x-if="$store.waiting.runsTotal > 0 || $store.waiting.runs.length > 0">
 		<section class="flex flex-col gap-1 min-w-0" aria-label="{{ p__('process', 'Under way') }}" data-testid="chat-home-runs">
-			<span class="mb-2 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('process', 'Under way') }}</span>
-			<template x-for="run in $store.waiting.runs" :key="run.id">
-				<a class="flex gap-3 items-center px-3 py-2.5 text-sm rounded-xl hover:bg-intermediate hover:no-underline min-w-0"
-					:href="$store.waiting.runHref(run)" data-testid="projects-run-row">
-					<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
-						<i class="ti ti-route text-xs"></i>
-					</span>
-					<span class="flex flex-col min-w-0 grow">
-						<span class="flex gap-1.5 items-center min-w-0">
-							<span class="font-semibold truncate" :title="run.name" x-text="run.name"></span>
-							<span class="rounded-full size-[7px] shrink-0"
-								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-accent'"
-								x-show="run.waits_for_me || run.status === 'blocked'" x-cloak aria-hidden="true"></span>
-						</span>
-						<span class="flex gap-1 items-center min-w-0 text-xs text-content-dimmed">
-							<span class="truncate" :title="run.project?.name" x-text="run.project?.name"></span>
-							<span class="shrink-0 font-medium text-failure" x-show="run.status === 'blocked'" x-cloak>· {{ p__('process', 'Stopped') }}</span>
-							<span class="shrink-0" x-show="run.status !== 'blocked' && run.waits_for_me" x-cloak>· {{ p__('process', 'waits for you') }}</span>
-						</span>
-					</span>
-					<span class="flex gap-2 items-center shrink-0" x-show="$store.waiting.progress(run).total > 0">
-						<span class="hidden overflow-hidden w-14 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
-							<span class="block h-full rounded-full transition-all duration-300"
-								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
-								:style="`width: ${$store.waiting.progress(run).percent}%`"></span>
-						</span>
-						<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-8"
-							x-text="`${$store.waiting.progress(run).done}/${$store.waiting.progress(run).total}`"></span>
-					</span>
-				</a>
+			<div class="flex gap-2 items-center mb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
+				<span>{{ p__('process', 'Under way') }}</span>
+				<span class="px-1.5 rounded-md text-[11px] font-bold tracking-normal leading-[18px] bg-intermediate text-content tabular-nums"
+					x-text="$store.waiting.runsTotal || $store.waiting.runs.length"></span>
+				<button type="button"
+					class="ms-auto tracking-normal normal-case button button-xs button-ghost cursor-pointer"
+					x-show="$store.waiting.runsTotal > 4" x-cloak
+					@click="$store.waiting.openRunsPane()"
+					data-testid="projects-runs-see-all">
+					<span>{{ __('See all') }}</span>
+					<i class="ti ti-arrow-right" aria-hidden="true"></i>
+				</button>
+			</div>
+			<template x-for="run in $store.waiting.runs.slice(0, 4)" :key="run.id">
+				{% include "/snippets/projects/run-row.twig" with { prefix: '$store.waiting.' } %}
 			</template>
 		</section>
 	</template>

@@ -54525,3 +54525,17 @@ msgstr ":count étapes hors parcours masquées"
 msgctxt "button"
 msgid "Follow in Chat"
 msgstr "Suivre dans le Chat"
+
+msgid "Processes under way"
+msgstr "Processus en cours"
+
+msgctxt "placeholder"
+msgid "Search a process or project"
+msgstr "Rechercher un processus ou un projet"
+
+msgctxt "filter"
+msgid "Blocked"
+msgstr "Bloqués"
+
+msgid "No process matches your search."
+msgstr "Aucun processus ne correspond à votre recherche."

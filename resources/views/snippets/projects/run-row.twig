@@ -1,0 +1,31 @@
+{# Shared live process row for Projects › En cours and the right #sidebar runs drawer (UX PR 3).
+   Parameters: `prefix` — Alpine expression prefix for `runHref(run)` / `progress(run)` (e.g. `$store.waiting.` or ``). #}
+{% set prefix = prefix|default('') %}
+<a class="flex gap-3 items-center px-3 py-2.5 text-sm rounded-xl hover:bg-intermediate hover:no-underline min-w-0"
+	:href="{{ prefix }}runHref(run)" data-testid="projects-run-row">
+	<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+		<i class="ti ti-route text-xs"></i>
+	</span>
+	<span class="flex flex-col min-w-0 grow">
+		<span class="flex gap-1.5 items-center min-w-0">
+			<span class="font-semibold truncate" :title="run.name" x-text="run.name"></span>
+			<span class="rounded-full size-[7px] shrink-0"
+				:class="run.status === 'blocked' ? 'bg-failure' : 'bg-accent'"
+				x-show="run.waits_for_me || run.status === 'blocked'" x-cloak aria-hidden="true"></span>
+		</span>
+		<span class="flex gap-1 items-center min-w-0 text-xs text-content-dimmed">
+			<span class="truncate" :title="run.project?.name" x-text="run.project?.name"></span>
+			<span class="shrink-0 font-medium text-failure" x-show="run.status === 'blocked'" x-cloak>· {{ p__('process', 'Stopped') }}</span>
+			<span class="shrink-0" x-show="run.status !== 'blocked' && run.waits_for_me" x-cloak>· {{ p__('process', 'waits for you') }}</span>
+		</span>
+	</span>
+	<span class="flex gap-2 items-center shrink-0" x-show="{{ prefix }}progress(run).total > 0">
+		<span class="hidden overflow-hidden w-14 h-1.5 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+			<span class="block h-full rounded-full transition-all duration-300"
+				:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
+				:style="`width: ${{{ prefix }}progress(run).percent}%`"></span>
+		</span>
+		<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-8"
+			x-text="`${{{ prefix }}progress(run).done}/${{{ prefix }}progress(run).total}`"></span>
+	</span>
+</a>
