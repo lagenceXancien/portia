@@ -136,6 +136,65 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(reachable.has('fallback_human')).toBe(true);
       expect(reachable.has('reject_mail')).toBe(false);
     });
+
+    it('orders convergence diamonds chronologically along live edges (e.g. Brief déjà reçu = Non -> Envoyer le mail -> Le brief -> Lire le brief -> Complet ?)', () => {
+      const diamondRun = {
+        id: 'run-diamond',
+        status: 'active',
+        name: 'Introduction d’un nouveau prospect',
+        nodes: [
+          { id: 'start', type: 'start' },
+          { id: 's0', type: 'task', label: 'Écouter le besoin', config: { phase: '1. Accueillir' } },
+          { id: 's1', type: 'folder', label: 'Ouvrir le dossier', config: { phase: '1. Accueillir' } },
+          { id: 's2', type: 'if', label: 'Brief déjà reçu = oui', config: { phase: '1. Accueillir' } },
+          { id: 's3', type: 'task', label: 'Envoyer le mail', config: { phase: '1. Accueillir' } },
+          { id: 's4', type: 'document', label: 'Le brief du prospect', config: { phase: '1. Accueillir' } },
+          { id: 's5', type: 'agent', label: 'Lire le brief', config: { phase: '1. Accueillir' } },
+          { id: 's6', type: 'choice', label: 'Le brief est-il complet ?', config: { phase: '1. Accueillir' } },
+          { id: 'end', type: 'end' },
+        ],
+        edges: [
+          { from: 'start', to: 's0', port: 'next' },
+          { from: 's0', to: 's1', port: 'next' },
+          { from: 's1', to: 's2', port: 'next' },
+          // Note: "yes" edge listed FIRST in template (as in the real process), converging at s5.
+          { from: 's2', to: 's5', port: 'yes' },
+          { from: 's2', to: 's3', port: 'no' },
+          { from: 's3', to: 's4', port: 'next' },
+          { from: 's4', to: 's5', port: 'next' },
+          { from: 's5', to: 's6', port: 'next' },
+          // Refusal/back loop to an earlier on-path step should never break topological order.
+          { from: 's6', to: 's5', port: 'no' },
+          { from: 's6', to: 'end', port: 'yes' },
+        ],
+        steps: {
+          s0: { status: 'done', port: 'next' },
+          s1: { status: 'done', port: 'next' },
+          s2: { status: 'done', port: 'no' },
+          s3: { status: 'active', assignee: 'yves' },
+        },
+      };
+
+      const card = processRuns.workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-diamond', folder_id: 'f-1' } }) });
+      const ordered = card.phasesInfo(diamondRun).onPath.map((item) => item.node.id);
+      expect(ordered).toEqual(['s0', 's1', 's2', 's3', 's4', 's5', 's6']);
+
+      // When Brief déjà reçu = oui -> s3 & s4 move to offPath and total drops from 7 to 5!
+      const briefAlreadyIn = {
+        ...diamondRun,
+        steps: {
+          s0: { status: 'done', port: 'next' },
+          s1: { status: 'done', port: 'next' },
+          s2: { status: 'done', port: 'yes' },
+          s5: { status: 'active', assignee: 'yves' },
+        },
+      };
+      const groupedYes = card.phasesInfo(briefAlreadyIn);
+      expect(groupedYes.onPath.map((item) => item.node.id)).toEqual(['s0', 's1', 's2', 's5', 's6']);
+      expect(groupedYes.offPath.map((item) => item.node.id).sort()).toEqual(['s3', 's4']);
+      expect(groupedYes.hiddenCount).toBe(2);
+      expect(card.progress(briefAlreadyIn).total).toBe(5);
+    });
   });
 
   describe('linkProcessMentions (@Nom du processus clickable in Chat prose)', () => {
@@ -266,6 +325,11 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(pane.folderId).toBe('folder-2');
       expect(pane.toggledPhases).toEqual({});
       expect(pane.showOffPath).toBe(false);
+
+      // Stopping a process uses a sober confirmation without the red delete trash icon.
+      mocks.confirm.mockReset().mockResolvedValue(false);
+      await pane.stop();
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ danger: false }));
     });
   });
 
@@ -279,16 +343,20 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(tpl).toContain('data-testid="workflow-step-yours"');
       expect(tpl).toContain('focusProcessRun(');
       expect(tpl).toContain('progress(run).percent');
-      // Removed noise: no 44-dash segments, no full inline <ol> step wall, no floating Stop in Chat feed.
+      // Removed noise: no 44-dash segments, no full inline <ol> step wall, no floating Stop in Chat feed,
+      // and soft borderless progress zone instead of double stacked bordered boxes.
       expect(tpl).not.toContain('w-5 h-1');
       expect(tpl).not.toContain('workflow-card-stop');
       expect(tpl).not.toContain('workflow-card-menu');
       expect(tpl).not.toContain('<ol ');
+      expect(tpl).not.toContain('border border-line-dimmed bg-main');
     });
 
     it('renders dedicated null-safe Process view inside the existing right side pane with collapsible phases and off-path toggle', () => {
       const tpl = readTemplate('snippets/chat/side-panel.twig');
       const msgTpl = readTemplate('snippets/cards/message.twig');
+      const taskPaneTpl = readTemplate('snippets/task-pane.twig');
+      const chatJs = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/chat.js'), 'utf8');
 
       expect(tpl).toContain('!focusedProcess');
       expect(tpl).toContain('data-testid="work-process"');
@@ -296,13 +364,18 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(tpl).toContain('clearAgentFocus()');
       expect(tpl).toContain('showOffPath');
       expect(tpl).toContain('togglePhase(');
+      // Full readable title (not truncated) and discrete footer Stop button.
+      expect(tpl).toContain('leading-snug break-words');
+      expect(tpl).toContain('ti-player-stop');
       // Avoid repeating "Pas encore atteinte" under every future step.
       expect(tpl).toContain('item.step || item.node.config?.on_demand || item.node.added');
       // Place workflow participant after AW - Chat prose so reasoning merges and Chat speaks first.
       expect(msgTpl).toContain("result.filter(g => g.type === 'workflow')");
-      // Mount the existing task-pane in chat.twig so clicking "Ouvrir la tâche" or a step opens the task right here.
+      // Mount the existing task-pane in chat.twig with a Return button back to Process and reactive sidebar state.
       const chatTpl = readTemplate('templates/app/chat.twig');
       expect(chatTpl).toContain('snippets/task-pane.twig');
+      expect(taskPaneTpl).toContain('data-testid="task-pane-back"');
+      expect(chatJs).toContain('this.sidebarVersion += 1');
     });
 
     it('styles #open:process identically to #open:agent in input.css with flush punctuation', () => {

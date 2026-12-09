@@ -32,9 +32,9 @@
 
 		<template x-if="run">
 			<div class="flex flex-col gap-2.5">
-				{# One compact, clickable continuous progress bar (no 44-step wall, no 44-dash overflow, no floating Stop). #}
+				{# One compact, clickable borderless progress zone so only the user's actionable .box card stands out. #}
 				<button type="button"
-					class="flex flex-col gap-1.5 py-2 px-3 w-full text-start rounded-xl border border-line-dimmed bg-main hover:border-line transition-colors cursor-pointer"
+					class="flex flex-col gap-1.5 py-2.5 px-3 w-full text-start rounded-xl bg-line-dimmed/70 hover:bg-intermediate transition-colors cursor-pointer"
 					@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
 					data-testid="workflow-progress-summary">
 					<div class="flex gap-2 items-center justify-between text-xs min-w-0">

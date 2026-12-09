@@ -247,14 +247,11 @@
 				</template>
 			</div>
 
-			<div class="flex gap-2.5 items-center text-sm min-w-0">
-				<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+			<div class="flex gap-2.5 items-start text-sm min-w-0">
+				<span class="grid place-items-center mt-0.5 size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
 					<i class="ti ti-route text-xs"></i>
 				</span>
-				<span class="font-bold truncate grow" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
-				<template x-if="run && !isPast(run)">
-					<button type="button" class="button button-xs button-outline shrink-0" :disabled="busy" @click="stop()" data-testid="work-process-stop">{{ p__('button', 'Stop') }}</button>
-				</template>
+				<span class="font-bold leading-snug break-words grow" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
 			</div>
 
 			<template x-if="!run && loading">
@@ -380,6 +377,17 @@
 									</li>
 								</template>
 							</ul>
+						</div>
+					</template>
+
+					<template x-if="!isPast(run)">
+						<div class="pt-3 border-t border-line-dimmed">
+							<button type="button"
+								class="inline-flex gap-1.5 items-center text-xs text-content-dimmed hover:text-failure transition-colors cursor-pointer"
+								:disabled="busy" @click="stop()" data-testid="work-process-stop">
+								<i class="ti ti-player-stop text-sm" aria-hidden="true"></i>
+								<span>{{ p__('heading', 'Stop the process') }}</span>
+							</button>
 						</div>
 					</template>
 				</div>

@@ -2244,8 +2244,11 @@ export function chat() {
                 window.addEventListener('agent-thread-refreshed', this._onAgentThread);
                 // Changer de conversation change ce que le panneau montre.
                 this.$watch('conversation?.id', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
-                // The head bar's "…" menu opens the pane through window.sidebar.
-                window.addEventListener('sidebar-change', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
+                // The head bar's "…" menu and other right panes (task, details, canvas) change #sidebar state.
+                window.addEventListener('sidebar-change', () => {
+                    this.sidebarVersion += 1;
+                    if (this.panelOpen()) this.loadPanel(this.panelTab);
+                });
             }
             this.fetchWorkspaceKnowledgeCapability();
             if (!this.embedded && !this.brainstorm) { this.loadAgents(); }
@@ -3650,9 +3653,13 @@ ${edit.text}`;
             });
         },
 
+        // Reactive tick bumped on sidebar-change so the Work button's aria-expanded always reflects #sidebar state.
+        sidebarVersion: 0,
+
         // One pane of the shared right panel (beside V5's Details and Canvas);
         // its tabs are this component's own state.
         panelOpen() {
+            void this.sidebarVersion;
             return Boolean(document.documentElement.dataset.sidebar)
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
@@ -3665,12 +3672,14 @@ ${edit.text}`;
             const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
             this.panelTab = key;
             window.sidebar?.open('work');
+            this.sidebarVersion += 1;
             this.loadPanel(key);
         },
 
         closePanel() {
             if (this.panelOpen()) {
                 window.sidebar?.close();
+                this.sidebarVersion += 1;
             }
         },
 

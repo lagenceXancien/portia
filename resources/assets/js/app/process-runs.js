@@ -16,6 +16,22 @@ import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
 const edgePort = (edge) => edge?.port || 'next';
 
+const liveOutgoingEdges = (run, node, step, outgoing) => {
+  if (step?.status === 'skipped') return [];
+  if (step?.status === 'done') {
+    if (step.port) {
+      const isContainer = ['together', 'each', 'share'].includes(node?.type);
+      return outgoing.filter((edge) => {
+        const port = edgePort(edge);
+        if (port === step.port) return true;
+        return isContainer && ['next', 'each'].includes(port);
+      });
+    }
+    return outgoing.filter((edge) => edgePort(edge) !== 'failed');
+  }
+  return outgoing.filter((edge) => edgePort(edge) !== 'failed');
+};
+
 /**
  * Node IDs on the real path of a run: follows taken decision ports once a step finishes,
  * hides untriggered `failed` fallback branches unless taken, and always preserves any step
@@ -40,24 +56,8 @@ export function reachableNodeIds(run) {
 
     const node = byId.get(id);
     const step = stoppedWithRun(run, steps[id] || null);
-    if (step?.status === 'skipped') continue;
-
     const outgoing = edges.filter((edge) => edge.from === id);
-    let follow = [];
-    if (step?.status === 'done') {
-      if (step.port) {
-        const isContainer = ['together', 'each', 'share'].includes(node?.type);
-        follow = outgoing.filter((edge) => {
-          const port = edgePort(edge);
-          if (port === step.port) return true;
-          return isContainer && ['next', 'each'].includes(port);
-        });
-      } else {
-        follow = outgoing.filter((edge) => edgePort(edge) !== 'failed');
-      }
-    } else {
-      follow = outgoing.filter((edge) => edgePort(edge) !== 'failed');
-    }
+    const follow = liveOutgoingEdges(run, node, step, outgoing);
 
     follow.forEach((edge) => {
       if (edge.to && !visited.has(edge.to)) queue.push(edge.to);
@@ -73,6 +73,114 @@ export function reachableNodeIds(run) {
   });
 
   return visited;
+}
+
+/**
+ * Chronological topological order of a run's blocks along its live edges:
+ * follows only taken ports once a decision step finishes, ignores cycle back-edges
+ * (such as approval refusal loops), and ensures every merge/convergence step
+ * appears after all of its on-path predecessors.
+ */
+export function liveReadingOrder(run) {
+  const fallback = readingOrder(run);
+  const nodes = run?.nodes || [];
+  const edges = run?.edges || [];
+  const steps = run?.steps || {};
+  const start = nodes.find((node) => node.type === 'start')?.id;
+  if (!start) return fallback;
+
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const reachable = reachableNodeIds(run);
+
+  // Build live outgoing adjacency (non-'after' edges first, matching readingOrder).
+  const liveOut = new Map();
+  reachable.forEach((id) => {
+    const node = byId.get(id);
+    const step = stoppedWithRun(run, steps[id] || null);
+    const outgoing = edges.filter((edge) => edge.from === id);
+    const follow = liveOutgoingEdges(run, node, step, outgoing)
+      .filter((edge) => edge.to && edge.to !== id && reachable.has(edge.to));
+    const ordered = [
+      ...follow.filter((edge) => edge.port !== 'after'),
+      ...follow.filter((edge) => edge.port === 'after'),
+    ];
+    liveOut.set(id, ordered.map((edge) => edge.to));
+  });
+
+  // Discovery order along live edges + cycle-free DAG forward edges via DFS.
+  const seq = new Map();
+  let seqCounter = 0;
+  const bfsQueue = [start];
+  while (bfsQueue.length) {
+    const id = bfsQueue.shift();
+    if (!id || seq.has(id)) continue;
+    seq.set(id, seqCounter++);
+    (liveOut.get(id) || []).forEach((to) => {
+      if (!seq.has(to)) bfsQueue.push(to);
+    });
+  }
+  reachable.forEach((id) => {
+    if (!seq.has(id)) seq.set(id, seqCounter++);
+  });
+
+  const dagOut = new Map([...reachable].map((id) => [id, new Set()]));
+  const inDeg = new Map([...reachable].map((id) => [id, 0]));
+  const visited = new Set();
+  const onStack = new Set();
+
+  const dfs = (u) => {
+    visited.add(u);
+    onStack.add(u);
+    for (const v of (liveOut.get(u) || [])) {
+      if (onStack.has(v)) continue; // Ignore cycle back-edge (e.g. refusal loop).
+      if (!dagOut.get(u).has(v)) {
+        dagOut.get(u).add(v);
+        inDeg.set(v, (inDeg.get(v) || 0) + 1);
+      }
+      if (!visited.has(v)) dfs(v);
+    }
+    onStack.delete(u);
+  };
+  dfs(start);
+  reachable.forEach((id) => {
+    if (!visited.has(id)) dfs(id);
+  });
+
+  // Kahn's topological sort breaking ties by live discovery order.
+  const ready = [...reachable].filter((id) => (inDeg.get(id) || 0) === 0);
+  const topoIds = [];
+  const emitted = new Set();
+  while (ready.length) {
+    ready.sort((a, b) => (seq.get(a) ?? 0) - (seq.get(b) ?? 0));
+    const u = ready.shift();
+    if (emitted.has(u)) continue;
+    emitted.add(u);
+    topoIds.push(u);
+    for (const v of (dagOut.get(u) || [])) {
+      const nextDeg = (inDeg.get(v) || 0) - 1;
+      inDeg.set(v, nextDeg);
+      if (nextDeg === 0) ready.push(v);
+    }
+  }
+  reachable.forEach((id) => {
+    if (!emitted.has(id)) topoIds.push(id);
+  });
+
+  const onPathNodes = topoIds
+    .map((id) => byId.get(id))
+    .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+
+  // Cluster by phase in first-seen topological order so each phase stays contiguous.
+  const phases = new Map();
+  onPathNodes.forEach((node) => {
+    const key = (node.config?.phase || '').trim().toLowerCase();
+    phases.set(key, [...(phases.get(key) || []), node]);
+  });
+  const orderedOnPath = [...phases.values()].flat();
+  const onPathIds = new Set(orderedOnPath.map((node) => node.id));
+  const offPathNodes = fallback.filter((node) => !onPathIds.has(node.id));
+
+  return [...orderedOnPath, ...offPathNodes];
 }
 
 const isOnPathItem = (item, reachable) => {
@@ -343,7 +451,7 @@ export const folderProcesses = (initialFolderId) => ({
       toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
       return;
     }
-    if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
+    if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop'), danger: false })) return;
     // An approval that shows a mail (lot 2, 15/11): « Send » sends it as corrected, then approves.
     const mail = action === 'approve' ? this.mailFor(run, nodeId) : null;
     this.busy = true;
@@ -460,9 +568,9 @@ export const folderProcesses = (initialFolderId) => ({
     }
   },
 
-  /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
+  /** The blocks in the chronological order of this run's live path, each phase in one piece. */
   steps(run) {
-    const listed = readingOrder(run);
+    const listed = liveReadingOrder(run);
     // « For each » (08/11): the blocks of one item kept together.
     const grouped = [];
     listed.forEach((node) => {
@@ -851,10 +959,10 @@ export const workflowCard = (part) => {
       ));
     },
 
-    /** Stop the process (truthfully confirms that open tasks are cancelled). */
+    /** Stop the process (truthfully confirms that open tasks are cancelled, without a delete trash icon). */
     async stop() {
       this.menuOpen = false;
-      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
+      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop'), danger: false })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });
@@ -937,7 +1045,7 @@ export const processSidePane = (initialTarget = null) => {
     },
 
     async stop() {
-      if (this.busy || !this.runId || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop') })) return;
+      if (this.busy || !this.runId || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? Its open tasks will be cancelled.'), confirm: p__('button', 'Stop'), danger: false })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });
