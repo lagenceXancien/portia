@@ -162,6 +162,25 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(agentMessage.linkProcessMentions('Voir [Introduction d’un nouveau prospect](https://example.test).', message))
         .toBe('Voir [Introduction d’un nouveau prospect](https://example.test).');
     });
+
+    it('finds the launched workflow part even after earlier workflow list/status tool calls and matches straight/curly apostrophes', () => {
+      const message = {
+        parts: [
+          { name: 'workflow', result: JSON.stringify({ processes: [{ id: 'p-1', name: "Introduction d'un nouveau prospect" }] }) },
+          {
+            name: 'workflow',
+            result: JSON.stringify({
+              status: 'launched',
+              run: { id: 'run-44', folder_id: 'folder-1', name: "Introduction d'un nouveau prospect" },
+            }),
+          },
+        ],
+      };
+
+      expect(agentMessage.launchedWorkflowRun(message)?.id).toBe('run-44');
+      expect(agentMessage.linkProcessMentions('Le processus **Introduction d’un nouveau prospect** est lancé.', message))
+        .toBe('Le processus [@Introduction d’un nouveau prospect](#open:process) est lancé.');
+    });
   });
 
   describe('workflowCard summary, calm live line, task actionability, and candidate cache reset', () => {
@@ -269,6 +288,7 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
 
     it('renders dedicated null-safe Process view inside the existing right side pane with collapsible phases and off-path toggle', () => {
       const tpl = readTemplate('snippets/chat/side-panel.twig');
+      const msgTpl = readTemplate('snippets/cards/message.twig');
 
       expect(tpl).toContain('!focusedProcess');
       expect(tpl).toContain('data-testid="work-process"');
@@ -276,6 +296,10 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(tpl).toContain('clearAgentFocus()');
       expect(tpl).toContain('showOffPath');
       expect(tpl).toContain('togglePhase(');
+      // Avoid repeating "Pas encore atteinte" under every future step.
+      expect(tpl).toContain('item.step || item.node.config?.on_demand || item.node.added');
+      // Place workflow participant after AW - Chat prose so reasoning merges and Chat speaks first.
+      expect(msgTpl).toContain("result.filter(g => g.type === 'workflow')");
     });
 
     it('styles #open:process identically to #open:agent in input.css with flush punctuation', () => {

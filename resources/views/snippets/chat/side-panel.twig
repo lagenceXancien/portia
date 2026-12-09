@@ -286,7 +286,7 @@
 									class="flex gap-2 items-center py-1 w-full text-start text-sm cursor-pointer group/phase"
 									:aria-expanded="isPhaseOpen(phase).toString()"
 									@click="togglePhase(phase.key, isPhaseOpen(phase))">
-									<i class="ti ti-chevron-right text-xs shrink-0 text-content-dimmed transition-transform duration-150" :class="isPhaseOpen(phase) && 'rotate-90'" aria-hidden="true"></i>
+									<i class="ti ti-chevron-right text-xs shrink-0 text-content-dimmed transition-transform duration-150" :class="{ 'rotate-90': isPhaseOpen(phase) }" aria-hidden="true"></i>
 									<span class="flex justify-center items-center size-4 shrink-0" aria-hidden="true">
 										<i class="ti ti-check text-xs text-content-dimmed" x-show="phase.status === 'done'"></i>
 										<span class="rounded-full size-[7px] bg-accent" x-show="phase.status === 'active'"></span>
@@ -323,6 +323,7 @@
 															x-text="title(item.node)"></span>
 													</template>
 													<p class="text-xs break-words"
+														x-show="Boolean(item.step || item.node.config?.on_demand || item.node.added)"
 														:class="stepDot(item) === 'blocked' ? 'text-failure' : (mine(item) ? 'font-medium text-content' : 'text-content-dimmed')"
 														x-text="meta(item)"></p>
 													<template x-if="item.node.type === 'client' && item.step?.answer?.note">

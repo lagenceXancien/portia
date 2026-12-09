@@ -154,17 +154,26 @@ export function linkAgentMentions(text, message) {
     return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:agent)`);
 }
 
+/** Find the launched workflow run payload inside a message (skipping earlier list/status workflow tool calls). */
+export function launchedWorkflowRun(message) {
+    for (const part of (message?.parts || [])) {
+        if (part?.name !== 'workflow' || !part?.result) continue;
+        try {
+            const parsed = JSON.parse(part.result);
+            if (parsed?.status === 'launched' && parsed?.run?.id) return parsed.run;
+        } catch {
+            // Ignore malformed tool payload.
+        }
+    }
+    return null;
+}
+
 /** Turn a launched process's name in the Chat's prose into a clickable @mention opening the right pane. */
 export function linkProcessMentions(text, message) {
     const raw = String(text || '');
     if (!raw) return raw;
-    const wf = (message?.parts || []).find(part => part?.name === 'workflow' && part?.result);
-    if (!wf) return raw;
-    let processName = '';
-    try {
-        const parsed = JSON.parse(wf.result);
-        if (parsed?.status === 'launched') processName = String(parsed?.run?.name || '').trim();
-    } catch { processName = ''; }
+    const run = launchedWorkflowRun(message);
+    const processName = String(run?.name || '').trim();
     if (!processName) return raw;
     const escaped = processName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
     const pattern = new RegExp(`(\\[[^\\]]*\\]\\([^)]*\\))|(?<![\\p{L}\\p{N}_])(\\*\\*|\`)?@?(${escaped})\\2(?![\\p{L}\\p{N}_])`, 'gu');

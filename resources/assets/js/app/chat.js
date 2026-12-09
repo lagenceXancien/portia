@@ -8,7 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
-import { normalizeMessageGroups, linkAgentMentions, linkProcessMentions } from './agent-message.js';
+import { normalizeMessageGroups, linkAgentMentions, linkProcessMentions, launchedWorkflowRun } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -3892,14 +3892,12 @@ ${edit.text}`;
                 return;
             }
             if (target === 'process') {
-                const wf = (message?.parts || []).find(part => part?.name === 'workflow' && part?.result);
-                let parsed = null;
-                try { parsed = wf?.result ? JSON.parse(wf.result) : null; } catch { parsed = null; }
-                if (parsed?.run?.id && parsed?.run?.folder_id) {
+                const run = launchedWorkflowRun(message);
+                if (run?.id && run?.folder_id) {
                     this.focusProcessRun({
-                        runId: parsed.run.id,
-                        folderId: parsed.run.folder_id,
-                        name: parsed.run.name || '',
+                        runId: run.id,
+                        folderId: run.folder_id,
+                        name: run.name || '',
                     });
                 }
                 return;
