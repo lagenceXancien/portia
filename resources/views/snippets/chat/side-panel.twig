@@ -103,38 +103,115 @@
 	</template>
 </div>
 
-{# Maintenant (Chat V2, was « Suivi ») : ce que l'Agent fait en ce moment, en tête de « En cours », comme l'espace
-   qui suit l'agent chez Atoms ; seulement pendant qu'il travaille, ou sur l'étape qu'on a cliquée dans le fil. #}
-<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && (focusedStep || focusedThread || (followView()?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())))" x-cloak data-testid="work-live">
+{# Maintenant (Chat V2, was « Suivi ») : vue calme et sans jargon de l'Agent cliqué (@AgentName)
+   ou en cours d'exécution, dans le panneau droit existant (aucun nouveau panneau). #}
+<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && (focusedStep || focusedThread || focusedAgentMeta || (followView()?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())))" x-cloak data-testid="work-live">
 	<template x-if="followView()">
 		<div class="flex flex-col gap-3">
-			<div class="flex gap-2 items-center text-sm text-content-dimmed" x-show="agentOf(followView().thread) || focusedStep || focusedThread">
-				<x-avatar class="avatar-xs" :title="agentOf(followView().thread)?.name || ''" :src="agentOf(followView().thread)?.avatar"></x-avatar>
-				<span class="truncate" x-text="agentOf(followView().thread)?.name"></span>
-				<template x-if="focusedStep || focusedThread">
-					<button type="button" class="text-xs ms-auto hover:text-content" @click="setFollowing(true)">{{ __('Back to live') }}</button>
+			<div class="flex gap-2 items-center text-sm" x-show="agentOf(followView().thread) || followView().meta?.name || followView().thread?.mission?.agent_label || focusedStep || focusedThread">
+				<x-avatar class="avatar-xs shrink-0" :title="agentOf(followView().thread)?.name || followView().meta?.name || followView().thread?.mission?.agent_label || ''" :src="agentOf(followView().thread)?.avatar || followView().meta?.avatar"></x-avatar>
+				<span class="font-semibold truncate" x-text="'@' + (agentOf(followView().thread)?.name || followView().meta?.name || followView().thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></span>
+				<template x-if="focusedStep || focusedThread || focusedAgentMeta">
+					<button type="button" class="text-xs ms-auto shrink-0 text-content-dimmed hover:text-content" @click="setFollowing(true)">{{ __('Back') }}</button>
 				</template>
 			</div>
+
+			{# Focused single step clicked from an expanded steps disclosure. #}
 			<template x-if="followView().step">
 				<div class="flex flex-col gap-2 box">
 					<div class="flex gap-2 items-center text-sm">
-						<i class="ti ti-terminal-2 text-content-dimmed" aria-hidden="true"></i>
+						<i class="ti ti-point text-content-dimmed" aria-hidden="true"></i>
 						<span class="font-semibold truncate" :class="followView().step.result === null && 'shimmer'" x-text="followView().step.label"></span>
 					</div>
-					<pre class="overflow-auto p-3 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[60vh] bg-line-dimmed border-line text-content"
-						x-effect="followView()?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
-						x-text="[followView().step.command, typeof followView().step.output === 'string' ? followView().step.output : ''].filter(Boolean).join('\n\n')"></pre>
+					<template x-if="followView().step.command || (typeof followView().step.output === 'string' && followView().step.output)">
+						<details class="text-xs text-content-dimmed">
+							<summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary>
+							<pre class="overflow-auto p-3 mt-2 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[50vh] bg-line-dimmed border-line text-content"
+								x-effect="followView()?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
+								x-text="[followView().step.command, typeof followView().step.output === 'string' ? followView().step.output : ''].filter(Boolean).join('\n\n')"></pre>
+						</details>
+					</template>
 				</div>
 			</template>
-			<template x-if="!followView().step && followView().thread?.isRunning()">
+
+			{# Plain-language Agent overview when clicking @AgentName, the live line, or following live work. #}
+			<template x-if="!followView().step">
 				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
-					<div class="min-w-0">
-						<p class="font-medium shimmer" x-text="followView().thread.summary(agentOf(followView().thread)?.name)"></p>
-						<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-text="followView().thread.elapsedLabel()"></p>
-						<p class="mt-1 text-xs text-content-dimmed" x-text="followView().thread.executionStatus() === 'queued' ? {{ __('The Agent is waiting for a slot. The work stays saved and this tracking will update by itself.')|json_encode|e('html_attr') }} : {{ __('Steps will show here as soon as the Agent starts acting.')|json_encode|e('html_attr') }}"></p>
-					</div>
+					<template x-if="followView().thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())">
+						<div class="flex gap-2.5 items-start min-w-0">
+							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
+							<div class="min-w-0 grow">
+								<p class="font-medium shimmer" x-text="followView().thread.summary(agentOf(followView().thread)?.name || followView().meta?.name || followView().thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
+								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="followView().thread.elapsed > 0 && followView().thread.elapsed < 86400" x-text="followView().thread.elapsedLabel()"></p>
+							</div>
+							<template x-if="followView().thread.canSteer()">
+								<button type="button" class="button button-xs button-outline shrink-0" :disabled="followView().thread.busy" @click="confirmStop(followView().thread)">{{ __('Stop') }}</button>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="followView().thread?.mission && (!followView().thread.isRunning() || ['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus()))">
+						<div class="flex flex-col gap-1">
+							<p class="font-medium" x-text="followView().thread.label(followView().thread.executionStatus())"></p>
+							<p class="text-xs text-content-dimmed" x-show="followView().thread.mission.failure_reason || followView().thread.stoppedReason()" x-text="followView().thread.mission.failure_reason || followView().thread.stoppedReason()"></p>
+						</div>
+					</template>
+
+					<template x-if="agentBudgetOf(followView().thread)">
+						<div class="flex flex-col gap-1.5" data-testid="agent-budget">
+							<div class="flex justify-between items-center text-xs text-content-dimmed">
+								<span class="tabular-nums" x-text="agentBudgetOf(followView().thread).text"></span>
+							</div>
+							<span class="block overflow-hidden h-1.5 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${agentBudgetOf(followView().thread).percent}%`"></span></span>
+						</div>
+					</template>
+
+					<template x-if="(followView().thread?.mission?.plan || []).length > 0">
+						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed" data-testid="agent-plan">
+							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ p__('agent', 'Plan') }}</p>
+							<ul class="flex flex-col gap-1 m-0 p-0 list-none">
+								<template x-for="(step, idx) in followView().thread.mission.plan" :key="idx">
+									<li class="flex gap-2 items-center text-xs"
+										:class="{ 'font-semibold text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+										<i class="ti shrink-0" :class="{ done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle'" aria-hidden="true"></i>
+										<span class="min-w-0 truncate" x-text="step.label" :title="step.note || step.label"></span>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+
+					<template x-if="agentStepsOf(followView().thread).length > 0">
+						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed">
+							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ __('Steps') }}</p>
+							<div class="flex flex-col gap-1.5">
+								<template x-for="row in agentStepsOf(followView().thread)" :key="row.id">
+									<div class="flex gap-2 items-start min-w-0 text-xs">
+										<i class="ti ti-point mt-0.5 shrink-0 text-content-dimmed" aria-hidden="true"></i>
+										<div class="min-w-0 grow">
+											<p class="break-words" :class="row.running ? 'shimmer text-content' : (row.kind === 'you' ? 'text-content font-medium' : 'text-content-dimmed')" x-text="row.text"></p>
+											<template x-if="row.detail">
+												<details class="mt-1 text-content-dimmed">
+													<summary class="cursor-pointer hover:text-content">{{ __('Details') }}</summary>
+													<pre class="overflow-auto p-2 mt-1 m-0 max-h-40 font-mono text-[11px] whitespace-pre-wrap break-all rounded-lg bg-line-dimmed text-content" x-text="row.detail"></pre>
+												</details>
+											</template>
+										</div>
+									</div>
+								</template>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="followView().meta?.task || followView().thread?.mission?.prompt">
+						<details class="pt-2 text-xs border-t border-line-dimmed text-content-dimmed">
+							<summary class="cursor-pointer hover:text-content">{{ __('Request') }}</summary>
+							<p class="mt-1.5 whitespace-pre-wrap break-words" x-text="(followView().meta?.task || followView().thread?.mission?.prompt || '').trim()"></p>
+						</details>
+					</template>
 				</div>
 			</template>
+
 			{# Ce qu'il vient de livrer, en grand. #}
 			<template x-for="file in (followView().thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
 				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line">

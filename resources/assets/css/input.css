@@ -190,6 +190,15 @@ x-markdown a[href^="#open:"] {
   &[href^="#open:folder"]::before {
     content: "\eaad";
   }
+
+  &[href="#open:agent"] {
+    @apply border-transparent bg-line-dimmed font-semibold text-content px-1.5 py-px mx-0 shadow-none hover:bg-intermediate hover:border-transparent hover:shadow-none;
+
+    &::before {
+      display: none;
+      content: none;
+    }
+  }
 }
 
 /* ---- Avatawork : contrôles propres à ses écrans. Les primitives (.input,

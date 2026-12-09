@@ -5,7 +5,9 @@
 		<p x-show="work.notice" x-text="work.notice" role="status" class="text-content-dimmed"></p>
 		<p x-show="work.state === 'continued'" class="text-content-dimmed">{{ __('Clarification sent to the assistant.') }}</p>
 		<p x-show="work.state === 'unavailable'" x-text="work.unavailable || work.summary()" class="text-failure"></p>
+		{% if not suppress_stopped_reason|default(false) %}
 		<p x-show="work.stoppedReason() && ({{ ref }}.content || {{ ref }}.parts?.length)" x-text="work.stoppedReason()" class="text-content-dimmed"></p>
+		{% endif %}
 		<p x-show="work.revoked()" x-text="work.revokedReason()" class="text-content-dimmed"></p>
 		<p x-show="work.erased()" class="text-content-dimmed">{{ __('This work was deleted. Start a new request.') }}</p>
 		<p x-show="work.mission?.stream_gap" class="text-content-dimmed">{{ __('Live tracking was interrupted. Saved results are being recovered.') }}</p>

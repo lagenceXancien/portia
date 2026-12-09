@@ -583,6 +583,9 @@ final class MissionService
     {
         $p = $mission['payload'];
         return ['id' => $mission['id'], 'status' => $mission['status'], 'revision' => $mission['revision'], 'created_at' => $mission['created_at'],
+            'attempt_started_at' => (int) ($p['attempt_started_at'] ?? $mission['created_at']),
+            'waited_seconds' => (int) ($p['waited_seconds'] ?? 0),
+            'server_now' => time(),
             'finished_at' => $p['finished_at'] ?? null,
             // L'Agent qui fait ce travail : son visage et son rôle dans les Tâches du chat (25/09).
             'agent_id' => $p['configuration']['agent_definition_id'] ?? null,

@@ -54490,3 +54490,6 @@ msgstr "L’étape a été relancée."
 
 msgid "Step skipped. The process goes on."
 msgstr "Étape passée. Le processus continue."
+
+msgid "See :name’s details"
+msgstr "Voir le détail de :name"
