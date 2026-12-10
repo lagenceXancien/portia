@@ -16,10 +16,12 @@ vi.mock('../../resources/assets/js/base/translate', () => ({
 }));
 
 import {
+  buildComposioTriggerPayload,
   buildTechnicalExample,
   buildWebhookSavePayload,
   deliveryStatusInfo,
   insertPlaceholder,
+  normalizeComposioTriggerState,
   normalizeTriggerConfig,
 } from '../../resources/assets/js/app/process-trigger-panel.jsx';
 
@@ -123,20 +125,47 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     expect(panelSrc).toContain('key="trigger-fixed-folder"');
     expect(panelSrc).toContain('data-select-search="true"');
     expect(panelSrc).not.toContain('data-select-native');
-    // Empty recent calls section is hidden when trigger is OFF.
-    expect(panelSrc).toContain('(draft.enabled || config?.enabled || deliveries.length > 0)');
+    // Empty recent calls section is hidden when trigger is OFF (both external and connected-app modes).
+    expect(panelSrc).toContain('(draft.enabled || config?.enabled || Boolean(savedAppTrigger) || deliveries.length > 0)');
     expect(panelSrc).toContain('data-testid="process-trigger-panel"');
     expect(panelSrc).toContain('data-testid="trigger-capture-btn"');
     expect(panelSrc).toContain('data-testid="trigger-deliveries"');
     expect(panelSrc).toContain('<details');
 
-    // No raw "Webhook" or "HMAC" in user-facing translation strings.
+    // No raw "Webhook", "HMAC", "Composio", or "slug" in user-facing translation strings.
     const translatedStrings = [...panelSrc.matchAll(/(?:__|p__)\((?:['"][^'"]+['"],\s*)?(['"])([^'"]+)\1/g)].map((m) => m[2]);
     for (const text of translatedStrings) {
       expect(text.toLowerCase()).not.toContain('webhook');
       expect(text.toLowerCase()).not.toContain('hmac');
       expect(text.toLowerCase()).not.toContain('json');
       expect(text.toLowerCase()).not.toContain('bearer');
+      expect(text.toLowerCase()).not.toContain('composio');
     }
+  });
+
+  it('normalizes and builds native connected-app trigger state cleanly (PR C)', () => {
+    const state = normalizeComposioTriggerState({
+      toolkit: 'gmail',
+      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
+      trigger_name: 'New Gmail message',
+      status: 'active',
+      config: { labelIds: 'INBOX' },
+    });
+    expect(state).toEqual({
+      toolkit: 'gmail',
+      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
+      trigger_name: 'New Gmail message',
+      enabled: true,
+      config: { labelIds: 'INBOX' },
+    });
+
+    const payload = buildComposioTriggerPayload(state);
+    expect(payload).toEqual({
+      toolkit: 'gmail',
+      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
+      trigger_name: 'New Gmail message',
+      enabled: true,
+      config: { labelIds: 'INBOX' },
+    });
   });
 });

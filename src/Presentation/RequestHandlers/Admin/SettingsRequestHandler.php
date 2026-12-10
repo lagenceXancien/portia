@@ -160,6 +160,11 @@ class SettingsRequestHandler extends AbstractAdminViewRequestHandler implements
             $data['composio_open_all'] = $this->composioPolicy?->isOpenAll() ?? false;
             $data['composio_open_all_enabled'] = $this->composioPolicy?->isOpenAllEnabled() ?? true;
             $data['composio_default_mode'] = $this->composioPolicy?->defaultMode() ?? 'write';
+            $uri = $request->getUri();
+            $origin = $uri->getScheme() !== '' && $uri->getHost() !== ''
+                ? $uri->getScheme() . '://' . $uri->getAuthority()
+                : '';
+            $data['composio_webhook_url'] = $origin . '/api/webhooks/composio';
         }
 
         if ($name === 'features/coach' && $this->coachReadinessMetrics instanceof CoachReadinessMetrics) {

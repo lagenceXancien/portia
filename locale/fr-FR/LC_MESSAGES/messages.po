@@ -54827,3 +54827,66 @@ msgstr "Choisir un projet…"
 
 msgid "Choose a project before saving."
 msgstr "Choisissez un projet avant d’enregistrer."
+
+msgctxt "composio"
+msgid "Trigger callback address"
+msgstr "Adresse de réception des déclencheurs"
+
+msgctxt "composio"
+msgid "Paste this address in your Composio project webhook settings to receive native app triggers."
+msgstr "Collez cette adresse dans les réglages webhook de votre projet Composio pour recevoir les déclencheurs des outils connectés."
+
+msgctxt "composio"
+msgid "Trigger signing secret"
+msgstr "Secret de signature des déclencheurs"
+
+msgctxt "composio"
+msgid "Shown by Composio when you configure the webhook URL. Stored encrypted, never shown again."
+msgstr "Affiché par Composio lors de la configuration de l’adresse. Stocké chiffré, jamais réaffiché."
+
+msgctxt "button"
+msgid "Copied"
+msgstr "Copié"
+
+msgid "External call"
+msgstr "Appel externe"
+
+msgid "Connected app"
+msgstr "Outil connecté"
+
+msgid "Choose a connected app and an event."
+msgstr "Choisissez un outil connecté et un événement."
+
+msgid "Connect this app in Settings before using it as a trigger."
+msgstr "Connectez cet outil dans les Paramètres avant de l’utiliser comme déclencheur."
+
+msgid "Connected app trigger removed."
+msgstr "Déclencheur d’outil connecté supprimé."
+
+msgid "Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup."
+msgstr "Les déclencheurs d’outils connectés ne sont pas encore activés sur cette plateforme. Demandez à un administrateur de terminer la configuration."
+
+msgid "No connected app yet"
+msgstr "Aucun outil connecté pour le moment"
+
+msgid "Connect Gmail, Slack, HubSpot, or another tool in Settings to start this process automatically when an event happens."
+msgstr "Connectez Gmail, Slack, HubSpot ou un autre outil dans les Paramètres pour démarrer ce processus automatiquement lorsqu’un événement survient."
+
+msgid "Connect an app"
+msgstr "Connecter un outil"
+
+msgid "Choose an app…"
+msgstr "Choisir un outil…"
+
+msgid "When this happens"
+msgstr "Quand cet événement survient"
+
+msgid "This app does not offer automatic events yet."
+msgstr "Cet outil ne propose pas encore d’événements automatiques."
+
+msgid "Choose an event…"
+msgstr "Choisir un événement…"
+
+msgctxt "button"
+msgid "Remove trigger"
+msgstr "Supprimer le déclencheur"

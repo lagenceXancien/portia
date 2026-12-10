@@ -95,6 +95,38 @@ export function deliveryStatusInfo(delivery = {}) {
     }
 }
 
+/** Normalizes a native connected-app trigger binding (PR C). */
+export function normalizeComposioTriggerState(data = null) {
+    if (!data || typeof data !== 'object') {
+        return { toolkit: '', trigger_slug: '', trigger_name: '', enabled: true, config: {} };
+    }
+    const rawCfg = data.config && typeof data.config === 'object' && !Array.isArray(data.config) ? data.config : {};
+    return {
+        toolkit: String(data.toolkit || '').trim().toLowerCase(),
+        trigger_slug: String(data.trigger_slug || '').trim(),
+        trigger_name: String(data.trigger_name || '').trim(),
+        enabled: data.status !== 'paused',
+        config: { ...rawCfg },
+    };
+}
+
+/** Builds a clean PUT /api/processes/:id/composio-trigger payload. */
+export function buildComposioTriggerPayload(state = {}) {
+    const cleanConfig = {};
+    Object.entries(state.config || {}).forEach(([k, v]) => {
+        if (typeof k === 'string' && k.trim() && v !== '' && v !== null && v !== undefined) {
+            cleanConfig[k.trim()] = v;
+        }
+    });
+    return {
+        toolkit: String(state.toolkit || '').trim().toLowerCase(),
+        trigger_slug: String(state.trigger_slug || '').trim(),
+        trigger_name: String(state.trigger_name || '').trim(),
+        enabled: state.enabled !== false,
+        config: cleanConfig,
+    };
+}
+
 /** Technical snippet kept tucked inside the collapsed developer disclosure. */
 export function buildTechnicalExample(origin, path, version, authMode = 'token', revealedToken = '') {
     const url = `${origin || ''}${path || ''}`;
@@ -151,6 +183,12 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
     const [replayingId, setReplayingId] = useState(null);
     const [replayOpenId, setReplayOpenId] = useState(null);
     const [replayDrafts, setReplayDrafts] = useState({});
+    // PR C: native connected-app trigger state
+    const [triggerSource, setTriggerSource] = useState('external'); // 'external' | 'app'
+    const [appCatalog, setAppCatalog] = useState({ configured: false, webhook_configured: false, apps: [] });
+    const [savedAppTrigger, setSavedAppTrigger] = useState(null);
+    const [appDraft, setAppDraft] = useState(normalizeComposioTriggerState(null));
+    const [removingApp, setRemovingApp] = useState(false);
     const pollRef = useRef(null);
 
     const questions = useMemo(() => (version?.ask || []).filter((q) => q && q.label), [version]);
@@ -181,10 +219,12 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         setReplayOpenId(null);
         setShowAllDeliveries(false);
         try {
-            const [cfgRes, foldersRes, delRes] = await Promise.all([
+            const [cfgRes, foldersRes, delRes, catRes, appRes] = await Promise.all([
                 api.get(`/processes/${process.id}/webhook`, {}, quiet),
                 api.get('/work-folders', { root: 1, limit: 100 }, quiet).catch(() => ({ data: { data: [] } })),
                 api.get(`/processes/${process.id}/webhook/deliveries`, {}, quiet).catch(() => ({ data: { data: [] } })),
+                api.get('/processes/composio-triggers', {}, quiet).catch(() => ({ data: { configured: false, webhook_configured: false, apps: [] } })),
+                api.get(`/processes/${process.id}/composio-trigger`, {}, quiet).catch(() => ({ data: { trigger: null, webhook_configured: false } })),
             ]);
             const normalized = normalizeTriggerConfig(cfgRes.data || {});
             const rootFolders = foldersRes.data?.data || [];
@@ -197,6 +237,20 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
             setDraft(normalized);
             setFolders(rootFolders);
             setDeliveries(delRes.data?.data || []);
+            const catalogData = catRes.data || { configured: false, webhook_configured: false, apps: [] };
+            setAppCatalog({
+                configured: catalogData.configured === true,
+                webhook_configured: catalogData.webhook_configured === true,
+                apps: Array.isArray(catalogData.apps) ? catalogData.apps : [],
+            });
+            const bound = appRes.data?.trigger || null;
+            setSavedAppTrigger(bound);
+            setAppDraft(normalizeComposioTriggerState(bound));
+            if (bound && !normalized.enabled) {
+                setTriggerSource('app');
+            } else {
+                setTriggerSource('external');
+            }
         } catch (error) {
             toast.error(errorText(error));
         } finally {
@@ -233,10 +287,19 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         return stopPolling;
     }, [draft?.capture?.listening, process.id, stopPolling, loadDeliveries]);
 
-    const dirty = useMemo(() => {
+    const webhookDirty = useMemo(() => {
         if (!config || !draft) return false;
         return JSON.stringify(buildWebhookSavePayload(config)) !== JSON.stringify(buildWebhookSavePayload(draft));
     }, [config, draft]);
+
+    const appDirty = useMemo(() => {
+        if (triggerSource !== 'app') return false;
+        if (!savedAppTrigger && !appDraft.toolkit && !appDraft.trigger_slug) return false;
+        return JSON.stringify(buildComposioTriggerPayload(normalizeComposioTriggerState(savedAppTrigger)))
+            !== JSON.stringify(buildComposioTriggerPayload(appDraft));
+    }, [triggerSource, savedAppTrigger, appDraft]);
+
+    const dirty = webhookDirty || appDirty;
 
     const save = useCallback(async ({ silent = false } = {}) => {
         if (!draft || saving) return false;
@@ -245,12 +308,24 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
             toast.error(__('Choose a project before saving.'));
             return false;
         }
+        if (appDirty && (!appDraft.toolkit || !appDraft.trigger_slug)) {
+            toast.error(__('Choose a connected app and an event.'));
+            return false;
+        }
         setSaving(true);
         try {
-            const response = await api.put(`/processes/${process.id}/webhook`, payload, quiet);
-            const normalized = normalizeTriggerConfig(response.data || {});
-            setConfig(normalized);
-            setDraft(normalized);
+            if (webhookDirty || (!appDirty && payload.enabled)) {
+                const response = await api.put(`/processes/${process.id}/webhook`, payload, quiet);
+                const normalized = normalizeTriggerConfig(response.data || {});
+                setConfig(normalized);
+                setDraft(normalized);
+            }
+            if (appDirty) {
+                const appRes = await api.put(`/processes/${process.id}/composio-trigger`, buildComposioTriggerPayload(appDraft), quiet);
+                const bound = appRes.data?.trigger || null;
+                setSavedAppTrigger(bound);
+                setAppDraft(normalizeComposioTriggerState(bound));
+            }
             if (!silent) toast.success(__('Trigger settings saved.'));
             onSaved?.();
             return true;
@@ -260,7 +335,23 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         } finally {
             setSaving(false);
         }
-    }, [draft, saving, process.id, onSaved]);
+    }, [draft, saving, process.id, onSaved, webhookDirty, appDirty, appDraft]);
+
+    const removeAppTrigger = async () => {
+        if (removingApp || !savedAppTrigger) return;
+        setRemovingApp(true);
+        try {
+            await api.delete(`/processes/${process.id}/composio-trigger`, quiet);
+            setSavedAppTrigger(null);
+            setAppDraft(normalizeComposioTriggerState(null));
+            toast.success(__('Connected app trigger removed.'));
+            onSaved?.();
+        } catch (error) {
+            toast.error(errorText(error));
+        } finally {
+            setRemovingApp(false);
+        }
+    };
 
     useEffect(() => {
         onSaveStateChange?.({ dirty, saving, save });
@@ -400,11 +491,168 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
     const samplePaths = draft.capture?.sample?.paths || [];
     const visibleDeliveries = showAllDeliveries ? deliveries : deliveries.slice(0, 6);
     const technicalExample = buildTechnicalExample(globalThis.location?.origin || '', draft.path, version, draft.auth_mode, revealedToken);
+    const selectedApp = appCatalog.apps.find((a) => a.slug === appDraft.toolkit) || null;
+    const availableEvents = selectedApp?.triggers || [];
+    const selectedEvent = availableEvents.find((t) => t.slug === appDraft.trigger_slug) || null;
+    const eventSchemaProps = selectedEvent?.config_schema?.properties && typeof selectedEvent.config_schema.properties === 'object'
+        ? Object.entries(selectedEvent.config_schema.properties).filter(([, spec]) => spec && ['string', 'number', 'integer', 'boolean'].includes(spec.type))
+        : [];
+    const showSharedDestinationAndMapping = (triggerSource === 'external' && draft.enabled)
+        || (triggerSource === 'app' && Boolean(savedAppTrigger || (appDraft.toolkit && appDraft.trigger_slug)));
 
     return (
         <div className="flex flex-col gap-5" data-testid="process-trigger-panel">
-            {/* 1. Activation & Destination */}
+            {appCatalog.configured && (
+                <div className="tabs tabs-sm self-start" role="tablist" data-testid="trigger-source-tabs">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={triggerSource === 'external'}
+                        className={triggerSource === 'external' ? 'active' : ''}
+                        onClick={() => setTriggerSource('external')}
+                        data-testid="trigger-source-external"
+                    >
+                        {__('External call')}
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={triggerSource === 'app'}
+                        className={triggerSource === 'app' ? 'active' : ''}
+                        onClick={() => setTriggerSource('app')}
+                        data-testid="trigger-source-app"
+                    >
+                        {savedAppTrigger?.status === 'active' && <span className="rounded-full size-1.5 bg-success me-1.5" aria-hidden="true"></span>}
+                        {__('Connected app')}
+                    </button>
+                </div>
+            )}
+
+            {/* 1. Activation & Source */}
             <section className="flex flex-col gap-3">
+                {triggerSource === 'app' && appCatalog.configured ? (
+                    <div className="flex flex-col gap-3" data-testid="trigger-app-section">
+                        {!appCatalog.webhook_configured && (
+                            <p className="p-3 text-xs rounded-xl bg-intermediate text-content-dimmed">
+                                {__('Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup.')}
+                            </p>
+                        )}
+                        {appCatalog.apps.length === 0 ? (
+                            <div className="flex flex-col gap-2.5 items-start p-3.5 rounded-xl bg-intermediate">
+                                <p className="text-sm font-medium">{__('No connected app yet')}</p>
+                                <p className="text-xs text-content-dimmed">{__('Connect Gmail, Slack, HubSpot, or another tool in Settings to start this process automatically when an event happens.')}</p>
+                                <a className="button button-sm button-outline bg-main" href="/app/settings/connectors">
+                                    <i className="ti ti-plug"></i> {__('Connect an app')}
+                                </a>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-3">
+                                <div key="trigger-app-select" className="flex flex-col gap-1.5">
+                                    <label className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Connected app')}</label>
+                                    <select
+                                        className="input input-sm"
+                                        data-select-search="true"
+                                        value={appDraft.toolkit}
+                                        onChange={(e) => {
+                                            const nextToolkit = e.target.value;
+                                            setAppDraft({ toolkit: nextToolkit, trigger_slug: '', trigger_name: '', enabled: true, config: {} });
+                                        }}
+                                        aria-label={__('Connected app')}
+                                        data-testid="trigger-app-select"
+                                    >
+                                        <option value="" disabled data-placeholder="true">{__('Choose an app…')}</option>
+                                        {appCatalog.apps.map((app) => (
+                                            <option key={app.slug} value={app.slug}>{app.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {appDraft.toolkit && (
+                                    <div key={`trigger-event-select-${appDraft.toolkit}`} className="flex flex-col gap-1.5">
+                                        <label className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('When this happens')}</label>
+                                        {availableEvents.length === 0 ? (
+                                            <p className="text-xs text-content-dimmed">{__('This app does not offer automatic events yet.')}</p>
+                                        ) : (
+                                            <select
+                                                className="input input-sm"
+                                                data-select-search="true"
+                                                value={appDraft.trigger_slug}
+                                                onChange={(e) => {
+                                                    const slug = e.target.value;
+                                                    const found = availableEvents.find((t) => t.slug === slug);
+                                                    setAppDraft({
+                                                        ...appDraft,
+                                                        trigger_slug: slug,
+                                                        trigger_name: found?.name || slug,
+                                                        config: {},
+                                                    });
+                                                }}
+                                                aria-label={__('When this happens')}
+                                                data-testid="trigger-event-select"
+                                            >
+                                                <option value="" disabled data-placeholder="true">{__('Choose an event…')}</option>
+                                                {availableEvents.map((ev) => (
+                                                    <option key={ev.slug} value={ev.slug}>{ev.name}</option>
+                                                ))}
+                                            </select>
+                                        )}
+                                        {selectedEvent?.description && (
+                                            <p className="text-xs text-content-dimmed">{selectedEvent.description}</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {eventSchemaProps.length > 0 && (
+                                    <div className="flex flex-col gap-2 pt-1">
+                                        {eventSchemaProps.slice(0, 6).map(([key, spec]) => (
+                                            <div key={key} className="flex flex-col gap-1">
+                                                <label className="text-xs font-medium text-content-dimmed">{spec.title || key}</label>
+                                                <input
+                                                    type={spec.type === 'number' || spec.type === 'integer' ? 'number' : 'text'}
+                                                    className="input input-sm"
+                                                    value={appDraft.config?.[key] ?? ''}
+                                                    placeholder={spec.description || ''}
+                                                    onChange={(e) => setAppDraft({
+                                                        ...appDraft,
+                                                        config: { ...(appDraft.config || {}), [key]: e.target.value },
+                                                    })}
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {savedAppTrigger && (
+                                    <div className="flex flex-wrap gap-3 justify-between items-center pt-1 text-xs">
+                                        <label className="flex gap-2 items-center cursor-pointer">
+                                            <span className="relative inline-flex items-center shrink-0">
+                                                <input
+                                                    type="checkbox"
+                                                    className="sr-only"
+                                                    checked={appDraft.enabled}
+                                                    onChange={(e) => setAppDraft({ ...appDraft, enabled: e.target.checked })}
+                                                />
+                                                <span className={`relative block w-[34px] h-[20px] rounded-[7px] transition-colors ${appDraft.enabled ? 'bg-button' : 'bg-line'}`} aria-hidden="true">
+                                                    <span className={`block absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-[5px] bg-main shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform ${appDraft.enabled ? 'translate-x-[14px]' : 'translate-x-0'}`} />
+                                                </span>
+                                            </span>
+                                            <span>{appDraft.enabled ? __('Active') : __('Paused')}</span>
+                                        </label>
+                                        <button
+                                            type="button"
+                                            className="text-xs text-content-dimmed hover:text-failure cursor-pointer"
+                                            disabled={removingApp}
+                                            onClick={removeAppTrigger}
+                                            data-testid="trigger-app-remove"
+                                        >
+                                            {p__('button', 'Remove trigger')}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                ) : (
                 <label className="flex gap-3 justify-between items-center p-3 rounded-xl bg-intermediate cursor-pointer">
                     <span className="flex flex-col gap-0.5 min-w-0">
                         <span className="text-sm font-medium">{__('Start from an external tool')}</span>
@@ -428,8 +676,9 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                         </span>
                     </span>
                 </label>
+                )}
 
-                {draft.enabled && (
+                {showSharedDestinationAndMapping && (
                     <div className="flex flex-col gap-4 pt-1">
                         {/* Destination */}
                         <div className="flex flex-col gap-2">
@@ -507,7 +756,8 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                             )}
                         </div>
 
-                        {/* Address & Security */}
+                        {/* Address & Security (only for external HTTP call mode) */}
+                        {triggerSource === 'external' && (
                         <div className="flex flex-col gap-2.5 pt-3 border-t border-line-dimmed">
                             <span className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Call address and security')}</span>
                             <div className="flex gap-2 items-center">
@@ -620,6 +870,7 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                                 </div>
                             </details>
                         </div>
+                        )}
 
                         {/* Capture & Field mapping */}
                         <div className="flex flex-col gap-2.5 pt-3 border-t border-line-dimmed">
@@ -710,7 +961,7 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
             </section>
 
             {/* 2. Recent calls (hidden when trigger is OFF and history is empty to keep OFF state ultra-clean) */}
-            {(draft.enabled || config?.enabled || deliveries.length > 0) && (
+            {(draft.enabled || config?.enabled || Boolean(savedAppTrigger) || deliveries.length > 0) && (
             <section className="flex flex-col gap-2.5 pt-3 border-t border-line-dimmed" data-testid="trigger-deliveries">
                 <div className="flex justify-between items-center">
                     <span className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Recent calls')}</span>
