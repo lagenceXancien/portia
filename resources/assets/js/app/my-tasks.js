@@ -332,7 +332,7 @@ export function myTasksView() {
         stateLabel(task) {
             if (task?.is_operational_alert) {
                 const type = task.metadata?.alert_type;
-                if (type === 'connector_disconnected') return __('Reconnect');
+                if (type === 'connector_disconnected') return __('To reconnect');
                 if (type === 'credits_low') return __('Low credits');
                 const count = Number(task.metadata?.failed_count || 1);
                 return count > 1 ? `${__('Failed')} · ${count}` : __('Failed');

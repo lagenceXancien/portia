@@ -378,6 +378,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(tpl).toContain('data-testid="task-pane-alert-replay"');
       expect(tpl).toContain('data-testid="task-pane-alert-dismiss"');
       expect(tpl).toContain('alertHasExternalLink()');
+      expect(tpl).toContain('impacted_processes');
     });
   });
 });

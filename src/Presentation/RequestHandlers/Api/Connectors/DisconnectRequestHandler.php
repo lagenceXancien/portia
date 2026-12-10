@@ -9,6 +9,7 @@ use Easy\Router\Attributes\Route;
 use Mcp\Application\Commands\DeleteConnectionCommand;
 use Presentation\AccessControls\ConnectorAccessControl;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\ConnectorHealthService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -29,6 +30,7 @@ class DisconnectRequestHandler extends ConnectorsApi implements
         private ConnectorAccessControl $ac,
         private Dispatcher $dispatcher,
         private ConnectorPresenter $presenter,
+        private ?ConnectorHealthService $health = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -43,6 +45,11 @@ class DisconnectRequestHandler extends ConnectorsApi implements
         $connector = $connection->getConnector();
 
         $this->dispatcher->dispatch(new DeleteConnectionCommand($connection));
+        try {
+            $this->health?->onMcpHealthy($connection);
+        } catch (\Throwable) {
+            // Never block disconnect on alert cleanup.
+        }
 
         return new JsonResponse($this->presenter->present($connector, $ws, $user, connection: null));
     }
