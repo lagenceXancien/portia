@@ -54625,3 +54625,27 @@ msgstr "pour lancer"
 
 msgid "1 step"
 msgstr "1 étape"
+
+msgid "Secure signature is not enabled on this platform yet. Ask an administrator to turn it on."
+msgstr "La signature sécurisée n'est pas encore activée sur cette plateforme. Demandez à un administrateur de l'activer."
+
+msgid "This process does not start from an external call yet."
+msgstr "Ce processus ne démarre pas encore depuis un appel externe."
+
+msgid "Missing launch answers: :fields"
+msgstr "Réponses de lancement manquantes : :fields"
+
+msgid "Automatic launch failed · :name"
+msgstr "Lancement automatique échoué · :name"
+
+msgid "Replay"
+msgstr "Rejouer"
+
+msgid "The workspace does not have enough credits to start this process."
+msgstr "L'espace de travail ne dispose pas de suffisamment de crédits pour lancer ce processus."
+
+msgid "The destination folder chosen for this trigger could not be found."
+msgstr "Le dossier de destination choisi pour ce déclencheur est introuvable."
+
+msgid "The process could not be started from this incoming event."
+msgstr "Le processus n'a pas pu être lancé depuis cet événement entrant."

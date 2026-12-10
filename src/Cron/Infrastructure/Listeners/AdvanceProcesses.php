@@ -7,21 +7,31 @@ namespace Cron\Infrastructure\Listeners;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Services\ProcessRuns;
 use Presentation\Services\ProcessTemplates;
+use Presentation\Services\ProcessWebhookService;
 
 /**
- * Each minute, the processes under way move on (trou n°13): a task done, an Agent finished,
- * the client's answer or a wait over opens the next blocks.
+ * Each minute, the processes under way move on (trou n°13): queued webhooks, folder events, scheduled starts,
+ * and active runs whose task/Agent/wait finished open their next blocks.
  */
 final class AdvanceProcesses
 {
     public function __construct(
         private MissionStore $store,
         private ProcessRuns $runs,
+        private ?ProcessWebhookService $webhooks = null,
     ) {
     }
 
     public function __invoke(): void
     {
+        // Queued incoming webhook deliveries first (PR A): bursts never drop an event.
+        if ($this->webhooks !== null) {
+            try {
+                $this->webhooks->drainDue(50);
+            } catch (\Throwable $error) {
+                error_log('process webhook drain: ' . $error->getMessage());
+            }
+        }
         // The events of folders first (07/11): the processes that start alone on them.
         foreach ($this->store->due('process_event', 100) as $event) {
             try {
