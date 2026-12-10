@@ -54890,3 +54890,6 @@ msgstr "Choisir un événement…"
 msgctxt "button"
 msgid "Remove trigger"
 msgstr "Supprimer le déclencheur"
+
+msgid "Advanced options"
+msgstr "Options avancées"

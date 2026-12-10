@@ -18,8 +18,10 @@ vi.mock('../../resources/assets/js/base/translate', () => ({
 import {
   buildComposioTriggerPayload,
   buildTechnicalExample,
+  buildWebhookPayloadForSave,
   buildWebhookSavePayload,
   deliveryStatusInfo,
+  extractTriggerSchemaFields,
   insertPlaceholder,
   normalizeComposioTriggerState,
   normalizeTriggerConfig,
@@ -143,29 +145,48 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     }
   });
 
-  it('normalizes and builds native connected-app trigger state cleanly (PR C)', () => {
+  it('normalizes and builds typed connected-app trigger payloads, strips deprecated/polling fields, and persists starts when app trigger is active (PR C)', () => {
+    const schema = {
+      type: 'object',
+      required: ['folderId'],
+      properties: {
+        folderId: { type: 'string', title: 'Folder ID' },
+        interval: { type: 'integer', title: 'Interval', description: 'Deprecated: use polling_interval instead.' },
+        oldField: { type: 'string', deprecated: true, title: 'Old field' },
+        maxResults: { type: 'integer', title: 'Max results' },
+        includeSubfolders: { type: 'boolean', title: 'Include subfolders' },
+      },
+    };
+
+    const { required, optional } = extractTriggerSchemaFields(schema);
+    expect(required.map((f) => f.key)).toEqual(['folderId']);
+    expect(optional.map((f) => f.key)).toEqual(['maxResults', 'includeSubfolders']);
+
     const state = normalizeComposioTriggerState({
-      toolkit: 'gmail',
-      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
-      trigger_name: 'New Gmail message',
+      toolkit: 'google_drive',
+      trigger_slug: 'GOOGLEDRIVE_FILE_CREATED',
+      trigger_name: 'File Created',
       status: 'active',
-      config: { labelIds: 'INBOX' },
+      config: { folderId: 'root', maxResults: '25', includeSubfolders: true },
     });
-    expect(state).toEqual({
-      toolkit: 'gmail',
-      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
-      trigger_name: 'New Gmail message',
+    const payload = buildComposioTriggerPayload(state, schema);
+    expect(payload).toEqual({
+      toolkit: 'google_drive',
+      trigger_slug: 'GOOGLEDRIVE_FILE_CREATED',
+      trigger_name: 'File Created',
       enabled: true,
-      config: { labelIds: 'INBOX' },
+      config: { folderId: 'root', maxResults: 25, includeSubfolders: true },
     });
 
-    const payload = buildComposioTriggerPayload(state);
-    expect(payload).toEqual({
-      toolkit: 'gmail',
-      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
-      trigger_name: 'New Gmail message',
-      enabled: true,
-      config: { labelIds: 'INBOX' },
-    });
+    // When a connected-app trigger is saved on a manual process (draft.enabled === false),
+    // PUT /webhook MUST send enabled: true so target_mode/on/mapping/ai_fallback are persisted.
+    const webhookPayload = buildWebhookPayloadForSave(
+      { enabled: false, target_mode: 'fixed', on: 'Prospects', mapping: { Nom: 'sender' }, ai_fallback: true },
+      { appActive: true },
+    );
+    expect(webhookPayload.enabled).toBe(true);
+    expect(webhookPayload.on).toBe('Prospects');
+    expect(webhookPayload.mapping).toEqual({ Nom: 'sender' });
+    expect(webhookPayload.ai_fallback).toBe(true);
   });
 });

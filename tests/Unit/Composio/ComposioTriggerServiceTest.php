@@ -200,6 +200,13 @@ final class ComposioTriggerServiceTest extends TestCase
         );
         $res503 = $unconfigured->handleWebhook($this->signedRequest('{}', $secret, 'msg_0'));
         self::assertSame(503, $res503['http_status']);
+        // Upserting a trigger fails closed with ValidationException when webhook_secret is not configured.
+        try {
+            $unconfigured->upsertForProcess($realProcessId, $workspaceId, $user, 'gmail', 'GMAIL_NEW_GMAIL_MESSAGE');
+            self::fail('Expected ValidationException when webhook secret is missing.');
+        } catch (\Presentation\Validation\ValidationException $e) {
+            self::assertSame('trigger_slug', $e->getParam());
+        }
 
         // 2. Configured service: bind trigger to process, verify O(1) lookup and lifecycle.
         $service = new ComposioTriggerService(
@@ -260,6 +267,13 @@ final class ComposioTriggerServiceTest extends TestCase
         $resPaused = $service->handleWebhook($this->signedRequest($goodBody, $secret, 'msg_paused_1'));
         self::assertSame(200, $resPaused['http_status']);
         self::assertSame('paused', $resPaused['body']['status']);
+
+        // 7b. If the bound process was deleted, handleWebhook catches 404 and returns 200 ignored (no 500 retry loop).
+        $service->setEnabledForProcess($realProcessId, $workspaceId, true);
+        $templates->delete($realProcessId, $workspaceId);
+        $resDeleted = $service->handleWebhook($this->signedRequest($goodBody, $secret, 'msg_deleted_1'));
+        self::assertSame(200, $resDeleted['http_status']);
+        self::assertSame('ignored', $resDeleted['body']['status']);
 
         // 8. Removing the trigger deletes remote instance and local binding.
         $service->removeForProcess($realProcessId, $workspaceId);

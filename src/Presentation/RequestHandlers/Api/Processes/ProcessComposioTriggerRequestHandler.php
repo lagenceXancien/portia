@@ -54,16 +54,17 @@ final class ProcessComposioTriggerRequestHandler extends ProcessesApi implements
         }
 
         $method = strtoupper($request->getMethod());
+        $headers = ['Cache-Control' => 'no-store'];
         if ($method === 'GET') {
             return new JsonResponse([
                 'trigger' => $this->triggers->getForProcess($processId, $workspaceId),
                 'webhook_configured' => $this->triggers->isWebhookConfigured(),
-            ]);
+            ], headers: $headers);
         }
 
         if ($method === 'DELETE') {
             $this->triggers->removeForProcess($processId, $workspaceId);
-            return new EmptyResponse();
+            return new EmptyResponse(headers: $headers);
         }
 
         $body = $request->getParsedBody();
@@ -84,9 +85,9 @@ final class ProcessComposioTriggerRequestHandler extends ProcessesApi implements
                 ($data['enabled'] ?? true) !== false,
             );
         } catch (ComposioRequestException $error) {
-            return new JsonResponse(['message' => $error->getMessage()], StatusCode::BAD_GATEWAY);
+            return new JsonResponse(['message' => $error->getMessage()], StatusCode::BAD_GATEWAY, $headers);
         }
 
-        return new JsonResponse(['trigger' => $saved]);
+        return new JsonResponse(['trigger' => $saved], headers: $headers);
     }
 }

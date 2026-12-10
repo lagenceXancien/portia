@@ -95,6 +95,46 @@ export function deliveryStatusInfo(delivery = {}) {
     }
 }
 
+/** Builds a PUT /webhook payload, forcing enabled: true when a connected-app trigger owns the launch. */
+export function buildWebhookPayloadForSave(draft = {}, { appActive = false } = {}) {
+    const payload = buildWebhookSavePayload(draft);
+    if (appActive) {
+        payload.enabled = true;
+    }
+    return payload;
+}
+
+const IGNORED_POLLING_KEYS = new Set(['interval', 'polling_interval', 'poll_interval']);
+
+/**
+ * Extracts clean user-facing schema fields for a connected-app trigger:
+ * strips deprecated properties and low-level polling intervals, and separates required vs optional fields.
+ */
+export function extractTriggerSchemaFields(configSchema = null) {
+    const props = configSchema?.properties && typeof configSchema.properties === 'object' ? configSchema.properties : {};
+    const requiredSet = new Set(Array.isArray(configSchema?.required) ? configSchema.required : []);
+    const required = [];
+    const optional = [];
+
+    Object.entries(props).forEach(([key, spec]) => {
+        if (!spec || typeof spec !== 'object') return;
+        if (!['string', 'number', 'integer', 'boolean'].includes(spec.type)) return;
+        if (IGNORED_POLLING_KEYS.has(key.toLowerCase())) return;
+        if (spec.deprecated === true || /^deprecated\b/i.test(String(spec.description || '').trim())) return;
+        const entry = {
+            key,
+            type: spec.type,
+            title: String(spec.title || key),
+            description: String(spec.description || '').trim(),
+            required: requiredSet.has(key),
+        };
+        if (entry.required) required.push(entry);
+        else optional.push(entry);
+    });
+
+    return { required, optional };
+}
+
 /** Normalizes a native connected-app trigger binding (PR C). */
 export function normalizeComposioTriggerState(data = null) {
     if (!data || typeof data !== 'object') {
@@ -110,12 +150,24 @@ export function normalizeComposioTriggerState(data = null) {
     };
 }
 
-/** Builds a clean PUT /api/processes/:id/composio-trigger payload. */
-export function buildComposioTriggerPayload(state = {}) {
+/** Builds a clean, schema-typed PUT /api/processes/:id/composio-trigger payload. */
+export function buildComposioTriggerPayload(state = {}, configSchema = null) {
+    const props = configSchema?.properties && typeof configSchema.properties === 'object' ? configSchema.properties : {};
     const cleanConfig = {};
     Object.entries(state.config || {}).forEach(([k, v]) => {
-        if (typeof k === 'string' && k.trim() && v !== '' && v !== null && v !== undefined) {
-            cleanConfig[k.trim()] = v;
+        const key = typeof k === 'string' ? k.trim() : '';
+        if (!key || v === '' || v === null || v === undefined) return;
+        const type = props[key]?.type;
+        if (type === 'boolean') {
+            cleanConfig[key] = Boolean(v);
+        } else if (type === 'integer') {
+            const parsed = Number.parseInt(String(v), 10);
+            if (Number.isFinite(parsed)) cleanConfig[key] = parsed;
+        } else if (type === 'number') {
+            const parsed = Number(v);
+            if (Number.isFinite(parsed)) cleanConfig[key] = parsed;
+        } else {
+            cleanConfig[key] = v;
         }
     });
     return {
@@ -292,18 +344,33 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         return JSON.stringify(buildWebhookSavePayload(config)) !== JSON.stringify(buildWebhookSavePayload(draft));
     }, [config, draft]);
 
+    const selectedApp = useMemo(
+        () => appCatalog.apps.find((a) => a.slug === appDraft.toolkit) || null,
+        [appCatalog.apps, appDraft.toolkit],
+    );
+    const availableEvents = selectedApp?.triggers || [];
+    const selectedEvent = useMemo(
+        () => availableEvents.find((t) => t.slug === appDraft.trigger_slug) || null,
+        [availableEvents, appDraft.trigger_slug],
+    );
+    const { required: requiredEventFields, optional: optionalEventFields } = useMemo(
+        () => extractTriggerSchemaFields(selectedEvent?.config_schema || null),
+        [selectedEvent],
+    );
+
     const appDirty = useMemo(() => {
-        if (triggerSource !== 'app') return false;
+        if (triggerSource !== 'app' || (!appCatalog.webhook_configured && !savedAppTrigger)) return false;
         if (!savedAppTrigger && !appDraft.toolkit && !appDraft.trigger_slug) return false;
-        return JSON.stringify(buildComposioTriggerPayload(normalizeComposioTriggerState(savedAppTrigger)))
-            !== JSON.stringify(buildComposioTriggerPayload(appDraft));
-    }, [triggerSource, savedAppTrigger, appDraft]);
+        return JSON.stringify(buildComposioTriggerPayload(normalizeComposioTriggerState(savedAppTrigger), selectedEvent?.config_schema || null))
+            !== JSON.stringify(buildComposioTriggerPayload(appDraft, selectedEvent?.config_schema || null));
+    }, [triggerSource, appCatalog.webhook_configured, savedAppTrigger, appDraft, selectedEvent]);
 
     const dirty = webhookDirty || appDirty;
 
     const save = useCallback(async ({ silent = false } = {}) => {
         if (!draft || saving) return false;
-        const payload = buildWebhookSavePayload(draft);
+        const appActive = Boolean(appDirty || savedAppTrigger);
+        const payload = buildWebhookPayloadForSave(draft, { appActive });
         if (payload.enabled && payload.target_mode === 'fixed' && !payload.on) {
             toast.error(__('Choose a project before saving.'));
             return false;
@@ -314,14 +381,18 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         }
         setSaving(true);
         try {
-            if (webhookDirty || (!appDirty && payload.enabled)) {
+            if (webhookDirty || appDirty || payload.enabled) {
                 const response = await api.put(`/processes/${process.id}/webhook`, payload, quiet);
                 const normalized = normalizeTriggerConfig(response.data || {});
                 setConfig(normalized);
                 setDraft(normalized);
             }
             if (appDirty) {
-                const appRes = await api.put(`/processes/${process.id}/composio-trigger`, buildComposioTriggerPayload(appDraft), quiet);
+                const appRes = await api.put(
+                    `/processes/${process.id}/composio-trigger`,
+                    buildComposioTriggerPayload(appDraft, selectedEvent?.config_schema || null),
+                    quiet,
+                );
                 const bound = appRes.data?.trigger || null;
                 setSavedAppTrigger(bound);
                 setAppDraft(normalizeComposioTriggerState(bound));
@@ -335,7 +406,7 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
         } finally {
             setSaving(false);
         }
-    }, [draft, saving, process.id, onSaved, webhookDirty, appDirty, appDraft]);
+    }, [draft, saving, process.id, onSaved, webhookDirty, appDirty, appDraft, savedAppTrigger, selectedEvent]);
 
     const removeAppTrigger = async () => {
         if (removingApp || !savedAppTrigger) return;
@@ -491,14 +562,42 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
     const samplePaths = draft.capture?.sample?.paths || [];
     const visibleDeliveries = showAllDeliveries ? deliveries : deliveries.slice(0, 6);
     const technicalExample = buildTechnicalExample(globalThis.location?.origin || '', draft.path, version, draft.auth_mode, revealedToken);
-    const selectedApp = appCatalog.apps.find((a) => a.slug === appDraft.toolkit) || null;
-    const availableEvents = selectedApp?.triggers || [];
-    const selectedEvent = availableEvents.find((t) => t.slug === appDraft.trigger_slug) || null;
-    const eventSchemaProps = selectedEvent?.config_schema?.properties && typeof selectedEvent.config_schema.properties === 'object'
-        ? Object.entries(selectedEvent.config_schema.properties).filter(([, spec]) => spec && ['string', 'number', 'integer', 'boolean'].includes(spec.type))
-        : [];
+    const canConfigureApp = appCatalog.webhook_configured || Boolean(savedAppTrigger);
     const showSharedDestinationAndMapping = (triggerSource === 'external' && draft.enabled)
-        || (triggerSource === 'app' && Boolean(savedAppTrigger || (appDraft.toolkit && appDraft.trigger_slug)));
+        || (triggerSource === 'app' && canConfigureApp && Boolean(savedAppTrigger || (appDraft.toolkit && appDraft.trigger_slug)));
+
+    const renderEventField = (field) => (
+        <div key={field.key} className="flex flex-col gap-1">
+            {field.type === 'boolean' ? (
+                <label className="flex gap-2 items-center text-xs cursor-pointer">
+                    <input
+                        type="checkbox"
+                        className="checkbox"
+                        checked={Boolean(appDraft.config?.[field.key])}
+                        onChange={(e) => setAppDraft({
+                            ...appDraft,
+                            config: { ...(appDraft.config || {}), [field.key]: e.target.checked },
+                        })}
+                    />
+                    <span>{field.title}</span>
+                </label>
+            ) : (
+                <>
+                    <label className="text-xs font-medium text-content-dimmed">{field.title}</label>
+                    <input
+                        type={field.type === 'number' || field.type === 'integer' ? 'number' : 'text'}
+                        className="input input-sm"
+                        value={appDraft.config?.[field.key] ?? ''}
+                        placeholder={field.description}
+                        onChange={(e) => setAppDraft({
+                            ...appDraft,
+                            config: { ...(appDraft.config || {}), [field.key]: e.target.value },
+                        })}
+                    />
+                </>
+            )}
+        </div>
+    );
 
     return (
         <div className="flex flex-col gap-5" data-testid="process-trigger-panel">
@@ -532,12 +631,11 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
             <section className="flex flex-col gap-3">
                 {triggerSource === 'app' && appCatalog.configured ? (
                     <div className="flex flex-col gap-3" data-testid="trigger-app-section">
-                        {!appCatalog.webhook_configured && (
-                            <p className="p-3 text-xs rounded-xl bg-intermediate text-content-dimmed">
+                        {!canConfigureApp ? (
+                            <p className="p-3.5 text-xs rounded-xl bg-intermediate text-content-dimmed" data-testid="trigger-app-unconfigured">
                                 {__('Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup.')}
                             </p>
-                        )}
-                        {appCatalog.apps.length === 0 ? (
+                        ) : appCatalog.apps.length === 0 ? (
                             <div className="flex flex-col gap-2.5 items-start p-3.5 rounded-xl bg-intermediate">
                                 <p className="text-sm font-medium">{__('No connected app yet')}</p>
                                 <p className="text-xs text-content-dimmed">{__('Connect Gmail, Slack, HubSpot, or another tool in Settings to start this process automatically when an event happens.')}</p>
@@ -547,6 +645,11 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                             </div>
                         ) : (
                             <div className="flex flex-col gap-3">
+                                {!appCatalog.webhook_configured && (
+                                    <p className="p-3 text-xs rounded-xl bg-intermediate text-content-dimmed">
+                                        {__('Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup.')}
+                                    </p>
+                                )}
                                 <div key="trigger-app-select" className="flex flex-col gap-1.5">
                                     <label className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Connected app')}</label>
                                     <select
@@ -586,6 +689,10 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                                                         trigger_name: found?.name || slug,
                                                         config: {},
                                                     });
+                                                    // Preselect first project if fixed mode has no target yet so saving never fails with 422.
+                                                    setDraft((prev) => (prev && prev.target_mode === 'fixed' && !prev.on && folders[0]?.name
+                                                        ? { ...prev, on: folders[0].name }
+                                                        : prev));
                                                 }}
                                                 aria-label={__('When this happens')}
                                                 data-testid="trigger-event-select"
@@ -602,24 +709,19 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                                     </div>
                                 )}
 
-                                {eventSchemaProps.length > 0 && (
+                                {requiredEventFields.length > 0 && (
                                     <div className="flex flex-col gap-2 pt-1">
-                                        {eventSchemaProps.slice(0, 6).map(([key, spec]) => (
-                                            <div key={key} className="flex flex-col gap-1">
-                                                <label className="text-xs font-medium text-content-dimmed">{spec.title || key}</label>
-                                                <input
-                                                    type={spec.type === 'number' || spec.type === 'integer' ? 'number' : 'text'}
-                                                    className="input input-sm"
-                                                    value={appDraft.config?.[key] ?? ''}
-                                                    placeholder={spec.description || ''}
-                                                    onChange={(e) => setAppDraft({
-                                                        ...appDraft,
-                                                        config: { ...(appDraft.config || {}), [key]: e.target.value },
-                                                    })}
-                                                />
-                                            </div>
-                                        ))}
+                                        {requiredEventFields.map(renderEventField)}
                                     </div>
+                                )}
+
+                                {optionalEventFields.length > 0 && (
+                                    <details className="text-xs text-content-dimmed">
+                                        <summary className="cursor-pointer select-none hover:text-content">{__('Advanced options')}</summary>
+                                        <div className="flex flex-col gap-2 mt-2 text-content">
+                                            {optionalEventFields.slice(0, 6).map(renderEventField)}
+                                        </div>
+                                    </details>
                                 )}
 
                                 {savedAppTrigger && (

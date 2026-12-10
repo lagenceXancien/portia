@@ -33,6 +33,9 @@ final class ListComposioTriggersRequestHandler extends ProcessesApi implements R
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        return new JsonResponse($this->triggers->availableForUser($user, $workspace));
+        return new JsonResponse(
+            $this->triggers->availableForUser($user, $workspace),
+            headers: ['Cache-Control' => 'no-store'],
+        );
     }
 }

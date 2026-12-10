@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Composio\Application;
 
+use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Composio\Domain\Entities\ComposioConnectionEntity;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
@@ -164,6 +165,13 @@ final class ComposioTriggerService
         bool $enabled = true,
     ): array {
         $this->templates->get($processId, $workspaceId, true);
+
+        if (!$this->isWebhookConfigured()) {
+            throw new ValidationException(
+                self::tr('Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup.'),
+                'trigger_slug',
+            );
+        }
 
         $cleanToolkit = strtolower(trim($toolkit));
         $cleanSlug = trim($triggerSlug);
@@ -335,13 +343,20 @@ final class ComposioTriggerService
         $idempotencyKey = $webhookId !== '' ? 'composio:' . $webhookId : '';
         $source = (string) ($binding['payload']['trigger_name'] ?? $binding['payload']['toolkit'] ?? 'Composio');
 
-        return $this->webhooks->receiveFromTrigger(
-            $processId,
-            $workspaceId,
-            $eventData,
-            $source,
-            $idempotencyKey,
-        );
+        try {
+            return $this->webhooks->receiveFromTrigger(
+                $processId,
+                $workspaceId,
+                $eventData,
+                $source,
+                $idempotencyKey,
+            );
+        } catch (MissionException|ValidationException $error) {
+            if ($error instanceof ValidationException || $error->httpStatus === 404) {
+                $this->deleteIndex($triggerId);
+            }
+            return ['http_status' => 200, 'body' => ['status' => 'ignored']];
+        }
     }
 
     private function secret(): string
