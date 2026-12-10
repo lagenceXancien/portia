@@ -461,12 +461,13 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                                 <div key="trigger-fixed-folder">
                                     <select
                                         className="input input-sm"
+                                        data-select-search="true"
                                         value={draft.on}
                                         onChange={(e) => setDraft({ ...draft, on: e.target.value })}
                                         aria-label={__('Project')}
                                         data-testid="trigger-folder-select"
                                     >
-                                        <option value="" disabled>{__('Choose a project…')}</option>
+                                        <option value="" disabled data-placeholder="true">{__('Choose a project…')}</option>
                                         {draft.on && !folders.some((f) => f.name === draft.on) && (
                                             <option value={draft.on}>{draft.on}</option>
                                         )}

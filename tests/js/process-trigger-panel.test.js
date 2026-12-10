@@ -121,6 +121,7 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     expect(panelSrc).toContain('value={folder.name}');
     expect(panelSrc).not.toContain('value={folder.id}');
     expect(panelSrc).toContain('key="trigger-fixed-folder"');
+    expect(panelSrc).toContain('data-select-search="true"');
     expect(panelSrc).not.toContain('data-select-native');
     // Empty recent calls section is hidden when trigger is OFF.
     expect(panelSrc).toContain('(draft.enabled || config?.enabled || deliveries.length > 0)');
