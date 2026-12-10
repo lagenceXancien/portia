@@ -576,7 +576,7 @@ final class ProcessWebhookService
             if ($error instanceof InsufficientCreditsException && $this->creditMonitor !== null) {
                 try {
                     $ws = $this->workspaces->ofId(new Id($workspaceId));
-                    $procName = trim((string) ($process['payload']['name'] ?? ''));
+                    $procName = trim((string) (($process ?? [])['name'] ?? ''));
                     $this->creditMonitor->onInsufficientCredits($ws, $procName);
                 } catch (Throwable) {
                     // Never fail delivery recording on credit monitor errors.

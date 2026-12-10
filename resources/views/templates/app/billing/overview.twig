@@ -281,14 +281,14 @@
 							<p class="text-sm text-content-dimmed">{{ __('Get notified before your credits reach zero so your Agents and processes never stop unexpectedly.') }}</p>
 						</div>
 
-						<label class="flex gap-3 items-center text-sm cursor-pointer shrink-0">
-							<span class="relative inline-flex items-center">
+						<label class="flex gap-3 items-start sm:items-center min-w-0 max-w-full text-sm cursor-pointer">
+							<span class="relative inline-flex items-center shrink-0 mt-0.5 sm:mt-0">
 								<input type="checkbox" class="sr-only" x-model="creditAlerts.enabled" data-testid="credit-alerts-toggle">
 								<span class="relative block w-[34px] h-[20px] rounded-[7px] transition-colors" :class="creditAlerts.enabled ? 'bg-button' : 'bg-line'" aria-hidden="true">
 									<span class="block absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-[5px] bg-main shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform" :class="creditAlerts.enabled ? 'translate-x-[14px]' : 'translate-x-0'"></span>
 								</span>
 							</span>
-							<span class="font-medium">{{ __('Warn me when credits run low') }}</span>
+							<span class="flex-1 min-w-0 break-words font-medium">{{ __('Warn me when credits run low') }}</span>
 						</label>
 					</div>
 

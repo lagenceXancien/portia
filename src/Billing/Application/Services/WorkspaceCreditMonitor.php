@@ -218,6 +218,9 @@ final class WorkspaceCreditMonitor
         $wsId = (string) $workspace->getId();
         $owner = $workspace->getOwner();
         $cfg = $this->getConfig($workspace);
+        if (!$cfg['enabled']) {
+            return;
+        }
 
         $this->raiseExhaustedAlert($wsId, $owner, trim($contextLabel));
         if ($cfg['state'] !== 'exhausted') {
@@ -226,7 +229,8 @@ final class WorkspaceCreditMonitor
     }
 
     /**
-     * Bounded periodic sweep across workspaces (self-throttled to every 15 minutes).
+     * Bounded periodic sweep across workspaces (self-throttled to every 15 minutes)
+     * with a persisted round-robin offset cursor so every workspace is covered beyond `$maxWorkspaces`.
      *
      * @return array{ran: bool, checked: int, low: int, exhausted: int}
      */
@@ -243,26 +247,27 @@ final class WorkspaceCreditMonitor
             return ['ran' => false, 'checked' => 0, 'low' => 0, 'exhausted' => 0];
         }
 
-        $hbPayload = ['last_run_at' => $now];
-        if ($heartbeat === null) {
-            $this->store->create(self::SWEEP_KIND, self::GLOBAL_SCOPE, 'system', 'last-sweep', $hbPayload, null, 'active');
-        } else {
-            $heartbeat['payload'] = $hbPayload;
-            $this->store->save($heartbeat);
-        }
-
+        $cursorOffset = max(0, (int) ($heartbeat['payload']['cursor_offset'] ?? 0));
         $started = microtime(true);
+        $index = 0;
         $checked = 0;
         $low = 0;
         $exhausted = 0;
+        $hitLimit = false;
 
         foreach ($this->workspaces as $workspace) {
-            if ($checked >= $maxWorkspaces || (microtime(true) - $started) >= $timeBudgetSeconds) {
-                break;
-            }
             if (!$workspace instanceof WorkspaceEntity) {
                 continue;
             }
+            if ($index < $cursorOffset) {
+                $index++;
+                continue;
+            }
+            if ($checked >= $maxWorkspaces || (microtime(true) - $started) >= $timeBudgetSeconds) {
+                $hitLimit = true;
+                break;
+            }
+            $index++;
             $checked++;
             try {
                 $state = $this->evaluateWorkspace($workspace);
@@ -274,6 +279,16 @@ final class WorkspaceCreditMonitor
             } catch (Throwable) {
                 // Never break the sweep on one workspace.
             }
+        }
+
+        // If we reached the end of the repository, reset cursor to 0; otherwise resume at `$index` next sweep.
+        $nextOffset = $hitLimit ? $index : 0;
+        $hbPayload = ['last_run_at' => $now, 'cursor_offset' => $nextOffset];
+        if ($heartbeat === null) {
+            $this->store->create(self::SWEEP_KIND, self::GLOBAL_SCOPE, 'system', 'last-sweep', $hbPayload, null, 'active');
+        } else {
+            $heartbeat['payload'] = $hbPayload;
+            $this->store->save($heartbeat);
         }
 
         return ['ran' => true, 'checked' => $checked, 'low' => $low, 'exhausted' => $exhausted];

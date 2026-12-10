@@ -117,6 +117,44 @@ final class WorkspaceCreditMonitorTest extends TestCase
         self::assertSame(30, $saved['threshold_value']);
         // 250/1000 = 25% <= 30% -> immediately evaluated to low!
         self::assertSame('low', $saved['state']);
+
+        // Disabling alerts must be respected strictly by onInsufficientCredits() (zero ping-pong spam).
+        $monitor->saveConfig($ws, $owner, [
+            'enabled' => false,
+            'threshold_mode' => 'percent',
+            'threshold_value' => 30,
+        ]);
+        $monitor->onInsufficientCredits($ws, 'Nouveau prospect');
+        self::assertCount(0, $this->alerts->openForUser($wsId, $ownerId));
+    }
+
+    public function testSweepAllRoundRobinCursorCoversWorkspacesBeyondBatchCap(): void
+    {
+        $ownerId = '22222222-2222-4222-8222-222222222222';
+        $ws1 = $this->mockWorkspace('11111111-1111-4111-8111-111111111101', $ownerId, 500.0, 1000.0);
+        $ws2 = $this->mockWorkspace('11111111-1111-4111-8111-111111111102', $ownerId, 500.0, 1000.0);
+        $ws3 = $this->mockWorkspace('11111111-1111-4111-8111-111111111103', $ownerId, 0.0, 1000.0);
+
+        $repo = $this->createMock(\Workspace\Domain\Repositories\WorkspaceRepositoryInterface::class);
+        $repo->method('getIterator')->willReturnCallback(
+            static fn (): \ArrayIterator => new \ArrayIterator([$ws1, $ws2, $ws3]),
+        );
+
+        $monitor = new WorkspaceCreditMonitor($this->store, $this->alerts, $repo);
+
+        // Pass 1 (cap 2): checks ws1 & ws2, persists cursor_offset = 2.
+        $pass1 = $monitor->sweepAll(2, 30.0, true);
+        self::assertTrue($pass1['ran']);
+        self::assertSame(2, $pass1['checked']);
+        self::assertSame(0, $pass1['exhausted']);
+        self::assertCount(0, $this->alerts->openForUser('11111111-1111-4111-8111-111111111103', $ownerId));
+
+        // Pass 2 (cap 2): resumes at cursor_offset = 2, checks ws3 -> detects exhausted & resets cursor to 0!
+        $pass2 = $monitor->sweepAll(2, 30.0, true);
+        self::assertTrue($pass2['ran']);
+        self::assertSame(1, $pass2['checked']);
+        self::assertSame(1, $pass2['exhausted']);
+        self::assertCount(1, $this->alerts->openForUser('11111111-1111-4111-8111-111111111103', $ownerId));
     }
 
     private function mockWorkspace(string $wsId, string $ownerId, ?float $totalCredits, ?float $planCredits): WorkspaceEntity
