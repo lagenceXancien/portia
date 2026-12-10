@@ -267,4 +267,102 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(tpl).toContain('taskIcon(task)');
     });
   });
+
+  describe('PR B — Unified operational alerts in My tasks & right task pane', () => {
+    it('adapts webhook_failed alerts into unified task rows, counts them, and opens them in the right task pane', async () => {
+      expect(typeof myTasksModule.alertAsTask).toBe('function');
+
+      const alert = {
+        id: 'alert-1',
+        type: 'webhook_failed',
+        subject_id: 'proc-1',
+        status: 'open',
+        title: 'Nouveau prospect : un appel externe a échoué',
+        summary: 'Réponses manquantes : Nom du prospect.',
+        href: '/app/processes',
+        action_label: 'Open',
+        meta: {
+          process_id: 'proc-1',
+          process_name: 'Nouveau prospect',
+          delivery_id: 'del-99',
+          failed_count: 3,
+          error_code: 'missing_answers',
+          missing: ['Nom du prospect'],
+          mapped_answers: { Email: 'contact@atelier.ci' },
+          source: 'Typeform',
+        },
+        created_at: 1796800100,
+        updated_at: 1796800200,
+      };
+
+      const adapted = myTasksModule.alertAsTask(alert);
+      expect(adapted.id).toBe('alert:alert-1');
+      expect(adapted.is_operational_alert).toBe(true);
+      expect(adapted.alert_id).toBe('alert-1');
+      expect(adapted.title).toBe(alert.title);
+      expect(taskPaneModule.taskIconSpec(adapted)).toEqual({ icon: 'ti-alert-triangle', tone: 'text-failure' });
+      expect(taskPaneModule.taskIconSpec({ is_operational_alert: true, metadata: { alert_type: 'connector_disconnected' } })).toEqual({ icon: 'ti-plug-off', tone: 'text-failure' });
+      expect(taskPaneModule.taskIconSpec({ is_operational_alert: true, metadata: { alert_type: 'credits_low' } })).toEqual({ icon: 'ti-coins', tone: 'text-failure' });
+
+      mocks.get.mockImplementation((url) => {
+        if (url === '/operational-alerts') {
+          return Promise.resolve({ data: { data: [alert] } });
+        }
+        return Promise.resolve({ data: { data: [] } });
+      });
+
+      myTasksModule.myTasksView();
+      const vm = mocks.alpineComponents.myTasks();
+      await vm.load('todo');
+
+      expect(vm.count('todo')).toBe(1);
+      expect(vm.groups()[0].key).toBe('attention');
+      expect(vm.groups()[0].tasks[0].id).toBe('alert:alert-1');
+      expect(vm.stateLabel(adapted)).toContain('3');
+      expect(vm.stateTone(adapted)).toContain('text-failure');
+
+      // Open the alert in the unified right task pane, fill the missing answer, and replay it.
+      taskPaneModule.taskPaneView();
+      const pane = mocks.alpineComponents.taskPane();
+      await pane.open({ id: adapted.id, alertId: alert.id, alert });
+
+      expect(pane.operationalAlert?.id).toBe('alert-1');
+      expect(pane.alertMissingFields()).toEqual(['Nom du prospect']);
+      expect(pane.alertHasReplay()).toBe(true);
+
+      pane.alertAnswers['Nom du prospect'] = 'Atelier Baoulé';
+      mocks.post.mockResolvedValueOnce({ data: { id: 'del-99', status: 'started', run_id: 'run-7' } });
+
+      const changed = [];
+      const onChanged = (e) => changed.push(e.detail);
+      window.addEventListener('task-changed', onChanged);
+      await pane.replayOperationalAlert();
+      window.removeEventListener('task-changed', onChanged);
+
+      expect(mocks.post).toHaveBeenCalledWith(
+        '/processes/proc-1/webhook/deliveries/del-99/replay',
+        { answers: { Email: 'contact@atelier.ci', 'Nom du prospect': 'Atelier Baoulé' } },
+        expect.objectContaining({ errorHandler: false }),
+      );
+      expect(changed.length).toBe(1);
+      expect(window.sidebar.close).toHaveBeenCalled();
+
+      // Dismissing an alert calls POST /operational-alerts/:id/dismiss and dispatches task-changed.
+      await pane.open({ id: adapted.id, alertId: alert.id, alert });
+      mocks.post.mockResolvedValueOnce({ data: { ok: true } });
+      await pane.dismissOperationalAlert();
+      expect(mocks.post).toHaveBeenCalledWith(
+        '/operational-alerts/alert-1/dismiss',
+        {},
+        expect.objectContaining({ errorHandler: false }),
+      );
+    });
+
+    it('renders operational alert replay & dismiss controls inside snippets/task-pane.twig', () => {
+      const tpl = readTemplate('snippets/task-pane.twig');
+      expect(tpl).toContain('data-testid="task-pane-operational-alert"');
+      expect(tpl).toContain('data-testid="task-pane-alert-replay"');
+      expect(tpl).toContain('data-testid="task-pane-alert-dismiss"');
+    });
+  });
 });

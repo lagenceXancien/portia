@@ -16,8 +16,8 @@
 				<span>{{ __('Back') }}</span>
 			</button>
 		</template>
-		<i class="text-lg ti text-content-dimmed" :class="agentMission ? 'ti-sparkles' : 'ti-square-rounded-check'" x-show="!returnPane"></i>
-		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane" x-text="agentMission ? `{{ __('Agent')|e('js') }}` : `{{ p__('heading', 'Task')|e('js') }}`">{{ p__('heading', 'Task') }}</h2>
+		<i class="text-lg ti" :class="operationalAlert ? 'ti-alert-triangle text-failure' : (agentMission ? 'ti-sparkles text-content-dimmed' : 'ti-square-rounded-check text-content-dimmed')" x-show="!returnPane"></i>
+		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane" x-text="operationalAlert ? `{{ __('Alert')|e('js') }}` : (agentMission ? `{{ __('Agent')|e('js') }}` : `{{ p__('heading', 'Task')|e('js') }}`)">{{ p__('heading', 'Task') }}</h2>
 		<span class="grow" x-show="returnPane" x-cloak></span>
 
 		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
@@ -68,11 +68,71 @@
 		</button>
 	</div>
 
-	<template x-if="!task && !agentMission">
+	<template x-if="!task && !agentMission && !operationalAlert">
 		<div class="flex flex-col gap-3 p-4">
 			<div class="h-7 rounded-lg loading"></div>
 			<div class="w-1/2 h-5 rounded-md loading"></div>
 			<div class="h-48 rounded-2xl loading"></div>
+		</div>
+	</template>
+
+	{# Unified right task pane for operational alerts (PR B/D/E): replay, open, or dismiss without leaving My tasks. #}
+	<template x-if="operationalAlert">
+		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" data-testid="task-pane-operational-alert">
+			<div class="flex flex-col gap-1">
+				<h3 class="text-lg font-semibold break-words" x-text="operationalAlert.title"></h3>
+				<span class="text-xs text-content-dimmed" x-show="operationalAlert.meta?.failed_count > 1" x-text="`{{ __(':count failed calls')|e('js') }}`.replace(':count', operationalAlert.meta.failed_count)"></span>
+			</div>
+
+			<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate">
+				<p class="text-sm text-content break-words" x-text="operationalAlert.summary"></p>
+
+				<template x-if="alertHasReplay() && alertMissingFields().length">
+					<div class="flex flex-col gap-2 pt-1">
+						<span class="text-xs font-medium text-content-dimmed">{{ __('Complete the missing answers to replay:') }}</span>
+						<template x-for="label in alertMissingFields()" :key="label">
+							<div class="flex flex-col gap-1">
+								<label class="text-xs text-content-dimmed" x-text="label"></label>
+								<input type="text" class="input input-sm bg-main" x-model="alertAnswers[label]">
+							</div>
+						</template>
+					</div>
+				</template>
+
+				<div class="flex flex-wrap gap-2 items-center pt-1">
+					<template x-if="alertHasReplay()">
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="replayOperationalAlert()" data-testid="task-pane-alert-replay">
+							<i class="ti ti-player-play"></i>{{ p__('button', 'Replay') }}
+						</button>
+					</template>
+					<template x-if="operationalAlert.href">
+						<a class="button button-sm button-outline bg-main" :href="operationalAlert.href">
+							<i class="ti ti-arrow-up-right"></i><span x-text="operationalAlert.action_label ? $__(operationalAlert.action_label) : `{{ p__('button', 'Open')|e('js') }}`"></span>
+						</a>
+					</template>
+					<button type="button" class="button button-sm button-ghost text-content-dimmed hover:text-content" :disabled="busy" @click.stop="dismissOperationalAlert()" data-testid="task-pane-alert-dismiss">
+						{{ p__('button', 'Dismiss') }}
+					</button>
+				</div>
+			</div>
+
+			<details class="text-xs text-content-dimmed" data-testid="task-pane-alert-details">
+				<summary class="cursor-pointer select-none hover:text-content">{{ __('More details') }}</summary>
+				<div class="flex flex-col gap-2 mt-2 p-3 rounded-xl bg-intermediate/70">
+					<template x-if="operationalAlert.meta?.source">
+						<div><span class="font-medium text-content">{{ __('Source:') }}</span> <span x-text="operationalAlert.meta.source"></span></div>
+					</template>
+					<template x-if="alertMappedEntries().length">
+						<div class="flex flex-col gap-1">
+							<span class="font-medium text-content">{{ __('Received answers:') }}</span>
+							<template x-for="[key, value] in alertMappedEntries()" :key="key">
+								<div class="break-words"><span x-text="key"></span> : <span class="text-content" x-text="value"></span></div>
+							</template>
+						</div>
+					</template>
+					<span x-show="alertCreatedLine()" x-text="alertCreatedLine()"></span>
+				</div>
+			</details>
 		</div>
 	</template>
 
