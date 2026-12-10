@@ -144,6 +144,24 @@ class ProcessTemplates
         return $row;
     }
 
+    /** Updates only the trigger (`starts`) configuration of an existing process without rewriting its graph. */
+    public function updateStarts(string $processId, string $workspaceId, string $userId, ?array $starts): array
+    {
+        $row = $this->get($processId, $workspaceId, true);
+        $normalized = $starts === null ? null : self::starts($starts);
+        $row['payload']['starts'] = $normalized;
+        $row['payload']['updated_by'] = $userId;
+        if (isset($row['payload']['draft']) && is_array($row['payload']['draft'])) {
+            $row['payload']['draft']['starts'] = $normalized;
+        }
+        $row = $this->store->save($row);
+        if ($row['status'] !== self::DRAFT) {
+            $this->schedule($row);
+        }
+
+        return self::view($row);
+    }
+
     /** Publishes a process (« Publish », 09/11): checked whole; its draft is then the version runs use. */
     public function save(string $workspaceId, string $userId, array $input): array
     {
@@ -290,12 +308,7 @@ class ProcessTemplates
             return self::scheduled($starts);
         }
         if ($event === self::CALL) {
-            $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
-            if ($folder === '') {
-                throw new ValidationException(__('Say the folder the process starts on when it is called.'), 'starts');
-            }
-
-            return ['event' => self::CALL, 'folder_type' => '', 'on' => $folder];
+            return self::calledStarts($starts);
         }
         if (!in_array($event, self::STARTS, true)) {
             return null;
@@ -305,6 +318,67 @@ class ProcessTemplates
 
         return ['event' => $event, 'folder_type' => self::folderType($starts)]
             + ($inside === '' ? [] : ['in' => $inside]);
+    }
+
+    /**
+     * Universal incoming webhook / call trigger (PR A):
+     * supports either a fixed existing folder (`target_mode = 'fixed'`) or creating a new Project per event
+     * (`target_mode = 'create_project'`, named with `project_name`), flexible auth (`token` | `hmac` | `either`),
+     * deterministic JSON dot-path mapping (`mapping`), and optional AI extraction fallback (`ai_fallback`).
+     *
+     * @param array<string, mixed> $starts
+     * @return array<string, mixed>
+     */
+    private static function calledStarts(array $starts): array
+    {
+        $targetMode = (string) ($starts['target_mode'] ?? 'fixed');
+        if (!in_array($targetMode, ['fixed', 'create_project'], true)) {
+            $targetMode = 'fixed';
+        }
+        $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
+        if ($targetMode === 'fixed' && $folder === '') {
+            throw new ValidationException(__('Say the folder the process starts on when it is called.'), 'starts');
+        }
+        $projectName = mb_substr(trim((string) ($starts['project_name'] ?? '')), 0, 120);
+        $authMode = (string) ($starts['auth_mode'] ?? 'token');
+        if (!in_array($authMode, ['token', 'hmac', 'either'], true)) {
+            $authMode = 'token';
+        }
+        $mapping = [];
+        if (is_array($starts['mapping'] ?? null)) {
+            foreach ($starts['mapping'] as $label => $path) {
+                if (count($mapping) >= 50) {
+                    break;
+                }
+                $cleanLabel = mb_substr(trim((string) $label), 0, 120);
+                $cleanPath = mb_substr(trim((string) $path), 0, 200);
+                if ($cleanLabel !== '' && $cleanPath !== '') {
+                    $mapping[$cleanLabel] = $cleanPath;
+                }
+            }
+        }
+        $out = [
+            'event' => self::CALL,
+            'folder_type' => '',
+            'on' => $folder,
+        ];
+        if ($targetMode !== 'fixed') {
+            $out['target_mode'] = $targetMode;
+        }
+        if ($targetMode === 'create_project' && $projectName !== '') {
+            $out['project_name'] = $projectName;
+        }
+        if ($authMode !== 'token') {
+            $out['auth_mode'] = $authMode;
+        }
+        if ($mapping !== []) {
+            $out['mapping'] = $mapping;
+        }
+        if (($starts['ai_fallback'] ?? false) === true) {
+            $out['ai_fallback'] = true;
+        }
+
+        return $out;
     }
 
     /** « Le 01/12/2026, sur RH / Paie », « chaque mois à partir du … » (08/11): the date, the rhythm, the folder. */

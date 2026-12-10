@@ -1,0 +1,15 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ line }}{% endblock %}
+
+{% block title %}{{ line }}{% endblock %}
+
+{% block content %}
+{% if summary %}
+<p class="meta">{{ summary }}</p>
+{% endif %}
+{% endblock %}
+
+{% block action %}<a class="button" href="{{ url }}">{{ action_label|default(__('Open in Portia')) }}</a>{% endblock %}
+
+{% block note %}{{ __('Sign-in required.') }}{% endblock %}

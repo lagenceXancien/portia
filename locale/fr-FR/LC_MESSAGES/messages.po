@@ -54625,3 +54625,27 @@ msgstr "pour lancer"
 
 msgid "1 step"
 msgstr "1 étape"
+
+msgid "Open in Portia"
+msgstr "Ouvrir dans Portia"
+
+msgid "This process does not start from a webhook yet."
+msgstr "Ce processus ne démarre pas encore depuis un webhook."
+
+msgid "Missing launch answers: :fields"
+msgstr "Réponses de lancement manquantes : :fields"
+
+msgid "Webhook failed · :name"
+msgstr "Échec du webhook · :name"
+
+msgid "Replay"
+msgstr "Rejouer"
+
+msgid "The workspace does not have enough credits to start this process."
+msgstr "L'espace de travail ne dispose pas de suffisamment de crédits pour lancer ce processus."
+
+msgid "The destination folder configured for this webhook could not be found."
+msgstr "Le dossier de destination configuré pour ce webhook est introuvable."
+
+msgid "The process could not be started from this incoming event."
+msgstr "Le processus n'a pas pu être lancé depuis cet événement entrant."
