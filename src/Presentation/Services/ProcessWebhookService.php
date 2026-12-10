@@ -71,7 +71,7 @@ final class ProcessWebhookService
     {
         $row = $this->templates->get($processId, $workspaceId, true);
         if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
-            throw new ValidationException(self::tr('This process does not start from a webhook yet.'), 'id');
+            throw new ValidationException(self::tr('This process does not start from an external call yet.'), 'id');
         }
         $token = 'awp_' . bin2hex(random_bytes(24));
         $this->updateCallRecord($processId, $workspaceId, (string) $user->getId(), static function (array $payload) use ($token): array {
@@ -92,11 +92,11 @@ final class ProcessWebhookService
     {
         $row = $this->templates->get($processId, $workspaceId, true);
         if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
-            throw new ValidationException(self::tr('This process does not start from a webhook yet.'), 'id');
+            throw new ValidationException(self::tr('This process does not start from an external call yet.'), 'id');
         }
         if ($this->encrypter === null || !$this->encrypter->isAvailable()) {
             throw new ValidationException(
-                self::tr('HMAC signing requires APP_ENCRYPTION_KEY to be configured.'),
+                self::tr('Secure signature is not enabled on this platform yet. Ask an administrator to turn it on.'),
                 'auth_mode',
             );
         }
@@ -176,6 +176,7 @@ final class ProcessWebhookService
             'token_hint' => (string) ($callPayload['hint'] ?? ''),
             'has_hmac' => is_string($callPayload['hmac_secret_enc'] ?? null) && $callPayload['hmac_secret_enc'] !== '',
             'hmac_hint' => (string) ($callPayload['hmac_hint'] ?? ''),
+            'hmac_available' => $this->encrypter !== null && $this->encrypter->isAvailable(),
             'capture' => $this->readCapture($processId, $workspaceId),
         ];
     }
@@ -508,7 +509,8 @@ final class ProcessWebhookService
             foreach ($override as $k => $v) {
                 if (is_string($k) && is_scalar($v) && trim((string) $v) !== '') {
                     $question = self::findQuestion($questions, $k);
-                    $answers[$k] = $question !== null
+                    $targetKey = $question !== null ? trim((string) ($question['label'] ?? $k)) : $k;
+                    $answers[$targetKey] = $question !== null
                         ? WebhookAnswerMapper::normalizeForQuestion($question, (string) $v)
                         : trim((string) $v);
                 }
@@ -547,8 +549,9 @@ final class ProcessWebhookService
             unset($delivery['payload']['error_code'], $delivery['payload']['error_message']);
             $delivery = $this->store->save($delivery);
 
-            // Auto-resolve any previous webhook_failed operational alert for this delivery.
-            $this->alerts->resolve($workspaceId, OperationalAlerts::WEBHOOK_FAILED, (string) $delivery['id']);
+            // Reconcile the per-process failure alert: resolves automatically when 0 failed deliveries remain,
+            // or updates silently to the next remaining failed delivery without re-notifying.
+            $this->syncFailureAlert($workspaceId, $processId);
 
             return $delivery;
         } catch (Throwable $error) {
@@ -566,7 +569,7 @@ final class ProcessWebhookService
             $delivery['payload']['failed_at'] = time();
             $delivery = $this->store->save($delivery);
 
-            $this->raiseFailureAlert($workspaceId, $processId, $delivery, $error, $code);
+            $this->syncFailureAlert($workspaceId, $processId, $delivery, $error, $code);
 
             return $delivery;
         }
@@ -609,14 +612,34 @@ final class ProcessWebhookService
         return $this->folderService->create($workspace, WorkFolderType::PROJECT, $name, $owner, parent: $parent);
     }
 
-    private function raiseFailureAlert(
+    /**
+     * Maintains at most ONE deduplicated operational alert per process (`subjectId = $processId`):
+     * - 0 remaining failed deliveries -> auto-resolves the alert.
+     * - >= 1 remaining failed deliveries -> raises once on the first failure (1 bell + 1 e-mail), then silently
+     *   updates `failed_count` and the latest `delivery_id` on subsequent failures (zero flood / zero noise).
+     */
+    private function syncFailureAlert(
         string $workspaceId,
         string $processId,
-        array $delivery,
-        Throwable $error,
-        string $code,
+        ?array $latestFailed = null,
+        ?Throwable $error = null,
+        string $code = '',
     ): void {
         try {
+            $failedDeliveries = array_values(array_filter(
+                $this->store->list(self::DELIVERY_KIND, $workspaceId, $processId, self::MAX_DELIVERIES),
+                static fn (array $item): bool => ($item['status'] ?? '') === 'failed',
+            ));
+
+            if ($failedDeliveries === []) {
+                $this->alerts->resolve($workspaceId, OperationalAlerts::WEBHOOK_FAILED, $processId);
+                return;
+            }
+
+            $delivery = $latestFailed ?? $failedDeliveries[0];
+            $failedCount = count($failedDeliveries);
+            $effectiveCode = $code !== '' ? $code : (string) ($delivery['payload']['error_code'] ?? 'launch_failed');
+
             $row = $this->templates->get($processId, $workspaceId, true);
             $processName = (string) ($row['payload']['name'] ?? self::tr('Process'));
             $recipientId = (string) ($row['owner_id'] ?? $delivery['owner_id'] ?? '');
@@ -624,8 +647,10 @@ final class ProcessWebhookService
                 return;
             }
             $buildText = fn (): array => [
-                'title' => self::tr('Webhook failed · :name', [':name' => $processName]),
-                'summary' => $this->humanFailureMessage($error, $code),
+                'title' => self::tr('Automatic launch failed · :name', [':name' => $processName]),
+                'summary' => $error !== null
+                    ? $this->humanFailureMessage($error, $effectiveCode)
+                    : (string) ($delivery['payload']['error_message'] ?? self::tr('The process could not be started from this incoming event.')),
                 'action_label' => self::tr('Replay'),
             ];
             $recipient = $this->author($row);
@@ -633,7 +658,7 @@ final class ProcessWebhookService
                 ? $this->locales->within($recipient->getLanguage()->value, $buildText)
                 : $buildText();
 
-            $this->alerts->raise($workspaceId, OperationalAlerts::WEBHOOK_FAILED, (string) $delivery['id'], [$recipientId], [
+            $this->alerts->raise($workspaceId, OperationalAlerts::WEBHOOK_FAILED, $processId, [$recipientId], [
                 'title' => $texts['title'],
                 'summary' => $texts['summary'],
                 'href' => '/app/tasks',
@@ -642,7 +667,8 @@ final class ProcessWebhookService
                     'process_id' => $processId,
                     'process_name' => $processName,
                     'delivery_id' => (string) $delivery['id'],
-                    'error_code' => $code,
+                    'failed_count' => $failedCount,
+                    'error_code' => $effectiveCode,
                     'missing' => (array) ($delivery['payload']['missing'] ?? []),
                     'mapped_answers' => (array) ($delivery['payload']['mapped_answers'] ?? []),
                     'source' => (string) ($delivery['payload']['source'] ?? 'http'),
@@ -858,7 +884,14 @@ final class ProcessWebhookService
         if ($created && $status === 'pending') {
             unset($record['payload']['_nonce']);
             $record['next_at'] = time();
-            $record = $this->store->save($record);
+            try {
+                $record = $this->store->save($record);
+            } catch (MissionException $error) {
+                if ($error->reason !== 'concurrent_update_retry') {
+                    throw $error;
+                }
+                $record = $this->store->get((string) $record['id'], $workspaceId);
+            }
         }
 
         return [$record, $created];
@@ -870,15 +903,19 @@ final class ProcessWebhookService
         if (count($all) <= self::MAX_DELIVERIES) {
             return;
         }
+        $prunedFailed = false;
         foreach (array_slice($all, self::MAX_DELIVERIES) as $old) {
             $status = (string) ($old['status'] ?? '');
             if ($status === 'pending') {
                 continue;
             }
             if ($status === 'failed') {
-                $this->alerts->resolve($workspaceId, OperationalAlerts::WEBHOOK_FAILED, (string) $old['id']);
+                $prunedFailed = true;
             }
             $this->store->delete((string) $old['id']);
+        }
+        if ($prunedFailed) {
+            $this->syncFailureAlert($workspaceId, $processId);
         }
     }
 
@@ -1003,7 +1040,7 @@ final class ProcessWebhookService
             return self::tr('The workspace does not have enough credits to start this process.');
         }
         if ($code === 'process_folder_not_found') {
-            return self::tr('The destination folder configured for this webhook could not be found.');
+            return self::tr('The destination folder chosen for this trigger could not be found.');
         }
 
         return self::tr('The process could not be started from this incoming event.');

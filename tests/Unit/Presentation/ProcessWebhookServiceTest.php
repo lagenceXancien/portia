@@ -214,14 +214,17 @@ final class ProcessWebhookServiceTest extends TestCase
         ]);
         $pid = $process['id'];
 
-        // 0. Fail-closed HMAC rotation when APP_ENCRYPTION_KEY is missing (never stores plaintext!).
+        // 0. Fail-closed HMAC rotation when APP_ENCRYPTION_KEY is missing (never stores plaintext & never leaks env var name!).
         $unavailEncrypter = new OpenSslEncrypter(new KeyProvider(''));
         $failClosedSvc = new ProcessWebhookService($store, $templates, $runs, $mapper, $alerts, $foldersRepo, $folderService, $users, $workspaces, $unavailEncrypter);
+        self::assertFalse($failClosedSvc->config($pid, $wsId)['hmac_available']);
+        self::assertTrue($webhooks->config($pid, $wsId)['hmac_available']);
         try {
             $failClosedSvc->rotateHmacSecret($pid, $wsId, $owner);
             self::fail('Expected ValidationException when encrypter key is missing');
         } catch (ValidationException $e) {
-            self::assertStringContainsString('APP_ENCRYPTION_KEY', $e->getMessage());
+            self::assertStringNotContainsString('APP_ENCRYPTION_KEY', $e->getMessage());
+            self::assertStringContainsString('administrator', strtolower($e->getMessage()));
         }
 
         // Rotate token & HMAC with real AES-256-GCM encrypter and verify ciphertext is stored, never plaintext!
@@ -297,17 +300,32 @@ final class ProcessWebhookServiceTest extends TestCase
         $webhooks->drainDue(50);
         self::assertCount(6, $createdProjects);
 
-        // 7. Invalid yesno value fails validation BEFORE creating a project (0 orphan projects!) + creates OperationalAlert!
-        $failBody = json_encode(['lead' => ['company' => 'Orphan Guard', 'urgent' => 'maybe']], JSON_THROW_ON_ERROR);
-        $failRes = $handler->handle($makeReq($pid, $failBody, ['Authorization' => 'Bearer ' . $token, 'Idempotency-Key' => 'fail_event_0001']));
-        self::assertSame(202, $failRes->getStatusCode());
+        // 7. Three consecutive invalid calls fail BEFORE creating projects (0 orphan projects!),
+        //    raise ONLY ONE per-process alert + ONLY ONE bell notification (`failed_count === 3`),
+        //    stay open while remaining failures exist, and auto-resolve once the last failure is replayed!
+        $bellBeforeFailures = count($notifications->latest($ownerId, $wsId, 50));
+        for ($f = 1; $f <= 3; $f++) {
+            $failBody = json_encode(['lead' => ['company' => "Orphan Guard {$f}", 'urgent' => 'maybe']], JSON_THROW_ON_ERROR);
+            $failRes = $handler->handle($makeReq($pid, $failBody, [
+                'Authorization' => 'Bearer ' . $token,
+                'Idempotency-Key' => "fail_event_000{$f}",
+            ]));
+            self::assertSame(202, $failRes->getStatusCode());
+        }
         $webhooks->drainDue(50);
-        self::assertCount(6, $createdProjects, 'Invalid answer must NOT create an orphan Project!');
+        self::assertCount(6, $createdProjects, 'Invalid answers must NOT create orphan Projects!');
 
         $failed = array_values(array_filter($webhooks->deliveries($pid, $wsId, 50), static fn (array $d): bool => $d['status'] === 'failed'));
-        self::assertCount(1, $failed);
+        self::assertCount(3, $failed);
         self::assertSame('invalid_answers', $failed[0]['error_code']);
-        self::assertCount(1, $alerts->openForUser($wsId, $ownerId));
+
+        // Strictly ONE operational alert & strictly ONE bell notification across all 3 failures (zero flood!).
+        $openAlerts = $alerts->openForUser($wsId, $ownerId);
+        self::assertCount(1, $openAlerts);
+        self::assertSame($pid, $openAlerts[0]['subject_id']);
+        self::assertSame(3, $openAlerts[0]['meta']['failed_count']);
+        self::assertStringNotContainsString('webhook', strtolower($openAlerts[0]['title']));
+        self::assertCount($bellBeforeFailures + 1, $notifications->latest($ownerId, $wsId, 50), '3 failures must produce strictly 1 bell notice');
 
         // Leased delivery rejects concurrent replay with 409 delivery_busy.
         $activeLease = $store->claim($failed[0]['id'], 60);
@@ -322,11 +340,21 @@ final class ProcessWebhookServiceTest extends TestCase
             $store->release($failed[0]['id'], $activeLease);
         }
 
-        // Replay with edited French answer ('Oui' -> normalized to 'yes') succeeds AND auto-resolves alert!
-        $replayed = $webhooks->replay($pid, $wsId, $failed[0]['id'], $owner, ['Urgent' => 'Oui']);
-        self::assertSame('started', $replayed['status']);
-        self::assertCount(7, $createdProjects);
-        self::assertSame('Prospect — Orphan Guard', $createdProjects[6]->getName());
+        // Replaying 2 of 3 keeps the single alert open (failed_count decremented to 1, 0 extra bell notices!).
+        $r1 = $webhooks->replay($pid, $wsId, $failed[0]['id'], $owner, ['urgent' => 'Oui']);
+        self::assertSame('started', $r1['status']);
+        $r2 = $webhooks->replay($pid, $wsId, $failed[1]['id'], $owner, ['Urgent' => 'Non']);
+        self::assertSame('started', $r2['status']);
+        $remainingAlerts = $alerts->openForUser($wsId, $ownerId);
+        self::assertCount(1, $remainingAlerts);
+        self::assertSame(1, $remainingAlerts[0]['meta']['failed_count']);
+        self::assertSame($failed[2]['id'], $remainingAlerts[0]['meta']['delivery_id']);
+        self::assertCount($bellBeforeFailures + 1, $notifications->latest($ownerId, $wsId, 50));
+
+        // Replaying the 3rd (final) failed delivery auto-resolves the alert cleanly!
+        $r3 = $webhooks->replay($pid, $wsId, $failed[2]['id'], $owner, ['Urgent' => 'Oui']);
+        self::assertSame('started', $r3['status']);
+        self::assertCount(9, $createdProjects);
         self::assertCount(0, $alerts->openForUser($wsId, $ownerId));
 
         // 8. StandardWebhook signature + >70KB UTF-8 French body preserves dot-paths & valid UTF-8!
@@ -347,8 +375,8 @@ final class ProcessWebhookServiceTest extends TestCase
         ]));
         self::assertSame(202, $stdRes->getStatusCode());
         $webhooks->drainDue(50);
-        self::assertCount(8, $createdProjects);
-        self::assertSame('Prospect — Élan Créatif', $createdProjects[7]->getName());
+        self::assertCount(10, $createdProjects);
+        self::assertSame('Prospect — Élan Créatif', $createdProjects[9]->getName());
 
         // 9. Config API enforces mayEdit 403 for non-owner member, auth-mode isolation (hmac rejects token), & clean disable.
         $audience = new AgentAudience($store);

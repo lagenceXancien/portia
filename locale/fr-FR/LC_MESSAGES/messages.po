@@ -54626,20 +54626,17 @@ msgstr "pour lancer"
 msgid "1 step"
 msgstr "1 étape"
 
-msgid "Open in Avatawork"
-msgstr "Ouvrir dans Avatawork"
+msgid "Secure signature is not enabled on this platform yet. Ask an administrator to turn it on."
+msgstr "La signature sécurisée n'est pas encore activée sur cette plateforme. Demandez à un administrateur de l'activer."
 
-msgid "HMAC signing requires APP_ENCRYPTION_KEY to be configured."
-msgstr "La signature HMAC nécessite la configuration de APP_ENCRYPTION_KEY."
-
-msgid "This process does not start from a webhook yet."
-msgstr "Ce processus ne démarre pas encore depuis un webhook."
+msgid "This process does not start from an external call yet."
+msgstr "Ce processus ne démarre pas encore depuis un appel externe."
 
 msgid "Missing launch answers: :fields"
 msgstr "Réponses de lancement manquantes : :fields"
 
-msgid "Webhook failed · :name"
-msgstr "Échec du webhook · :name"
+msgid "Automatic launch failed · :name"
+msgstr "Lancement automatique échoué · :name"
 
 msgid "Replay"
 msgstr "Rejouer"
@@ -54647,8 +54644,8 @@ msgstr "Rejouer"
 msgid "The workspace does not have enough credits to start this process."
 msgstr "L'espace de travail ne dispose pas de suffisamment de crédits pour lancer ce processus."
 
-msgid "The destination folder configured for this webhook could not be found."
-msgstr "Le dossier de destination configuré pour ce webhook est introuvable."
+msgid "The destination folder chosen for this trigger could not be found."
+msgstr "Le dossier de destination choisi pour ce déclencheur est introuvable."
 
 msgid "The process could not be started from this incoming event."
 msgstr "Le processus n'a pas pu être lancé depuis cet événement entrant."

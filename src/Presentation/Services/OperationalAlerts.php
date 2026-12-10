@@ -207,7 +207,7 @@ final class OperationalAlerts
                     'locale' => $locale,
                     'line' => $title,
                     'summary' => $summary,
-                    'action_label' => $actionLabel !== '' ? $actionLabel : self::tr('Open in Avatawork'),
+                    'action_label' => $actionLabel !== '' ? $actionLabel : self::tr('Open'),
                     'url' => $this->urls->forPath($href),
                 ]);
                 if ($this->locales !== null) {
