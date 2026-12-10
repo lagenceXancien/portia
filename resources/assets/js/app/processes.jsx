@@ -81,6 +81,8 @@ function CallAddress({ process, version }) {
         'curl -X POST ' + globalThis.location.origin + made.path,
         '  -H "Authorization: Bearer ' + made.token + '"',
         '  -H "Content-Type: application/json"',
+        // What a refusal says comes back in the person's language (recette 08/12).
+        '  -H "Accept-Language: ' + (document.documentElement.lang || 'fr-FR') + '"',
         "  -d '" + JSON.stringify({ answers }) + "'",
     ].join(' \\\n') : '';
     const copy = async () => {

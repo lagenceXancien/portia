@@ -25,14 +25,23 @@ class WorkflowThread
     public function __construct(
         private LibraryItemRepositoryInterface $items,
         private EntityManagerInterface $em,
+        private ?\Shared\Infrastructure\I18n\LocaleTranslator $locales = null,
     ) {
+    }
+
+    /** « Processus · … » in the language of whoever reads it (recette 08/12: a run started by the cron or a call read « Process »). */
+    private function titled(string $name, ?UserEntity $reader): string
+    {
+        $word = static fn (): string => __('Process');
+
+        return ($this->locales ? $this->locales->within($reader?->getLanguage()->value, $word) : $word()) . ' · ' . $name;
     }
 
     /** @return string the conversation, new, filed in the project */
     public function open(string $runId, string $name, WorkFolderEntity $project, UserEntity $person): string
     {
         $conversation = new ConversationEntity($project->getWorkspace(), $person);
-        $conversation->setTitle(new Title(mb_substr(__('Process') . ' · ' . $name, 0, 120)));
+        $conversation->setTitle(new Title(mb_substr($this->titled($name, $person), 0, 120)));
         $conversation->setWorkFolder($project);
         $this->items->add($conversation);
         $this->em->flush();
@@ -88,7 +97,7 @@ class WorkflowThread
         $model = $last?->getModel() ?? new Model('workflow');
         $request = MessageEntity::userMessage(
             $conversation,
-            new PartCollection([new TextPart(__('Process') . ' · ' . $name)]),
+            new PartCollection([new TextPart($this->titled($name, $conversation->getUser()))]),
             $conversation->getUser(),
             $model,
             new CreditCount(0),
