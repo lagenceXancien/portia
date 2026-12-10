@@ -213,6 +213,130 @@ final class ConnectorHealthServiceTest extends TestCase
         self::assertSame(1, $second['skipped']);
     }
 
+    public function testComposioProbePaginatesPastFreshFirstPage(): void
+    {
+        $workspaceId = '11111111-1111-4111-8111-111111111111';
+        $userId = '33333333-3333-4333-8333-333333333333';
+
+        // Mark 100 page-1 connections as freshly checked so page 1 is entirely skipped.
+        $page1 = [];
+        for ($i = 0; $i < 100; $i++) {
+            $cid = sprintf('00000000-0000-4000-8000-%012d', $i + 1);
+            $this->store->create(
+                ConnectorHealthService::PROBE_KIND,
+                $workspaceId,
+                $userId,
+                'composio:' . $cid,
+                ['next_check_at' => time() + 3600],
+                $cid,
+                'healthy',
+            );
+            $page1[] = $this->mockComposioConnection($cid, $workspaceId, $userId, $userId, 'gmail', 'ca_fresh_' . $i);
+        }
+
+        // Page 2 has 1 due connection that is EXPIRED.
+        $dueConnId = '77777777-7777-4777-8777-777777777777';
+        $dueConn = $this->mockComposioConnection($dueConnId, $workspaceId, $userId, $userId, 'hubspot', 'ca_page2_expired');
+        $dueConn->expects(self::once())->method('fail');
+
+        $http = new class ($this->psr17) implements ClientInterface {
+            public function __construct(private Psr17Factory $psr17) {}
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->psr17->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->psr17->createStream((string) json_encode(['id' => 'ca_page2_expired', 'status' => 'EXPIRED'])));
+            }
+        };
+        $accounts = new ComposioAccounts(new ComposioClient($http, $this->psr17, $this->psr17, 'ak_test', 'test', null));
+
+        $repo = $this->createMock(ComposioConnectionRepositoryInterface::class);
+        $repo->method('listActive')->willReturnCallback(
+            static fn (int $limit, int $offset = 0): array => $offset === 0 ? $page1 : ($offset === 100 ? [$dueConn] : []),
+        );
+
+        $service = new ConnectorHealthService($this->store, $this->alerts, $accounts, $repo, $this->createMock(EntityManagerInterface::class));
+        $stats = $service->probeComposioBatch(15, 35.0);
+
+        self::assertSame(100, $stats['skipped']);
+        self::assertSame(1, $stats['checked']);
+        self::assertSame(1, $stats['failed']);
+        self::assertCount(1, $this->alerts->openForUser($workspaceId, $userId));
+    }
+
+    public function testComposioExpiredDoesNotBlameColleagueProcessOnSameToolkit(): void
+    {
+        $workspaceId = '11111111-1111-4111-8111-111111111111';
+        $ownerId = '22222222-2222-4222-8222-222222222222';
+        $bobId = '33333333-3333-4333-8333-333333333333';
+        $bobConnId = '88888888-8888-4888-8888-888888888888';
+
+        // Alice's process uses Alice's Gmail account (ca_alice_gmail).
+        $proc = $this->store->create('process', $workspaceId, $ownerId, 'process:alice', ['name' => 'Processus Alice'], null, 'published');
+        $this->store->create(
+            ComposioTriggerService::KIND,
+            $workspaceId,
+            $ownerId,
+            'composio-trigger:' . $proc['id'],
+            ['process_id' => $proc['id'], 'toolkit' => 'gmail', 'connected_account_id' => 'ca_alice_gmail'],
+            $proc['id'],
+            'active',
+        );
+
+        // Bob's Gmail account (ca_bob_gmail) expires.
+        $bobConn = $this->mockComposioConnection($bobConnId, $workspaceId, $ownerId, $bobId, 'gmail', 'ca_bob_gmail');
+        $bobConn->expects(self::once())->method('fail');
+
+        $http = new class ($this->psr17) implements ClientInterface {
+            public function __construct(private Psr17Factory $psr17) {}
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->psr17->createResponse(200)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->psr17->createStream((string) json_encode(['id' => 'ca_bob_gmail', 'status' => 'EXPIRED'])));
+            }
+        };
+        $accounts = new ComposioAccounts(new ComposioClient($http, $this->psr17, $this->psr17, 'ak_test', 'test', null));
+        $repo = $this->createMock(ComposioConnectionRepositoryInterface::class);
+        $repo->method('listActive')->willReturn([$bobConn]);
+
+        $service = new ConnectorHealthService($this->store, $this->alerts, $accounts, $repo, $this->createMock(EntityManagerInterface::class));
+        $service->probeComposioBatch(15, 35.0);
+
+        // Bob gets the alert with NO impacted processes, and the workspace owner is NOT falsely alerted.
+        $bobAlerts = $this->alerts->openForUser($workspaceId, $bobId);
+        self::assertCount(1, $bobAlerts);
+        self::assertSame([], $bobAlerts[0]['meta']['impacted_processes'] ?? []);
+        self::assertCount(0, $this->alerts->openForUser($workspaceId, $ownerId));
+    }
+
+    private function mockComposioConnection(
+        string $connId,
+        string $workspaceId,
+        string $ownerId,
+        string $holderId,
+        string $toolkit,
+        string $accountId,
+    ): ComposioConnectionEntity {
+        $owner = $this->createMock(UserEntity::class);
+        $owner->method('getId')->willReturn(new Id($ownerId));
+        $holder = $this->createMock(UserEntity::class);
+        $holder->method('getId')->willReturn(new Id($holderId));
+        $ws = $this->createMock(WorkspaceEntity::class);
+        $ws->method('getId')->willReturn(new Id($workspaceId));
+        $ws->method('getOwner')->willReturn($owner);
+
+        $conn = $this->createMock(ComposioConnectionEntity::class);
+        $conn->method('getId')->willReturn(new Id($connId));
+        $conn->method('getWorkspace')->willReturn($ws);
+        $conn->method('getUser')->willReturn($holder);
+        $conn->method('getToolkit')->willReturn($toolkit);
+        $conn->method('getConnectedAccountId')->willReturn($accountId);
+        $conn->method('isUsable')->willReturn(true);
+
+        return $conn;
+    }
+
     private function mockMcpConnection(
         string $connId,
         string $workspaceId,

@@ -13,6 +13,7 @@ use Composio\Infrastructure\Http\ComposioAccounts;
 use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Domain\Entities\ConnectionEntity;
 use Mcp\Domain\ValueObjects\ConnectionState;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Throwable;
 
 /**
@@ -38,6 +39,7 @@ final class ConnectorHealthService
         private ?ComposioAccounts $composioAccounts = null,
         private ?ComposioConnectionRepositoryInterface $composioConnections = null,
         private ?EntityManagerInterface $entityManager = null,
+        private ?LocaleTranslator $locales = null,
     ) {
     }
 
@@ -56,8 +58,10 @@ final class ConnectorHealthService
         $workspace = $connection->getWorkspace();
         $workspaceId = (string) $workspace->getId();
         $connectionId = (string) $connection->getId();
-        $holderId = (string) $connection->getUser()->getId();
-        $name = trim((string) $connection->getConnector()->getName()->value) ?: self::tr('Connected tool');
+        $holder = $connection->getUser();
+        $holderId = (string) $holder->getId();
+        $locale = $this->userLocale($holder);
+        $name = trim((string) $connection->getConnector()->getName()->value) ?: $this->inLocale($locale, static fn (): string => self::tr('Connected tool'));
 
         $recipients = [$holderId];
         $ownerId = (string) $workspace->getOwner()->getId();
@@ -66,10 +70,13 @@ final class ConnectorHealthService
             $recipients[] = $ownerId;
         }
 
-        $title = self::tr(':name: reconnection required', [':name' => $name]);
-        $summary = $needsAuth
-            ? self::tr('Sign in again to :name so your Agents and processes can keep using it.', [':name' => $name])
-            : self::tr(':name stopped responding after several checks. Open its settings to reconnect or verify it.', [':name' => $name]);
+        [$title, $summary] = $this->inLocale($locale, static function () use ($name, $needsAuth): array {
+            $t = self::tr(':name: reconnection required', [':name' => $name]);
+            $s = $needsAuth
+                ? self::tr('Sign in again to :name so your Agents and processes can keep using it.', [':name' => $name])
+                : self::tr(':name stopped responding after several checks. Open its settings to reconnect or verify it.', [':name' => $name]);
+            return [$t, $s];
+        });
 
         $this->alerts->raise(
             $workspaceId,
@@ -135,58 +142,72 @@ final class ConnectorHealthService
         $failed = 0;
         $skipped = 0;
         $dirtyEm = false;
+        $pageSize = 100;
+        $offset = 0;
 
-        foreach ($this->composioConnections->listActive(max(1, $maxConnections * 3)) as $connection) {
-            if ($checked >= $maxConnections || (microtime(true) - $started) >= $timeBudgetSeconds) {
+        while ($checked < $maxConnections && (microtime(true) - $started) < $timeBudgetSeconds) {
+            $batch = $this->composioConnections->listActive($pageSize, $offset);
+            if ($batch === []) {
                 break;
             }
+            $offset += count($batch);
 
-            $accountId = trim((string) $connection->getConnectedAccountId());
-            if ($accountId === '') {
-                $skipped++;
-                continue;
-            }
+            foreach ($batch as $connection) {
+                if ($checked >= $maxConnections || (microtime(true) - $started) >= $timeBudgetSeconds) {
+                    break;
+                }
 
-            $workspaceId = (string) $connection->getWorkspace()->getId();
-            $connectionId = (string) $connection->getId();
-            $probe = $this->readProbe($workspaceId, $connectionId);
-            $nextCheckAt = (int) ($probe['payload']['next_check_at'] ?? 0);
-            if ($nextCheckAt > time()) {
-                $skipped++;
-                continue;
-            }
+                $accountId = trim((string) $connection->getConnectedAccountId());
+                if ($accountId === '') {
+                    $skipped++;
+                    continue;
+                }
 
-            $checked++;
-            try {
-                $status = $this->composioAccounts->read($accountId);
-            } catch (ComposioRequestException $error) {
-                if ($error->statusCode === 404 || $error->needsReauthorization()) {
+                $workspaceId = (string) $connection->getWorkspace()->getId();
+                $connectionId = (string) $connection->getId();
+                $probe = $this->readProbe($workspaceId, $connectionId);
+                $nextCheckAt = (int) ($probe['payload']['next_check_at'] ?? 0);
+                if ($nextCheckAt > time()) {
+                    $skipped++;
+                    continue;
+                }
+
+                $checked++;
+                try {
+                    $status = $this->composioAccounts->read($accountId);
+                } catch (ComposioRequestException $error) {
+                    if ($error->statusCode === 404 || $error->needsReauthorization()) {
+                        $this->handleComposioExpired($connection);
+                        $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'expired');
+                        $failed++;
+                        $dirtyEm = true;
+                    } else {
+                        // Transient network / 5xx / 429 error: exponential backoff, never false-positive!
+                        $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
+                        $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
+                        $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
+                    }
+                    continue;
+                } catch (Throwable) {
+                    $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
+                    $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
+                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
+                    continue;
+                }
+
+                if ($status['active'] === true) {
+                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'healthy');
+                    $this->onComposioHealthy($workspaceId, $connectionId);
+                } else {
                     $this->handleComposioExpired($connection);
                     $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'expired');
                     $failed++;
                     $dirtyEm = true;
-                } else {
-                    // Transient network / 5xx / 429 error: exponential backoff, never false-positive!
-                    $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
-                    $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
-                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
                 }
-                continue;
-            } catch (Throwable) {
-                $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
-                $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
-                $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
-                continue;
             }
 
-            if ($status['active'] === true) {
-                $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'healthy');
-                $this->onComposioHealthy($workspaceId, $connectionId);
-            } else {
-                $this->handleComposioExpired($connection);
-                $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'expired');
-                $failed++;
-                $dirtyEm = true;
+            if (count($batch) < $pageSize) {
+                break;
             }
         }
 
@@ -208,7 +229,9 @@ final class ConnectorHealthService
         $workspace = $connection->getWorkspace();
         $workspaceId = (string) $workspace->getId();
         $connectionId = (string) $connection->getId();
-        $holderId = (string) $connection->getUser()->getId();
+        $holder = $connection->getUser();
+        $holderId = (string) $holder->getId();
+        $locale = $this->userLocale($holder);
         $ownerId = (string) $workspace->getOwner()->getId();
         $toolkit = $connection->getToolkit();
         $label = ucfirst(str_replace(['_', '-'], ' ', $toolkit));
@@ -220,15 +243,18 @@ final class ConnectorHealthService
             $recipients[] = $ownerId;
         }
 
-        $title = self::tr(':name: reconnection required', [':name' => $label]);
-        $summary = $impacted !== []
-            ? self::tr('Your :name connection expired. Affected processes: :processes.', [
-                ':name' => $label,
-                ':processes' => implode(', ', $impacted),
-            ])
-            : self::tr('Your :name connection expired. Reconnect it so your Agents and automations can keep using it.', [
-                ':name' => $label,
-            ]);
+        [$title, $summary] = $this->inLocale($locale, static function () use ($label, $impacted): array {
+            $t = self::tr(':name: reconnection required', [':name' => $label]);
+            $s = $impacted !== []
+                ? self::tr('Your :name connection expired. Affected processes: :processes.', [
+                    ':name' => $label,
+                    ':processes' => implode(', ', $impacted),
+                ])
+                : self::tr('Your :name connection expired. Reconnect it so your Agents and automations can keep using it.', [
+                    ':name' => $label,
+                ]);
+            return [$t, $s];
+        });
 
         $this->alerts->raise(
             $workspaceId,
@@ -266,9 +292,13 @@ final class ConnectorHealthService
                 continue;
             }
             $p = (array) ($binding['payload'] ?? []);
-            $matchesAccount = $accountId !== '' && (string) ($p['connected_account_id'] ?? '') === $accountId;
-            $matchesToolkit = (string) ($p['toolkit'] ?? '') === $toolkit;
-            if (!$matchesAccount && !$matchesToolkit) {
+            $bindingAccountId = trim((string) ($p['connected_account_id'] ?? ''));
+            if ($bindingAccountId !== '' && $accountId !== '') {
+                // Multi-user safety: when both sides know their connected_account_id, match strictly on account ID.
+                if ($bindingAccountId !== $accountId) {
+                    continue;
+                }
+            } elseif ((string) ($p['toolkit'] ?? '') !== $toolkit) {
                 continue;
             }
             $processId = (string) ($p['process_id'] ?? $binding['parent_id'] ?? '');
@@ -319,6 +349,37 @@ final class ConnectorHealthService
             $existing['status'] = $state;
             $this->store->save($existing);
         }
+    }
+
+    private function userLocale(object $user): string
+    {
+        try {
+            if (method_exists($user, 'getLanguage')) {
+                $lang = $user->getLanguage();
+                $val = is_object($lang) && property_exists($lang, 'value') ? (string) $lang->value : (string) $lang;
+                if (trim($val) !== '') {
+                    return trim($val);
+                }
+            }
+        } catch (Throwable) {
+            // Fallback to default locale.
+        }
+
+        return 'fr-FR';
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    private function inLocale(string $locale, callable $callback): mixed
+    {
+        if ($this->locales !== null && $locale !== '') {
+            return $this->locales->within($locale, $callback);
+        }
+
+        return $callback();
     }
 
     /** @param array<string, string> $vars */

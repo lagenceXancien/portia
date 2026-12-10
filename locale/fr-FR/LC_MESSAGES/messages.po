@@ -54796,7 +54796,7 @@ msgid "Show all (:count)"
 msgstr "Tout voir (:count)"
 
 msgid "Reconnect"
-msgstr "À reconnecter"
+msgstr "Reconnecter"
 
 msgid "Low credits"
 msgstr "Crédits bas"
@@ -54914,3 +54914,6 @@ msgstr "Votre connexion :name a expiré. Reconnectez-la pour que vos Agents et a
 
 msgid "Affected processes:"
 msgstr "Processus concernés :"
+
+msgid "To reconnect"
+msgstr "À reconnecter"

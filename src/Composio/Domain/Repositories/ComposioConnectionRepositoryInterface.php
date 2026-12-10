@@ -39,5 +39,5 @@ interface ComposioConnectionRepositoryInterface
      *
      * @return list<ComposioConnectionEntity>
      */
-    public function listActive(int $limit = 100): array;
+    public function listActive(int $limit = 100, int $offset = 0): array;
 }
