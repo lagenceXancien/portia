@@ -123,7 +123,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                             </div>
                         )}
                     </div>
-                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hairline pe-1" data-testid="process-window-body">
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hairline -mx-2 px-2 py-0.5" data-testid="process-window-body">
                         {tab === 'trigger' && showTrigger ? (
                             <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} onSaveStateChange={setTriggerSave} />
                         ) : (

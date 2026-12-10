@@ -461,7 +461,6 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                                 <div key="trigger-fixed-folder">
                                     <select
                                         className="input input-sm"
-                                        data-select-native="true"
                                         value={draft.on}
                                         onChange={(e) => setDraft({ ...draft, on: e.target.value })}
                                         aria-label={__('Project')}
