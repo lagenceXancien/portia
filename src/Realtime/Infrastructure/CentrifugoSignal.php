@@ -69,8 +69,7 @@ final class CentrifugoSignal implements SignalInterface
                 'no_proxy' => '*',
             ])->toArray();
         } catch (Throwable $failure) {
-            // Lost on purpose: what the signal announced is in the database, and the subscriber's
-            // periodic check finds it.
+            // Lost on purpose: what the signal announced is in the database.
             $this->logger->warning('Realtime: the event server did not take a signal.', [
                 'method' => $method,
                 'failure' => $failure::class,

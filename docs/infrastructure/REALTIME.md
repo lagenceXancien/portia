@@ -47,8 +47,8 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
 0,5 seconde (`CentrifugoSignal::TIMEOUT`) et répond `true` ou `false` : pris
 par Centrifugo, ou non. Il ne passe jamais par un proxy sortant
-(`http_proxy`…) : la clé reste sur le chemin interne. Perdu, il n'est pas renvoyé : **tout abonné garde une
-vérification périodique** qui rattrape ce qu'il a manqué. Éteint,
+(`http_proxy`…) : la clé reste sur le chemin interne. Perdu, il n'est pas renvoyé : ce qu'il annonçait reste en base, et l'abonné
+le lit à son prochain signal ou à sa prochaine connexion. Éteint,
 `SignalInterface` est `NullSignal` : le code appelant n'a rien à tester.
 
 Dans une requête web, celui qui a fait la requête n'attend jamais Centrifugo :
@@ -57,7 +57,7 @@ Dans une requête web, celui qui a fait la requête n'attend jamais Centrifugo :
 | --- | --- |
 | La réponse est fermée d'abord | `fastcgi_finish_request()`, puis seulement les signaux ; seul le processus PHP attend |
 | Les déconnexions partent en premier, toutes | couper quelqu'un qui a perdu un droit passe avant le reste ; chacune attend au plus 0,5 seconde, et celle que Centrifugo ne prend pas est écrite au journal |
-| Une sonnerie non prise arrête les suivantes | que Centrifugo soit muet ou qu'il refuse, les autres sonneries de la requête sont abandonnées (la vérification périodique rattrape) |
+| Une sonnerie non prise arrête les suivantes | que Centrifugo soit muet ou qu'il refuse, les autres sonneries de la requête sont abandonnées |
 | Une réponse en erreur abandonne tout | sonneries et déconnexions ; les déconnexions abandonnées sont écrites au journal. Un gestionnaire qui enregistre lui-même puis répond une erreur doit couper par `SignalInterface`, après son enregistrement |
 | Un même signal demandé plusieurs fois | part une seule fois |
 | Réponse diffusée en continu (flux du Chat, des missions) | les signaux ne partent qu'à la fin du flux : un gestionnaire qui diffuse et doit prévenir avant la fin enregistre lui-même, puis appelle `SignalInterface` |
@@ -251,10 +251,9 @@ cela casserait le flux.
 1. Ouvrir par `POST` sur `REALTIME_STREAM_URL`, corps `{}`, en-tête
    `Authorization: Bearer <jeton>`.
 2. À chaque signal, lire l'API. Ne rien déduire du signal lui-même.
-3. Garder une vérification périodique même connecté : un signal peut se perdre.
-4. Lire l'API une fois à chaque connexion rétablie : ce qui est arrivé pendant
+3. Lire l'API une fois à chaque connexion rétablie : ce qui est arrivé pendant
    la coupure n'est pas rejoué.
-5. Après une coupure, attendre un temps tiré au hasard entre 0 et un plafond
+4. Après une coupure, attendre un temps tiré au hasard entre 0 et un plafond
    qui double à chaque échec (1 s, 2 s, 4 s… 30 s au plus), puis revenir.
 
 | Ce que l'abonné reçoit | Sens | Quoi faire |
@@ -263,14 +262,14 @@ cela casserait le flux.
 | `{"channel":"device:…","pub":{"data":{"t":"jobs"}}}` | un signal | lire l'API |
 | `{}` toutes les 25 s | la connexion vit | rien ; sans rien pendant 60 s, la considérer morte |
 | déconnexion `4501 refused` | jeton inconnu, révoqué, ou plus valable | **ne pas revenir** avec ce jeton |
-| déconnexion `4001 unavailable` | l'application n'a pas pu répondre | revenir, règle 5 |
-| déconnexion `3004` | les workers n'ont pas répondu en 2 s | revenir, règle 5 |
-| déconnexion `3001` | Centrifugo s'arrête | revenir, règle 5 |
+| déconnexion `4001 unavailable` | l'application n'a pas pu répondre | revenir, règle 4 |
+| déconnexion `3004` | les workers n'ont pas répondu en 2 s | revenir, règle 4 |
+| déconnexion `3001` | Centrifugo s'arrête | revenir, règle 4 |
 | déconnexion `3005` | la connexion n'a pas été prolongée (jeton révoqué entre-temps) | revenir une fois : la réponse sera 4501 si le jeton n'est plus valable |
 | déconnexion `3504 connection limit` | cet abonné tient déjà 8 connexions | fermer les anciennes ; ne pas en ouvrir d'autres |
 | déconnexion `3500 invalid token` | le corps de la requête contenait un `token` : seul l'en-tête `Authorization` compte | corriger l'abonné |
-| HTTP 429 | trop d'ouvertures depuis cette adresse | revenir, règle 5 |
-| HTTP 502, 503, 504 | serveur d'événements absent | revenir, règle 5 ; la vérification périodique suffit en attendant |
+| HTTP 429 | trop d'ouvertures depuis cette adresse | revenir, règle 4 |
+| HTTP 502, 503, 504 | serveur d'événements absent | revenir, règle 4 |
 
 Quand une révocation prend effet :
 

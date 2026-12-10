@@ -11,7 +11,7 @@ use Realtime\Domain\SignalKind;
 use Realtime\Domain\Subject;
 
 /**
- * The signal of an installation without an event server: subscribers find out by their periodic check.
+ * The signal of an installation without an event server: it rings nobody.
  * Nobody is connected, so nothing is ever lost.
  */
 final class NullSignal implements SignalInterface

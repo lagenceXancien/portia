@@ -15,8 +15,8 @@ use Realtime\Domain\Subject;
  * Call it once the change is committed: a subscriber that arrives before the commit finds nothing. In a
  * request handler, which does not flush, ask for AfterCommitSignal instead.
  *
- * It never fails and never waits long. A signal that is lost is caught up by the periodic check every
- * subscriber keeps.
+ * It never fails and never waits long. A signal that is lost is not sent again: what it announced stays
+ * in the database.
  */
 interface SignalInterface
 {

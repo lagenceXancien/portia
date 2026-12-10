@@ -111,7 +111,7 @@ final class AfterCommitSignal implements SignalInterface
         foreach ($rings as $ring) {
             if (!$ring()) {
                 // Mute or refusing, the event server would most likely treat the next ring the same way,
-                // and a mute one makes each of them wait: the others are left to the periodic check.
+                // and a mute one makes each of them wait: the others are dropped.
                 return;
             }
         }
