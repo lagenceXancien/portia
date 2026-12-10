@@ -187,9 +187,14 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                 api.get(`/processes/${process.id}/webhook/deliveries`, {}, quiet).catch(() => ({ data: { data: [] } })),
             ]);
             const normalized = normalizeTriggerConfig(cfgRes.data || {});
+            const rootFolders = foldersRes.data?.data || [];
+            if (normalized.on && !rootFolders.some((f) => f.id === normalized.on)) {
+                const byName = rootFolders.find((f) => String(f.name || '').trim().toLowerCase() === normalized.on.trim().toLowerCase());
+                if (byName) normalized.on = byName.id;
+            }
             setConfig(normalized);
             setDraft(normalized);
-            setFolders(foldersRes.data?.data || []);
+            setFolders(rootFolders);
             setDeliveries(delRes.data?.data || []);
         } catch (error) {
             toast.error(errorText(error));
@@ -365,13 +370,16 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                         <span className="text-sm font-medium">{__('Start from an external tool')}</span>
                         <span className="text-xs text-content-dimmed">{__('A form, a CRM, or another app can launch this process automatically.')}</span>
                     </span>
-                    <input
-                        type="checkbox"
-                        className="toggle shrink-0"
-                        checked={draft.enabled}
-                        onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-                        data-testid="trigger-enabled-toggle"
-                    />
+                    <span className="relative inline-flex items-center shrink-0">
+                        <input
+                            type="checkbox"
+                            className="peer sr-only"
+                            checked={draft.enabled}
+                            onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+                            data-testid="trigger-enabled-toggle"
+                        />
+                        <span className="block relative w-[34px] h-[20px] transition-all rounded-3xl bg-line peer-checked:bg-success after:content-[''] after:absolute after:transition-all" aria-hidden="true"></span>
+                    </span>
                 </label>
 
                 {draft.enabled && (
@@ -411,6 +419,9 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                                     data-testid="trigger-folder-select"
                                 >
                                     <option value="">{__('Default project')}</option>
+                                    {draft.on && !folders.some((f) => f.id === draft.on) && (
+                                        <option value={draft.on}>{draft.on}</option>
+                                    )}
                                     {folders.map((folder) => (
                                         <option key={folder.id} value={folder.id}>{folder.name}</option>
                                     ))}
