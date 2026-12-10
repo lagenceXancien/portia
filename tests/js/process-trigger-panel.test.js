@@ -108,6 +108,11 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     const processesSrc = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/processes.jsx'), 'utf8');
 
     expect(processesSrc).toContain('ProcessTriggerPanel');
+    // Single central scroll in ProcessWindow (zero nested scroll between .modal and steps list / trigger panel).
+    expect(processesSrc).toContain('!overflow-hidden max-h-[85vh]');
+    expect(processesSrc).toContain('data-testid="process-window-body"');
+    expect(processesSrc).not.toContain('overflow-y-auto flex-col gap-3 max-h-80');
+    expect(panelSrc).not.toContain('overflow-y-auto max-h-[60vh]');
     expect(panelSrc).toContain('data-testid="process-trigger-panel"');
     expect(panelSrc).toContain('data-testid="trigger-capture-btn"');
     expect(panelSrc).toContain('data-testid="trigger-deliveries"');

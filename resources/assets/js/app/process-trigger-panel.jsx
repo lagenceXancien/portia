@@ -357,7 +357,7 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
     const technicalExample = buildTechnicalExample(globalThis.location?.origin || '', draft.path, version, draft.auth_mode, revealedToken);
 
     return (
-        <div className="flex flex-col gap-5 overflow-y-auto max-h-[60vh] pe-1" data-testid="process-trigger-panel">
+        <div className="flex flex-col gap-5" data-testid="process-trigger-panel">
             {/* 1. Activation & Destination */}
             <section className="flex flex-col gap-3">
                 <label className="flex gap-3 justify-between items-center p-3 rounded-xl bg-intermediate cursor-pointer">

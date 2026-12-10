@@ -97,36 +97,38 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
     return (
         <modal-element ref={ref} class={`group/modal ${process ? 'open' : ''}`}>
             {version && (
-                <div className="flex flex-col gap-5 modal" role="dialog" aria-modal="true" aria-labelledby="process-read-title" data-testid="process-window">
-                    <div className="flex gap-4 justify-between items-start">
-                        <div className="flex flex-col gap-1 min-w-0">
-                            {/* Chantier 4, lot 4.4 (mockup « Processus · fiche »): how it starts reads under its name. */}
-                            <h2 id="process-read-title">{version.name || p__('process', 'Unnamed')}</h2>
-                            <p className="text-sm text-content-dimmed">{startsText(version.starts) || __('By hand, from the Chat')}</p>
-                            {version.description && <p className="text-sm text-content-dimmed">{version.description}</p>}
+                <div className="flex flex-col gap-5 !overflow-hidden max-h-[85vh] modal" role="dialog" aria-modal="true" aria-labelledby="process-read-title" data-testid="process-window">
+                    <div className="flex flex-col gap-4 shrink-0">
+                        <div className="flex gap-4 justify-between items-start">
+                            <div className="flex flex-col gap-1 min-w-0">
+                                {/* Chantier 4, lot 4.4 (mockup « Processus · fiche »): how it starts reads under its name. */}
+                                <h2 id="process-read-title">{version.name || p__('process', 'Unnamed')}</h2>
+                                <p className="text-sm text-content-dimmed">{startsText(version.starts) || __('By hand, from the Chat')}</p>
+                                {version.description && <p className="text-sm text-content-dimmed">{version.description}</p>}
+                            </div>
+                            <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line cursor-pointer" aria-label={p__('button', 'Close')} onClick={onClose}>
+                                <i className="text-xl ti ti-x"></i>
+                            </button>
                         </div>
-                        <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line cursor-pointer" aria-label={p__('button', 'Close')} onClick={onClose}>
-                            <i className="text-xl ti ti-x"></i>
-                        </button>
+                        {showTrigger && (
+                            <div className="tabs tabs-sm self-start" role="tablist">
+                                <button type="button" role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')} data-testid="process-tab-overview">
+                                    {p__('tab', 'Overview')}
+                                </button>
+                                <button type="button" role="tab" aria-selected={tab === 'trigger'} className={tab === 'trigger' ? 'active' : ''} onClick={() => setTab('trigger')} data-testid="process-tab-trigger">
+                                    {version.starts?.event === 'call' && <span className="rounded-full size-1.5 bg-success me-1.5" aria-hidden="true"></span>}
+                                    {p__('tab', 'Trigger')}
+                                </button>
+                            </div>
+                        )}
                     </div>
-                    {showTrigger && (
-                        <div className="tabs tabs-sm self-start" role="tablist">
-                            <button type="button" role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')} data-testid="process-tab-overview">
-                                {p__('tab', 'Overview')}
-                            </button>
-                            <button type="button" role="tab" aria-selected={tab === 'trigger'} className={tab === 'trigger' ? 'active' : ''} onClick={() => setTab('trigger')} data-testid="process-tab-trigger">
-                                {version.starts?.event === 'call' && <span className="rounded-full size-1.5 bg-success me-1.5" aria-hidden="true"></span>}
-                                {p__('tab', 'Trigger')}
-                            </button>
-                        </div>
-                    )}
-                    {tab === 'trigger' && showTrigger ? (
-                        <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} />
-                    ) : (
-                        <>
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hairline pe-1" data-testid="process-window-body">
+                        {tab === 'trigger' && showTrigger ? (
+                            <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} />
+                        ) : (
                             <div className="flex flex-col gap-2">
                                 <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
-                                <ol className="flex overflow-y-auto flex-col gap-3 max-h-80">
+                                <ol className="flex flex-col gap-3">
                                     {steps.map((node, index) => (
                                         <li key={node.id} className="flex gap-3 items-start text-sm">
                                             <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
@@ -138,8 +140,12 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                                     ))}
                                 </ol>
                             </div>
-                            {canChange ? (
-                                <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed">
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed shrink-0">
+                        {tab === 'overview' || !showTrigger ? (
+                            canChange ? (
+                                <>
                                     <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>
                                     <div className="flex flex-wrap gap-2 justify-end">
                                         <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
@@ -147,12 +153,16 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                                             <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
                                         </button>
                                     </div>
-                                </div>
+                                </>
                             ) : (
                                 <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
-                            )}
-                        </>
-                    )}
+                            )
+                        ) : (
+                            <div className="flex flex-wrap gap-2 justify-end">
+                                <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
         </modal-element>
