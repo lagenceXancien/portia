@@ -67,7 +67,7 @@ final class ProcessWebhookConfigRequestHandler extends ProcessesApi implements R
             }
         }
 
-        $action = (string) ($body['action'] ?? '');
+        $action = is_scalar($body['action'] ?? null) ? (string) $body['action'] : '';
         if ($action === 'rotate_token') {
             $token = $this->webhooks->rotateToken($processId, $workspaceId, $user);
             return new JsonResponse(
@@ -96,10 +96,10 @@ final class ProcessWebhookConfigRequestHandler extends ProcessesApi implements R
 
         $starts = [
             'event' => ProcessTemplates::CALL,
-            'target_mode' => (string) ($body['target_mode'] ?? 'fixed'),
-            'on' => (string) ($body['on'] ?? ''),
-            'project_name' => (string) ($body['project_name'] ?? ''),
-            'auth_mode' => (string) ($body['auth_mode'] ?? 'token'),
+            'target_mode' => is_scalar($body['target_mode'] ?? null) ? (string) $body['target_mode'] : 'fixed',
+            'on' => is_scalar($body['on'] ?? null) ? (string) $body['on'] : '',
+            'project_name' => is_scalar($body['project_name'] ?? null) ? (string) $body['project_name'] : '',
+            'auth_mode' => is_scalar($body['auth_mode'] ?? null) ? (string) $body['auth_mode'] : 'token',
             'mapping' => is_array($body['mapping'] ?? null) ? $body['mapping'] : [],
             'ai_fallback' => (bool) ($body['ai_fallback'] ?? false),
         ];

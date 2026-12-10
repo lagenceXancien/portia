@@ -61,7 +61,7 @@ final class OperationalAlerts
         bool $renotify = false,
     ): array {
         $recipients = array_values(array_unique(array_filter(
-            array_map(static fn (mixed $id): string => trim((string) $id), $recipientIds),
+            array_map(static fn (mixed $id): string => is_scalar($id) ? trim((string) $id) : '', $recipientIds),
             static fn (string $id): bool => $id !== '',
         )));
         if ($recipients === []) {
@@ -112,7 +112,7 @@ final class OperationalAlerts
         return true;
     }
 
-    /** Dismisses an open alert for a recipient. */
+    /** Dismisses an open alert for a recipient. Never overwrites an already-resolved alert. */
     public function dismiss(string $alertId, string $workspaceId, string $userId): ?array
     {
         try {
@@ -120,11 +120,10 @@ final class OperationalAlerts
         } catch (Throwable) {
             return null;
         }
-        if ($record['kind'] !== self::KIND) {
+        if ($record['kind'] !== self::KIND || ($record['status'] ?? '') !== 'open') {
             return null;
         }
-        $recipients = (array) ($record['payload']['recipient_ids'] ?? []);
-        if ($record['owner_id'] !== $userId && !in_array($userId, $recipients, true)) {
+        if (!$this->isRecipient($record, $userId)) {
             return null;
         }
         $record['status'] = 'dismissed';
@@ -144,14 +143,23 @@ final class OperationalAlerts
     {
         $rows = [];
         foreach ($this->store->listByStatuses(self::KIND, $workspaceId, ['open'], 200) as $record) {
-            $recipients = (array) ($record['payload']['recipient_ids'] ?? []);
-            if ($record['owner_id'] !== $userId && !in_array($userId, $recipients, true)) {
+            if (!$this->isRecipient($record, $userId)) {
                 continue;
             }
             $rows[] = $this->view($record);
         }
 
         return $rows;
+    }
+
+    private function isRecipient(array $record, string $userId): bool
+    {
+        $recipients = (array) ($record['payload']['recipient_ids'] ?? []);
+        if ($recipients !== []) {
+            return in_array($userId, $recipients, true);
+        }
+
+        return ($record['owner_id'] ?? '') === $userId;
     }
 
     /** @return array<string, mixed> */
@@ -199,7 +207,7 @@ final class OperationalAlerts
                     'locale' => $locale,
                     'line' => $title,
                     'summary' => $summary,
-                    'action_label' => $actionLabel !== '' ? $actionLabel : __('Open in Portia'),
+                    'action_label' => $actionLabel !== '' ? $actionLabel : self::tr('Open in Avatawork'),
                     'url' => $this->urls->forPath($href),
                 ]);
                 if ($this->locales !== null) {
@@ -211,6 +219,11 @@ final class OperationalAlerts
                 error_log('operational alert e-mail: ' . $error->getMessage());
             }
         }
+    }
+
+    private static function tr(string $text): string
+    {
+        return function_exists('__') ? __($text) : $text;
     }
 
     private function dedupKey(string $type, string $subjectId): string

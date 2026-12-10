@@ -513,6 +513,12 @@ class ProcessRuns
         return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
     }
 
+    /** Public validator for launch answers (reused by ProcessWebhookService before creating target projects). */
+    public static function validateAnswers(array $questions, array $answers, bool $byHand = true): array
+    {
+        return self::answered($questions, $answers, $byHand);
+    }
+
     /**
      * The answers of the form, checked: each question answered by hand; a process that follows another takes
      * the answers of the same questions, and leaves the others empty.
@@ -537,7 +543,9 @@ class ProcessRuns
                 default => $value === '',
             };
             if ($byHand && $wrong) {
-                $message = __('Answer “:label” to launch the process.', [':label' => $question['label']]);
+                $message = function_exists('__')
+                    ? __('Answer “:label” to launch the process.', [':label' => $question['label']])
+                    : strtr('Answer “:label” to launch the process.', [':label' => $question['label']]);
                 throw new ValidationException($message, 'answers');
             }
             $kept[] = $question + ['value' => $value];

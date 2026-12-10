@@ -54626,8 +54626,11 @@ msgstr "pour lancer"
 msgid "1 step"
 msgstr "1 étape"
 
-msgid "Open in Portia"
-msgstr "Ouvrir dans Portia"
+msgid "Open in Avatawork"
+msgstr "Ouvrir dans Avatawork"
+
+msgid "HMAC signing requires APP_ENCRYPTION_KEY to be configured."
+msgstr "La signature HMAC nécessite la configuration de APP_ENCRYPTION_KEY."
 
 msgid "This process does not start from a webhook yet."
 msgstr "Ce processus ne démarre pas encore depuis un webhook."

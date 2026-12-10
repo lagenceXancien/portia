@@ -331,16 +331,18 @@ class ProcessTemplates
      */
     private static function calledStarts(array $starts): array
     {
-        $targetMode = (string) ($starts['target_mode'] ?? 'fixed');
+        $targetMode = is_scalar($starts['target_mode'] ?? null) ? (string) $starts['target_mode'] : 'fixed';
         if (!in_array($targetMode, ['fixed', 'create_project'], true)) {
             $targetMode = 'fixed';
         }
-        $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
+        $rawFolder = is_scalar($starts['on'] ?? null) ? (string) $starts['on'] : '';
+        $folder = mb_substr(trim($rawFolder, " \t\n/"), 0, 120);
         if ($targetMode === 'fixed' && $folder === '') {
             throw new ValidationException(__('Say the folder the process starts on when it is called.'), 'starts');
         }
-        $projectName = mb_substr(trim((string) ($starts['project_name'] ?? '')), 0, 120);
-        $authMode = (string) ($starts['auth_mode'] ?? 'token');
+        $rawProjectName = is_scalar($starts['project_name'] ?? null) ? (string) $starts['project_name'] : '';
+        $projectName = mb_substr(trim($rawProjectName), 0, 120);
+        $authMode = is_scalar($starts['auth_mode'] ?? null) ? (string) $starts['auth_mode'] : 'token';
         if (!in_array($authMode, ['token', 'hmac', 'either'], true)) {
             $authMode = 'token';
         }
@@ -349,6 +351,9 @@ class ProcessTemplates
             foreach ($starts['mapping'] as $label => $path) {
                 if (count($mapping) >= 50) {
                     break;
+                }
+                if (!is_scalar($label) || !is_scalar($path)) {
+                    continue;
                 }
                 $cleanLabel = mb_substr(trim((string) $label), 0, 120);
                 $cleanPath = mb_substr(trim((string) $path), 0, 200);

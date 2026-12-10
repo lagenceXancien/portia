@@ -12,6 +12,7 @@ use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
@@ -19,18 +20,19 @@ use WorkFolder\Application\Services\WorkFolderService;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
 /**
  * Universal incoming webhook & event trigger engine for Portia processes (PR A).
  *
- * Capabilities:
- * - Multi-mode auth: Bearer token / `X-Portia-Key` / `?key=`, StandardWebhook or `X-Hub-Signature-256` HMAC, or either.
- * - Test capture mode (`startCapture` / `readCapture`): stores sample JSON + extracted dot-paths without launching.
- * - Durable idempotency (`Idempotency-Key`, `webhook-id`, `X-Delivery-Id`) + burst queue absorption (0 dropped calls).
- * - Flexible destination: fixed existing folder (`target_mode = fixed`) OR auto-created Project (`target_mode = create_project`).
- * - Hybrid deterministic + optional AI extraction via `WebhookAnswerMapper`.
- * - Delivery log (last 50 per process), actionable failure alerts via `OperationalAlerts`, and 1-click replay.
+ * Security & reliability invariants:
+ * - Bounded 1 MiB HTTP body read before DB lookup/HMAC/JSON decode (`413 payload_too_large`).
+ * - HMAC secrets encrypted at rest via `EncrypterInterface` with row-bound AAD (`workspaceId:processId`), fail-closed.
+ * - Zero process-existence oracle (`404 process_not_found`) on unknown/draft/unauthenticated requests.
+ * - CAS-retried burst counter, durable idempotency, strict lease guards on both immediate execution & replay.
+ * - Full launch-answer (`yesno`, `choice`, `date`, `text`) & `TODO`-block validation BEFORE creating a new Project.
+ * - Safe in public HTTP & CLI cron contexts where `LocaleMiddleware` has not registered `__()` globally.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
@@ -42,9 +44,12 @@ final class ProcessWebhookService
     public const MAX_DELIVERIES = 50;
     public const BURST_PER_MINUTE = 60;
     public const CAPTURE_TTL = 300;
+    public const MAX_BODY_BYTES = 1_048_576; // 1 MiB
     private const IMMEDIATE_BURST_CAP = 3;
     private const IMMEDIATE_WINDOW_SECONDS = 2;
-    private const MAX_STORED_PAYLOAD_BYTES = 32768;
+    private const MAX_STORED_PAYLOAD_BYTES = 65_536;
+    private const MAX_LEAF_STRING_BYTES = 2000;
+    private const CAS_ATTEMPTS = 5;
 
     public function __construct(
         private MissionStore $store,
@@ -57,6 +62,7 @@ final class ProcessWebhookService
         private UserRepositoryInterface $users,
         private WorkspaceRepositoryInterface $workspaces,
         private ?EncrypterInterface $encrypter = null,
+        private ?LocaleTranslator $locales = null,
     ) {
     }
 
@@ -65,37 +71,44 @@ final class ProcessWebhookService
     {
         $row = $this->templates->get($processId, $workspaceId, true);
         if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
-            throw new ValidationException(__('This process does not start from a webhook yet.'), 'id');
+            throw new ValidationException(self::tr('This process does not start from a webhook yet.'), 'id');
         }
         $token = 'awp_' . bin2hex(random_bytes(24));
-        $record = $this->callRecord($processId, $workspaceId, (string) $user->getId());
-        $record['payload']['token_hash'] = hash('sha256', $token);
-        $record['payload']['hint'] = substr($token, -4);
-        $record['payload']['token_created_at'] = time();
-        $this->store->save($record);
+        $this->updateCallRecord($processId, $workspaceId, (string) $user->getId(), static function (array $payload) use ($token): array {
+            $payload['token_hash'] = hash('sha256', $token);
+            $payload['hint'] = substr($token, -4);
+            $payload['token_created_at'] = time();
+            return $payload;
+        });
 
         return $token;
     }
 
-    /** Rotates the HMAC signing secret (`whsec_…`), shown once and encrypted at rest when an encrypter is available. */
+    /**
+     * Rotates the HMAC signing secret (`whsec_…`), shown once and encrypted at rest with workspace+process AAD.
+     * Fails closed when `EncrypterInterface` is unavailable (never stores plaintext secrets).
+     */
     public function rotateHmacSecret(string $processId, string $workspaceId, UserEntity $user): string
     {
         $row = $this->templates->get($processId, $workspaceId, true);
         if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
-            throw new ValidationException(__('This process does not start from a webhook yet.'), 'id');
+            throw new ValidationException(self::tr('This process does not start from a webhook yet.'), 'id');
+        }
+        if ($this->encrypter === null || !$this->encrypter->isAvailable()) {
+            throw new ValidationException(
+                self::tr('HMAC signing requires APP_ENCRYPTION_KEY to be configured.'),
+                'auth_mode',
+            );
         }
         $secret = 'whsec_' . base64_encode(random_bytes(32));
-        $record = $this->callRecord($processId, $workspaceId, (string) $user->getId());
-        if ($this->encrypter !== null) {
-            $record['payload']['hmac_secret_enc'] = $this->encrypter->encrypt($secret, 'process-webhook-hmac:' . $processId);
-            unset($record['payload']['hmac_secret_raw']);
-        } else {
-            $record['payload']['hmac_secret_raw'] = $secret;
-            unset($record['payload']['hmac_secret_enc']);
-        }
-        $record['payload']['hmac_hint'] = substr($secret, -4);
-        $record['payload']['hmac_created_at'] = time();
-        $this->store->save($record);
+        $ciphertext = $this->encrypter->encrypt($secret, self::hmacAad($workspaceId, $processId));
+        $this->updateCallRecord($processId, $workspaceId, (string) $user->getId(), static function (array $payload) use ($ciphertext, $secret): array {
+            $payload['hmac_secret_enc'] = $ciphertext;
+            unset($payload['hmac_secret_raw']);
+            $payload['hmac_hint'] = substr($secret, -4);
+            $payload['hmac_created_at'] = time();
+            return $payload;
+        });
 
         return $secret;
     }
@@ -161,7 +174,7 @@ final class ProcessWebhookService
             'ai_fallback' => ($starts['ai_fallback'] ?? false) === true,
             'has_token' => is_string($callPayload['token_hash'] ?? null) && $callPayload['token_hash'] !== '',
             'token_hint' => (string) ($callPayload['hint'] ?? ''),
-            'has_hmac' => is_string($callPayload['hmac_secret_enc'] ?? null) || is_string($callPayload['hmac_secret_raw'] ?? null),
+            'has_hmac' => is_string($callPayload['hmac_secret_enc'] ?? null) && $callPayload['hmac_secret_enc'] !== '',
             'hmac_hint' => (string) ($callPayload['hmac_hint'] ?? ''),
             'capture' => $this->readCapture($processId, $workspaceId),
         ];
@@ -174,6 +187,9 @@ final class ProcessWebhookService
      */
     public function receive(string $processId, ServerRequestInterface $request): array
     {
+        // Cap request body bytes BEFORE any DB lookup, HMAC check, or JSON decode to prevent DoS / memory spikes.
+        $rawBody = $this->readBoundedBody($request);
+
         try {
             $row = $this->store->get($processId);
         } catch (Throwable) {
@@ -186,10 +202,9 @@ final class ProcessWebhookService
         $workspaceId = (string) $row['workspace_id'];
         $starts = (array) ($row['payload']['starts'] ?? []);
         $call = $this->store->byKey(ProcessRuns::CALL_KIND, $workspaceId, 'process-call:' . $processId);
-        $rawBody = (string) $request->getBody();
 
         $authMode = (string) ($starts['auth_mode'] ?? 'token');
-        if ($call === null || !$this->authenticate($call, $authMode, $request, $rawBody)) {
+        if ($call === null || !$this->authenticate($call, $workspaceId, $processId, $authMode, $request, $rawBody)) {
             throw new MissionException('process_not_found', 404);
         }
         if (($starts['event'] ?? '') !== ProcessTemplates::CALL) {
@@ -205,7 +220,7 @@ final class ProcessWebhookService
         $idempotencyKey = $this->extractIdempotencyKey($request);
         $source = $this->detectSource($request);
 
-        return $this->ingest($row, $call, $decoded, $source, $idempotencyKey);
+        return $this->ingest($row, $decoded, $source, $idempotencyKey);
     }
 
     /**
@@ -223,9 +238,8 @@ final class ProcessWebhookService
         bool $queueOnly = false,
     ): array {
         $row = $this->templates->get($processId, $workspaceId);
-        $call = $this->callRecord($processId, $workspaceId, (string) $row['owner_id']);
 
-        return $this->ingest($row, $call, $rawPayload, $source, $idempotencyKey, $queueOnly);
+        return $this->ingest($row, $rawPayload, $source, $idempotencyKey, $queueOnly);
     }
 
     /** Drains queued webhook deliveries (called each minute by `AdvanceProcesses`). */
@@ -255,7 +269,7 @@ final class ProcessWebhookService
     }
 
     /**
-     * Replays a failed (or queued) delivery, optionally merging user-edited launch answers.
+     * Replays a failed (or queued) delivery under an exclusive lease, optionally merging user-edited launch answers.
      * On success, automatically resolves the associated `webhook_failed` OperationalAlert.
      *
      * @param null|array<string, string> $overrideAnswers
@@ -272,23 +286,40 @@ final class ProcessWebhookService
         if ($delivery['kind'] !== self::DELIVERY_KIND || $delivery['parent_id'] !== $processId) {
             throw new MissionException('delivery_not_found', 404);
         }
-        if ($overrideAnswers !== null) {
-            $clean = [];
-            foreach ($overrideAnswers as $k => $v) {
-                if (is_string($k) && is_scalar($v) && trim((string) $v) !== '') {
-                    $clean[trim($k)] = trim((string) $v);
-                }
-            }
-            $delivery['payload']['override_answers'] = $clean;
+        if (!in_array((string) ($delivery['status'] ?? ''), ['failed', 'pending'], true)) {
+            throw new MissionException('delivery_not_replayable', 409);
         }
-        $delivery['payload']['replayed_by'] = (string) $actor->getId();
-        $delivery['payload']['replayed_at'] = time();
-        $delivery['status'] = 'pending';
-        $delivery = $this->store->save($delivery);
 
-        $updated = $this->executeDelivery($delivery);
+        $lease = $this->store->claim($deliveryId, 120);
+        if ($lease === null) {
+            throw new MissionException('delivery_busy', 409);
+        }
 
-        return $this->deliveryView($updated);
+        try {
+            $fresh = $this->store->get($deliveryId, $workspaceId);
+            if (!in_array((string) ($fresh['status'] ?? ''), ['failed', 'pending'], true)) {
+                throw new MissionException('delivery_not_replayable', 409);
+            }
+            if ($overrideAnswers !== null) {
+                $clean = [];
+                foreach ($overrideAnswers as $k => $v) {
+                    if (is_string($k) && is_scalar($v) && trim((string) $v) !== '') {
+                        $clean[trim($k)] = trim((string) $v);
+                    }
+                }
+                $fresh['payload']['override_answers'] = $clean;
+            }
+            $fresh['payload']['replayed_by'] = (string) $actor->getId();
+            $fresh['payload']['replayed_at'] = time();
+            $fresh['status'] = 'pending';
+            $fresh = $this->store->save($fresh);
+
+            $updated = $this->executeDelivery($fresh);
+
+            return $this->deliveryView($updated);
+        } finally {
+            $this->store->release($deliveryId, $lease);
+        }
     }
 
     /**
@@ -307,13 +338,11 @@ final class ProcessWebhookService
      * Core ingestion pipeline shared by HTTP webhooks and Composio triggers.
      *
      * @param array<string, mixed> $processRow
-     * @param array<string, mixed> $callRecord
      * @param array<string, mixed> $decoded
      * @return array{http_status: int, body: array<string, mixed>}
      */
     private function ingest(
         array $processRow,
-        array $callRecord,
         array $decoded,
         string $source,
         string $idempotencyKey,
@@ -371,29 +400,28 @@ final class ProcessWebhookService
             $dedupKey = 'delivery:' . $processId . ':' . bin2hex(random_bytes(12));
         }
 
-        // 3. Sliding 60-second anti-abuse window + burst detection.
-        $timestamps = array_values(array_filter(
-            (array) ($callRecord['payload']['recent_calls'] ?? []),
-            static fn (mixed $ts): bool => is_int($ts) && ($now - $ts) < 60,
-        ));
-        if (count($timestamps) >= self::BURST_PER_MINUTE) {
-            throw new MissionException('process_rate_limited', 429);
-        }
-        $veryRecent = count(array_filter($timestamps, static fn (int $ts): bool => ($now - $ts) < self::IMMEDIATE_WINDOW_SECONDS));
-        $timestamps[] = $now;
-        $callRecord['payload']['recent_calls'] = $timestamps;
-        $callRecord['payload']['last_called_at'] = $now;
-        $this->store->save($callRecord);
+        // 3. Sliding 60-second anti-abuse window + burst detection with CAS retries so parallel bursts never 409.
+        $veryRecent = $this->recordBurstCall($processId, $workspaceId, $ownerId, $now);
 
         // 4. Persist durable delivery row BEFORE running so bursts / errors never drop an incoming event.
         $bounded = $this->boundPayload($decoded);
-        $delivery = $this->recordDelivery($processId, $workspaceId, $ownerId, $dedupKey, [
+        [$delivery, $created] = $this->recordDelivery($processId, $workspaceId, $ownerId, $dedupKey, [
             'process_id' => $processId,
             'source' => $source,
             'idempotency_key' => $idempotencyKey,
             'received_at' => $now,
             'raw_payload' => $bounded,
         ], 'pending');
+        if (!$created) {
+            return [
+                'http_status' => 200,
+                'body' => [
+                    'status' => 'duplicate',
+                    'delivery_id' => (string) $delivery['id'],
+                    'run_id' => $delivery['payload']['run_id'] ?? null,
+                ],
+            ];
+        }
         $this->pruneDeliveries($processId, $workspaceId);
 
         // 5. Execute immediately when below immediate burst cap; queue cleanly when bursting!
@@ -408,12 +436,32 @@ final class ProcessWebhookService
         }
 
         $lease = $this->store->claim($delivery['id'], 120);
+        if ($lease === null) {
+            // Another worker (cron or racing caller) already holds the lease — never execute a second time!
+            return [
+                'http_status' => 202,
+                'body' => [
+                    'delivery_id' => (string) $delivery['id'],
+                    'status' => 'queued',
+                ],
+            ];
+        }
+
         try {
-            $updated = $this->executeDelivery($delivery);
-        } finally {
-            if ($lease !== null) {
-                $this->store->release($delivery['id'], $lease);
+            $fresh = $this->store->get($delivery['id'], $workspaceId);
+            if (($fresh['status'] ?? '') !== 'pending') {
+                return [
+                    'http_status' => 200,
+                    'body' => [
+                        'status' => 'duplicate',
+                        'delivery_id' => (string) $fresh['id'],
+                        'run_id' => $fresh['payload']['run_id'] ?? null,
+                    ],
+                ];
             }
+            $updated = $this->executeDelivery($fresh);
+        } finally {
+            $this->store->release($delivery['id'], $lease);
         }
 
         $body = [
@@ -434,7 +482,7 @@ final class ProcessWebhookService
         return ['http_status' => 202, 'body' => $body];
     }
 
-    /** Executes one persisted delivery record: maps answers, resolves/creates target folder, launches run or records failure alert. */
+    /** Executes one persisted delivery record: maps answers, validates BEFORE creating target project, launches or alerts. */
     private function executeDelivery(array $delivery): array
     {
         $processId = (string) ($delivery['payload']['process_id'] ?? $delivery['parent_id'] ?? '');
@@ -446,18 +494,23 @@ final class ProcessWebhookService
             $starts = (array) ($process['starts'] ?? []);
             $questions = array_values(array_filter((array) ($process['ask'] ?? []), 'is_array'));
             $rawPayload = is_array($delivery['payload']['raw_payload'] ?? null) ? $delivery['payload']['raw_payload'] : [];
+            $workspace = $this->findWorkspace($workspaceId);
 
             $mapped = $this->mapper->map(
                 $questions,
                 $rawPayload,
                 is_array($starts['mapping'] ?? null) ? $starts['mapping'] : [],
                 ($starts['ai_fallback'] ?? false) === true,
+                $workspace,
             );
             $answers = $mapped['answers'];
             $override = is_array($delivery['payload']['override_answers'] ?? null) ? $delivery['payload']['override_answers'] : [];
             foreach ($override as $k => $v) {
                 if (is_string($k) && is_scalar($v) && trim((string) $v) !== '') {
-                    $answers[$k] = trim((string) $v);
+                    $question = self::findQuestion($questions, $k);
+                    $answers[$k] = $question !== null
+                        ? WebhookAnswerMapper::normalizeForQuestion($question, (string) $v)
+                        : trim((string) $v);
                 }
             }
 
@@ -468,23 +521,17 @@ final class ProcessWebhookService
                 static fn (string $label): bool => !isset($answers[$label]),
             ));
 
-            // Validate answers BEFORE creating a new project so a failed payload never leaves an empty orphan project!
-            $missingRequired = [];
-            foreach ($questions as $q) {
-                $label = trim((string) ($q['label'] ?? ''));
-                if ($label !== '' && trim((string) ($answers[$label] ?? '')) === '') {
-                    $missingRequired[] = $label;
-                }
-            }
-            if ($missingRequired !== []) {
+            // Validate ALL launch requirements BEFORE creating a new Project so invalid payloads NEVER leave orphan Projects!
+            if (in_array(ProcessTemplates::TODO, array_column((array) ($process['nodes'] ?? []), 'type'), true)) {
                 throw new ValidationException(
-                    __('Missing launch answers: :fields', [':fields' => implode(', ', $missingRequired)]),
-                    'answers',
+                    self::tr('This process still has blocks that are not built yet, in red. Replace or remove them before launching it.'),
+                    'id',
                 );
             }
+            ProcessRuns::validateAnswers($questions, $answers, true);
 
             $launcher = $this->author($row);
-            $folder = $this->resolveTargetFolder($workspaceId, $starts, $answers, (string) ($process['name'] ?? ''), $launcher);
+            $folder = $this->resolveTargetFolder($workspaceId, $workspace, $starts, $answers, (string) ($process['name'] ?? ''), $launcher);
             $launcher ??= $folder?->getOwner();
             if ($folder === null || $launcher === null) {
                 throw new MissionException('process_folder_not_found', 409);
@@ -519,7 +566,7 @@ final class ProcessWebhookService
             $delivery['payload']['failed_at'] = time();
             $delivery = $this->store->save($delivery);
 
-            $this->raiseFailureAlert($workspaceId, $processId, $delivery, $message);
+            $this->raiseFailureAlert($workspaceId, $processId, $delivery, $error, $code);
 
             return $delivery;
         }
@@ -534,6 +581,7 @@ final class ProcessWebhookService
      */
     private function resolveTargetFolder(
         string $workspaceId,
+        ?WorkspaceEntity $workspace,
         array $starts,
         array $answers,
         string $processName,
@@ -546,7 +594,7 @@ final class ProcessWebhookService
             return $this->folderAt($workspaceId, $folderPath);
         }
 
-        $workspace = $this->workspaces->ofId(new Id($workspaceId));
+        $workspace ??= $this->workspaces->ofId(new Id($workspaceId));
         $owner = $launcher ?? $workspace->getOwner();
         $parent = null;
         if ($folderPath !== '') {
@@ -555,43 +603,87 @@ final class ProcessWebhookService
                 $parent = $candidate;
             }
         }
-        $fallback = ($processName !== '' ? $processName : __('New project')) . ' — ' . date('d/m/Y H:i');
+        $fallback = ($processName !== '' ? $processName : self::tr('New project')) . ' — ' . date('d/m/Y H:i');
         $name = WebhookAnswerMapper::interpolate((string) ($starts['project_name'] ?? ''), $answers, $fallback);
 
         return $this->folderService->create($workspace, WorkFolderType::PROJECT, $name, $owner, parent: $parent);
     }
 
-    private function raiseFailureAlert(string $workspaceId, string $processId, array $delivery, string $message): void
-    {
+    private function raiseFailureAlert(
+        string $workspaceId,
+        string $processId,
+        array $delivery,
+        Throwable $error,
+        string $code,
+    ): void {
         try {
             $row = $this->templates->get($processId, $workspaceId, true);
-            $processName = (string) ($row['payload']['name'] ?? __('Process'));
+            $processName = (string) ($row['payload']['name'] ?? self::tr('Process'));
             $recipientId = (string) ($row['owner_id'] ?? $delivery['owner_id'] ?? '');
             if ($recipientId === '') {
                 return;
             }
+            $buildText = fn (): array => [
+                'title' => self::tr('Webhook failed · :name', [':name' => $processName]),
+                'summary' => $this->humanFailureMessage($error, $code),
+                'action_label' => self::tr('Replay'),
+            ];
+            $recipient = $this->author($row);
+            $texts = ($this->locales !== null && $recipient !== null)
+                ? $this->locales->within($recipient->getLanguage()->value, $buildText)
+                : $buildText();
+
             $this->alerts->raise($workspaceId, OperationalAlerts::WEBHOOK_FAILED, (string) $delivery['id'], [$recipientId], [
-                'title' => __('Webhook failed · :name', [':name' => $processName]),
-                'summary' => $message,
+                'title' => $texts['title'],
+                'summary' => $texts['summary'],
                 'href' => '/app/tasks',
-                'action_label' => __('Replay'),
+                'action_label' => $texts['action_label'],
                 'meta' => [
                     'process_id' => $processId,
                     'process_name' => $processName,
                     'delivery_id' => (string) $delivery['id'],
-                    'error_code' => (string) ($delivery['payload']['error_code'] ?? ''),
+                    'error_code' => $code,
                     'missing' => (array) ($delivery['payload']['missing'] ?? []),
                     'mapped_answers' => (array) ($delivery['payload']['mapped_answers'] ?? []),
-                    'source' => (string) ($delivery['payload']['source'] ?? 'webhook'),
+                    'source' => (string) ($delivery['payload']['source'] ?? 'http'),
                 ],
             ]);
-        } catch (Throwable $error) {
-            error_log('webhook failure alert: ' . $error->getMessage());
+        } catch (Throwable $alertError) {
+            error_log('webhook failure alert: ' . $alertError->getMessage());
         }
     }
 
-    private function authenticate(array $callRecord, string $authMode, ServerRequestInterface $request, string $rawBody): bool
+    /** Reads up to `MAX_BODY_BYTES` bytes from the PSR-7 stream, rejecting larger payloads with HTTP 413. */
+    private function readBoundedBody(ServerRequestInterface $request): string
     {
+        $stream = $request->getBody();
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
+        $body = '';
+        $limit = self::MAX_BODY_BYTES + 1;
+        while (!$stream->eof() && strlen($body) < $limit) {
+            $chunk = $stream->read(min(65536, $limit - strlen($body)));
+            if ($chunk === '') {
+                break;
+            }
+            $body .= $chunk;
+        }
+        if (strlen($body) > self::MAX_BODY_BYTES) {
+            throw new MissionException('payload_too_large', 413);
+        }
+
+        return $body;
+    }
+
+    private function authenticate(
+        array $callRecord,
+        string $workspaceId,
+        string $processId,
+        string $authMode,
+        ServerRequestInterface $request,
+        string $rawBody,
+    ): bool {
         $tokenOk = false;
         $hmacOk = false;
 
@@ -602,7 +694,7 @@ final class ProcessWebhookService
         }
 
         if ($authMode === 'hmac' || $authMode === 'either') {
-            $secret = $this->decryptHmacSecret($callRecord);
+            $secret = $this->decryptHmacSecret($callRecord, $workspaceId, $processId);
             if ($secret !== '') {
                 $hmacOk = $this->verifyHmac($request, $rawBody, $secret);
             }
@@ -625,14 +717,12 @@ final class ProcessWebhookService
             return $headerKey;
         }
         $query = $request->getQueryParams();
-        $queryKey = is_string($query['key'] ?? null) ? trim($query['key']) : '';
 
-        return $queryKey;
+        return is_string($query['key'] ?? null) ? trim($query['key']) : '';
     }
 
     private function verifyHmac(ServerRequestInterface $request, string $rawBody, string $secret): bool
     {
-        // 1. Standard Webhooks (webhook-id + webhook-timestamp + webhook-signature).
         if ($request->hasHeader('webhook-signature') && $request->hasHeader('webhook-id') && $request->hasHeader('webhook-timestamp')) {
             try {
                 (new StandardWebhook($secret))->verify($request, $rawBody);
@@ -642,7 +732,6 @@ final class ProcessWebhookService
             }
         }
 
-        // 2. Classic HMAC-SHA256 hex header (`X-Hub-Signature-256` or `X-Signature-256`).
         $sigHeader = trim($request->getHeaderLine('X-Hub-Signature-256') ?: $request->getHeaderLine('X-Signature-256'));
         if ($sigHeader === '') {
             return false;
@@ -660,28 +749,30 @@ final class ProcessWebhookService
         return hash_equals($expectedB64, $provided);
     }
 
-    private function decryptHmacSecret(array $callRecord): string
+    private function decryptHmacSecret(array $callRecord, string $workspaceId, string $processId): string
     {
-        $processId = (string) ($callRecord['payload']['process_id'] ?? '');
         $enc = $callRecord['payload']['hmac_secret_enc'] ?? null;
-        if (is_string($enc) && $enc !== '' && $this->encrypter !== null) {
-            try {
-                return $this->encrypter->decrypt($enc, 'process-webhook-hmac:' . $processId);
-            } catch (Throwable) {
-                return '';
-            }
+        if (!is_string($enc) || $enc === '' || $this->encrypter === null || !$this->encrypter->isAvailable()) {
+            return '';
         }
-        $raw = $callRecord['payload']['hmac_secret_raw'] ?? null;
+        try {
+            return $this->encrypter->decrypt($enc, self::hmacAad($workspaceId, $processId));
+        } catch (Throwable) {
+            return '';
+        }
+    }
 
-        return is_string($raw) ? $raw : '';
+    private static function hmacAad(string $workspaceId, string $processId): string
+    {
+        return 'process-webhook-hmac:' . $workspaceId . ':' . $processId;
     }
 
     private function extractIdempotencyKey(ServerRequestInterface $request): string
     {
         foreach (['Idempotency-Key', 'webhook-id', 'X-Delivery-Id'] as $header) {
             $value = trim($request->getHeaderLine($header));
-            if ($value !== '' && preg_match('/^[A-Za-z0-9_.:-]{4,128}$/D', $value) === 1) {
-                return $value;
+            if ($value !== '' && strlen($value) <= 255 && preg_match('/^[\x21-\x7E]+$/', $value) === 1) {
+                return strlen($value) > 128 ? hash('sha256', $value) : $value;
             }
         }
 
@@ -700,34 +791,77 @@ final class ProcessWebhookService
         return 'http';
     }
 
-    private function callRecord(string $processId, string $workspaceId, string $userId): array
+    /** Records a call timestamp in the 60s sliding window with optimistic CAS retries so concurrent bursts never 409. */
+    private function recordBurstCall(string $processId, string $workspaceId, string $userId, int $now): int
     {
-        $key = 'process-call:' . $processId;
-        $record = $this->store->byKey(ProcessRuns::CALL_KIND, $workspaceId, $key);
-        if ($record !== null) {
-            return $record;
-        }
+        $veryRecent = 0;
+        $this->updateCallRecord($processId, $workspaceId, $userId, static function (array $payload) use ($now, &$veryRecent): array {
+            $timestamps = array_values(array_filter(
+                (array) ($payload['recent_calls'] ?? []),
+                static fn (mixed $ts): bool => is_int($ts) && ($now - $ts) < 60,
+            ));
+            if (count($timestamps) >= self::BURST_PER_MINUTE) {
+                throw new MissionException('process_rate_limited', 429);
+            }
+            $veryRecent = count(array_filter($timestamps, static fn (int $ts): bool => ($now - $ts) < self::IMMEDIATE_WINDOW_SECONDS));
+            $timestamps[] = $now;
+            $payload['recent_calls'] = $timestamps;
+            $payload['last_called_at'] = $now;
+            return $payload;
+        });
 
-        return $this->store->create(
-            ProcessRuns::CALL_KIND,
-            $workspaceId,
-            $userId,
-            $key,
-            ['process_id' => $processId, 'created_at' => time()],
-            $processId,
-            'active',
-        );
+        return $veryRecent;
     }
 
+    /** @param callable(array<string, mixed>): array<string, mixed> $mutate */
+    private function updateCallRecord(string $processId, string $workspaceId, string $userId, callable $mutate): array
+    {
+        $key = 'process-call:' . $processId;
+        for ($attempt = 0; $attempt < self::CAS_ATTEMPTS; $attempt++) {
+            $record = $this->store->byKey(ProcessRuns::CALL_KIND, $workspaceId, $key);
+            if ($record === null) {
+                $record = $this->store->create(
+                    ProcessRuns::CALL_KIND,
+                    $workspaceId,
+                    $userId,
+                    $key,
+                    ['process_id' => $processId, 'created_at' => time()],
+                    $processId,
+                    'active',
+                );
+            }
+            $record['payload'] = $mutate((array) ($record['payload'] ?? []));
+            try {
+                return $this->store->save($record);
+            } catch (MissionException $error) {
+                if ($error->reason !== 'concurrent_update_retry' || $attempt === self::CAS_ATTEMPTS - 1) {
+                    throw $error;
+                }
+            }
+        }
+
+        throw new MissionException('concurrent_update_retry', 409);
+    }
+
+    /**
+     * Persists a delivery record idempotently and returns `[$record, bool $created]`.
+     * Never overwrites `next_at` or mutates an already-existing record when concurrent duplicate requests race.
+     *
+     * @return array{0: array<string, mixed>, 1: bool}
+     */
     private function recordDelivery(string $processId, string $workspaceId, string $ownerId, string $dedupKey, array $payload, string $status): array
     {
+        $nonce = bin2hex(random_bytes(8));
+        $payload['_nonce'] = $nonce;
         $record = $this->store->create(self::DELIVERY_KIND, $workspaceId, $ownerId, $dedupKey, $payload, $processId, $status);
-        if ($status === 'pending') {
+        $created = (($record['payload']['_nonce'] ?? '') === $nonce);
+        if ($created && $status === 'pending') {
+            unset($record['payload']['_nonce']);
             $record['next_at'] = time();
             $record = $this->store->save($record);
         }
 
-        return $record;
+        return [$record, $created];
     }
 
     private function pruneDeliveries(string $processId, string $workspaceId): void
@@ -737,13 +871,23 @@ final class ProcessWebhookService
             return;
         }
         foreach (array_slice($all, self::MAX_DELIVERIES) as $old) {
-            if (($old['status'] ?? '') !== 'pending') {
-                $this->store->delete((string) $old['id']);
+            $status = (string) ($old['status'] ?? '');
+            if ($status === 'pending') {
+                continue;
             }
+            if ($status === 'failed') {
+                $this->alerts->resolve($workspaceId, OperationalAlerts::WEBHOOK_FAILED, (string) $old['id']);
+            }
+            $this->store->delete((string) $old['id']);
         }
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Bounds stored webhook payloads with UTF-8 safety while preserving JSON structure for dot-path mapping.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
     private function boundPayload(array $payload): array
     {
         $encoded = (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -751,10 +895,49 @@ final class ProcessWebhookService
             return $payload;
         }
 
+        // First pass: trim oversized leaf strings (e.g. HTML email bodies) while preserving the full JSON tree!
+        $trimmed = self::trimLeafStrings($payload, self::MAX_LEAF_STRING_BYTES);
+        $encodedTrimmed = (string) json_encode($trimmed, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (strlen($encodedTrimmed) <= self::MAX_STORED_PAYLOAD_BYTES) {
+            return $trimmed;
+        }
+
         return [
             '_truncated' => true,
-            '_preview' => substr($encoded, 0, 4000) . '…',
+            '_preview' => mb_strcut($encodedTrimmed, 0, 4000, 'UTF-8') . '…',
         ];
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @return array<mixed>
+     */
+    private static function trimLeafStrings(array $node, int $maxBytes, int $depth = 0): array
+    {
+        if ($depth > 10) {
+            return [];
+        }
+        $out = [];
+        foreach ($node as $k => $v) {
+            if (is_string($v) && strlen($v) > $maxBytes) {
+                $out[$k] = mb_strcut($v, 0, $maxBytes, 'UTF-8') . '…';
+            } elseif (is_array($v)) {
+                $out[$k] = self::trimLeafStrings($v, $maxBytes, $depth + 1);
+            } else {
+                $out[$k] = $v;
+            }
+        }
+
+        return $out;
+    }
+
+    private function findWorkspace(string $workspaceId): ?WorkspaceEntity
+    {
+        try {
+            return $this->workspaces->ofId(new Id($workspaceId));
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function author(array $row): ?UserEntity
@@ -795,19 +978,45 @@ final class ProcessWebhookService
         return null;
     }
 
+    /**
+     * @param list<array<string, mixed>> $questions
+     * @return null|array<string, mixed>
+     */
+    private static function findQuestion(array $questions, string $label): ?array
+    {
+        $needle = mb_strtolower(trim($label));
+        foreach ($questions as $q) {
+            if (mb_strtolower(trim((string) ($q['label'] ?? ''))) === $needle) {
+                return $q;
+            }
+        }
+
+        return null;
+    }
+
     private function humanFailureMessage(Throwable $error, string $code): string
     {
         if ($error instanceof ValidationException) {
             return $error->getMessage();
         }
         if ($code === 'insufficient_credits') {
-            return __('The workspace does not have enough credits to start this process.');
+            return self::tr('The workspace does not have enough credits to start this process.');
         }
         if ($code === 'process_folder_not_found') {
-            return __('The destination folder configured for this webhook could not be found.');
+            return self::tr('The destination folder configured for this webhook could not be found.');
         }
 
-        return __('The process could not be started from this incoming event.');
+        return self::tr('The process could not be started from this incoming event.');
+    }
+
+    /** @param array<string, string> $vars */
+    private static function tr(string $text, array $vars = []): string
+    {
+        if (function_exists('__')) {
+            return __($text, $vars);
+        }
+
+        return $vars === [] ? $text : strtr($text, $vars);
     }
 
     /** @return array<string, mixed> */

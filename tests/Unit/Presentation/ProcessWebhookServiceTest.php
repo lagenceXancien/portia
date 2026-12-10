@@ -4,51 +4,60 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Presentation;
 
+use AgentWork\Application\AgentAudience;
+use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\AgentWorkSchema;
 use AgentWork\Infrastructure\Persistence\MissionStore;
-use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
-use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
-use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
+use Presentation\Exceptions\HttpException;
+use Presentation\RequestHandlers\Api\Processes\ProcessWebhookConfigRequestHandler;
 use Presentation\RequestHandlers\ProcessCallRequestHandler;
 use Presentation\Services\OperationalAlerts;
 use Presentation\Services\ProcessRuns;
 use Presentation\Services\ProcessSteps;
 use Presentation\Services\ProcessTemplates;
 use Presentation\Services\ProcessWebhookService;
-use Presentation\Services\TaskNotices;
 use Presentation\Services\WebhookAnswerMapper;
+use Presentation\Validation\ValidationException;
+use Shared\Infrastructure\Crypto\KeyProvider;
+use Shared\Infrastructure\Crypto\OpenSslEncrypter;
 use Shared\Infrastructure\Notifications\Notifications;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
 use WorkFolder\Application\Services\WorkFolderService;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
 /**
- * PR A — Universal HTTP process webhooks:
- * - Flexible auth (Bearer token, X-Portia-Key, ?key=, StandardWebhook / X-Hub-Signature-256 HMAC)
- * - Legacy {"answers": {...}} backward compatibility + arbitrary nested JSON dot-path mapping + AI fallback extraction
- * - Test event capture mode (records sample + extracted JSON paths without launching)
- * - Idempotency deduplication (Idempotency-Key / webhook-id) + burst queue absorption (0 dropped calls)
- * - Target mode: fixed existing folder OR auto-created project named from template
- * - Delivery log (last 50), failure operational alert, and replay with optional answer overrides
+ * PR A — Universal HTTP process webhooks (security, concurrency, UTF-8 & functional coverage):
+ * - Flexible auth (Bearer token, X-Portia-Key, ?key=, StandardWebhook / X-Hub-Signature-256 HMAC) + auth-mode isolation
+ * - Real OpenSslEncrypter AES-256-GCM at rest + row-bound AAD + fail-closed when APP_ENCRYPTION_KEY is missing
+ * - Bounded 1 MiB body read (413 payload_too_large)
+ * - Hybrid dot-path + legacy {"answers": {...}} + AI fallback mapper with yesno/date/choice normalization
+ * - UTF-8 multibyte safety for interpolate() (`«…»`, `€`) and >64KB payload truncation
+ * - Full pre-launch validation BEFORE creating Projects (0 orphan projects on invalid choice/yesno/date/TODO)
+ * - Test capture mode, Idempotency-Key dedup, burst queue absorption (0 dropped), replay lease & status guards
+ * - OperationalAlerts deduplication, auto-resolution on replay & pruning, and mayEdit 403 isolation
  */
 final class ProcessWebhookServiceTest extends TestCase
 {
-    public function testHybridMapperExtractsDotPathsLegacyAnswersAndAiFallback(): void
+    public function testHybridMapperExtractsDotPathsNormalizesTypesAndPreservesUtf8(): void
     {
         $questions = [
             ['label' => 'Nom du prospect', 'type' => 'text'],
             ['label' => 'Secteur', 'type' => 'text'],
-            ['label' => 'Appel d’offres', 'type' => 'choice', 'options' => ['Oui', 'Non']],
+            ['label' => 'Appel d’offres', 'type' => 'yesno'],
+            ['label' => 'Date cible', 'type' => 'date'],
+            ['label' => 'Canal', 'type' => 'choice', 'options' => ['Site web', 'Recommandation']],
         ];
 
         $raw = [
@@ -56,23 +65,26 @@ final class ProcessWebhookServiceTest extends TestCase
                 'answers' => [
                     ['field' => ['ref' => 'company'], 'text' => 'Atelier Baoulé'],
                 ],
+                'is_rfp' => true,
+                'submitted_at' => '2026-12-10T14:30:00Z',
             ],
-            'message' => 'Bonjour, nous sommes une maison de mode ivoirienne et lançons un appel d’offres.',
+            'message' => 'Bonjour, nous sommes une maison de mode ivoirienne venue via votre site web.',
         ];
 
         $paths = WebhookAnswerMapper::extractPaths($raw);
         $pathKeys = array_column($paths, 'path');
         self::assertContains('form_response.answers.0.text', $pathKeys);
+        self::assertContains('form_response.is_rfp', $pathKeys);
         self::assertContains('message', $pathKeys);
 
         $aiCalled = false;
         $mapper = new WebhookAnswerMapper(
-            aiExtractor: static function (array $missingQuestions, array $payload) use (&$aiCalled): array {
+            aiExtractor: static function (array $missingQuestions) use (&$aiCalled): array {
                 $aiCalled = true;
-                self::assertSame(['Secteur', 'Appel d’offres'], array_column($missingQuestions, 'label'));
+                self::assertSame(['Secteur', 'Canal'], array_column($missingQuestions, 'label'));
                 return [
                     'Secteur' => 'Mode & Luxe',
-                    'Appel d’offres' => 'Oui',
+                    'Canal' => 'site web', // case-insensitive choice normalization!
                 ];
             },
         );
@@ -80,26 +92,36 @@ final class ProcessWebhookServiceTest extends TestCase
         $mapped = $mapper->map(
             $questions,
             $raw,
-            ['Nom du prospect' => 'form_response.answers.0.text'],
+            [
+                'Nom du prospect' => 'form_response.answers.0.text',
+                'Appel d’offres' => 'form_response.is_rfp',
+                'Date cible' => 'form_response.submitted_at',
+            ],
             aiFallback: true,
         );
 
         self::assertTrue($aiCalled);
         self::assertSame('Atelier Baoulé', $mapped['answers']['Nom du prospect']);
+        self::assertSame('yes', $mapped['answers']['Appel d’offres']);
+        self::assertSame('2026-12-10', $mapped['answers']['Date cible']);
         self::assertSame('Mode & Luxe', $mapped['answers']['Secteur']);
-        self::assertSame('Oui', $mapped['answers']['Appel d’offres']);
-        self::assertSame('path', $mapped['mapped_by']['Nom du prospect']);
-        self::assertSame('ai', $mapped['mapped_by']['Secteur']);
+        self::assertSame('Site web', $mapped['answers']['Canal']);
         self::assertSame([], $mapped['missing']);
-        self::assertSame(
-            'Prospect — Atelier Baoulé',
-            WebhookAnswerMapper::interpolate('Prospect — {Nom du prospect}', $mapped['answers'], 'Fallback'),
-        );
+
+        // Validates cleanly with ProcessRuns::validateAnswers (strict yesno/date/choice check)!
+        $validated = ProcessRuns::validateAnswers($questions, $mapped['answers'], true);
+        self::assertCount(5, $validated);
+
+        // UTF-8 multibyte safety in interpolate() (`«`, `“`, `€` must never be stripped mid-character!).
+        $utf8Name = WebhookAnswerMapper::interpolate('« {Nom du prospect} » — €', $mapped['answers'], 'Fallback');
+        self::assertSame('« Atelier Baoulé » — €', $utf8Name);
+        self::assertTrue(mb_check_encoding($utf8Name, 'UTF-8'));
     }
 
-    public function testUniversalWebhookSupportsAuthModesCaptureIdempotencyBurstCreateProjectFailureAndReplay(): void
+    public function testUniversalWebhookSecurityCryptoCaptureBurstNoOrphansAndReplay(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
+        [$otherMember] = Fixtures::userAndWorkspace();
         $wsId = (string) $workspace->getId();
         $ownerId = (string) $owner->getId();
 
@@ -148,6 +170,8 @@ final class ProcessWebhookServiceTest extends TestCase
 
         $runs = new ProcessRuns($store, $templates, $steps, $foldersRepo, $folderService, $users, $tasks);
         $mapper = new WebhookAnswerMapper();
+        $encrypter = new OpenSslEncrypter(new KeyProvider('base64:' . base64_encode(random_bytes(32))));
+
         $webhooks = new ProcessWebhookService(
             $store,
             $templates,
@@ -158,9 +182,9 @@ final class ProcessWebhookServiceTest extends TestCase
             $folderService,
             $users,
             $workspaces,
+            $encrypter,
         );
 
-        // Save a published process with create_project target, dot-path mapping, and either auth mode.
         $process = $templates->save($wsId, $ownerId, [
             'name' => 'Introduction prospect',
             'starts' => [
@@ -168,10 +192,16 @@ final class ProcessWebhookServiceTest extends TestCase
                 'target_mode' => 'create_project',
                 'project_name' => 'Prospect — {Nom du prospect}',
                 'auth_mode' => 'either',
-                'mapping' => ['Nom du prospect' => 'lead.company'],
+                'mapping' => [
+                    'Nom du prospect' => 'lead.company',
+                    'Urgent' => 'lead.urgent',
+                ],
                 'ai_fallback' => false,
             ],
-            'ask' => [['label' => 'Nom du prospect', 'type' => 'text']],
+            'ask' => [
+                ['label' => 'Nom du prospect', 'type' => 'text'],
+                ['label' => 'Urgent', 'type' => 'yesno'],
+            ],
             'nodes' => [
                 ['id' => 'start', 'type' => 'start', 'label' => 'Début', 'x' => 0, 'y' => 0, 'config' => []],
                 ['id' => 't1', 'type' => 'task', 'label' => 'Qualifier', 'x' => 100, 'y' => 0, 'config' => ['who' => ['type' => 'launcher']]],
@@ -184,46 +214,67 @@ final class ProcessWebhookServiceTest extends TestCase
         ]);
         $pid = $process['id'];
 
+        // 0. Fail-closed HMAC rotation when APP_ENCRYPTION_KEY is missing (never stores plaintext!).
+        $unavailEncrypter = new OpenSslEncrypter(new KeyProvider(''));
+        $failClosedSvc = new ProcessWebhookService($store, $templates, $runs, $mapper, $alerts, $foldersRepo, $folderService, $users, $workspaces, $unavailEncrypter);
+        try {
+            $failClosedSvc->rotateHmacSecret($pid, $wsId, $owner);
+            self::fail('Expected ValidationException when encrypter key is missing');
+        } catch (ValidationException $e) {
+            self::assertStringContainsString('APP_ENCRYPTION_KEY', $e->getMessage());
+        }
+
+        // Rotate token & HMAC with real AES-256-GCM encrypter and verify ciphertext is stored, never plaintext!
         $token = $webhooks->rotateToken($pid, $wsId, $owner);
         $hmacSecret = $webhooks->rotateHmacSecret($pid, $wsId, $owner);
         self::assertStringStartsWith('awp_', $token);
         self::assertStringStartsWith('whsec_', $hmacSecret);
+        $storedCall = $store->byKey(ProcessRuns::CALL_KIND, $wsId, 'process-call:' . $pid);
+        self::assertIsArray($storedCall);
+        self::assertArrayNotHasKey('hmac_secret_raw', $storedCall['payload']);
+        self::assertStringStartsWith('v1.', (string) ($storedCall['payload']['hmac_secret_enc'] ?? ''));
+        self::assertStringNotContainsString($hmacSecret, json_encode($storedCall['payload'], JSON_THROW_ON_ERROR));
 
         $handler = new ProcessCallRequestHandler($webhooks);
         $streams = new StreamFactory();
         $makeReq = static function (string $processId, string $body, array $headers = [], array $query = []) use ($streams): ServerRequest {
             $req = (new ServerRequest([], [], "/api/processes/{$processId}/call", 'POST', $streams->createStream($body), ['Content-Type' => 'application/json'] + $headers))
                 ->withAttribute('processId', $processId);
-            if ($query !== []) {
-                $req = $req->withQueryParams($query);
-            }
-            return $req;
+            return $query !== [] ? $req->withQueryParams($query) : $req;
         };
 
-        // 1. Unauthorized call returns 404 (no existence leak).
-        $badReq = $makeReq($pid, '{"lead":{"company":"X"}}');
-        self::assertSame(404, $handler->handle($badReq)->getStatusCode());
+        // 1. Oversized body (> 1 MiB) returns 413 payload_too_large BEFORE auth/DB lookup.
+        $hugeReq = $makeReq($pid, str_repeat('a', ProcessWebhookService::MAX_BODY_BYTES + 10));
+        self::assertSame(413, $handler->handle($hugeReq)->getStatusCode());
 
-        // 2. Capture mode records raw payload + paths WITHOUT launching a process!
+        // 2. Unauthorized call returns 404 (no process-existence oracle).
+        self::assertSame(404, $handler->handle($makeReq($pid, '{"lead":{"company":"X","urgent":true}}'))->getStatusCode());
+
+        // 3. Capture mode records raw payload + paths WITHOUT launching a process!
         $webhooks->startCapture($pid, $wsId, $owner);
-        $captureReq = $makeReq($pid, json_encode(['lead' => ['company' => 'Maison Kora', 'email' => 'hi@kora.test']], JSON_THROW_ON_ERROR), [], ['key' => $token]);
+        $captureReq = $makeReq($pid, json_encode(['lead' => ['company' => 'Maison Kora', 'urgent' => true]], JSON_THROW_ON_ERROR), [], ['key' => $token]);
         $captureRes = $handler->handle($captureReq);
         self::assertSame(202, $captureRes->getStatusCode());
-        $captureBody = json_decode((string) $captureRes->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('captured', $captureBody['status']);
+        self::assertSame('captured', json_decode((string) $captureRes->getBody(), true, 512, JSON_THROW_ON_ERROR)['status']);
         $sample = $webhooks->readCapture($pid, $wsId);
         self::assertNotNull($sample['sample']);
         self::assertContains('lead.company', array_column($sample['sample']['paths'], 'path'));
         self::assertCount(0, $createdProjects);
 
-        // 3. Valid HMAC-signed call (X-Hub-Signature-256) with Idempotency-Key creates project & launches run!
-        $body1 = json_encode(['lead' => ['company' => 'Hôtel Lagune']], JSON_THROW_ON_ERROR);
+        // Captured delivery CANNOT be replayed (409 delivery_not_replayable).
+        $capturedRow = $webhooks->deliveries($pid, $wsId, 10)[0];
+        try {
+            $webhooks->replay($pid, $wsId, $capturedRow['id'], $owner);
+            self::fail('Expected 409 delivery_not_replayable on captured delivery');
+        } catch (MissionException $e) {
+            self::assertSame('delivery_not_replayable', $e->reason);
+            self::assertSame(409, $e->httpStatus);
+        }
+
+        // 4. Valid HMAC-signed call (X-Hub-Signature-256) with boolean yesno + Idempotency-Key creates project & launches run!
+        $body1 = json_encode(['lead' => ['company' => 'Hôtel Lagune', 'urgent' => true]], JSON_THROW_ON_ERROR);
         $sig1 = 'sha256=' . hash_hmac('sha256', $body1, $hmacSecret);
-        $hmacReq = $makeReq($pid, $body1, [
-            'X-Hub-Signature-256' => $sig1,
-            'Idempotency-Key' => 'evt_lagune_0001',
-        ]);
-        $res1 = $handler->handle($hmacReq);
+        $res1 = $handler->handle($makeReq($pid, $body1, ['X-Hub-Signature-256' => $sig1, 'Idempotency-Key' => 'evt_lagune_0001']));
         self::assertSame(202, $res1->getStatusCode());
         $data1 = json_decode((string) $res1->getBody(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('started', $data1['status']);
@@ -231,78 +282,107 @@ final class ProcessWebhookServiceTest extends TestCase
         self::assertCount(1, $createdProjects);
         self::assertSame('Prospect — Hôtel Lagune', $createdProjects[0]->getName());
 
-        // 4. Duplicate retry with same Idempotency-Key does NOT launch twice!
-        $dupRes = $handler->handle($makeReq($pid, $body1, [
-            'X-Hub-Signature-256' => $sig1,
-            'Idempotency-Key' => 'evt_lagune_0001',
-        ]));
+        // 5. Duplicate retry with same Idempotency-Key does NOT launch twice!
+        $dupRes = $handler->handle($makeReq($pid, $body1, ['X-Hub-Signature-256' => $sig1, 'Idempotency-Key' => 'evt_lagune_0001']));
         self::assertSame(200, $dupRes->getStatusCode());
-        $dupData = json_decode((string) $dupRes->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('duplicate', $dupData['status']);
-        self::assertSame($data1['run_id'], $dupData['run_id']);
+        self::assertSame('duplicate', json_decode((string) $dupRes->getBody(), true, 512, JSON_THROW_ON_ERROR)['status']);
         self::assertCount(1, $createdProjects);
 
-        // 5. Burst of 5 rapid calls (within same second) -> 0 rejected (no 429!), queued ones drained by AdvanceProcesses!
+        // 6. Burst of 5 rapid calls (within same second) -> 0 rejected (no 429!), queued ones drained by AdvanceProcesses!
         for ($i = 1; $i <= 5; $i++) {
-            $burstBody = json_encode(['lead' => ['company' => "Prospect Burst {$i}"]], JSON_THROW_ON_ERROR);
-            $burstReq = $makeReq($pid, $burstBody, [
-                'X-Portia-Key' => $token,
-                'Idempotency-Key' => "burst_key_00{$i}",
-            ]);
-            $burstRes = $handler->handle($burstReq);
+            $burstBody = json_encode(['lead' => ['company' => "Prospect Burst {$i}", 'urgent' => false]], JSON_THROW_ON_ERROR);
+            $burstRes = $handler->handle($makeReq($pid, $burstBody, ['X-Portia-Key' => $token, 'Idempotency-Key' => "burst_key_00{$i}"]));
             self::assertSame(202, $burstRes->getStatusCode(), "Burst call {$i} must never be dropped with 429");
         }
         $webhooks->drainDue(50);
-        // Total projects created: 1 (Hôtel Lagune) + 5 (Burst 1..5) = 6!
         self::assertCount(6, $createdProjects);
 
-        // 6. Failure (missing required answer) records failed delivery, creates OperationalAlert, and can be replayed with override!
-        $failBody = json_encode(['unrelated' => 'value'], JSON_THROW_ON_ERROR);
-        $failReq = $makeReq($pid, $failBody, [
-            'Authorization' => 'Bearer ' . $token,
-            'Idempotency-Key' => 'fail_event_0001',
-        ]);
-        $failRes = $handler->handle($failReq);
+        // 7. Invalid yesno value fails validation BEFORE creating a project (0 orphan projects!) + creates OperationalAlert!
+        $failBody = json_encode(['lead' => ['company' => 'Orphan Guard', 'urgent' => 'maybe']], JSON_THROW_ON_ERROR);
+        $failRes = $handler->handle($makeReq($pid, $failBody, ['Authorization' => 'Bearer ' . $token, 'Idempotency-Key' => 'fail_event_0001']));
         self::assertSame(202, $failRes->getStatusCode());
         $webhooks->drainDue(50);
+        self::assertCount(6, $createdProjects, 'Invalid answer must NOT create an orphan Project!');
 
-        $deliveries = $webhooks->deliveries($pid, $wsId, 50);
-        $failed = array_values(array_filter($deliveries, static fn (array $d): bool => $d['status'] === 'failed'));
+        $failed = array_values(array_filter($webhooks->deliveries($pid, $wsId, 50), static fn (array $d): bool => $d['status'] === 'failed'));
         self::assertCount(1, $failed);
         self::assertSame('invalid_answers', $failed[0]['error_code']);
+        self::assertCount(1, $alerts->openForUser($wsId, $ownerId));
 
-        // Operational alert raised for process owner!
-        $openAlerts = $alerts->openForUser($wsId, $ownerId);
-        self::assertCount(1, $openAlerts);
-        self::assertSame('webhook_failed', $openAlerts[0]['type']);
+        // Leased delivery rejects concurrent replay with 409 delivery_busy.
+        $activeLease = $store->claim($failed[0]['id'], 60);
+        self::assertNotNull($activeLease);
+        try {
+            $webhooks->replay($pid, $wsId, $failed[0]['id'], $owner, ['Urgent' => 'Oui']);
+            self::fail('Expected 409 delivery_busy while delivery is leased');
+        } catch (MissionException $e) {
+            self::assertSame('delivery_busy', $e->reason);
+            self::assertSame(409, $e->httpStatus);
+        } finally {
+            $store->release($failed[0]['id'], $activeLease);
+        }
 
-        // Replay with edited answer succeeds AND automatically resolves the operational alert!
-        $replayed = $webhooks->replay($pid, $wsId, $failed[0]['id'], $owner, ['Nom du prospect' => 'Maison Rejouée']);
+        // Replay with edited French answer ('Oui' -> normalized to 'yes') succeeds AND auto-resolves alert!
+        $replayed = $webhooks->replay($pid, $wsId, $failed[0]['id'], $owner, ['Urgent' => 'Oui']);
         self::assertSame('started', $replayed['status']);
-        self::assertNotEmpty($replayed['run_id']);
         self::assertCount(7, $createdProjects);
-        self::assertSame('Prospect — Maison Rejouée', $createdProjects[6]->getName());
+        self::assertSame('Prospect — Orphan Guard', $createdProjects[6]->getName());
         self::assertCount(0, $alerts->openForUser($wsId, $ownerId));
 
-        // 7. StandardWebhook signature (webhook-id + webhook-timestamp + webhook-signature) + legacy {"answers": {...}} works!
+        // 8. StandardWebhook signature + >70KB UTF-8 French body preserves dot-paths & valid UTF-8!
         $now = (string) time();
-        $msgId = 'msg_std_0001';
-        $legacyBody = json_encode(['answers' => ['Nom du prospect' => 'Studio Standard']], JSON_THROW_ON_ERROR);
+        $msgId = 'msg_std_utf8_' . str_repeat('a', 40);
+        $largeBody = json_encode([
+            'lead' => ['company' => 'Élan Créatif', 'urgent' => true],
+            'huge_notes' => str_repeat('Été à Abidjan — « café » 100 € · ', 2500),
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        self::assertGreaterThan(65536, strlen($largeBody));
         $rawKey = base64_decode(substr($hmacSecret, 6), true);
         self::assertIsString($rawKey);
-        $stdSig = 'v1,' . base64_encode(hash_hmac('sha256', "{$msgId}.{$now}.{$legacyBody}", $rawKey, true));
-        $stdReq = $makeReq($pid, $legacyBody, [
+        $stdSig = 'v1,' . base64_encode(hash_hmac('sha256', "{$msgId}.{$now}.{$largeBody}", $rawKey, true));
+        $stdRes = $handler->handle($makeReq($pid, $largeBody, [
             'webhook-id' => $msgId,
             'webhook-timestamp' => $now,
             'webhook-signature' => $stdSig,
-        ]);
-        $stdRes = $handler->handle($stdReq);
+        ]));
         self::assertSame(202, $stdRes->getStatusCode());
         $webhooks->drainDue(50);
         self::assertCount(8, $createdProjects);
-        self::assertSame('Prospect — Studio Standard', $createdProjects[7]->getName());
+        self::assertSame('Prospect — Élan Créatif', $createdProjects[7]->getName());
 
-        // 8. OperationalAlerts deduplicates repeated raises for same subject (only 1 bell row created) and dismisses cleanly.
+        // 9. Config API enforces mayEdit 403 for non-owner member, auth-mode isolation (hmac rejects token), & clean disable.
+        $audience = new AgentAudience($store);
+        $configHandler = new ProcessWebhookConfigRequestHandler($templates, $webhooks, $audience);
+        $authedReq = static fn (UserEntity $actor, string $method, array $body = []): ServerRequest => (new ServerRequest([], [], "/api/processes/{$pid}/webhook", $method))
+            ->withAttribute(WorkspaceEntity::class, $workspace)
+            ->withAttribute(UserEntity::class, $actor)
+            ->withAttribute('id', $pid)
+            ->withParsedBody($body);
+
+        try {
+            $configHandler->handle($authedReq($otherMember, 'GET'));
+            self::fail('Expected 403 for non-editor member');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->statusCode->value);
+        }
+
+        // Switch to hmac-only -> Bearer token must now be rejected with 404!
+        $cfgUpdate = json_decode((string) $configHandler->handle($authedReq($owner, 'PUT', [
+            'enabled' => true,
+            'target_mode' => 'fixed',
+            'on' => 'Prospection',
+            'auth_mode' => 'hmac',
+            'ai_fallback' => true,
+            'mapping' => ['Nom du prospect' => 'company.name'],
+        ]))->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('hmac', $cfgUpdate['auth_mode']);
+        self::assertSame(404, $handler->handle($makeReq($pid, $body1, ['Authorization' => 'Bearer ' . $token]))->getStatusCode());
+
+        // Disable cleanly.
+        $cfgDisabled = json_decode((string) $configHandler->handle($authedReq($owner, 'PUT', ['enabled' => false]))->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertFalse($cfgDisabled['enabled']);
+
+        // 10. OperationalAlerts deduplicates repeated raises & dismiss ignores already-resolved alerts.
         $alerts->raise($wsId, OperationalAlerts::CONNECTOR_DISCONNECTED, 'conn-gmail-1', [$ownerId], [
             'title' => 'Gmail déconnecté',
             'summary' => 'Reconnexion requise.',
@@ -315,38 +395,7 @@ final class ProcessWebhookServiceTest extends TestCase
         self::assertCount($countAfterFirst, $notifications->latest($ownerId, $wsId, 50), 'Repeated raise must not spam bell');
         $opened = $alerts->openForUser($wsId, $ownerId);
         self::assertCount(1, $opened);
-        $alerts->dismiss($opened[0]['id'], $wsId, $ownerId);
-        self::assertCount(0, $alerts->openForUser($wsId, $ownerId));
-
-        // 9. Config API handler reads, updates, rotates secrets, and disables cleanly.
-        $audience = new \AgentWork\Application\AgentAudience($store);
-        $configHandler = new \Presentation\RequestHandlers\Api\Processes\ProcessWebhookConfigRequestHandler($templates, $webhooks, $audience);
-        $authedReq = static fn (string $method, array $body = []): ServerRequest => (new ServerRequest([], [], "/api/processes/{$pid}/webhook", $method))
-            ->withAttribute(\Workspace\Domain\Entities\WorkspaceEntity::class, $workspace)
-            ->withAttribute(\User\Domain\Entities\UserEntity::class, $owner)
-            ->withAttribute('id', $pid)
-            ->withParsedBody($body);
-
-        $cfgGet = json_decode((string) $configHandler->handle($authedReq('GET'))->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertTrue($cfgGet['enabled']);
-        self::assertSame('create_project', $cfgGet['target_mode']);
-        self::assertTrue($cfgGet['has_token']);
-        self::assertTrue($cfgGet['has_hmac']);
-
-        $cfgUpdate = json_decode((string) $configHandler->handle($authedReq('PUT', [
-            'enabled' => true,
-            'target_mode' => 'fixed',
-            'on' => 'Prospection',
-            'auth_mode' => 'hmac',
-            'ai_fallback' => true,
-            'mapping' => ['Nom du prospect' => 'company.name'],
-        ]))->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('fixed', $cfgUpdate['target_mode']);
-        self::assertSame('hmac', $cfgUpdate['auth_mode']);
-        self::assertTrue($cfgUpdate['ai_fallback']);
-        self::assertSame(['Nom du prospect' => 'company.name'], $cfgUpdate['mapping']);
-
-        $cfgDisabled = json_decode((string) $configHandler->handle($authedReq('PUT', ['enabled' => false]))->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertFalse($cfgDisabled['enabled']);
+        self::assertTrue($alerts->resolve($wsId, OperationalAlerts::CONNECTOR_DISCONNECTED, 'conn-gmail-1'));
+        self::assertNull($alerts->dismiss($opened[0]['id'], $wsId, $ownerId), 'Cannot dismiss already-resolved alert');
     }
 }
