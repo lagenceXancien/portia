@@ -1033,6 +1033,12 @@ export function taskPaneView() {
             return this.operationalAlert?.type === 'webhook_failed' && Boolean(meta.process_id && meta.delivery_id);
         },
 
+        alertHasExternalLink() {
+            const href = String(this.operationalAlert?.href || '').trim();
+            if (!href || this.alertHasReplay()) return false;
+            return href !== '/app/tasks';
+        },
+
         alertCreatedLine() {
             const ts = this.operationalAlert?.updated_at || this.operationalAlert?.created_at;
             if (!ts) return '';

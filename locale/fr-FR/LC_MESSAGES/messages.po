@@ -54821,3 +54821,9 @@ msgstr "Réponses reçues :"
 
 msgid "Updated on :date"
 msgstr "Mis à jour le :date"
+
+msgid "Choose a project…"
+msgstr "Choisir un projet…"
+
+msgid "Choose a project before saving."
+msgstr "Choisissez un projet avant d’enregistrer."

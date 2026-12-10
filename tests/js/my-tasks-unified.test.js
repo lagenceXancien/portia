@@ -329,6 +329,20 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(pane.operationalAlert?.id).toBe('alert-1');
       expect(pane.alertMissingFields()).toEqual(['Nom du prospect']);
       expect(pane.alertHasReplay()).toBe(true);
+      // Must NOT render a duplicate Replay/Open link when replay is available or href is /app/tasks.
+      expect(pane.alertHasExternalLink()).toBe(false);
+
+      // External destinations (e.g. PR D connector reconnect) DO render their link cleanly.
+      await pane.open({
+        id: 'alert:conn-1',
+        alertId: 'conn-1',
+        alert: { id: 'conn-1', type: 'connector_disconnected', title: 'Gmail', summary: 'Disconnected', href: '/app/settings/connectors', action_label: 'Reconnect', meta: {} },
+      });
+      expect(pane.alertHasReplay()).toBe(false);
+      expect(pane.alertHasExternalLink()).toBe(true);
+
+      // Re-open the webhook_failed alert to test replay & dismiss.
+      await pane.open({ id: adapted.id, alertId: alert.id, alert });
 
       pane.alertAnswers['Nom du prospect'] = 'Atelier Baoulé';
       mocks.post.mockResolvedValueOnce({ data: { id: 'del-99', status: 'started', run_id: 'run-7' } });
@@ -363,6 +377,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(tpl).toContain('data-testid="task-pane-operational-alert"');
       expect(tpl).toContain('data-testid="task-pane-alert-replay"');
       expect(tpl).toContain('data-testid="task-pane-alert-dismiss"');
+      expect(tpl).toContain('alertHasExternalLink()');
     });
   });
 });

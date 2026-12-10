@@ -134,7 +134,7 @@ async function copyText(text, okMessage) {
  * Calm, plain-language external trigger & recent calls panel inside ProcessWindow.
  * Zero developer jargon in front-facing copy; technical example tucked behind <details>.
  */
-export function ProcessTriggerPanel({ process, version, onSaved }) {
+export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChange }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [rotating, setRotating] = useState(null);
@@ -188,9 +188,10 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
             ]);
             const normalized = normalizeTriggerConfig(cfgRes.data || {});
             const rootFolders = foldersRes.data?.data || [];
-            if (normalized.on && !rootFolders.some((f) => f.id === normalized.on)) {
+            // Server resolves `on` strictly by folder name (never by UUID); match case-insensitively to canonical name.
+            if (normalized.on) {
                 const byName = rootFolders.find((f) => String(f.name || '').trim().toLowerCase() === normalized.on.trim().toLowerCase());
-                if (byName) normalized.on = byName.id;
+                if (byName) normalized.on = byName.name;
             }
             setConfig(normalized);
             setDraft(normalized);
@@ -237,25 +238,60 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
         return JSON.stringify(buildWebhookSavePayload(config)) !== JSON.stringify(buildWebhookSavePayload(draft));
     }, [config, draft]);
 
-    const save = async () => {
-        if (!draft || saving) return;
+    const save = useCallback(async ({ silent = false } = {}) => {
+        if (!draft || saving) return false;
+        const payload = buildWebhookSavePayload(draft);
+        if (payload.enabled && payload.target_mode === 'fixed' && !payload.on) {
+            toast.error(__('Choose a project before saving.'));
+            return false;
+        }
         setSaving(true);
         try {
-            const response = await api.put(`/processes/${process.id}/webhook`, buildWebhookSavePayload(draft), quiet);
+            const response = await api.put(`/processes/${process.id}/webhook`, payload, quiet);
             const normalized = normalizeTriggerConfig(response.data || {});
             setConfig(normalized);
             setDraft(normalized);
-            toast.success(__('Trigger settings saved.'));
+            if (!silent) toast.success(__('Trigger settings saved.'));
             onSaved?.();
+            return true;
         } catch (error) {
             toast.error(errorText(error));
+            return false;
         } finally {
             setSaving(false);
         }
+    }, [draft, saving, process.id, onSaved]);
+
+    useEffect(() => {
+        onSaveStateChange?.({ dirty, saving, save });
+    }, [dirty, saving, save, onSaveStateChange]);
+
+    useEffect(() => () => onSaveStateChange?.(null), [onSaveStateChange]);
+
+    const toggleEnabled = (enabled) => {
+        setDraft((prev) => {
+            if (!prev) return prev;
+            const nextOn = enabled && prev.target_mode === 'fixed' && !prev.on && folders[0]?.name
+                ? folders[0].name
+                : prev.on;
+            return { ...prev, enabled, on: nextOn };
+        });
+    };
+
+    const setTargetMode = (mode) => {
+        setDraft((prev) => {
+            if (!prev) return prev;
+            const nextOn = mode === 'fixed' && !prev.on && folders[0]?.name ? folders[0].name : prev.on;
+            return { ...prev, target_mode: mode, on: nextOn };
+        });
     };
 
     const rotate = async (action) => {
-        if (rotating) return;
+        if (rotating || saving) return;
+        if (dirty || !config?.enabled) {
+            const ok = await save({ silent: true });
+            if (!ok) return;
+        }
         setRotating(action);
         try {
             const response = await api.put(`/processes/${process.id}/webhook`, { action }, quiet);
@@ -281,7 +317,11 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
     };
 
     const startCapture = async () => {
-        if (capturing) return;
+        if (capturing || saving) return;
+        if (dirty || !config?.enabled) {
+            const ok = await save({ silent: true });
+            if (!ok) return;
+        }
         setCapturing(true);
         try {
             const response = await api.post(`/processes/${process.id}/webhook/capture`, {}, quiet);
@@ -375,7 +415,7 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                             type="checkbox"
                             className="peer sr-only"
                             checked={draft.enabled}
-                            onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+                            onChange={(e) => toggleEnabled(e.target.checked)}
                             data-testid="trigger-enabled-toggle"
                         />
                         <span className="block relative w-[34px] h-[20px] transition-all rounded-3xl bg-line peer-checked:bg-success after:content-[''] after:absolute after:transition-all" aria-hidden="true"></span>
@@ -393,7 +433,7 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                                     role="tab"
                                     aria-selected={draft.target_mode === 'fixed'}
                                     className={draft.target_mode === 'fixed' ? 'active' : ''}
-                                    onClick={() => setDraft({ ...draft, target_mode: 'fixed' })}
+                                    onClick={() => setTargetMode('fixed')}
                                     data-testid="trigger-mode-fixed"
                                 >
                                     {__('In an existing project')}
@@ -403,7 +443,7 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                                     role="tab"
                                     aria-selected={draft.target_mode === 'create_project'}
                                     className={draft.target_mode === 'create_project' ? 'active' : ''}
-                                    onClick={() => setDraft({ ...draft, target_mode: 'create_project' })}
+                                    onClick={() => setTargetMode('create_project')}
                                     data-testid="trigger-mode-create"
                                 >
                                     {__('Create a new project')}
@@ -418,12 +458,12 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                                     aria-label={__('Project')}
                                     data-testid="trigger-folder-select"
                                 >
-                                    <option value="">{__('Default project')}</option>
-                                    {draft.on && !folders.some((f) => f.id === draft.on) && (
+                                    <option value="" disabled>{__('Choose a project…')}</option>
+                                    {draft.on && !folders.some((f) => f.name === draft.on) && (
                                         <option value={draft.on}>{draft.on}</option>
                                     )}
                                     {folders.map((folder) => (
-                                        <option key={folder.id} value={folder.id}>{folder.name}</option>
+                                        <option key={folder.id} value={folder.name}>{folder.name}</option>
                                     ))}
                                 </select>
                             ) : (
@@ -657,16 +697,10 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                     </div>
                 )}
 
-                {dirty && (
-                    <div className="flex justify-end pt-2">
-                        <button type="button" className="button button-sm" disabled={saving} onClick={save} data-testid="trigger-save-btn">
-                            <i className="ti ti-check"></i> {saving ? __('Saving…') : p__('button', 'Save')}
-                        </button>
-                    </div>
-                )}
             </section>
 
-            {/* 2. Recent calls */}
+            {/* 2. Recent calls (hidden when trigger is OFF and history is empty to keep OFF state ultra-clean) */}
+            {(draft.enabled || config?.enabled || deliveries.length > 0) && (
             <section className="flex flex-col gap-2.5 pt-3 border-t border-line-dimmed" data-testid="trigger-deliveries">
                 <div className="flex justify-between items-center">
                     <span className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Recent calls')}</span>
@@ -765,6 +799,7 @@ export function ProcessTriggerPanel({ process, version, onSaved }) {
                     </button>
                 )}
             </section>
+            )}
         </div>
     );
 }

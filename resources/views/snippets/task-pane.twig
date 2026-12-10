@@ -105,7 +105,7 @@
 							<i class="ti ti-player-play"></i>{{ p__('button', 'Replay') }}
 						</button>
 					</template>
-					<template x-if="operationalAlert.href">
+					<template x-if="alertHasExternalLink()">
 						<a class="button button-sm button-outline bg-main" :href="operationalAlert.href">
 							<i class="ti ti-arrow-up-right"></i><span x-text="operationalAlert.action_label ? $__(operationalAlert.action_label) : `{{ p__('button', 'Open')|e('js') }}`"></span>
 						</a>

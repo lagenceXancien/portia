@@ -69,7 +69,8 @@ const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-rep
 function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh }) {
     const ref = useRef(null);
     const [tab, setTab] = useState('overview');
-    useEffect(() => { setTab('overview'); }, [process?.id]);
+    const [triggerSave, setTriggerSave] = useState(null);
+    useEffect(() => { setTab('overview'); setTriggerSave(null); }, [process?.id]);
     useEffect(() => {
         const element = ref.current;
         if (!process || !element) return undefined;
@@ -124,7 +125,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                     </div>
                     <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hairline pe-1" data-testid="process-window-body">
                         {tab === 'trigger' && showTrigger ? (
-                            <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} />
+                            <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} onSaveStateChange={setTriggerSave} />
                         ) : (
                             <div className="flex flex-col gap-2">
                                 <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
@@ -160,6 +161,11 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                         ) : (
                             <div className="flex flex-wrap gap-2 justify-end">
                                 <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
+                                {triggerSave?.dirty && (
+                                    <button type="button" className="button button-sm" disabled={triggerSave.saving} onClick={() => triggerSave.save()} data-testid="trigger-save-btn">
+                                        <i className="ti ti-check"></i> {triggerSave.saving ? __('Saving…') : p__('button', 'Save')}
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
