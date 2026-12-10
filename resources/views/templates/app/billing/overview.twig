@@ -273,6 +273,66 @@
 				</div>
 			{% endif %}
 
+			{% if workspace.owner.id == user.id %}
+				<section class="flex flex-col gap-5 box md:col-span-2" data-density="comfortable" data-testid="billing-credit-alerts" x-show="creditAlertsLoaded" x-cloak>
+					<div class="flex flex-wrap gap-4 justify-between items-start">
+						<div class="flex flex-col gap-1">
+							<h2>{{ p__('heading', 'Credit alerts') }}</h2>
+							<p class="text-sm text-content-dimmed">{{ __('Get notified before your credits reach zero so your Agents and processes never stop unexpectedly.') }}</p>
+						</div>
+
+						<label class="flex gap-3 items-center text-sm cursor-pointer shrink-0">
+							<span class="relative inline-flex items-center">
+								<input type="checkbox" class="sr-only" x-model="creditAlerts.enabled" data-testid="credit-alerts-toggle">
+								<span class="relative block w-[34px] h-[20px] rounded-[7px] transition-colors" :class="creditAlerts.enabled ? 'bg-button' : 'bg-line'" aria-hidden="true">
+									<span class="block absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-[5px] bg-main shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform" :class="creditAlerts.enabled ? 'translate-x-[14px]' : 'translate-x-0'"></span>
+								</span>
+							</span>
+							<span class="font-medium">{{ __('Warn me when credits run low') }}</span>
+						</label>
+					</div>
+
+					<div class="flex flex-wrap gap-3 items-end" x-show="creditAlerts.enabled">
+						<div class="flex flex-col gap-1">
+							<label for="billing-credit-threshold" class="text-xs font-medium text-content-dimmed">{{ __('Alert threshold') }}</label>
+							<div class="relative w-40">
+								<input
+									id="billing-credit-threshold"
+									type="number"
+									class="input input-sm pe-16"
+									:min="1"
+									:max="creditAlerts.threshold_mode === 'percent' ? 95 : 10000000"
+									step="1"
+									x-model.number="creditAlerts.threshold_value"
+									data-testid="credit-alerts-threshold"
+								>
+								<span class="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-content-dimmed pointer-events-none"
+									x-text="creditAlerts.threshold_mode === 'percent' ? '%' : `{{ __('credits')|e('js') }}`"></span>
+							</div>
+						</div>
+
+						<button
+							type="button"
+							class="button button-sm"
+							x-show="creditAlertsDirty()"
+							:disabled="creditAlertsSaving"
+							@click="saveCreditAlerts()"
+							data-testid="credit-alerts-save"
+						>
+							<i class="ti ti-check"></i>
+							<span>{{ p__('button', 'Save') }}</span>
+						</button>
+					</div>
+
+					<div class="flex justify-end" x-show="!creditAlerts.enabled && creditAlertsDirty()">
+						<button type="button" class="button button-sm" :disabled="creditAlertsSaving" @click="saveCreditAlerts()" data-testid="credit-alerts-save">
+							<i class="ti ti-check"></i>
+							<span>{{ p__('button', 'Save') }}</span>
+						</button>
+					</div>
+				</section>
+			{% endif %}
+
 			<template x-if="orders.length > 0">
 				<section class="flex flex-col gap-6 md:col-span-2 box" data-density="comfortable">
 					<div class="flex gap-2 items-center">

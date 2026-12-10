@@ -7,6 +7,7 @@ namespace Presentation\Services;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Billing\Application\Services\WorkspaceCreditMonitor;
 use Presentation\Validation\StandardWebhook;
 use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ServerRequestInterface;
@@ -63,6 +64,7 @@ final class ProcessWebhookService
         private WorkspaceRepositoryInterface $workspaces,
         private ?EncrypterInterface $encrypter = null,
         private ?LocaleTranslator $locales = null,
+        private ?WorkspaceCreditMonitor $creditMonitor = null,
     ) {
     }
 
@@ -570,6 +572,16 @@ final class ProcessWebhookService
             $delivery = $this->store->save($delivery);
 
             $this->syncFailureAlert($workspaceId, $processId, $delivery, $error, $code);
+
+            if ($error instanceof InsufficientCreditsException && $this->creditMonitor !== null) {
+                try {
+                    $ws = $this->workspaces->ofId(new Id($workspaceId));
+                    $procName = trim((string) ($process['payload']['name'] ?? ''));
+                    $this->creditMonitor->onInsufficientCredits($ws, $procName);
+                } catch (Throwable) {
+                    // Never fail delivery recording on credit monitor errors.
+                }
+            }
 
             return $delivery;
         }

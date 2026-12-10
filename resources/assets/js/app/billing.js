@@ -82,9 +82,87 @@ function createUsageCredits(options = {}) {
 export function billingView() {
     Alpine.data('billing', () => ({
         orders: [],
+        creditAlertsLoaded: false,
+        creditAlertsSaving: false,
+        creditAlertsSaved: null,
+        creditAlerts: {
+            enabled: true,
+            threshold_mode: 'percent',
+            threshold_value: 20,
+            has_plan_quota: true,
+        },
 
         init() {
             this.getOrders();
+            this.loadCreditAlerts();
+        },
+
+        async loadCreditAlerts() {
+            const ws = this.$store.workspace;
+            const user = this.$store.user;
+            if (!ws?.id || !user?.id || ws.owner?.id !== user.id) {
+                return;
+            }
+            try {
+                const response = await api.get(`/workspaces/${ws.id}/credit-alerts`, {}, { errorHandler: false });
+                const data = response.data || {};
+                const next = {
+                    enabled: data.enabled !== false,
+                    threshold_mode: data.threshold_mode === 'fixed' ? 'fixed' : 'percent',
+                    threshold_value: Number(data.threshold_value || (data.threshold_mode === 'fixed' ? 200 : 20)),
+                    has_plan_quota: data.has_plan_quota === true,
+                };
+                this.creditAlerts = { ...next };
+                this.creditAlertsSaved = JSON.stringify({
+                    enabled: next.enabled,
+                    threshold_mode: next.threshold_mode,
+                    threshold_value: Number(next.threshold_value),
+                });
+            } catch {
+                // Keep defaults quietly if endpoint is unavailable.
+            } finally {
+                this.creditAlertsLoaded = true;
+            }
+        },
+
+        creditAlertsDirty() {
+            if (!this.creditAlertsSaved) return false;
+            return JSON.stringify({
+                enabled: Boolean(this.creditAlerts.enabled),
+                threshold_mode: this.creditAlerts.threshold_mode,
+                threshold_value: Number(this.creditAlerts.threshold_value),
+            }) !== this.creditAlertsSaved;
+        },
+
+        async saveCreditAlerts() {
+            const ws = this.$store.workspace;
+            if (!ws?.id || this.creditAlertsSaving) return;
+            this.creditAlertsSaving = true;
+            try {
+                const payload = {
+                    enabled: Boolean(this.creditAlerts.enabled),
+                    threshold_mode: this.creditAlerts.threshold_mode,
+                    threshold_value: Number(this.creditAlerts.threshold_value),
+                };
+                const response = await api.put(`/workspaces/${ws.id}/credit-alerts`, payload, { errorHandler: false });
+                const data = response.data || payload;
+                this.creditAlerts = {
+                    enabled: data.enabled !== false,
+                    threshold_mode: data.threshold_mode === 'fixed' ? 'fixed' : 'percent',
+                    threshold_value: Number(data.threshold_value || payload.threshold_value),
+                    has_plan_quota: data.has_plan_quota === true,
+                };
+                this.creditAlertsSaved = JSON.stringify({
+                    enabled: this.creditAlerts.enabled,
+                    threshold_mode: this.creditAlerts.threshold_mode,
+                    threshold_value: Number(this.creditAlerts.threshold_value),
+                });
+                toast.success(__('Credit alert settings saved.'));
+            } catch (error) {
+                toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+            } finally {
+                this.creditAlertsSaving = false;
+            }
         },
 
         cancelSubscription() {
