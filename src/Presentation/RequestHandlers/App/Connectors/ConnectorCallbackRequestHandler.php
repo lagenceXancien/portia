@@ -12,6 +12,7 @@ use Mcp\Infrastructure\OAuth\Exceptions\OAuthException;
 use Presentation\RequestHandlers\App\AppView;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
+use Presentation\Services\ConnectorHealthService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -31,6 +32,7 @@ class ConnectorCallbackRequestHandler extends AppView implements
 {
     public function __construct(
         private Dispatcher $dispatcher,
+        private ?ConnectorHealthService $health = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -48,6 +50,12 @@ class ConnectorCallbackRequestHandler extends AppView implements
                 '/templates/app/connectors/callback.twig',
                 ['message' => $e->getMessage()]
             );
+        }
+
+        try {
+            $this->health?->onMcpHealthy($connection);
+        } catch (\Throwable) {
+            // Never block sign-in redirect if alert cleanup fails.
         }
 
         return new RedirectResponse(

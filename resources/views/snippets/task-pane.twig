@@ -87,6 +87,15 @@
 			<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate">
 				<p class="text-sm text-content break-words" x-text="operationalAlert.summary"></p>
 
+				<template x-if="Array.isArray(operationalAlert.meta?.impacted_processes) && operationalAlert.meta.impacted_processes.length">
+					<div class="flex flex-wrap gap-1.5 items-center text-xs text-content-dimmed">
+						<span>{{ __('Affected processes:') }}</span>
+						<template x-for="proc in operationalAlert.meta.impacted_processes" :key="proc">
+							<span class="px-2 py-0.5 rounded-md bg-main text-content font-medium" x-text="proc"></span>
+						</template>
+					</div>
+				</template>
+
 				<template x-if="alertHasReplay() && alertMissingFields().length">
 					<div class="flex flex-col gap-2 pt-1">
 						<span class="text-xs font-medium text-content-dimmed">{{ __('Complete the missing answers to replay:') }}</span>

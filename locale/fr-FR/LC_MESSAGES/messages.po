@@ -54893,3 +54893,24 @@ msgstr "Supprimer le déclencheur"
 
 msgid "Advanced options"
 msgstr "Options avancées"
+
+msgid "Connected tool"
+msgstr "Outil connecté"
+
+msgid ":name: reconnection required"
+msgstr ":name : reconnexion nécessaire"
+
+msgid "Sign in again to :name so your Agents and processes can keep using it."
+msgstr "Reconnectez-vous à :name pour que vos Agents et processus puissent continuer à l’utiliser."
+
+msgid ":name stopped responding after several checks. Open its settings to reconnect or verify it."
+msgstr ":name ne répond plus après plusieurs vérifications. Ouvrez ses réglages pour le reconnecter ou le vérifier."
+
+msgid "Your :name connection expired. Affected processes: :processes."
+msgstr "Votre connexion :name a expiré. Processus concernés : :processes."
+
+msgid "Your :name connection expired. Reconnect it so your Agents and automations can keep using it."
+msgstr "Votre connexion :name a expiré. Reconnectez-la pour que vos Agents et automatismes puissent continuer à l’utiliser."
+
+msgid "Affected processes:"
+msgstr "Processus concernés :"

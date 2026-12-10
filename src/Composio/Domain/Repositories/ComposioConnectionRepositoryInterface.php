@@ -32,4 +32,12 @@ interface ComposioConnectionRepositoryInterface
      * @return list<ComposioConnectionEntity>
      */
     public function listForSubject(Id $userId): array;
+
+    /**
+     * Active Composio connections across workspaces, oldest updated first,
+     * for bounded periodic health probing (PR D).
+     *
+     * @return list<ComposioConnectionEntity>
+     */
+    public function listActive(int $limit = 100): array;
 }

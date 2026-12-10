@@ -9,6 +9,7 @@ use Ai\Infrastructure\Listeners\ConsolidateConversations;
 use Ai\Infrastructure\Listeners\PurgeExpiredLibraryItems;
 use Cron\Infrastructure\Listeners\AdvanceProcesses;
 use Cron\Infrastructure\Listeners\CalculateMRR;
+use Cron\Infrastructure\Listeners\CheckConnectorHealth;
 use Cron\Infrastructure\Listeners\CheckProviderBalances;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\EndFailedGenerations;
@@ -45,6 +46,7 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(AdvanceProcesses::class)]
 #[Listener(WakeWaitingAgents::class)]
 #[Listener(RefreshConnectorTools::class)]
+#[Listener(CheckConnectorHealth::class)]
 #[Listener(PruneOAuthStates::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker
 // running after a longer pause must not mark its own recovery as interrupted.

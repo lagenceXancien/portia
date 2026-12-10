@@ -6,6 +6,7 @@ namespace Composio\Infrastructure\Repositories\DoctrineOrm;
 
 use Composio\Domain\Entities\ComposioConnectionEntity;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
+use Composio\Domain\ValueObjects\ComposioConnectionState;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Domain\ValueObjects\Id;
 
@@ -59,6 +60,19 @@ final class ComposioConnectionRepository implements ComposioConnectionRepository
                         'user' => $userId,
                     ],
                     ['toolkit' => 'ASC'],
+                )
+        );
+    }
+
+    public function listActive(int $limit = 100): array
+    {
+        return array_values(
+            $this->entityManager
+                ->getRepository(ComposioConnectionEntity::class)
+                ->findBy(
+                    ['state' => ComposioConnectionState::ACTIVE],
+                    ['updatedAt' => 'ASC'],
+                    max(1, min($limit, 200)),
                 )
         );
     }

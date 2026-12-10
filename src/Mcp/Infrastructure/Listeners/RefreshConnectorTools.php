@@ -11,6 +11,7 @@ use Mcp\Domain\Repositories\ConnectionRepositoryInterface;
 use Mcp\Infrastructure\OAuth\Exceptions\SignInRequiredException;
 use Mcp\Infrastructure\Sync\Exceptions\SyncFailedException;
 use Mcp\Infrastructure\Sync\ToolSynchroniser;
+use Presentation\Services\ConnectorHealthService;
 use Psr\Log\LoggerInterface;
 use Shared\Domain\ValueObjects\MaxResults;
 use Throwable;
@@ -54,6 +55,7 @@ final class RefreshConnectorTools
 
         #[Inject('option.features.tools.connectors.is_enabled')]
         private readonly ?bool $isEnabled = null,
+        private readonly ?ConnectorHealthService $health = null,
     ) {
     }
 
@@ -103,8 +105,14 @@ final class RefreshConnectorTools
     {
         try {
             $this->synchroniser->sync($connection);
-        } catch (SignInRequiredException | SyncFailedException) {
+            $this->health?->onMcpHealthy($connection);
+        } catch (SignInRequiredException | SyncFailedException $error) {
             // Recorded on the connection: signed out, or backed off.
+            try {
+                $this->health?->onMcpFailure($connection, $error->getMessage());
+            } catch (Throwable) {
+                // Never break the cron loop on alert write errors.
+            }
         } catch (Throwable $th) {
             $this->logger->error(sprintf(
                 'Refreshing the tools of connection %s failed: %s',
@@ -115,6 +123,7 @@ final class RefreshConnectorTools
             try {
                 $connection->recordFailedSync();
                 $this->connections->flush();
+                $this->health?->onMcpFailure($connection, $th->getMessage());
             } catch (Throwable) {
                 // The claim still keeps it from being retried at once.
             }
