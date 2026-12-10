@@ -16,6 +16,7 @@ import { __, p__ } from '../base/translate';
 import { blockTitle, startsKey, startsText, stepName, whoText } from './process-blocks.js';
 import { toText } from './process-text.jsx';
 import { readingOrder } from './process-layout.js';
+import { ProcessTriggerPanel } from './process-trigger-panel.jsx';
 
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
 const quiet = { errorHandler: false };
@@ -61,65 +62,15 @@ function launchedText(seconds) {
 
 const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-repeat', call: 'webhook' };
 
-/** The call address of a process (08/12), as n8n's webhook: a new key, shown once, with the call to copy. */
-function CallAddress({ process, version }) {
-    const [made, setMade] = useState(null);
-    const [busy, setBusy] = useState(false);
-    useEffect(() => setMade(null), [process.id]);
-    const make = async () => {
-        setBusy(true);
-        try {
-            setMade((await api.post('/processes/' + process.id + '/call-key', {}, quiet)).data);
-        } catch (error) {
-            toast.error(errorText(error));
-        } finally {
-            setBusy(false);
-        }
-    };
-    const answers = Object.fromEntries((version.ask || []).map((question) => [question.label, '…']));
-    const call = made ? [
-        'curl -X POST ' + globalThis.location.origin + made.path,
-        '  -H "Authorization: Bearer ' + made.token + '"',
-        '  -H "Content-Type: application/json"',
-        "  -d '" + JSON.stringify({ answers }) + "'",
-    ].join(' \\\n') : '';
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(call);
-            toast.success(__('Token copied.'));
-        } catch (_) {
-            toast.error(__('Copy the token manually.'));
-        }
-    };
-    return (
-        <div className="flex flex-col gap-2 pt-4 border-t border-line-dimmed" data-testid="process-call">
-            <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{__('Call address')}</h4>
-            {made ? (
-                <>
-                    <p className="text-xs text-content-dimmed">{__('Keep this key: it is shown only once. A form or another tool sends the answers to this address.')}</p>
-                    <pre className="overflow-x-auto p-3 text-xs whitespace-pre rounded-lg bg-intermediate" data-testid="process-call-text">{call}</pre>
-                    <div className="flex justify-end">
-                        <button type="button" className="button button-sm button-outline" onClick={copy}><i className="ti ti-copy"></i> {p__('button', 'Copy')}</button>
-                    </div>
-                </>
-            ) : (
-                <div className="flex gap-3 justify-between items-center">
-                    <p className="text-xs text-content-dimmed">{__('A form or another tool starts it here. A new key replaces the one before.')}</p>
-                    <button type="button" className="button button-sm button-outline shrink-0" disabled={busy} onClick={make} data-testid="process-call-key">
-                        <i className="ti ti-key"></i> {p__('button', 'New key')}
-                    </button>
-                </div>
-            )}
-        </div>
-    );
-}
-
 /**
  * A process read as a sentence (lot 5, 16/11), as the Chat's sheet shows it: what starts it, its steps in
  * order and who does each. « Change it in the Chat » hands it over to the Chat, quoted, to be written again.
  */
-function ProcessWindow({ process, choices, agents, canChange, onClose }) {
+function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh }) {
     const ref = useRef(null);
+    const [tab, setTab] = useState('overview');
+    const [triggerSave, setTriggerSave] = useState(null);
+    useEffect(() => { setTab('overview'); setTriggerSave(null); }, [process?.id]);
     useEffect(() => {
         const element = ref.current;
         if (!process || !element) return undefined;
@@ -134,6 +85,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
     }, [process, onClose]);
     const version = process ? shownVersion(process) : null;
     const steps = version ? readingOrder({ nodes: version.nodes || [], edges: version.edges || [] }) : [];
+    const showTrigger = Boolean(canChange && process && process.published !== false);
     const who = (node) => (node.type === 'agent'
         ? agents.find((agent) => agent.id === node.config?.agent_id)?.name
         : whoText(node.config?.who, choices));
@@ -146,46 +98,77 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
     return (
         <modal-element ref={ref} class={`group/modal ${process ? 'open' : ''}`}>
             {version && (
-                <div className="flex flex-col gap-6 modal" role="dialog" aria-modal="true" aria-labelledby="process-read-title" data-testid="process-window">
-                    <div className="flex gap-4 justify-between items-start">
-                        <div className="flex flex-col gap-1 min-w-0">
-                            {/* Chantier 4, lot 4.4 (mockup « Processus · fiche »): how it starts reads under its name. */}
-                            <h2 id="process-read-title">{version.name || p__('process', 'Unnamed')}</h2>
-                            <p className="text-sm text-content-dimmed">{startsText(version.starts) || __('By hand, from the Chat')}</p>
-                            {version.description && <p className="text-sm text-content-dimmed">{version.description}</p>}
+                <div className="flex flex-col gap-5 !overflow-hidden max-h-[85vh] modal" role="dialog" aria-modal="true" aria-labelledby="process-read-title" data-testid="process-window">
+                    <div className="flex flex-col gap-4 shrink-0">
+                        <div className="flex gap-4 justify-between items-start">
+                            <div className="flex flex-col gap-1 min-w-0">
+                                {/* Chantier 4, lot 4.4 (mockup « Processus · fiche »): how it starts reads under its name. */}
+                                <h2 id="process-read-title">{version.name || p__('process', 'Unnamed')}</h2>
+                                <p className="text-sm text-content-dimmed">{startsText(version.starts) || __('By hand, from the Chat')}</p>
+                                {version.description && <p className="text-sm text-content-dimmed">{version.description}</p>}
+                            </div>
+                            <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line cursor-pointer" aria-label={p__('button', 'Close')} onClick={onClose}>
+                                <i className="text-xl ti ti-x"></i>
+                            </button>
                         </div>
-                        <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line" aria-label={p__('button', 'Close')} onClick={onClose}>
-                            <i className="text-xl ti ti-x"></i>
-                        </button>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
-                        <ol className="flex overflow-y-auto flex-col gap-3 max-h-80">
-                            {steps.map((node, index) => (
-                                <li key={node.id} className="flex gap-3 items-start text-sm">
-                                    <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
-                                    <span className="flex flex-col pt-0.5 min-w-0">
-                                        <span className="font-medium">{stepName(node)}</span>
-                                        <span className="text-xs text-content-dimmed">{[blockTitle(node.type), who(node)].filter(Boolean).join(' · ')}</span>
-                                    </span>
-                                </li>
-                            ))}
-                        </ol>
-                    </div>
-                    {canChange && version.starts?.event === 'call' && process.published !== false && <CallAddress process={process} version={version} />}
-                    {canChange ? (
-                        <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed">
-                            <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>
-                            <div className="flex flex-wrap gap-2 justify-end">
-                                <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
-                                <button type="button" className="button button-sm" onClick={change} data-testid="process-change-in-chat">
-                                    <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
+                        {showTrigger && (
+                            <div className="tabs tabs-sm self-start" role="tablist">
+                                <button type="button" role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')} data-testid="process-tab-overview">
+                                    {p__('tab', 'Overview')}
+                                </button>
+                                <button type="button" role="tab" aria-selected={tab === 'trigger'} className={tab === 'trigger' ? 'active' : ''} onClick={() => setTab('trigger')} data-testid="process-tab-trigger">
+                                    {version.starts?.event === 'call' && <span className="rounded-full size-1.5 bg-success me-1.5" aria-hidden="true"></span>}
+                                    {p__('tab', 'Trigger')}
                                 </button>
                             </div>
-                        </div>
-                    ) : (
-                        <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
-                    )}
+                        )}
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hairline -mx-2 px-2 py-0.5" data-testid="process-window-body">
+                        {tab === 'trigger' && showTrigger ? (
+                            <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} onSaveStateChange={setTriggerSave} />
+                        ) : (
+                            <div className="flex flex-col gap-2">
+                                <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
+                                <ol className="flex flex-col gap-3">
+                                    {steps.map((node, index) => (
+                                        <li key={node.id} className="flex gap-3 items-start text-sm">
+                                            <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
+                                            <span className="flex flex-col pt-0.5 min-w-0">
+                                                <span className="font-medium">{stepName(node)}</span>
+                                                <span className="text-xs text-content-dimmed">{[blockTitle(node.type), who(node)].filter(Boolean).join(' · ')}</span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed shrink-0">
+                        {tab === 'overview' || !showTrigger ? (
+                            canChange ? (
+                                <>
+                                    <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>
+                                    <div className="flex flex-wrap gap-2 justify-end">
+                                        <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
+                                        <button type="button" className="button button-sm" onClick={change} data-testid="process-change-in-chat">
+                                            <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
+                            )
+                        ) : (
+                            <div className="flex flex-wrap gap-2 justify-end">
+                                <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
+                                {triggerSave?.dirty && (
+                                    <button type="button" className="button button-sm" disabled={triggerSave.saving} onClick={() => triggerSave.save()} data-testid="trigger-save-btn">
+                                        <i className="ti ti-check"></i> {triggerSave.saving ? __('Saving…') : p__('button', 'Save')}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
         </modal-element>
@@ -266,7 +249,7 @@ function ProcessesRoot() {
                         </a>
                     )}
                 </div>
-                <ProcessWindow process={open} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} onClose={closeWindow} />
+                <ProcessWindow process={open} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} onClose={closeWindow} onRefresh={load} />
                 {!state.loading && state.data.length > 0 && (
                     // Chantier 4, lot 4.4 (mockup « Processus · liste »): the search as a field, the views beside it.
                     <div className="flex flex-wrap gap-2 items-center">

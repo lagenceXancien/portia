@@ -52,6 +52,12 @@ export function isIncident(task) {
  * Returns null for ordinary checkable tasks (which render the standard rounded square checkbox).
  */
 export function taskIconSpec(task) {
+    if (task?.is_operational_alert) {
+        const type = task.metadata?.alert_type || task.alert?.type || '';
+        if (type === 'connector_disconnected') return { icon: 'ti-plug-off', tone: 'text-failure' };
+        if (type === 'credits_low') return { icon: 'ti-coins', tone: 'text-failure' };
+        return { icon: 'ti-alert-triangle', tone: 'text-failure' };
+    }
     if (task?.is_agent_mission || isQuestion(task) || (task?.metadata?.agent_mission && !['done', 'cancelled'].includes(task?.status))) {
         return { icon: 'ti-sparkles', tone: 'text-content-dimmed' };
     }
@@ -313,6 +319,8 @@ export function taskPaneView() {
     Alpine.data('taskPane', () => ({
         task: null,
         agentMission: null,
+        operationalAlert: null,
+        alertAnswers: {},
         agentExtraBudget: '',
         agentAsked: [],
         model: modelOf(null),
@@ -363,10 +371,11 @@ export function taskPaneView() {
             );
         },
 
-        async open({ id, task, missionId, mission, returnPane } = {}) {
+        async open({ id, task, missionId, mission, alertId, alert, returnPane } = {}) {
+            const targetAlertId = alertId || alert?.id || (task?.is_operational_alert ? task.alert_id : null);
             const targetMissionId = missionId || mission?.id || (task?.is_agent_mission ? task.mission_id : null);
             const taskId = id || task?.id;
-            if (!targetMissionId && !taskId) {
+            if (!targetAlertId && !targetMissionId && !taskId) {
                 return;
             }
 
@@ -389,6 +398,22 @@ export function taskPaneView() {
             this.presentDate = todayIso();
             this.reassignPerson = '';
             this.agentExtraBudget = '';
+
+            if (targetAlertId) {
+                this.task = null;
+                this.agentMission = null;
+                this.agentAsked = [];
+                this.origin = null;
+                this.detailsTaskId = null;
+                const current = alert || task?.alert || null;
+                this.operationalAlert = current ? { ...current } : null;
+                this.syncAlertAnswers(this.operationalAlert);
+                window.sidebar?.open('task');
+                return;
+            }
+
+            this.operationalAlert = null;
+            this.alertAnswers = {};
 
             if (targetMissionId) {
                 this.task = null;
@@ -979,6 +1004,96 @@ export function taskPaneView() {
             const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
                 .format(new Date(this.agentMission.created_at * 1000));
             return __('Created on :date').replace(':date', date);
+        },
+
+        // --- Operational alerts inside the same right task pane (PR B) ---
+
+        syncAlertAnswers(alert) {
+            const meta = alert?.meta || {};
+            const initial = { ...(meta.mapped_answers || {}) };
+            (Array.isArray(meta.missing) ? meta.missing : []).forEach((label) => {
+                if (!(label in initial)) initial[label] = '';
+            });
+            this.alertAnswers = initial;
+        },
+
+        alertMissingFields() {
+            const missing = this.operationalAlert?.meta?.missing;
+            return Array.isArray(missing) ? missing : [];
+        },
+
+        alertMappedEntries() {
+            const mapped = this.operationalAlert?.meta?.mapped_answers;
+            if (!mapped || typeof mapped !== 'object') return [];
+            return Object.entries(mapped).filter(([, value]) => value !== '' && value !== null && value !== undefined);
+        },
+
+        alertHasReplay() {
+            const meta = this.operationalAlert?.meta || {};
+            return this.operationalAlert?.type === 'webhook_failed' && Boolean(meta.process_id && meta.delivery_id);
+        },
+
+        alertHasExternalLink() {
+            const href = String(this.operationalAlert?.href || '').trim();
+            if (!href || this.alertHasReplay()) return false;
+            return href !== '/app/tasks';
+        },
+
+        alertCreatedLine() {
+            const ts = this.operationalAlert?.updated_at || this.operationalAlert?.created_at;
+            if (!ts) return '';
+            const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' })
+                .format(new Date(Number(ts) * 1000));
+            return __('Updated on :date').replace(':date', date);
+        },
+
+        async replayOperationalAlert() {
+            if (this.busy || !this.alertHasReplay()) return;
+            const meta = this.operationalAlert.meta;
+            this.busy = true;
+            try {
+                const answers = {};
+                Object.entries(this.alertAnswers || {}).forEach(([k, v]) => {
+                    if (v !== '' && v !== null && v !== undefined) {
+                        answers[k] = typeof v === 'string' ? v.trim() : v;
+                    }
+                });
+                const payload = Object.keys(answers).length ? { answers } : {};
+                const response = await api.post(
+                    `/processes/${meta.process_id}/webhook/deliveries/${meta.delivery_id}/replay`,
+                    payload,
+                    { errorHandler: false },
+                );
+                if (response.data?.status === 'started') {
+                    toast.success(__('Call replayed. The process has started.'));
+                    this.changed({ id: `alert:${this.operationalAlert.id}`, alert: this.operationalAlert });
+                    Alpine.store('waiting')?.load?.();
+                    this.close();
+                } else {
+                    toast.error(response.data?.error_message || __('The call could not start the process.'));
+                }
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async dismissOperationalAlert() {
+            if (this.busy || !this.operationalAlert?.id) return;
+            this.busy = true;
+            const id = this.operationalAlert.id;
+            try {
+                await api.post(`/operational-alerts/${id}/dismiss`, {}, { errorHandler: false });
+                toast.success(__('Alert dismissed.'));
+                this.changed({ id: `alert:${id}`, alert: this.operationalAlert });
+                Alpine.store('waiting')?.load?.();
+                this.close();
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
         },
     }));
 }

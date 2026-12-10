@@ -79,6 +79,33 @@ export function agentAsTask(mission) {
     };
 }
 
+/** Adapts an open operational alert from /api/operational-alerts into a unified task row (PR B). */
+export function alertAsTask(alert) {
+    const meta = alert?.meta && typeof alert.meta === 'object' ? alert.meta : {};
+    const type = String(alert?.type || 'webhook_failed');
+    const failedCount = Math.max(1, Number(meta.failed_count || 1));
+    return {
+        id: `alert:${alert.id}`,
+        is_operational_alert: true,
+        alert_id: alert.id,
+        alert,
+        title: String(alert?.title || __('Action required')),
+        description: String(alert?.summary || ''),
+        status: 'waiting',
+        priority: 'urgent',
+        due_at: null,
+        folder_id: null,
+        folder_name: String(meta.process_name || ''),
+        folder_parent_name: '',
+        created_at: alert?.updated_at || alert?.created_at || null,
+        metadata: {
+            alert_type: type,
+            process_name: String(meta.process_name || ''),
+            failed_count: failedCount,
+        },
+    };
+}
+
 /** The task kept by the search and the filters chosen. */
 export function matches(task, query = '', filters = {}) {
     const words = String(query || '').trim().toLowerCase();
@@ -87,7 +114,7 @@ export function matches(task, query = '', filters = {}) {
         folderPath(task),
         task.metadata?.process_name || '',
         task.is_agent_mission ? (task.metadata?.agent_asks || '') : '',
-        task.is_agent_mission ? (task.description || '') : '',
+        (task.is_agent_mission || task.is_operational_alert) ? (task.description || '') : '',
     ].join(' ').toLowerCase();
     if (words && !haystack.includes(words)) {
         return false;
@@ -143,6 +170,7 @@ export function myTasksView() {
         view: 'todo',
         lists: { todo: [], waiting: [], done: [] },
         agents: [],
+        alerts: [],
         loaded: { todo: false, waiting: false, done: false },
         query: '',
         filters: { folder: '', process: '', priority: '' },
@@ -174,12 +202,14 @@ export function myTasksView() {
         async load(view) {
             try {
                 if (view === 'todo') {
-                    const [tasksRes, agentsRes] = await Promise.all([
+                    const [tasksRes, agentsRes, alertsRes] = await Promise.all([
                         api.get('/work-folder-tasks/mine', { view }, { errorHandler: false }),
                         api.get('/missions', { waiting: 1 }, { errorHandler: false }).catch(() => ({ data: { data: [] } })),
+                        api.get('/operational-alerts', {}, { errorHandler: false }).catch(() => ({ data: { data: [] } })),
                     ]);
                     this.lists.todo = tasksRes.data?.data || [];
                     this.agents = (agentsRes.data?.data || []).map(agentAsTask);
+                    this.alerts = (alertsRes.data?.data || []).map(alertAsTask);
                 } else {
                     const response = await api.get('/work-folder-tasks/mine', { view }, { errorHandler: false });
                     this.lists[view] = response.data?.data || [];
@@ -201,7 +231,7 @@ export function myTasksView() {
         },
 
         allForView(view = this.view) {
-            return view === 'todo' ? [...this.agents, ...this.lists.todo] : this.lists[view];
+            return view === 'todo' ? [...this.alerts, ...this.agents, ...this.lists.todo] : this.lists[view];
         },
 
         count(view) {
@@ -213,7 +243,7 @@ export function myTasksView() {
         },
 
         isAttention(task) {
-            return Boolean(task?.is_agent_mission || isDecision(task) || isQuestion(task) || isIncident(task));
+            return Boolean(task?.is_operational_alert || task?.is_agent_mission || isDecision(task) || isQuestion(task) || isIncident(task));
         },
 
         decisions() {
@@ -298,8 +328,15 @@ export function myTasksView() {
             return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(date);
         },
 
-        /** The task's state, unified across plain tasks, process decisions, incidents, and waiting Agents. */
+        /** The task's state, unified across plain tasks, process decisions, incidents, operational alerts, and waiting Agents. */
         stateLabel(task) {
+            if (task?.is_operational_alert) {
+                const type = task.metadata?.alert_type;
+                if (type === 'connector_disconnected') return __('Reconnect');
+                if (type === 'credits_low') return __('Low credits');
+                const count = Number(task.metadata?.failed_count || 1);
+                return count > 1 ? `${__('Failed')} · ${count}` : __('Failed');
+            }
             if (task?.is_agent_mission) {
                 return agentStatusLabel(task.metadata?.agent_waiting_status) || p__('input-value', 'Pending');
             }
@@ -319,7 +356,7 @@ export function myTasksView() {
         },
 
         stateTone(task) {
-            if (isIncident(task) || task?.metadata?.agent_waiting_status === 'waiting_budget') {
+            if (task?.is_operational_alert || isIncident(task) || task?.metadata?.agent_waiting_status === 'waiting_budget') {
                 return 'bg-failure/10 text-failure';
             }
             return 'bg-intermediate text-content-dimmed';
@@ -330,6 +367,9 @@ export function myTasksView() {
         },
 
         rowSubtitle(task) {
+            if (task?.is_operational_alert) {
+                return String(task.description || '').trim();
+            }
             if (task?.is_agent_mission) {
                 const asks = String(task.metadata?.agent_asks || '').trim();
                 const first = String(task.description || '').split('\n')[0].trim();
@@ -362,11 +402,15 @@ export function myTasksView() {
         },
 
         waitsForAnswer(task) {
-            return Boolean(task?.is_agent_mission) || waitsForAnswer(task);
+            return Boolean(task?.is_operational_alert || task?.is_agent_mission) || waitsForAnswer(task);
         },
 
         openTask(task) {
             this.openTaskId = task.id;
+            if (task?.is_operational_alert) {
+                openTaskCard({ id: task.id, alertId: task.alert_id, alert: task.alert });
+                return;
+            }
             if (task?.is_agent_mission) {
                 openTaskCard({ id: task.id, missionId: task.mission_id, mission: task.mission });
                 return;
