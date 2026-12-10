@@ -413,12 +413,19 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                     <span className="relative inline-flex items-center shrink-0">
                         <input
                             type="checkbox"
-                            className="peer sr-only"
+                            className="sr-only"
                             checked={draft.enabled}
                             onChange={(e) => toggleEnabled(e.target.checked)}
                             data-testid="trigger-enabled-toggle"
                         />
-                        <span className="block relative w-[34px] h-[20px] transition-all rounded-3xl bg-line peer-checked:bg-success after:content-[''] after:absolute after:transition-all" aria-hidden="true"></span>
+                        <span
+                            className={`relative block w-[34px] h-[20px] rounded-[7px] transition-colors ${draft.enabled ? 'bg-button' : 'bg-line'}`}
+                            aria-hidden="true"
+                        >
+                            <span
+                                className={`block absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-[5px] bg-main shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform ${draft.enabled ? 'translate-x-[14px]' : 'translate-x-0'}`}
+                            />
+                        </span>
                     </span>
                 </label>
 
@@ -451,23 +458,26 @@ export function ProcessTriggerPanel({ process, version, onSaved, onSaveStateChan
                             </div>
 
                             {draft.target_mode === 'fixed' ? (
-                                <select
-                                    className="input input-sm"
-                                    value={draft.on}
-                                    onChange={(e) => setDraft({ ...draft, on: e.target.value })}
-                                    aria-label={__('Project')}
-                                    data-testid="trigger-folder-select"
-                                >
-                                    <option value="" disabled>{__('Choose a project…')}</option>
-                                    {draft.on && !folders.some((f) => f.name === draft.on) && (
-                                        <option value={draft.on}>{draft.on}</option>
-                                    )}
-                                    {folders.map((folder) => (
-                                        <option key={folder.id} value={folder.name}>{folder.name}</option>
-                                    ))}
-                                </select>
+                                <div key="trigger-fixed-folder">
+                                    <select
+                                        className="input input-sm"
+                                        data-select-native="true"
+                                        value={draft.on}
+                                        onChange={(e) => setDraft({ ...draft, on: e.target.value })}
+                                        aria-label={__('Project')}
+                                        data-testid="trigger-folder-select"
+                                    >
+                                        <option value="" disabled>{__('Choose a project…')}</option>
+                                        {draft.on && !folders.some((f) => f.name === draft.on) && (
+                                            <option value={draft.on}>{draft.on}</option>
+                                        )}
+                                        {folders.map((folder) => (
+                                            <option key={folder.id} value={folder.name}>{folder.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
                             ) : (
-                                <div className="flex flex-col gap-2">
+                                <div key="trigger-create-folder" className="flex flex-col gap-2">
                                     <input
                                         type="text"
                                         className="input input-sm"

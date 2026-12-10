@@ -115,9 +115,10 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     expect(panelSrc).not.toContain('overflow-y-auto max-h-[60vh]');
     // Save button stays pinned in the fixed footer of ProcessWindow, not buried inside the scroll body.
     expect(processesSrc).toContain('data-testid="trigger-save-btn"');
-    // Project selector MUST bind folder.name (never folder.id UUID) because ProcessWebhookService resolves by name.
+    // Project selector MUST bind folder.name (never folder.id UUID) and opt out of select-enhancer DOM reparenting.
     expect(panelSrc).toContain('value={folder.name}');
     expect(panelSrc).not.toContain('value={folder.id}');
+    expect(panelSrc).toContain('data-select-native="true"');
     // Empty recent calls section is hidden when trigger is OFF.
     expect(panelSrc).toContain('(draft.enabled || config?.enabled || deliveries.length > 0)');
     expect(panelSrc).toContain('data-testid="process-trigger-panel"');
