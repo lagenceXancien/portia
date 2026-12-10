@@ -16,10 +16,14 @@ vi.mock('../../resources/assets/js/base/translate', () => ({
 }));
 
 import {
+  buildComposioTriggerPayload,
   buildTechnicalExample,
+  buildWebhookPayloadForSave,
   buildWebhookSavePayload,
   deliveryStatusInfo,
+  extractTriggerSchemaFields,
   insertPlaceholder,
+  normalizeComposioTriggerState,
   normalizeTriggerConfig,
 } from '../../resources/assets/js/app/process-trigger-panel.jsx';
 
@@ -123,20 +127,66 @@ describe('PR B — Process Trigger panel (helpers & UX contracts)', () => {
     expect(panelSrc).toContain('key="trigger-fixed-folder"');
     expect(panelSrc).toContain('data-select-search="true"');
     expect(panelSrc).not.toContain('data-select-native');
-    // Empty recent calls section is hidden when trigger is OFF.
-    expect(panelSrc).toContain('(draft.enabled || config?.enabled || deliveries.length > 0)');
+    // Empty recent calls section is hidden when trigger is OFF (both external and connected-app modes).
+    expect(panelSrc).toContain('(draft.enabled || config?.enabled || Boolean(savedAppTrigger) || deliveries.length > 0)');
     expect(panelSrc).toContain('data-testid="process-trigger-panel"');
     expect(panelSrc).toContain('data-testid="trigger-capture-btn"');
     expect(panelSrc).toContain('data-testid="trigger-deliveries"');
     expect(panelSrc).toContain('<details');
 
-    // No raw "Webhook" or "HMAC" in user-facing translation strings.
+    // No raw "Webhook", "HMAC", "Composio", or "slug" in user-facing translation strings.
     const translatedStrings = [...panelSrc.matchAll(/(?:__|p__)\((?:['"][^'"]+['"],\s*)?(['"])([^'"]+)\1/g)].map((m) => m[2]);
     for (const text of translatedStrings) {
       expect(text.toLowerCase()).not.toContain('webhook');
       expect(text.toLowerCase()).not.toContain('hmac');
       expect(text.toLowerCase()).not.toContain('json');
       expect(text.toLowerCase()).not.toContain('bearer');
+      expect(text.toLowerCase()).not.toContain('composio');
     }
+  });
+
+  it('normalizes and builds typed connected-app trigger payloads, strips deprecated/polling fields, and persists starts when app trigger is active (PR C)', () => {
+    const schema = {
+      type: 'object',
+      required: ['folderId'],
+      properties: {
+        folderId: { type: 'string', title: 'Folder ID' },
+        interval: { type: 'integer', title: 'Interval', description: 'Deprecated: use polling_interval instead.' },
+        oldField: { type: 'string', deprecated: true, title: 'Old field' },
+        maxResults: { type: 'integer', title: 'Max results' },
+        includeSubfolders: { type: 'boolean', title: 'Include subfolders' },
+      },
+    };
+
+    const { required, optional } = extractTriggerSchemaFields(schema);
+    expect(required.map((f) => f.key)).toEqual(['folderId']);
+    expect(optional.map((f) => f.key)).toEqual(['maxResults', 'includeSubfolders']);
+
+    const state = normalizeComposioTriggerState({
+      toolkit: 'google_drive',
+      trigger_slug: 'GOOGLEDRIVE_FILE_CREATED',
+      trigger_name: 'File Created',
+      status: 'active',
+      config: { folderId: 'root', maxResults: '25', includeSubfolders: true },
+    });
+    const payload = buildComposioTriggerPayload(state, schema);
+    expect(payload).toEqual({
+      toolkit: 'google_drive',
+      trigger_slug: 'GOOGLEDRIVE_FILE_CREATED',
+      trigger_name: 'File Created',
+      enabled: true,
+      config: { folderId: 'root', maxResults: 25, includeSubfolders: true },
+    });
+
+    // When a connected-app trigger is saved on a manual process (draft.enabled === false),
+    // PUT /webhook MUST send enabled: true so target_mode/on/mapping/ai_fallback are persisted.
+    const webhookPayload = buildWebhookPayloadForSave(
+      { enabled: false, target_mode: 'fixed', on: 'Prospects', mapping: { Nom: 'sender' }, ai_fallback: true },
+      { appActive: true },
+    );
+    expect(webhookPayload.enabled).toBe(true);
+    expect(webhookPayload.on).toBe('Prospects');
+    expect(webhookPayload.mapping).toEqual({ Nom: 'sender' });
+    expect(webhookPayload.ai_fallback).toBe(true);
   });
 });

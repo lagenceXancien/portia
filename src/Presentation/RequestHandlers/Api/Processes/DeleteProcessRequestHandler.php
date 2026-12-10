@@ -23,6 +23,7 @@ final class DeleteProcessRequestHandler extends ProcessesApi implements RequestH
     public function __construct(
         private ProcessTemplates $templates,
         private \AgentWork\Application\AgentAudience $audience,
+        private ?\Composio\Application\ComposioTriggerService $composioTriggers = null,
     ) {
     }
 
@@ -39,6 +40,7 @@ final class DeleteProcessRequestHandler extends ProcessesApi implements RequestH
         if (!ProcessTemplates::mayEdit($row, (string) $user->getId(), $manages)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
+        $this->composioTriggers?->removeForProcess($processId, (string) $workspace->getId());
         $this->templates->delete($processId, (string) $workspace->getId());
 
         return new EmptyResponse();
