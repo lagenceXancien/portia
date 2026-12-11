@@ -26,8 +26,9 @@ BENCH="docker compose -p portia-events-bench -f docker-compose.yml -f tests/real
 $BENCH up -d --build
 ```
 
-Sans le troisième fichier, c'est le worker livré qui répond : il refuse tout
-le monde (`4501 refused`), puisque l'application n'admet encore personne.
+Sans le troisième fichier, c'est le worker livré qui répond : il n'admet que
+les ordinateurs appairés, avec leur jeton `pc_…` (docs/infrastructure/REALTIME.md,
+§ 2 bis) ; `Bearer bench-…` y reçoit `4501 refused`.
 
 ## Éprouver
 

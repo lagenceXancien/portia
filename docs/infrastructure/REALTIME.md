@@ -10,8 +10,9 @@ l'application n'envoie rien et n'admet personne. Deux choses changent quand
 même pour tout le monde dans l'image Docker : le Nginx du conteneur accepte
 4 096 connexions par processus au lieu de 768 (`docker/nginx-main.conf`), et
 l'image contient RoadRunner, qui reste endormi. Allumé, le serveur n'admet
-encore personne : la première façon d'y entrer (le jeton d'un ordinateur
-appairé) arrive avec Portia Desktop. Rien n'est installé sur un serveur réel.
+qu'un type d'abonné : un ordinateur appairé, avec son jeton, à partir de
+Portia Desktop 0.5 (§ 2 bis, au 11/12/2026). Rien n'est installé sur un
+serveur réel.
 
 ## 1. Les pièces
 
@@ -43,6 +44,7 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 | Prévenir depuis le cron, la console, un worker | `Realtime\Application\SignalInterface` | appeler **après** le `flush()` : un abonné qui arrive avant ne trouve rien |
 | Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris. Par `AfterCommitSignal`, dans une requête web, la réponse est toujours `true` : la coupure part après la réponse, et un échec est écrit au journal avec le nom de l'abonné |
 | Admettre un nouveau type d'abonné | une classe `ConnectionAuthenticatorInterface`, inscrite dans la collection de services sous le nom du type (`device`, `session`…) par le bootstrapper de son module | c'est elle qui choisit les canaux ; elle est rappelée toutes les 15 minutes pour chaque connexion ouverte |
+| Savoir si quelqu'un écoute un canal, maintenant | `Realtime\Application\PresenceInterface::isPresent()` | demande à Centrifugo (`presence_stats`) à chaque appel, rien n'est gardé ; la famille doit avoir `"presence": true` dans `centrifugo.json`. Même règle qu'un signal : 0,5 seconde au plus, jamais d'exception ; éteint, absent ou en panne, la réponse est « personne » (`NullPresence` quand c'est éteint) |
 
 Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
 0,5 seconde (`CentrifugoSignal::TIMEOUT`) et répond `true` ou `false` : pris
@@ -81,10 +83,59 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 
 | Famille | Désigne | Utilisée par |
 | --- | --- | --- |
-| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop (à venir) |
+| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.5 (§ 2 bis) ; seule famille où Centrifugo compte qui écoute (`presence`) |
 | `user` | une personne, sur tous ses écrans | réservée |
 | `conversation` | une conversation du Chat | réservée |
 | `mission` | une mission d'un Agent | réservée |
+
+## 2 bis. Le premier abonné : Portia Desktop
+
+Un ordinateur appairé (module `Companion`) écoute son propre canal,
+`device:<id de l'ordinateur>`. Portia le sonne quand une action l'attend ;
+l'ordinateur vient alors la lire par l'API, avec son jeton.
+
+| Pièce | Où | Ce qu'elle fait |
+| --- | --- | --- |
+| Entrée | `Companion\Infrastructure\DeviceAuthenticator`, inscrite sous `device` par `CompanionModuleBootstrapper` | `Authorization: Bearer pc_…` (le jeton de l'ordinateur) : admis sur `device:<son id>`, rien d'autre. Jeton mal formé, inconnu, ordinateur délié ou propriétaire qui n'est plus actif : refusé (4501). À chaque question des 15 minutes : l'ordinateur existe-t-il encore, son propriétaire est-il actif. Une base qui ne répond pas lève une exception (4001, « plus tard »). Écouter ne compte pas comme « vu » : `last_seen_at` n'est pas écrit |
+| Sonnerie | `CompanionStore::enqueue()` | après chaque insertion d'une action (le Chat, « Mes ordinateurs »), sonne `device:<id>` avec `{"t":"jobs"}` |
+| Coupure | `CompanionStore::forget()` | après la suppression de l'ordinateur et de ses actions (« Délier » dans Portia, `DELETE /api/companion/device` depuis l'application), coupe `device:<id>` (4501) |
+| En ligne | `CompanionStore` (`onlineDeviceOf()`, `devicesOf()`, `projectFolders()`) | en ligne = a demandé du travail il y a moins de 90 secondes (long poll des anciennes applications) **ou** écoute son canal (présence Centrifugo). Centrifugo n'est interrogé que pour un ordinateur qui n'a rien demandé depuis 90 secondes, une fois par ordinateur et par lecture |
+
+Pourquoi la sonnerie passe par `SignalInterface` et pas par
+`AfterCommitSignal` : le Chat (`OnMyComputer`) et « Mes ordinateurs »
+attendent la réponse de l'ordinateur **dans la même requête**. Retenue jusqu'à
+la fin de la requête, la sonnerie ne partirait qu'une fois qu'ils ont renoncé.
+C'est correct parce que `CompanionStore` écrit en SQL simple, sans transaction
+ouverte autour : chaque insertion est enregistrée au moment où elle s'exécute,
+avant la sonnerie. Un appelant qui ouvrirait un jour une transaction autour de
+`enqueue()` ferait sonner trop tôt.
+
+Ce que fait l'ordinateur (Portia Desktop 0.5) :
+
+1. `POST /api/companion/hello`. Quand le serveur d'événements est allumé, la
+   réponse contient `"stream": {"url": REALTIME_STREAM_URL}` ; sinon rien, et
+   l'application garde le long poll de 25 secondes (`GET /api/companion/actions/next`),
+   comme les versions précédentes. L'application n'envoie son jeton qu'à une
+   adresse du même site que Portia (même schéma, même nom, même port).
+2. Ouvre le flux (§ 7, règle 1). À la réponse de connexion, puis à chaque
+   signal, elle lit ses actions par `GET /api/companion/actions/next?wait=0`
+   (réponse immédiate : une action, ou 204), une à la fois, jusqu'au 204.
+3. Flux coupé, silencieux 60 secondes ou lecture impossible : elle revient
+   selon la règle 4 du § 7, et relit une fois à la connexion.
+4. Refusée (4500 à 4999) : elle refait `hello`. Un 401 veut dire « délié »
+   (l'application se délie) ; sinon elle revient plus tard.
+
+Elle ne demande jamais rien à intervalle régulier, ni connectée, ni flux
+coupé. Un signal perdu laisse l'action en base : elle sera lue à la prochaine
+sonnerie ou à la prochaine connexion, ou expirera (5 minutes,
+`CompanionStore::claimNext()`).
+
+| Situation | Ce que voit Portia |
+| --- | --- |
+| Application 0.5, flux ouvert | en ligne (présence) ; l'action part au coup de sonnette |
+| Application 0.5, Centrifugo arrêté ou injoignable | hors ligne, même si l'application tourne : la présence répond « personne ». Accepté |
+| `centrifugo.json` sans `"presence": true` sur `device` (configuration d'avant ce lot encore en place sur le serveur) | Centrifugo répond 108 « not available » : les ordinateurs à l'écoute paraissent hors ligne. Sur le VPS, relancer `provision-vps.sh --realtime` puis redémarrer Centrifugo à une heure choisie (§ 6) |
+| Application d'avant 0.5 | inchangé : long poll, en ligne selon `last_seen_at` |
 
 ## 3. Réglages (`.env`)
 
