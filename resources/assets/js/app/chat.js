@@ -23,6 +23,7 @@ import { ItemState } from './item-state';
 import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
+import { processLaunchMixin } from './chat-process-launch.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -783,6 +784,7 @@ export function chat() {
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
+        ...processLaunchMixin(),
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
@@ -2325,6 +2327,10 @@ ${edit.text}`;
             }
 
             this.$watch('workFolderQuery', () => this.fetchWorkFolders(true));
+
+            if (!this.embedded && !this.brainstorm && !this.handoffPrefix && !Alpine.store('privateMode')?.active) {
+                this.loadLaunchableProcesses();
+            }
 
             if (this.embedded) {
                 this._onEditorAskChat = event => this.receiveEditorPrompt(event.detail || {});

@@ -38,6 +38,12 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
+        $query = $request->getQueryParams();
+
+        if ((string) ($query['launchable'] ?? '') === '1') {
+            return $this->launchable($workspace, $user, $query);
+        }
+
         $people = [];
         foreach ([$workspace->getOwner(), ...$workspace->getUsers()] as $person) {
             $people[(string) $person->getId()] = [
@@ -74,6 +80,74 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],
             'people' => array_values($people),
             'teams' => array_values(array_unique($teams)),
+        ]);
+    }
+
+    /**
+     * Launchable published processes for the Chat launcher (UX PR 5):
+     * filtered by `mayOffer`, sorted by recency (`last_run_at DESC`, `running DESC`, `name ASC`),
+     * searchable (`q` on name + description) and paginated cleanly to 100+ processes.
+     *
+     * @param array<string, mixed> $query
+     */
+    private function launchable(WorkspaceEntity $workspace, UserEntity $user, array $query): ResponseInterface
+    {
+        $wsId = (string) $workspace->getId();
+        $me = (string) $user->getId();
+        $search = trim((string) ($query['q'] ?? ''));
+        $limit = max(1, min((int) ($query['limit'] ?? 30), 100));
+        $offset = max(0, (int) ($query['offset'] ?? 0));
+
+        $figures = $this->runs->figures($wsId, $me);
+        $offered = [];
+        foreach ($this->templates->all($wsId, false, '') as $process) {
+            if (!$this->runs->mayOffer($process, $workspace, $user)) {
+                continue;
+            }
+            $stats = $figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null, 'for_me' => 0];
+            $nodes = is_array($process['nodes'] ?? null) ? $process['nodes'] : [];
+            $stepCount = count(array_filter(
+                $nodes,
+                static fn (mixed $node): bool => is_array($node) && !in_array((string) ($node['type'] ?? ''), ['start', 'end', 'milestone'], true),
+            ));
+            $offered[] = [
+                'id' => (string) $process['id'],
+                'name' => (string) ($process['name'] ?? ''),
+                'description' => (string) ($process['description'] ?? ''),
+                'step_count' => $stepCount,
+                'running' => (int) ($stats['running'] ?? 0),
+                'last_run_at' => $stats['last_run_at'] !== null ? (int) $stats['last_run_at'] : null,
+            ];
+        }
+
+        usort($offered, static function (array $left, array $right): int {
+            $recent = ($right['last_run_at'] ?? 0) <=> ($left['last_run_at'] ?? 0);
+            if ($recent !== 0) {
+                return $recent;
+            }
+            $active = $right['running'] <=> $left['running'];
+            if ($active !== 0) {
+                return $active;
+            }
+
+            return strcasecmp($left['name'], $right['name']);
+        });
+
+        $total = count($offered);
+        $matched = $search === '' ? $offered : array_values(array_filter(
+            $offered,
+            static fn (array $item): bool => mb_stripos($item['name'], $search) !== false
+                || mb_stripos($item['description'], $search) !== false,
+        ));
+
+        $filteredTotal = count($matched);
+        $slice = array_slice($matched, $offset, $limit);
+
+        return new JsonResponse([
+            'data' => $slice,
+            'total' => $total,
+            'filtered_total' => $filteredTotal,
+            'has_more' => ($offset + count($slice)) < $filteredTotal,
         ]);
     }
 }

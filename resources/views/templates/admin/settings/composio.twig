@@ -109,6 +109,33 @@
 							} only %}
 						</div>
 
+						<div class="grid gap-3 py-6 md:grid-cols-[14rem_1fr] md:gap-8">
+							<div>
+								<label for="composio-webhook-url" class="text-sm font-semibold">{{ p__('composio', 'Trigger callback address') }}</label>
+								<p class="mt-1 text-xs text-content-dimmed">{{ p__('composio', 'Paste this address in your Composio project webhook settings to receive native app triggers.') }}</p>
+							</div>
+							<div class="flex gap-2 items-center" x-data="{ copied: false }">
+								<input id="composio-webhook-url" type="text" readonly class="font-mono text-xs input bg-intermediate grow" value="{{ composio_webhook_url|default('/api/webhooks/composio') }}">
+								<button type="button" class="button button-sm button-outline shrink-0" @click="navigator.clipboard?.writeText('{{ composio_webhook_url|default('/api/webhooks/composio')|e('js') }}').then(() => { copied = true; setTimeout(() => copied = false, 2000); })">
+									<i class="ti" :class="copied ? 'ti-check text-success' : 'ti-copy'"></i>
+									<span x-text="copied ? '{{ p__('button', 'Copied')|e('js') }}' : '{{ p__('button', 'Copy')|e('js') }}'">{{ p__('button', 'Copy') }}</span>
+								</button>
+							</div>
+						</div>
+
+						<div class="grid gap-3 py-6 md:grid-cols-[14rem_1fr] md:gap-8">
+							<div>
+								<label for="composio-webhook-secret" class="text-sm font-semibold">{{ p__('composio', 'Trigger signing secret') }}</label>
+								<p class="mt-1 text-xs text-content-dimmed">{{ p__('composio', 'Shown by Composio when you configure the webhook URL. Stored encrypted, never shown again.') }}</p>
+							</div>
+							{% include "/snippets/secret-field.twig" with {
+								name: 'composio[webhook_secret]',
+								current: option.composio.webhook_secret ?? '',
+								placeholder: 'whsec_…',
+								id: 'composio-webhook-secret',
+							} only %}
+						</div>
+
 						<div class="grid gap-3 pt-6 md:grid-cols-[14rem_1fr] md:gap-8">
 							<div>
 								<label for="composio[daily_limit]" class="text-sm font-semibold">{{ p__('composio', 'Daily ceiling') }}</label>

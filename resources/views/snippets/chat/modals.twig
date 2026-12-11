@@ -295,3 +295,95 @@
 		</div>
 	</template>
 </modal-element>
+
+{# Launch a process from the Chat (UX PR 5): reuses the exact V5 ⌘K palette shell, scaling cleanly to 100+ processes. #}
+<modal-element :name="modalName('process-launch')" @click="if ($event.target === $el) window.modal?.close()">
+	<div class="overflow-hidden !px-0 !pb-0 md:!p-0 modal md:!w-[min(40rem,calc(100%_-_3rem))]" role="dialog" aria-label="{{ p__('button', 'Launch a process') }}" data-testid="process-launch-modal">
+		<div class="flex gap-2 items-center px-4 h-14 border-b border-line-dimmed">
+			<label class="flex gap-3 items-center min-w-0 grow">
+				<i class="text-lg ti ti-search text-content-dimmed shrink-0" aria-hidden="true"></i>
+				<input type="search" autocomplete="off"
+					class="p-0 text-base bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
+					placeholder="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
+					aria-label="{{ p__('placeholder', 'Search a process…')|e('html_attr') }}"
+					x-model="processLaunchQuery"
+					@input="onProcessLaunchInput()"
+					@keydown.arrow-down.prevent="moveProcessLaunch(1)"
+					@keydown.arrow-up.prevent="moveProcessLaunch(-1)"
+					@keydown.enter.prevent="confirmProcessLaunch()"
+					data-testid="process-launch-search">
+			</label>
+			<button type="button"
+				class="px-2 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate shrink-0"
+				x-show="processLaunchQuery" x-cloak
+				@click="clearProcessLaunchQuery()"
+				data-testid="process-launch-clear">
+				{{ p__('button', 'Clear') }}
+			</button>
+			<button type="button"
+				class="flex justify-center items-center rounded-lg transition-colors cursor-pointer size-8 text-content-dimmed hover:text-content hover:bg-intermediate shrink-0"
+				@click="window.modal?.close()"
+				aria-label="{{ p__('button', 'Close') }}"
+				data-testid="process-launch-close">
+				<i class="text-lg ti ti-x" aria-hidden="true"></i>
+			</button>
+		</div>
+
+		<div class="overflow-y-auto p-2 max-h-[60vh] scrollbar-hairline" role="listbox" aria-label="{{ p__('heading', 'Processes') }}">
+			<template x-if="processLaunchLoading && processLaunchResults.length === 0">
+				<div class="flex flex-col gap-1.5 p-1" aria-hidden="true">
+					<div class="h-12 rounded-xl loading"></div>
+					<div class="h-12 rounded-xl loading"></div>
+					<div class="h-12 rounded-xl loading"></div>
+				</div>
+			</template>
+
+			<template x-for="(proc, index) in processLaunchResults" :key="proc.id">
+				<button type="button" role="option"
+					class="flex gap-3 items-center px-3 py-2 w-full text-sm text-start rounded-xl transition-colors cursor-pointer text-content"
+					:aria-selected="(index === processLaunchActive).toString()"
+					:data-active="(index === processLaunchActive).toString()"
+					:class="index === processLaunchActive ? 'bg-intermediate' : ''"
+					@mousemove="processLaunchActive = index"
+					@click="launchProcessInChat(proc)"
+					data-testid="process-launch-item">
+					<span class="flex justify-center items-center rounded-lg size-7 bg-intermediate text-content-dimmed shrink-0" aria-hidden="true">
+						<i class="text-sm ti ti-route"></i>
+					</span>
+					<span class="flex flex-col min-w-0 grow">
+						<span class="font-medium truncate" :title="proc.name" x-text="proc.name"></span>
+						<span class="text-xs truncate text-content-dimmed"
+							x-show="proc.description || proc.step_count > 0"
+							x-text="proc.description || (proc.step_count === 1 ? {{ __('1 step')|json_encode|e('html_attr') }} : {{ __(':count steps')|json_encode|e('html_attr') }}.replace(':count', proc.step_count))"></span>
+					</span>
+					<span class="hidden gap-1.5 items-center text-xs sm:flex text-content-dimmed shrink-0" x-show="index === processLaunchActive">
+						<span>{{ p__('button', 'Launch') }}</span><kbd>↵</kbd>
+					</span>
+				</button>
+			</template>
+
+			<template x-if="!processLaunchLoading && processLaunchResults.length === 0">
+				<p class="px-3 py-8 text-sm text-center text-content-dimmed" data-testid="process-launch-empty">{{ __('No process matches your search.') }}</p>
+			</template>
+
+			<template x-if="processLaunchHasMore">
+				<div class="flex justify-center pt-2 pb-1">
+					<button type="button"
+						class="button button-xs button-outline cursor-pointer"
+						:disabled="processLaunchLoadingMore"
+						@click="loadMoreLaunchableProcesses()"
+						data-testid="process-launch-load-more">
+						{{ p__('button', 'Show more') }}
+					</button>
+				</div>
+			</template>
+		</div>
+
+		<div class="hidden gap-4 items-center px-4 py-2.5 text-xs border-t sm:flex border-line-dimmed text-content-dimmed">
+			<span class="flex gap-1.5 items-center"><kbd>↑</kbd><kbd>↓</kbd>{{ __('to choose') }}</span>
+			<span class="flex gap-1.5 items-center"><kbd>↵</kbd>{{ __('to launch') }}</span>
+			<span class="ms-auto tabular-nums" x-show="launchableProcessesTotal > 0"
+				x-text="processLaunchQuery.trim() ? (processLaunchFilteredTotal + ' / ' + launchableProcessesTotal) : (launchableProcessesTotal === 1 ? {{ __('1 process available')|json_encode|e('html_attr') }} : {{ __(':count processes')|json_encode|e('html_attr') }}.replace(':count', launchableProcessesTotal))"></span>
+		</div>
+	</div>
+</modal-element>

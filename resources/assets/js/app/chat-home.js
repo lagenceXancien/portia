@@ -2,7 +2,7 @@
 
 import api from './api';
 import { __ } from '../base/translate';
-import { answerStep, isDecision, isQuestion, processKind } from './task-pane.js';
+import { answerStep, isDecision, isIncident, isQuestion, processKind } from './task-pane.js';
 import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
 
 /** The steps of a run in reading order, as its card reads them. */
@@ -20,6 +20,7 @@ export function waitingStore() {
         tasks: [],
         // The Chat's Agents waiting for me (A.1.3, 22/11): their answer, approval or credits.
         agents: [],
+        alerts: [],
         runs: [],
         runsTotal: 0,
         blockedCount: 0,
@@ -37,13 +38,15 @@ export function waitingStore() {
             if (this.loading) return;
             this.loading = true;
             try {
-                const [tasks, mine, agents] = await Promise.all([
+                const [tasks, mine, agents, alerts] = await Promise.all([
                     api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
                     api.get('/processes/runs/mine', {}, { errorHandler: false }).then((r) => r.data || {}).catch(() => ({})),
                     api.get('/missions', { waiting: 1 }, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
+                    api.get('/operational-alerts', {}, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
                 ]);
                 this.agents = agents;
-                this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
+                this.alerts = alerts;
+                this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || isIncident(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
                 this.runsTotal = Number(mine.total ?? this.runs.length);
                 this.blockedCount = Number(mine.blocked_count ?? this.runs.filter((run) => run.status === 'blocked').length);
@@ -78,9 +81,9 @@ export function waitingStore() {
             return this.tasks.length + this.clientWaits().length;
         },
 
-        /** The navigation's number on « Mes tâches », where all of it is settled now (A.1.2-3): tasks and Agents. */
+        /** The navigation's number on « Mes tâches », where all of it is settled now (A.1.2-3): tasks, Agents and alerts. */
         navCount() {
-            return this.count() + this.agents.length;
+            return this.count() + this.agents.length + this.alerts.length;
         },
 
         /** The home replaces the Chat's welcome once something waits or runs. */

@@ -54551,3 +54551,418 @@ msgstr "1 bloqué"
 
 msgid ":count blocked"
 msgstr ":count bloqués"
+
+msgid "More details"
+msgstr "Plus de détails"
+
+msgctxt "button"
+msgid "Open in Chat"
+msgstr "Ouvrir dans le Chat"
+
+msgid "Approval needed"
+msgstr "Accord attendu"
+
+msgid "Answer needed"
+msgstr "Réponse attendue"
+
+msgid "Additional credits"
+msgstr "Crédits supplémentaires"
+
+msgctxt "button"
+msgid "Add and continue"
+msgstr "Ajouter et continuer"
+
+msgid "This Agent has used its planned budget."
+msgstr "Cet Agent a utilisé tout son budget prévu."
+
+msgid "Your credit balance is empty."
+msgstr "Votre solde de crédits est épuisé."
+
+msgid "Credits added. The Agent is resuming."
+msgstr "Crédits ajoutés. L’Agent reprend son travail."
+
+msgid "Agent stopped."
+msgstr "Agent arrêté."
+
+msgid "This Agent is no longer waiting for you."
+msgstr "Cet Agent n’attend plus votre réponse."
+
+msgid "Incident"
+msgstr "Incident"
+
+msgctxt "heading"
+msgid "Stop this Agent"
+msgstr "Arrêter cet Agent"
+
+msgid "It will stop its work where it stands. Everything it already made stays available."
+msgstr "Il arrêtera son travail ici. Tout ce qu’il a déjà créé reste disponible."
+
+msgctxt "button"
+msgid "Launch a process"
+msgstr "Lancer un processus"
+
+msgid "1 process available"
+msgstr "1 processus disponible"
+
+msgid ":count processes available"
+msgstr ":count processus disponibles"
+
+msgid "Guided steps in this chat"
+msgstr "Étapes guidées dans ce chat"
+
+msgid "All processes…"
+msgstr "Tous les processus…"
+
+msgctxt "placeholder"
+msgid "Search a process…"
+msgstr "Rechercher un processus…"
+
+msgid "Launch the process « :name »"
+msgstr "Lancer le processus « :name »"
+
+msgid "to launch"
+msgstr "pour lancer"
+
+msgid "1 step"
+msgstr "1 étape"
+
+msgid "Secure signature is not enabled on this platform yet. Ask an administrator to turn it on."
+msgstr "La signature sécurisée n'est pas encore activée sur cette plateforme. Demandez à un administrateur de l'activer."
+
+msgid "This process does not start from an external call yet."
+msgstr "Ce processus ne démarre pas encore depuis un appel externe."
+
+msgid "Missing launch answers: :fields"
+msgstr "Réponses de lancement manquantes : :fields"
+
+msgid "Automatic launch failed · :name"
+msgstr "Lancement automatique échoué · :name"
+
+msgid "Replay"
+msgstr "Rejouer"
+
+msgid "The workspace does not have enough credits to start this process."
+msgstr "L'espace de travail ne dispose pas de suffisamment de crédits pour lancer ce processus."
+
+msgid "The destination folder chosen for this trigger could not be found."
+msgstr "Le dossier de destination choisi pour ce déclencheur est introuvable."
+
+msgid "The process could not be started from this incoming event."
+msgstr "Le processus n'a pas pu être lancé depuis cet événement entrant."
+
+msgctxt "tab"
+msgid "Overview"
+msgstr "Aperçu"
+
+msgctxt "tab"
+msgid "Trigger"
+msgstr "Déclencheur"
+
+msgid "Start from an external tool"
+msgstr "Démarrer depuis un outil externe"
+
+msgid "A form, a CRM, or another app can launch this process automatically."
+msgstr "Un formulaire, un CRM ou une autre application peut lancer ce processus automatiquement."
+
+msgid "Where to run it"
+msgstr "Où le lancer"
+
+msgid "In an existing project"
+msgstr "Dans un projet existant"
+
+msgid "Create a new project"
+msgstr "Créer un nouveau projet"
+
+msgid "Default project"
+msgstr "Projet par défaut"
+
+msgid "Example: Lead — {Client name}"
+msgstr "Exemple : Prospect — {Nom du client}"
+
+msgid "New project name"
+msgstr "Nom du nouveau projet"
+
+msgid "Insert:"
+msgstr "Insérer :"
+
+msgid "Call address and security"
+msgstr "Adresse d’appel et sécurité"
+
+msgid "Address copied."
+msgstr "Adresse copiée."
+
+msgid "Protection:"
+msgstr "Protection :"
+
+msgid "Secure signature"
+msgstr "Signature sécurisée"
+
+msgid "Active key (:hint)"
+msgstr "Clé active (:hint)"
+
+msgid "No secret key yet."
+msgstr "Aucune clé secrète pour le moment."
+
+msgctxt "button"
+msgid "Replace key"
+msgstr "Remplacer la clé"
+
+msgctxt "button"
+msgid "Create key"
+msgstr "Créer une clé"
+
+msgctxt "button"
+msgid "Replace secret"
+msgstr "Remplacer le secret"
+
+msgctxt "button"
+msgid "Create secret"
+msgstr "Créer un secret"
+
+msgid "Keep this key: it is shown only once."
+msgstr "Conservez cette clé : elle n’est affichée qu’une seule fois."
+
+msgid "Keep this signing secret: it is shown only once."
+msgstr "Conservez ce secret de signature : il n’est affiché qu’une seule fois."
+
+msgid "Key copied."
+msgstr "Clé copiée."
+
+msgid "Secret copied."
+msgstr "Secret copié."
+
+msgid "Copy it manually."
+msgstr "Copiez-le manuellement."
+
+msgid "Technical sending example"
+msgstr "Exemple d’envoi technique"
+
+msgid "Example copied."
+msgstr "Exemple copié."
+
+msgid "Match received answers"
+msgstr "Correspondance des réponses reçues"
+
+msgid "Capture a sample"
+msgstr "Capturer un exemple"
+
+msgid "Listening for a test call for 5 minutes."
+msgstr "En écoute d’un appel de test pendant 5 minutes."
+
+msgid "Sample received."
+msgstr "Exemple reçu."
+
+msgid "Latest sample received (:date)"
+msgstr "Dernier exemple reçu (:date)"
+
+msgid "Field name in the received call"
+msgstr "Nom du champ dans l’appel reçu"
+
+msgid "This process has no launch questions to match."
+msgstr "Ce processus n’a pas de questions de lancement à associer."
+
+msgid "Let AI fill in any missing answer automatically"
+msgstr "Laisser l’IA compléter automatiquement une réponse manquante"
+
+msgid "Trigger settings saved."
+msgstr "Réglages du déclencheur enregistrés."
+
+msgid "New key created."
+msgstr "Nouvelle clé créée."
+
+msgid "New signing secret created."
+msgstr "Nouveau secret de signature créé."
+
+msgid "Recent calls"
+msgstr "Appels récents"
+
+msgid "No external call received yet."
+msgstr "Aucun appel externe reçu pour le moment."
+
+msgid "Sample captured"
+msgstr "Exemple capturé"
+
+msgctxt "button"
+msgid "Replay"
+msgstr "Rejouer"
+
+msgid "Call replayed. The process has started."
+msgstr "Appel rejoué. Le processus a démarré."
+
+msgid "The call could not start the process."
+msgstr "L’appel n’a pas pu démarrer le processus."
+
+msgid "Show all (:count)"
+msgstr "Tout voir (:count)"
+
+msgid "Reconnect"
+msgstr "Reconnecter"
+
+msgid "Low credits"
+msgstr "Crédits bas"
+
+msgid "Alert"
+msgstr "Alerte"
+
+msgid ":count failed calls"
+msgstr ":count appels en échec"
+
+msgid "Complete the missing answers to replay:"
+msgstr "Complétez les réponses manquantes pour rejouer :"
+
+msgid "Alert dismissed."
+msgstr "Alerte ignorée."
+
+msgid "Source:"
+msgstr "Source :"
+
+msgid "Received answers:"
+msgstr "Réponses reçues :"
+
+msgid "Updated on :date"
+msgstr "Mis à jour le :date"
+
+msgid "Choose a project…"
+msgstr "Choisir un projet…"
+
+msgid "Choose a project before saving."
+msgstr "Choisissez un projet avant d’enregistrer."
+
+msgctxt "composio"
+msgid "Trigger callback address"
+msgstr "Adresse de réception des déclencheurs"
+
+msgctxt "composio"
+msgid "Paste this address in your Composio project webhook settings to receive native app triggers."
+msgstr "Collez cette adresse dans les réglages webhook de votre projet Composio pour recevoir les déclencheurs des outils connectés."
+
+msgctxt "composio"
+msgid "Trigger signing secret"
+msgstr "Secret de signature des déclencheurs"
+
+msgctxt "composio"
+msgid "Shown by Composio when you configure the webhook URL. Stored encrypted, never shown again."
+msgstr "Affiché par Composio lors de la configuration de l’adresse. Stocké chiffré, jamais réaffiché."
+
+msgctxt "button"
+msgid "Copied"
+msgstr "Copié"
+
+msgid "External call"
+msgstr "Appel externe"
+
+msgid "Connected app"
+msgstr "Outil connecté"
+
+msgid "Choose a connected app and an event."
+msgstr "Choisissez un outil connecté et un événement."
+
+msgid "Connect this app in Settings before using it as a trigger."
+msgstr "Connectez cet outil dans les Paramètres avant de l’utiliser comme déclencheur."
+
+msgid "Connected app trigger removed."
+msgstr "Déclencheur d’outil connecté supprimé."
+
+msgid "Connected app triggers are not enabled on this platform yet. Ask an administrator to finish the setup."
+msgstr "Les déclencheurs d’outils connectés ne sont pas encore activés sur cette plateforme. Demandez à un administrateur de terminer la configuration."
+
+msgid "No connected app yet"
+msgstr "Aucun outil connecté pour le moment"
+
+msgid "Connect Gmail, Slack, HubSpot, or another tool in Settings to start this process automatically when an event happens."
+msgstr "Connectez Gmail, Slack, HubSpot ou un autre outil dans les Paramètres pour démarrer ce processus automatiquement lorsqu’un événement survient."
+
+msgid "Connect an app"
+msgstr "Connecter un outil"
+
+msgid "Choose an app…"
+msgstr "Choisir un outil…"
+
+msgid "When this happens"
+msgstr "Quand cet événement survient"
+
+msgid "This app does not offer automatic events yet."
+msgstr "Cet outil ne propose pas encore d’événements automatiques."
+
+msgid "Choose an event…"
+msgstr "Choisir un événement…"
+
+msgctxt "button"
+msgid "Remove trigger"
+msgstr "Supprimer le déclencheur"
+
+msgid "Advanced options"
+msgstr "Options avancées"
+
+msgid "Connected tool"
+msgstr "Outil connecté"
+
+msgid ":name: reconnection required"
+msgstr ":name : reconnexion nécessaire"
+
+msgid "Sign in again to :name so your Agents and processes can keep using it."
+msgstr "Reconnectez-vous à :name pour que vos Agents et processus puissent continuer à l’utiliser."
+
+msgid ":name stopped responding after several checks. Open its settings to reconnect or verify it."
+msgstr ":name ne répond plus après plusieurs vérifications. Ouvrez ses réglages pour le reconnecter ou le vérifier."
+
+msgid "Your :name connection expired. Affected processes: :processes."
+msgstr "Votre connexion :name a expiré. Processus concernés : :processes."
+
+msgid "Your :name connection expired. Reconnect it so your Agents and automations can keep using it."
+msgstr "Votre connexion :name a expiré. Reconnectez-la pour que vos Agents et automatismes puissent continuer à l’utiliser."
+
+msgid "Affected processes:"
+msgstr "Processus concernés :"
+
+msgid "To reconnect"
+msgstr "À reconnecter"
+
+msgctxt "heading"
+msgid "Credit alerts"
+msgstr "Alertes de crédits"
+
+msgid "Get notified before your credits reach zero so your Agents and processes never stop unexpectedly."
+msgstr "Recevez un avertissement avant que vos crédits n’atteignent zéro afin que vos Agents et processus ne s’arrêtent pas de façon imprévue."
+
+msgid "Warn me when credits run low"
+msgstr "Me prévenir quand les crédits approchent de zéro"
+
+msgid "Alert threshold"
+msgstr "Seuil d’alerte"
+
+msgid "Credit alert settings saved."
+msgstr "Réglages des alertes de crédits enregistrés."
+
+msgid "Top up credits"
+msgstr "Recharger les crédits"
+
+msgid "Workspace credits exhausted"
+msgstr "Crédits de l’espace épuisés"
+
+msgid "Your workspace has no credits left to run :context. Top up credits so your Agents and processes can continue."
+msgstr "Votre espace n’a plus de crédits pour exécuter :context. Rechargez des crédits pour que vos Agents et processus puissent continuer."
+
+msgid "Your workspace has no credits left. Top up credits so your Agents and processes can continue."
+msgstr "Votre espace n’a plus de crédits. Rechargez des crédits pour que vos Agents et processus puissent continuer."
+
+msgid "Credits running low"
+msgstr "Crédits bientôt épuisés"
+
+msgid "Your workspace has :count credits left (below your :threshold% alert threshold)."
+msgstr "Il reste :count crédits sur votre espace (en dessous de votre seuil d’alerte de :threshold %)."
+
+msgid "Your workspace has :count credits left (below your :threshold credits alert threshold)."
+msgstr "Il reste :count crédits sur votre espace (en dessous de votre seuil d’alerte de :threshold crédits)."
+
+msgid "Invalid threshold mode."
+msgstr "Mode de seuil invalide."
+
+msgid "Threshold must be a positive number."
+msgstr "Le seuil doit être un nombre positif."
+
+msgid "Percentage threshold must be between 1 and 95."
+msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
+
+msgid "Credit threshold must be at least 1."
+msgstr "Le seuil en crédits doit être d’au moins 1."

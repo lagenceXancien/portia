@@ -17,7 +17,8 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { confirmWindow } from '../base/confirm';
+import { __, p__ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
 
@@ -43,6 +44,59 @@ export function isQuestion(task) {
 /** An incident task created when a process step stopped or an Agent hit a repeated error (08/12). */
 export function isIncident(task) {
     return processKind(task) === 'incident' && !['done', 'cancelled'].includes(task?.status);
+}
+
+/**
+ * Subtle nature icon shared across « My tasks » and Project « À faire » rows (UX PR 4):
+ * differentiates Agents, incidents, decisions, and waits without boxes or inline buttons.
+ * Returns null for ordinary checkable tasks (which render the standard rounded square checkbox).
+ */
+export function taskIconSpec(task) {
+    if (task?.is_operational_alert) {
+        const type = task.metadata?.alert_type || task.alert?.type || '';
+        if (type === 'connector_disconnected') return { icon: 'ti-plug-off', tone: 'text-failure' };
+        if (type === 'credits_low') return { icon: 'ti-coins', tone: 'text-failure' };
+        return { icon: 'ti-alert-triangle', tone: 'text-failure' };
+    }
+    if (task?.is_agent_mission || isQuestion(task) || (task?.metadata?.agent_mission && !['done', 'cancelled'].includes(task?.status))) {
+        return { icon: 'ti-sparkles', tone: 'text-content-dimmed' };
+    }
+    if (isIncident(task)) {
+        return { icon: 'ti-alert-circle', tone: 'text-failure' };
+    }
+    const kind = processKind(task);
+    if (!kind || ['done', 'cancelled'].includes(task?.status)) {
+        return null;
+    }
+    const map = {
+        approval: 'ti-circle-check',
+        choice: 'ti-circle-check',
+        designate: 'ti-user-check',
+        client: 'ti-mail',
+        access: 'ti-user-plus',
+        present: 'ti-presentation',
+        meeting: 'ti-calendar-event',
+        document: 'ti-file-text',
+        wait: 'ti-clock',
+    };
+    return map[kind] ? { icon: map[kind], tone: 'text-content-dimmed' } : null;
+}
+
+/** Concise status label for a waiting Agent mission shown as a unified task row or in the task pane. */
+export function agentStatusLabel(status) {
+    return {
+        waiting_approval: __('Approval needed'),
+        waiting_user: __('Answer needed'),
+        waiting_budget: __('Budget reached'),
+    }[status] || '';
+}
+
+/** Suggested default credit top-up for a signed-budget waiting Agent so the primary CTA is active in 1 click. */
+export function suggestedExtraBudget(mission) {
+    const cap = Math.round(Number(mission?.credit_cap) || 0);
+    const committed = Math.round(Number(mission?.committed_credits) || 0);
+    const raw = Math.max(250, Math.max(0, committed - cap) + Math.max(200, cap));
+    return String(Math.ceil(raw / 50) * 50);
 }
 
 /**
@@ -264,6 +318,11 @@ export async function answerQuestion(task, rows) {
 export function taskPaneView() {
     Alpine.data('taskPane', () => ({
         task: null,
+        agentMission: null,
+        operationalAlert: null,
+        alertAnswers: {},
+        agentExtraBudget: '',
+        agentAsked: [],
         model: modelOf(null),
         origin: null,
         askedTask: null,
@@ -281,6 +340,8 @@ export function taskPaneView() {
         taskMenu: null,
         menuOpen: false,
         returnPane: null,
+        detailsOpen: true,
+        detailsTaskId: null,
         saved: '',
         request: 0,
 
@@ -297,9 +358,24 @@ export function taskPaneView() {
             });
         },
 
-        async open({ id, task, returnPane } = {}) {
+        isSpecialTask(task = this.task) {
+            if (!task) {
+                return false;
+            }
+            return Boolean(
+                isDecision(task)
+                || isQuestion(task)
+                || isIncident(task)
+                || task.metadata?.agent_mission
+                || ['wait', 'document', 'meeting', 'present'].includes(processKind(task)),
+            );
+        },
+
+        async open({ id, task, missionId, mission, alertId, alert, returnPane } = {}) {
+            const targetAlertId = alertId || alert?.id || (task?.is_operational_alert ? task.alert_id : null);
+            const targetMissionId = missionId || mission?.id || (task?.is_agent_mission ? task.mission_id : null);
             const taskId = id || task?.id;
-            if (!taskId) {
+            if (!targetAlertId && !targetMissionId && !taskId) {
                 return;
             }
 
@@ -321,10 +397,70 @@ export function taskPaneView() {
             this.reason = '';
             this.presentDate = todayIso();
             this.reassignPerson = '';
+            this.agentExtraBudget = '';
+
+            if (targetAlertId) {
+                this.task = null;
+                this.agentMission = null;
+                this.agentAsked = [];
+                this.origin = null;
+                this.detailsTaskId = null;
+                const current = alert || task?.alert || null;
+                this.operationalAlert = current ? { ...current } : null;
+                this.syncAlertAnswers(this.operationalAlert);
+                window.sidebar?.open('task');
+                return;
+            }
+
+            this.operationalAlert = null;
+            this.alertAnswers = {};
+
+            if (targetMissionId) {
+                this.task = null;
+                this.origin = null;
+                this.detailsTaskId = null;
+                const preview = mission || task?.mission || null;
+                this.agentMission = preview ? { ...preview } : null;
+                this.agentExtraBudget = this.agentStatus() === 'waiting_budget' ? suggestedExtraBudget(this.agentMission) : '';
+                this.syncAgentQuestions(this.agentMission);
+                window.sidebar?.open('task');
+
+                this.loading = true;
+                try {
+                    const response = await api.get(`/missions/${targetMissionId}`, {}, { errorHandler: false });
+                    if (request === this.request) {
+                        const fresh = response.data || {};
+                        // Keep folder context read from the list when detail view omits it.
+                        this.agentMission = {
+                            ...(preview?.folder ? { folder: preview.folder } : {}),
+                            ...(preview?.folder_id ? { folder_id: preview.folder_id } : {}),
+                            ...fresh,
+                        };
+                        if (this.agentStatus() === 'waiting_budget' && !this.agentExtraBudget) {
+                            this.agentExtraBudget = suggestedExtraBudget(this.agentMission);
+                        }
+                        this.syncAgentQuestions(this.agentMission);
+                    }
+                } catch {
+                    if (request === this.request && !this.agentMission) {
+                        toast.error(__('This task could not be opened. It may have been deleted.'));
+                        this.close();
+                    }
+                } finally {
+                    if (request === this.request) {
+                        this.loading = false;
+                    }
+                }
+                return;
+            }
+
+            this.agentMission = null;
+            this.agentAsked = [];
             if (task) {
                 this.fill(task);
             } else if (this.task?.id !== taskId) {
                 this.task = null;
+                this.detailsTaskId = null;
             }
             window.sidebar?.open('task');
 
@@ -354,6 +490,10 @@ export function taskPaneView() {
             this.task = task;
             this.origin = origin;
             this.model = model;
+            if (task?.id && this.detailsTaskId !== task.id) {
+                this.detailsTaskId = task.id;
+                this.detailsOpen = !this.isSpecialTask(task);
+            }
             const mail = task.metadata?.process_mail;
             this.mail = mail && this.mail?.taskId !== task.id ? { taskId: task.id, to: mail.to, subject: mail.subject, body: mail.body } : (mail ? this.mail : null);
             if (this.askedTask !== task.id) {
@@ -470,19 +610,24 @@ export function taskPaneView() {
             return [name, where].filter(Boolean).join(' · ');
         },
 
-        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else the Chat.
+        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else its participant thread.
         async showProcess() {
             // An Agent's task has no workflow to show (14/11): its work is in its conversation.
             if (!this.task?.folder_id || this.task?.metadata?.agent_mission) {
                 return;
             }
-            let href = '/app/chat';
-            try {
-                const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
-                const run = (data.runs || []).find((one) => one.id === this.task.metadata?.process_run);
-                if (run?.conversation_id && run.launcher_id === data.me) href = `/app/chat/${run.conversation_id}`;
-            } catch {
-                // The Chat's home lists it all the same.
+            const runId = this.task.metadata?.process_run;
+            let href = runId ? `/app/processes/runs/${runId}/chat` : '/app/chat';
+            if (runId) {
+                try {
+                    const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
+                    const run = (data.runs || []).find((one) => one.id === runId);
+                    if (run?.conversation_id && run.launcher_id === data.me) {
+                        href = `/app/chat/${run.conversation_id}`;
+                    }
+                } catch {
+                    // Fallback to participant thread route.
+                }
             }
             window.location.href = href;
         },
@@ -667,6 +812,288 @@ export function taskPaneView() {
             return by
                 ? __('Created on :date by :name').replace(':date', date).replace(':name', by)
                 : __('Created on :date').replace(':date', date);
+        },
+
+        // --- Waiting Agent mission inside the same right task pane (UX PR 4) ---
+
+        agentStatus() {
+            return this.agentMission?.execution_status || this.agentMission?.status || '';
+        },
+
+        agentStatusText() {
+            return agentStatusLabel(this.agentStatus());
+        },
+
+        agentHref() {
+            if (!this.agentMission) return '/app/chat';
+            return this.agentMission.conversation_id
+                ? `/app/chat/${this.agentMission.conversation_id}`
+                : `/app/missions?mission_id=${this.agentMission.id}`;
+        },
+
+        agentOutOfCredits() {
+            const balance = Alpine.store('workspace')?.credit_balance;
+            return this.agentStatus() === 'waiting_budget' && balance != null && balance <= 0;
+        },
+
+        agentSignedBudget() {
+            return this.agentMission?.auto_budget === false;
+        },
+
+        agentBudgetSummary() {
+            const cap = Math.round(Number(this.agentMission?.credit_cap) || 0);
+            if (!cap) return '';
+            const spent = Math.round(Number(this.agentMission?.committed_credits) || 0);
+            return __(':spent credits of :cap').replace(':spent', String(spent)).replace(':cap', String(cap));
+        },
+
+        agentPendingApproval() {
+            return (this.agentMission?.operations || []).find((op) => op.status === 'waiting_approval') || null;
+        },
+
+        agentApprovalDetails(op) {
+            if (!op) return [];
+            const lines = [];
+            const args = op.arguments && typeof op.arguments === 'object' ? op.arguments : {};
+            Object.entries(args).forEach(([key, value]) => {
+                if (value == null || value === '' || key === 'what') return;
+                const text = typeof value === 'string' ? value.trim() : JSON.stringify(value);
+                if (text) lines.push(`${key} : ${text}`);
+            });
+            if (Number(op.estimated_credits) > 0) {
+                lines.push(`~${Math.round(Number(op.estimated_credits))} ${__('credits')}`);
+            }
+            return lines;
+        },
+
+        agentPendingQuestion() {
+            return (this.agentMission?.operations || []).find((op) => op.status === 'waiting_answer') || null;
+        },
+
+        syncAgentQuestions(mission) {
+            const op = (mission?.operations || []).find((row) => row.status === 'waiting_answer');
+            if (!op) {
+                this.agentAsked = [];
+                return;
+            }
+            const args = op.arguments || {};
+            const list = [args, ...(Array.isArray(args.more_questions) ? args.more_questions : [])].filter((row) => row && row.question);
+            this.agentAsked = list.map((row) => ({
+                question: String(row.question || ''),
+                options: (row.options || []).filter((option) => typeof option === 'string' && option.trim()),
+                multiple: row.multiple === true,
+                picked: [],
+                text: '',
+            }));
+        },
+
+        async continueAgentBudget() {
+            if (this.busy || !this.agentMission) return;
+            const committed = Number(this.agentMission.committed_credits) || 0;
+            const cap = Number(this.agentMission.credit_cap) || 0;
+            const amount = this.agentSignedBudget()
+                ? Number(this.agentExtraBudget)
+                : Math.ceil(Math.max(0, committed - cap) + Math.max(750, committed * 0.25));
+            if (!Number.isFinite(amount) || amount <= 0) return;
+
+            this.busy = true;
+            const id = this.agentMission.id;
+            const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `budget-${Date.now()}`;
+            try {
+                const response = await api.post(`/missions/${id}/budget`, {
+                    additional_credits: amount,
+                    accept_credit_cap: true,
+                }, { errorHandler: false, headers: { 'Idempotency-Key': key } });
+                this.agentExtraBudget = '';
+                this.agentMission = { ...this.agentMission, ...(response.data || {}) };
+                toast.success(__('Credits added. The Agent is resuming.'));
+                this.changed({ id: `mission:${id}`, mission: this.agentMission });
+                Alpine.store('waiting')?.load?.();
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async stopAgentMission() {
+            if (this.busy || !this.agentMission) return;
+            const ok = await confirmWindow({
+                heading: p__('heading', 'Stop this Agent'),
+                message: __('It will stop its work where it stands. Everything it already made stays available.'),
+                confirm: p__('button', 'Stop'),
+                danger: false,
+            });
+            if (!ok) return;
+            this.busy = true;
+            const id = this.agentMission.id;
+            const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `cancel-${Date.now()}`;
+            try {
+                const response = await api.post(`/missions/${id}/cancel`, {}, {
+                    errorHandler: false,
+                    headers: { 'Idempotency-Key': key },
+                });
+                this.agentMission = { ...this.agentMission, ...(response.data || {}), status: 'cancelled' };
+                toast.success(__('Agent stopped.'));
+                this.changed({ id: `mission:${id}`, mission: this.agentMission });
+                Alpine.store('waiting')?.load?.();
+                this.close();
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async decideAgentApproval(approve) {
+            const op = this.agentPendingApproval();
+            if (this.busy || !this.agentMission || !op) return;
+            this.busy = true;
+            const id = this.agentMission.id;
+            const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `decision-${Date.now()}`;
+            try {
+                await api.post(`/missions/${id}/operations/${op.id}/decision`, {
+                    fingerprint: op.fingerprint,
+                    approve,
+                    reason: this.reason.trim(),
+                }, { errorHandler: false, headers: { 'Idempotency-Key': key } });
+                this.reason = '';
+                toast.success(approve ? __('Approved. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
+                this.changed({ id: `mission:${id}`, mission: this.agentMission });
+                Alpine.store('waiting')?.load?.();
+                await this.open({ missionId: id, mission: this.agentMission });
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async answerAgentQuestion() {
+            const op = this.agentPendingQuestion();
+            if (this.busy || !this.agentMission || !op) return;
+            const [first, ...more] = this.agentAsked;
+            if (!first || (!first.picked.length && !first.text.trim())) {
+                toast.error(__('Choose an answer or write your own.'));
+                return;
+            }
+            const format = (row) => ({ selected: row.picked, text: row.text.trim() });
+            const body = { fingerprint: op.fingerprint, ...format(first), more: more.map(format) };
+
+            this.busy = true;
+            const id = this.agentMission.id;
+            const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `answer-${Date.now()}`;
+            try {
+                await api.post(`/missions/${id}/operations/${op.id}/answer`, body, {
+                    errorHandler: false,
+                    headers: { 'Idempotency-Key': key },
+                });
+                toast.success(__('Answer sent. The Agent goes on with its work.'));
+                this.changed({ id: `mission:${id}`, mission: this.agentMission });
+                Alpine.store('waiting')?.load?.();
+                await this.open({ missionId: id, mission: this.agentMission });
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        agentCreatedLine() {
+            if (!this.agentMission?.created_at) return '';
+            const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
+                .format(new Date(this.agentMission.created_at * 1000));
+            return __('Created on :date').replace(':date', date);
+        },
+
+        // --- Operational alerts inside the same right task pane (PR B) ---
+
+        syncAlertAnswers(alert) {
+            const meta = alert?.meta || {};
+            const initial = { ...(meta.mapped_answers || {}) };
+            (Array.isArray(meta.missing) ? meta.missing : []).forEach((label) => {
+                if (!(label in initial)) initial[label] = '';
+            });
+            this.alertAnswers = initial;
+        },
+
+        alertMissingFields() {
+            const missing = this.operationalAlert?.meta?.missing;
+            return Array.isArray(missing) ? missing : [];
+        },
+
+        alertMappedEntries() {
+            const mapped = this.operationalAlert?.meta?.mapped_answers;
+            if (!mapped || typeof mapped !== 'object') return [];
+            return Object.entries(mapped).filter(([, value]) => value !== '' && value !== null && value !== undefined);
+        },
+
+        alertHasReplay() {
+            const meta = this.operationalAlert?.meta || {};
+            return this.operationalAlert?.type === 'webhook_failed' && Boolean(meta.process_id && meta.delivery_id);
+        },
+
+        alertHasExternalLink() {
+            const href = String(this.operationalAlert?.href || '').trim();
+            if (!href || this.alertHasReplay()) return false;
+            return href !== '/app/tasks';
+        },
+
+        alertCreatedLine() {
+            const ts = this.operationalAlert?.updated_at || this.operationalAlert?.created_at;
+            if (!ts) return '';
+            const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' })
+                .format(new Date(Number(ts) * 1000));
+            return __('Updated on :date').replace(':date', date);
+        },
+
+        async replayOperationalAlert() {
+            if (this.busy || !this.alertHasReplay()) return;
+            const meta = this.operationalAlert.meta;
+            this.busy = true;
+            try {
+                const answers = {};
+                Object.entries(this.alertAnswers || {}).forEach(([k, v]) => {
+                    if (v !== '' && v !== null && v !== undefined) {
+                        answers[k] = typeof v === 'string' ? v.trim() : v;
+                    }
+                });
+                const payload = Object.keys(answers).length ? { answers } : {};
+                const response = await api.post(
+                    `/processes/${meta.process_id}/webhook/deliveries/${meta.delivery_id}/replay`,
+                    payload,
+                    { errorHandler: false },
+                );
+                if (response.data?.status === 'started') {
+                    toast.success(__('Call replayed. The process has started.'));
+                    this.changed({ id: `alert:${this.operationalAlert.id}`, alert: this.operationalAlert });
+                    Alpine.store('waiting')?.load?.();
+                    this.close();
+                } else {
+                    toast.error(response.data?.error_message || __('The call could not start the process.'));
+                }
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        async dismissOperationalAlert() {
+            if (this.busy || !this.operationalAlert?.id) return;
+            this.busy = true;
+            const id = this.operationalAlert.id;
+            try {
+                await api.post(`/operational-alerts/${id}/dismiss`, {}, { errorHandler: false });
+                toast.success(__('Alert dismissed.'));
+                this.changed({ id: `alert:${id}`, alert: this.operationalAlert });
+                Alpine.store('waiting')?.load?.();
+                this.close();
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
         },
     }));
 }

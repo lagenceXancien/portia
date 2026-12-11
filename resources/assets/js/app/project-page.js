@@ -5,7 +5,7 @@ import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
-import { isLate, waitsForAnswer } from './task-pane.js';
+import { isLate, taskIconSpec, waitsForAnswer } from './task-pane.js';
 import { runChatHref } from './process-runs.js';
 import { openProjectShare } from './project-share.js';
 import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
@@ -764,6 +764,10 @@ export const projectPage = () => ({
     return waitsForAnswer(task);
   },
 
+  taskIcon(task) {
+    return taskIconSpec(task);
+  },
+
   /** The conversation of each workflow I launched here (lot 11.4 of « Projets »): its steps are answered there. */
   runChats: {},
 
@@ -790,10 +794,11 @@ export const projectPage = () => ({
     const others = (task.assignees?.length ? task.assignees : [task.assignee])
       .filter((person) => person?.id && String(person.id) !== String(this.myId()))
       .map((person) => person.name);
+    const processName = String(task.metadata?.process_name || '').trim();
+    const titleHasProcess = processName && String(task.title || '').toLowerCase().includes(processName.toLowerCase());
 
     return [
-      // « Workflow Devis » (screen 21): the step says which workflow it belongs to.
-      task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : null,
+      processName && !titleHasProcess ? processName : null,
       others.length ? __('For :name').replace(':name', others.join(', ')) : null,
       ...this.taskAttachedLinks(task).map((link) => link.title || link.resolved_title).filter(Boolean),
     ].filter(Boolean).join(' · ');
