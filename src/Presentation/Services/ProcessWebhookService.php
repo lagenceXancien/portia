@@ -526,15 +526,21 @@ final class ProcessWebhookService
             ));
 
             // Validate ALL launch requirements BEFORE creating a new Project so invalid payloads NEVER leave orphan Projects!
-            if (in_array(ProcessTemplates::TODO, array_column((array) ($process['nodes'] ?? []), 'type'), true)) {
-                throw new ValidationException(
-                    self::tr('This process still has blocks that are not built yet, in red. Replace or remove them before launching it.'),
-                    'id',
-                );
-            }
-            ProcessRuns::validateAnswers($questions, $answers, true);
-
+            // The refusal is read later by the process's owner: it is written in their language, not the caller's (11/12).
             $launcher = $this->author($row);
+            $validate = static function () use ($process, $questions, $answers): void {
+                if (in_array(ProcessTemplates::TODO, array_column((array) ($process['nodes'] ?? []), 'type'), true)) {
+                    throw new ValidationException(
+                        self::tr('This process still has blocks that are not built yet, in red. Replace or remove them before launching it.'),
+                        'id',
+                    );
+                }
+                ProcessRuns::validateAnswers($questions, $answers, true);
+            };
+            $this->locales !== null && $launcher !== null
+                ? $this->locales->within($launcher->getLanguage()->value, $validate)
+                : $validate();
+
             $folder = $this->resolveTargetFolder($workspaceId, $workspace, $starts, $answers, (string) ($process['name'] ?? ''), $launcher);
             $launcher ??= $folder?->getOwner();
             if ($folder === null || $launcher === null) {
