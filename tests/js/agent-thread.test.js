@@ -821,6 +821,7 @@ describe('agent turn inside the conversation', () => {
         const view = panel();
 
         expect(view.operationName({ name: 'read_document' })).toBe('read document');
+        expect(view.operationName({ name: 'x', label: 'Outlook · OUTLOOK_CREATE_DRAFT' })).toBe('Outlook');
     });
     it('attributes a delegated answer to the assistant that produced it', () => {
         const view = panel();

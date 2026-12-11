@@ -201,7 +201,7 @@
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
 					<template x-if="agentPendingApproval()">
 						<div class="flex flex-col gap-2.5">
-							<p class="text-sm font-medium break-words" x-text="agentPendingApproval().context?.what || agentPendingApproval().label || agentPendingApproval().name"></p>
+							<p class="text-sm font-medium break-words" x-text="agentPendingApproval().context?.what || (agentPendingApproval().label || '').replace(/ · [A-Z0-9_]+$/, '') || agentPendingApproval().name"></p>
 							<dl class="flex flex-col gap-2 text-sm">
 							<template x-for="field in agentApprovalDetails(agentPendingApproval())" :key="field.id">
 								<div>
