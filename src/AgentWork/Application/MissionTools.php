@@ -293,12 +293,14 @@ final class MissionTools implements MissionToolRegistryInterface
         return [...($this->tracking !== null ? [self::TRACKING] : []), self::FOLDER_DOCUMENTS];
     }
 
-    /** @return array{output:string,credits:float} */
-    private function readFolderDocuments(array $mission, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
+    /**
+     * The documents of a folder and its subfolders, most recent first, each with the folder it is in; whoever
+     * reads them checks each one against the reader (the Agents here, the Chat in WorkFolderContext).
+     *
+     * @return list<array{0:\Ai\Domain\Entities\AbstractLibraryItemEntity,1:WorkFolderEntity}>
+     */
+    public static function documentsIn(\Ai\Domain\Repositories\LibraryItemRepositoryInterface $library, \Workspace\Domain\Entities\WorkspaceEntity $workspace, WorkFolderEntity $folder): array
     {
-        $index = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
-        $folder = $index === false ? null : ($this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0] ?? null);
-        if (!$folder instanceof WorkFolderEntity || $this->libraryItems === null) { throw new MissionException('selected_source_required', 422); }
         // The folder and its subfolders (recette 08/12): a process files the brief in « 1. Brief », and the Agent
         // on the project said there was none. ponytail: 30 folders, the 20 most recent documents, 20,000 characters
         // each; a search when folders hold more.
@@ -308,7 +310,7 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         $items = [];
         foreach (array_slice($folders, 0, 30) as $each) {
-            foreach ($this->libraryItems->filterByWorkspace($workspace)
+            foreach ($library->filterByWorkspace($workspace)
                 ->filterByMetaValue('work_folder_id', (string) $each->getId())
                 ->excludeMetaKey('work_folder_task_id')
                 ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
@@ -317,11 +319,21 @@ final class MissionTools implements MissionToolRegistryInterface
             }
         }
         usort($items, static fn (array $a, array $b): int => ($b[0]->getUpdatedAt() ?? $b[0]->getCreatedAt()) <=> ($a[0]->getUpdatedAt() ?? $a[0]->getCreatedAt()));
+
+        return array_slice($items, 0, 20);
+    }
+
+    /** @return array{output:string,credits:float} */
+    private function readFolderDocuments(array $mission, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
+    {
+        $index = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
+        $folder = $index === false ? null : ($this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0] ?? null);
+        if (!$folder instanceof WorkFolderEntity || $this->libraryItems === null) { throw new MissionException('selected_source_required', 422); }
         $documents = [];
         $fresh = $this->records->get($mission['id']);
         $sources = [];
         foreach ($fresh['payload']['sources'] as $source) { $sources[MissionStore::fingerprint($source)] = $source; }
-        foreach (array_slice($items, 0, 20) as [$item, $in]) {
+        foreach (self::documentsIn($this->libraryItems, $workspace, $folder) as [$item, $in]) {
             $source = ['type' => 'library_item', 'id' => (string) $item->getId()];
             // Each one as the person who launched the work may read it; one they may not is left out.
             try { $entity = $this->access->sources([$source], $workspace, $user)[0]; } catch (MissionException) { continue; }
