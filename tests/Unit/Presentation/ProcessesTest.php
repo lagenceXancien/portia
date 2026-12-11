@@ -181,6 +181,23 @@ final class ProcessesTest extends TestCase
         self::assertNotNull($store->claim($read['id']), 'The run was let go.');
     }
 
+    /** Recette 11/12: a project deleted for good left its run failing each minute; the run stops instead. */
+    public function testARunWhoseProjectIsGoneStops(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $gone = $this->createMock(\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface::class);
+        $gone->method('ofId')->willThrowException(new \WorkFolder\Domain\Exceptions\WorkFolderNotFoundException($folder->getId()));
+        (new \ReflectionProperty($runs, 'folders'))->setValue($runs, $gone);
+
+        $run = $runs->advance($run);
+
+        self::assertSame('cancelled', $run['status']);
+        self::assertSame('stopped', $run['payload']['steps']['brief']['status']);
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {

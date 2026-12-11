@@ -127,7 +127,7 @@ final class PrivacyDatabaseEraser
 
         $fileIds = $this->assets->completedFileTargetIds($requestId);
 
-        return $this->connection->transactional(
+        return $this->transactional(
             function (Connection $connection) use (
                 $userId,
                 $fileIds,
@@ -294,7 +294,7 @@ final class PrivacyDatabaseEraser
         $receiptToken = str_replace('-', '', $requestId);
         $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
 
-        return $this->connection->transactional(
+        return $this->transactional(
             function (Connection $connection) use (
                 $receiptToken,
                 $userId,
@@ -373,6 +373,29 @@ final class PrivacyDatabaseEraser
                 ];
             }
         );
+    }
+
+    /**
+     * Seen on the recette (11/12): an account deletion failed at the first click
+     * with MariaDB's « Record has changed since last read » (1020). With snapshot
+     * isolation, a row another transaction changed since ours began refuses the
+     * delete; the minute's background work rewrites such rows all the time. The
+     * transaction was rolled back whole, so it is simply run again.
+     */
+    private function transactional(callable $work): mixed
+    {
+        for ($try = 1; ; ++$try) {
+            try {
+                return $this->connection->transactional($work);
+            } catch (\Doctrine\DBAL\Exception\DriverException $error) {
+                $again = $error instanceof \Doctrine\DBAL\Exception\RetryableException
+                    || $error->getCode() === 1020;
+                if ($try >= 3 || !$again) {
+                    throw $error;
+                }
+                usleep(200_000 * $try);
+            }
+        }
     }
 
     /**

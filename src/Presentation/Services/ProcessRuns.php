@@ -453,6 +453,14 @@ class ProcessRuns
                 throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
             }
 
+            // Seen on the recette (11/12): a project deleted for good left its run failing each minute, for ever.
+            // A run whose project is gone has nothing left to move: it stops, as when someone stops it.
+            try {
+                $this->folders->ofId(new Id($run['payload']['folder_id']));
+            } catch (\WorkFolder\Domain\Exceptions\WorkFolderNotFoundException) {
+                return $this->cancel($run);
+            }
+
             return $this->move($run);
         } finally {
             $this->store->release($run['id'], $lease);
