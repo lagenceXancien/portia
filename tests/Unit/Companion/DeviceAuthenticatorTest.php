@@ -115,6 +115,25 @@ final class DeviceAuthenticatorTest extends TestCase
         $this->assertFalse($this->authenticator->mayContinue('pc-42'), 'not a computer id');
     }
 
+    /** @dataProvider malformed */
+    public function testSomethingThatIsNotAComputerTokenIsTurnedAwayWithoutAQuery(string $authorization): void
+    {
+        // Every query would fail now: a "no" here was given without asking the database.
+        $this->db->executeStatement('DROP TABLE companion_device');
+
+        $this->assertNull($this->authenticator->authenticate($this->attempt($authorization)));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function malformed(): iterable
+    {
+        yield 'nothing' => [''];
+        yield 'too short' => ['Bearer pc_' . str_repeat('a', 63)];
+        yield 'too long' => ['Bearer pc_' . str_repeat('a', 65)];
+        yield 'not a computer token' => ['Bearer ' . str_repeat('a', 67)];
+        yield 'upper case' => ['Bearer pc_' . str_repeat('A', 64)];
+    }
+
     public function testADatabaseThatCannotAnswerIsAFailureNotANo(): void
     {
         [$token] = $this->link($this->person('yves@example.test'));
