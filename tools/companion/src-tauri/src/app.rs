@@ -8,16 +8,18 @@
 //!
 //! Since 0.5, when Portia's hello names an event server, the app listens
 //! there and reads its actions each time it is rung and once each time it
-//! connects; it never asks on a timer. Without it, the long poll goes on.
+//! connects; an approval waiting reads its answer the same way. It never
+//! asks on a timer. Without it, the long poll goes on (see `stream`).
 
 use crate::actions;
 use crate::api::{self, ApiError, PairingPoll, ResultError};
 use crate::guard::{display, Guard};
 use crate::places;
 use crate::store::{self, Activity, Config, Folder, Paths};
-use crate::stream::{self, Next, Push};
+use crate::stream::{self, Drained, Hello, Listened};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -102,6 +104,10 @@ struct Inner {
     grants: Vec<Grant>,
     /// Where to listen, as the last hello said; None: the long poll.
     stream_url: Option<String>,
+    /// The session listens on the event server (connected or coming back).
+    listening: bool,
+    /// The event server's stream is open and admitted us.
+    stream_up: bool,
 }
 
 impl Inner {
@@ -113,6 +119,33 @@ impl Inner {
 
     fn folder_paths(&self) -> Vec<String> {
         self.config.folders.iter().map(|f| f.path.clone()).collect()
+    }
+
+    /// What Portia answered to hello: the account's name, and where to
+    /// listen (only an address `stream::accepted` for this server: the token
+    /// goes nowhere else). Returns whether the settings changed.
+    fn heard_hello(&mut self, reply: api::HelloReply) -> bool {
+        self.hello_needed = false;
+        self.stream_url = stream::listen_url(&self.config.server_url, reply.stream.as_deref());
+        if reply.stream.is_some() && self.stream_url.is_none() {
+            log("flux d'événements ignoré : il n'est pas à l'adresse de Portia");
+        }
+        if reply.account.is_some() && reply.account != self.config.account_name {
+            self.config.account_name = reply.account;
+            return true;
+        }
+        false
+    }
+
+    /// A hello failed: offline, unless the event server's stream is open
+    /// (it alone says whether Portia can reach this computer). Returns
+    /// whether the flag changed.
+    fn hello_failed(&mut self) -> bool {
+        let changed = self.online && !self.stream_up;
+        if changed {
+            self.online = false;
+        }
+        changed
     }
 }
 
@@ -132,12 +165,13 @@ struct Snapshot {
 pub struct Core {
     inner: Mutex<Inner>,
     http: reqwest::Client,
-    /// The event server's stream: no overall time limit.
-    stream_http: reqwest::Client,
     generation: AtomicU64,
     paths: Paths,
     /// « Réessayer maintenant »: cuts short the wait before reconnecting.
     wake: tokio::sync::Notify,
+    /// Rung on each signal and each connection of the event server (and when
+    /// listening stops): the drain and the approvals waiting read then.
+    rings: tokio::sync::watch::Sender<u64>,
 }
 
 type Shared = Arc<Core>;
@@ -218,6 +252,14 @@ fn set_online(app: &AppHandle, online: bool) {
     }
 }
 
+/// A hello failed: offline, unless the event server's stream is open.
+fn hello_failed(app: &AppHandle) {
+    if core(app).inner.lock().unwrap().hello_failed() {
+        log("hors ligne");
+        emit(app);
+    }
+}
+
 // ---------------------------------------------------------------- window
 
 fn show_main(app: &AppHandle) {
@@ -243,6 +285,7 @@ fn local_unlink(app: &AppHandle, message: Option<&str>) {
         i.config.account_name = None;
         i.grants.clear();
         i.stream_url = None;
+        i.stream_up = false;
         store::save_config(&c.paths, &i.config);
     }
     emit(app);
@@ -426,15 +469,8 @@ async fn send_hello(app: &AppHandle) -> Result<(), ApiError> {
     let reply = api::hello(&c.http, &base, &token, &body).await?;
     let listening = {
         let mut i = c.inner.lock().unwrap();
-        i.hello_needed = false;
-        if reply.account.is_some() && reply.account != i.config.account_name {
-            i.config.account_name = reply.account;
+        if i.heard_hello(reply) {
             store::save_config(&c.paths, &i.config);
-        }
-        let offered = reply.stream.as_deref();
-        i.stream_url = offered.and_then(|url| stream::accepted(&i.config.server_url, url));
-        if offered.is_some() && i.stream_url.is_none() {
-            log("flux d'événements ignoré : il n'est pas à l'adresse de Portia");
         }
         i.stream_url.is_some()
     };
@@ -455,7 +491,7 @@ async fn hello_now(app: &AppHandle) {
     let generation = c.generation.load(Ordering::SeqCst);
     match send_hello(app).await {
         Err(ApiError::Unauthorized) => revoked(app, generation),
-        Err(ApiError::Retry(_)) => set_online(app, false), // the session loop retries
+        Err(ApiError::Retry(_)) => hello_failed(app), // the session loop retries
         Ok(()) => {}
     }
 }
@@ -463,6 +499,8 @@ async fn hello_now(app: &AppHandle) {
 async fn session(app: AppHandle, generation: u64) {
     let c = core(&app);
     let mut backoff = 1u64;
+    // Turned away by the event server once: the long poll until the next session.
+    let mut may_listen = true;
     log("boucle des actions démarrée");
     loop {
         if !c.current(generation) {
@@ -481,19 +519,23 @@ async fn session(app: AppHandle, generation: u64) {
                 Err(ApiError::Unauthorized) => return revoked(&app, generation),
                 Err(ApiError::Retry(why)) => {
                     log(&format!("hello impossible : {why}"));
-                    set_online(&app, false);
+                    hello_failed(&app);
                     tokio::time::sleep(Duration::from_secs(backoff)).await;
                     backoff = (backoff * 2).min(30);
                     continue;
                 }
             }
         }
-        let listen_at = c.inner.lock().unwrap().stream_url.clone();
+        let listen_at = c.inner.lock().unwrap().stream_url.clone().filter(|_| may_listen);
         if let Some(url) = listen_at {
             match listen(&app, generation, url).await {
                 Listened::Stopped => return,
-                // Portia no longer names a stream: the long poll from now on.
-                Listened::NoStream => continue,
+                Listened::Revoked => return revoked(&app, generation),
+                // Portia names no stream, or the stream turned this token away: the long poll from now on.
+                Listened::NoStream => {
+                    may_listen = false;
+                    continue;
+                }
             }
         }
         let started = Instant::now();
@@ -524,151 +566,192 @@ async fn session(app: AppHandle, generation: u64) {
 
 // ---------------------------------------------------------- event server
 
-enum Listened {
-    /// Unlinked, revoked or replaced by a newer session.
-    Stopped,
-    /// Portia's hello no longer names a stream.
-    NoStream,
-}
-
-enum StreamEnd {
-    Stopped,
-    Revoked,
-    /// 4500-4999: not admitted with this token.
-    Refused,
-    /// Closed, cut, silent or never opened: come back later.
-    Lost(String),
-}
-
-enum Drained {
-    Empty,
-    Stopped,
-    Revoked,
-    Failed(String),
-}
-
 fn token_of(c: &Core) -> Option<(String, String)> {
     let i = c.inner.lock().unwrap();
     i.token.clone().map(|t| (i.config.server_url.clone(), t))
 }
 
-/// Listens on the event server until the link ends or Portia stops naming a
-/// stream. After every lost connection: a random wait under a cap that
-/// doubles (1 s … 30 s), then back; the connect reply drains once.
-async fn listen(app: &AppHandle, generation: u64, mut url: String) -> Listened {
-    let c = core(app);
-    let mut failures = 0u32;
-    log("écoute du serveur d'événements");
-    loop {
-        if !c.current(generation) {
-            return Listened::Stopped;
-        }
-        let Some((_, token)) = token_of(&c) else {
-            return Listened::Stopped;
-        };
-        let end = match api::open_stream(&c.stream_http, &url, &token).await {
-            Ok(response) => read_stream(app, generation, response, &mut failures).await,
-            Err(ApiError::Unauthorized) => StreamEnd::Refused,
-            Err(ApiError::Retry(why)) => StreamEnd::Lost(why),
-        };
-        if c.current(generation) {
-            set_online(app, false);
-        }
-        match end {
-            StreamEnd::Stopped => return Listened::Stopped,
-            StreamEnd::Revoked => {
-                revoked(app, generation);
-                return Listened::Stopped;
-            }
-            StreamEnd::Refused => {
-                log("refusé par le serveur d'événements : vérification du lien");
-                match send_hello(app).await {
-                    Err(ApiError::Unauthorized) => {
-                        revoked(app, generation);
-                        return Listened::Stopped;
-                    }
-                    Err(ApiError::Retry(why)) => log(&format!("hello impossible : {why}")),
-                    Ok(()) => match c.inner.lock().unwrap().stream_url.clone() {
-                        Some(next) => url = next,
-                        None => return Listened::NoStream,
-                    },
-                }
-            }
-            StreamEnd::Lost(why) => log(&format!("flux d'événements perdu : {why}")),
-        }
-        let wait = stream::backoff(failures, stream::jitter());
-        failures = failures.saturating_add(1);
-        tokio::select! {
-            _ = tokio::time::sleep(wait) => {}
-            _ = c.wake.notified() => {}
-        }
+fn ring(c: &Core) {
+    stream::ring(&c.rings);
+}
+
+/// The open stream, as `stream::read` reads it.
+struct Response(reqwest::Response);
+
+impl stream::Chunks for Response {
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, String> {
+        self.0.chunk().await.map(|c| c.map(|b| b.to_vec())).map_err(|e| e.to_string())
     }
 }
 
-/// Reads the stream until it ends. Each connect reply and each signal reads
-/// the actions; nothing else ever does.
-async fn read_stream(app: &AppHandle, generation: u64, mut response: reqwest::Response, failures: &mut u32) -> StreamEnd {
-    let c = core(app);
-    let mut events = stream::Events::default();
-    loop {
-        let chunk = match tokio::time::timeout(stream::SILENCE, response.chunk()).await {
-            Err(_) => return StreamEnd::Lost("aucune nouvelle du serveur depuis 60 s".into()),
-            Ok(Err(e)) => return StreamEnd::Lost(e.to_string()),
-            Ok(Ok(None)) => return StreamEnd::Lost("flux fermé".into()),
-            Ok(Ok(Some(bytes))) => bytes,
-        };
-        for data in events.feed(&chunk) {
-            if !c.current(generation) {
-                return StreamEnd::Stopped;
-            }
-            let push = stream::classify(&data);
-            match stream::next(&push) {
-                Next::Listen => {}
-                Next::Refused => return StreamEnd::Refused,
-                Next::Reconnect => return StreamEnd::Lost(format!("{push:?}")),
-                Next::Drain => {
-                    if push == Push::Connected {
-                        *failures = 0;
-                        log("relié au serveur d'événements");
-                        set_online(app, true);
-                    }
-                    match drain(app, generation).await {
-                        Drained::Empty => {}
-                        Drained::Stopped => return StreamEnd::Stopped,
-                        Drained::Revoked => return StreamEnd::Revoked,
-                        // Reconnecting drains again: a failed read is never left for a timer.
-                        Drained::Failed(why) => return StreamEnd::Lost(format!("lecture des actions impossible : {why}")),
-                    }
-                }
+/// This app, for the task that listens on the event server.
+struct AppLine {
+    app: AppHandle,
+    generation: u64,
+    http: reqwest::Client,
+}
+
+impl stream::Line for AppLine {
+    type Stream = Response;
+
+    fn current(&self) -> bool {
+        core(&self.app).current(self.generation)
+    }
+
+    fn open(&mut self, url: &str) -> impl Future<Output = Result<Response, stream::End>> + Send {
+        let token = token_of(&core(&self.app)).map(|(_, token)| token);
+        let (http, url) = (self.http.clone(), url.to_string());
+        async move {
+            let Some(token) = token else {
+                return Err(stream::End::Stopped);
+            };
+            match api::open_stream(&http, &url, &token).await {
+                Ok(response) => Ok(Response(response)),
+                Err(api::StreamError::Status(status)) => Err(stream::End::Rejected(status)),
+                Err(api::StreamError::Net(why)) => Err(stream::End::Lost(why)),
             }
         }
     }
+
+    fn admitted(&mut self) {
+        core(&self.app).inner.lock().unwrap().stream_up = true;
+        log("relié au serveur d'événements");
+        set_online(&self.app, true);
+    }
+
+    fn rung(&mut self) {
+        ring(&core(&self.app));
+    }
+
+    fn down(&mut self) {
+        let c = core(&self.app);
+        c.inner.lock().unwrap().stream_up = false;
+        if c.current(self.generation) {
+            set_online(&self.app, false);
+        }
+    }
+
+    fn hello(&mut self) -> impl Future<Output = Hello> + Send {
+        let app = self.app.clone();
+        async move {
+            match send_hello(&app).await {
+                Err(ApiError::Unauthorized) => Hello::Revoked,
+                Err(ApiError::Retry(why)) => {
+                    log(&format!("hello impossible : {why}"));
+                    Hello::Failed
+                }
+                Ok(()) => Hello::Names(core(&app).inner.lock().unwrap().stream_url.clone()),
+            }
+        }
+    }
+
+    fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send {
+        let app = self.app.clone();
+        async move {
+            let c = core(&app);
+            tokio::select! {
+                _ = tokio::time::sleep(wait) => {}
+                _ = c.wake.notified() => {}
+            }
+        }
+    }
+
+    fn fraction(&mut self) -> f64 {
+        stream::jitter()
+    }
+
+    fn log(&self, what: &str) {
+        log(what);
+    }
+}
+
+/// Listens on the event server until the link ends or listening gives way
+/// to the long poll. The stream is read in its own task, which rings on
+/// each signal and each connection; here, each ring reads the actions
+/// until there is none left (`stream::serve`), while an approval that
+/// waits reads its answer on the same rings (`wait_for_decision`).
+async fn listen(app: &AppHandle, generation: u64, url: String) -> Listened {
+    let c = core(app);
+    log("écoute du serveur d'événements");
+    let waits = Arc::new(Mutex::new(stream::Backoff::default()));
+    let mut rings = c.rings.subscribe();
+    let server = {
+        let mut i = c.inner.lock().unwrap();
+        i.listening = true;
+        i.config.server_url.clone()
+    };
+    let mut line = AppLine { app: app.clone(), generation, http: api::stream_client(&server) };
+    let mut listener = tauri::async_runtime::spawn({
+        let waits = waits.clone();
+        async move { stream::keep_listening(&mut line, url, &waits, stream::SILENCE).await }
+    });
+    let ended = stream::serve(
+        &mut rings,
+        async { (&mut listener).await.unwrap_or(Listened::Stopped) },
+        || {
+            let app = app.clone();
+            async move { drain(&app, generation).await }
+        },
+        &waits,
+        |failures| stream::backoff(failures, stream::jitter()),
+    )
+    .await;
+    listener.abort();
+    {
+        let mut i = c.inner.lock().unwrap();
+        i.listening = false;
+        i.stream_up = false;
+    }
+    // An approval still waiting goes back to asking on its own.
+    ring(&c);
+    ended
 }
 
 /// Reads and handles the waiting actions one at a time, until Portia says
 /// there is none left.
 async fn drain(app: &AppHandle, generation: u64) -> Drained {
+    let taken = stream::drain_all(
+        || {
+            let app = app.clone();
+            async move { take_one(&app, generation).await }
+        },
+        |action| {
+            let app = app.clone();
+            async move { handle_action(&app, generation, action).await }
+        },
+    )
+    .await;
+    match taken {
+        Ok(()) => Drained::Empty,
+        Err(Drained::Failed(why)) => {
+            log(&format!("lecture des actions impossible : {why}"));
+            Drained::Failed(why)
+        }
+        Err(other) => other,
+    }
+}
+
+/// The oldest action waiting, read at once; hello first when Portia must
+/// hear of a change.
+async fn take_one(app: &AppHandle, generation: u64) -> Result<Option<api::Action>, Drained> {
     let c = core(app);
-    loop {
-        if !c.current(generation) {
-            return Drained::Stopped;
+    if !c.current(generation) {
+        return Err(Drained::Stopped);
+    }
+    if c.inner.lock().unwrap().hello_needed {
+        match send_hello(app).await {
+            Ok(()) => {}
+            Err(ApiError::Unauthorized) => return Err(Drained::Revoked),
+            Err(ApiError::Retry(why)) => return Err(Drained::Failed(why)),
         }
-        if c.inner.lock().unwrap().hello_needed {
-            match send_hello(app).await {
-                Ok(()) => {}
-                Err(ApiError::Unauthorized) => return Drained::Revoked,
-                Err(ApiError::Retry(why)) => return Drained::Failed(why),
-            }
-        }
-        let Some((base, token)) = token_of(&c) else {
-            return Drained::Stopped;
-        };
-        match api::take_action(&c.http, &base, &token).await {
-            Ok(None) => return Drained::Empty,
-            Ok(Some(action)) => handle_action(app, generation, action).await,
-            Err(ApiError::Unauthorized) => return Drained::Revoked,
-            Err(ApiError::Retry(why)) => return Drained::Failed(why),
-        }
+    }
+    let Some((base, token)) = token_of(&c) else {
+        return Err(Drained::Stopped);
+    };
+    match api::take_action(&c.http, &base, &token).await {
+        Ok(action) => Ok(action),
+        Err(ApiError::Unauthorized) => Err(Drained::Revoked),
+        Err(ApiError::Retry(why)) => Err(Drained::Failed(why)),
     }
 }
 
@@ -847,8 +930,11 @@ async fn run_command(
     record
 }
 
-/// Asks Portia for the decision on a gated action every 1.5 s, for up to
-/// 120 s. No window, no notification: the person answers in Portia.
+/// Waits up to 120 s for the decision on a gated action. Listening on the
+/// event server, it reads the decision at once, then each time it is rung
+/// (Portia rings when the person answers) and at each reconnection; the
+/// 120 s are a local timer. Otherwise it asks Portia every 1.5 s, as before.
+/// No window, no notification: the person answers in Portia.
 async fn wait_for_decision(
     app: &AppHandle,
     generation: u64,
@@ -861,40 +947,55 @@ async fn wait_for_decision(
         return Ok(Choice::Approve);
     }
     let c = core(app);
-    let deadline = Instant::now() + APPROVAL_TIMEOUT;
+    let mut rings = c.rings.subscribe();
+    let deadline = tokio::time::Instant::now() + APPROVAL_TIMEOUT;
     log(&format!("en attente de la décision dans Portia pour {id}"));
-    while Instant::now() < deadline {
-        tokio::time::sleep(DECISION_POLL).await;
-        if !c.current(generation) {
-            return Err(MSG_REFUSED.into());
-        }
-        let (base, token) = {
-            let i = c.inner.lock().unwrap();
-            match &i.token {
-                Some(t) => (i.config.server_url.clone(), t.clone()),
-                None => return Err(MSG_REFUSED.into()),
-            }
-        };
-        match api::web_decision(&c.http, &base, &token, id).await {
-            Ok(Some(decision)) => match choice_for(kind, &decision, has_conversation) {
-                Some(Choice::Refuse) => {
-                    log(&format!("refusé dans Portia : {id}"));
-                    return Err(MSG_REFUSED.into());
-                }
-                Some(choice) => {
-                    log(&format!("autorisé dans Portia : {id} ({decision})"));
-                    return Ok(choice);
-                }
-                None => {}
-            },
-            Ok(None) => {}
-            // The session loop sees the 401 too and unlinks; stop waiting here.
-            Err(ApiError::Unauthorized) => return Err(MSG_REFUSED.into()),
-            Err(ApiError::Retry(_)) => {}
-        }
+    let answer = stream::await_answer(
+        &mut rings,
+        || c.inner.lock().unwrap().listening,
+        deadline,
+        DECISION_POLL,
+        || read_decision(app, generation, id, kind, has_conversation),
+    )
+    .await;
+    answer.unwrap_or_else(|| {
+        log(&format!("sans réponse dans Portia pour {id}"));
+        Err(MSG_NO_ANSWER.into())
+    })
+}
+
+/// The decision given in Portia so far: Some when the wait is over.
+async fn read_decision(
+    app: &AppHandle,
+    generation: u64,
+    id: &str,
+    kind: &str,
+    has_conversation: bool,
+) -> Option<Result<Choice, String>> {
+    let c = core(app);
+    if !c.current(generation) {
+        return Some(Err(MSG_REFUSED.into()));
     }
-    log(&format!("sans réponse dans Portia pour {id}"));
-    Err(MSG_NO_ANSWER.into())
+    let Some((base, token)) = token_of(&c) else {
+        return Some(Err(MSG_REFUSED.into()));
+    };
+    match api::web_decision(&c.http, &base, &token, id).await {
+        Ok(Some(decision)) => match choice_for(kind, &decision, has_conversation) {
+            Some(Choice::Refuse) => {
+                log(&format!("refusé dans Portia : {id}"));
+                Some(Err(MSG_REFUSED.into()))
+            }
+            Some(choice) => {
+                log(&format!("autorisé dans Portia : {id} ({decision})"));
+                Some(Ok(choice))
+            }
+            None => None,
+        },
+        Ok(None) => None,
+        // The session loop sees the 401 too and unlinks; stop waiting here.
+        Err(ApiError::Unauthorized) => Some(Err(MSG_REFUSED.into())),
+        Err(ApiError::Retry(_)) => None,
+    }
 }
 
 /// The only way a folder gets authorized: the person picks it on this
@@ -1282,7 +1383,7 @@ async fn retry_now(app: AppHandle) {
     match send_hello(&app).await {
         Ok(()) => {}
         Err(ApiError::Unauthorized) => revoked(&app, generation),
-        Err(ApiError::Retry(_)) => set_online(&app, false),
+        Err(ApiError::Retry(_)) => hello_failed(&app),
     }
 }
 
@@ -1384,12 +1485,14 @@ pub fn run() {
                     hello_needed: true,
                     grants: Vec::new(),
                     stream_url: None,
+                    listening: false,
+                    stream_up: false,
                 }),
                 http: api::client(),
-                stream_http: api::stream_client(),
                 generation: AtomicU64::new(1),
                 paths,
                 wake: tokio::sync::Notify::new(),
+                rings: tokio::sync::watch::Sender::new(0),
             }));
             build_tray(&handle)?;
             emit(&handle);
@@ -1448,9 +1551,8 @@ mod tests {
         assert_eq!(choice_for("write_file", "maybe", false), None);
     }
 
-    #[test]
-    fn grants_expire() {
-        let mut i = Inner {
+    fn inner() -> Inner {
+        Inner {
             config: Config::default(),
             screen: Screen::Linked,
             pairing: None,
@@ -1459,12 +1561,67 @@ mod tests {
             online: true,
             message: None,
             activity: Vec::new(),
-            hello_needed: false,
+            hello_needed: true,
+            grants: Vec::new(),
+            stream_url: None,
+            listening: false,
+            stream_up: false,
+        }
+    }
+
+    fn reply(account: Option<&str>, stream: Option<&str>) -> api::HelloReply {
+        api::HelloReply { account: account.map(str::to_string), stream: stream.map(str::to_string) }
+    }
+
+    #[test]
+    fn hello_makes_the_app_listen_only_at_portias_own_address() {
+        let mut i = inner();
+        i.config.server_url = "https://app.example.com".into();
+        let ok = "https://app.example.com/connection/uni_sse";
+
+        i.heard_hello(reply(None, Some(ok)));
+        assert_eq!(i.stream_url.as_deref(), Some(ok));
+        assert!(!i.hello_needed);
+
+        // The token would go to that address: never one Portia does not live at.
+        i.heard_hello(reply(None, Some("https://evil.example.net/connection/uni_sse")));
+        assert_eq!(i.stream_url, None);
+        i.heard_hello(reply(None, Some(ok)));
+        i.heard_hello(reply(None, None));
+        assert_eq!(i.stream_url, None, "no stream named: the long poll");
+    }
+
+    #[test]
+    fn hello_keeps_the_account_name_it_gives() {
+        let mut i = inner();
+        assert!(i.heard_hello(reply(Some("Yves S."), None)));
+        assert_eq!(i.config.account_name.as_deref(), Some("Yves S."));
+        assert!(!i.heard_hello(reply(Some("Yves S."), None)), "unchanged: nothing to save");
+        assert!(!i.heard_hello(reply(None, None)), "no name given: the one known stays");
+        assert_eq!(i.config.account_name.as_deref(), Some("Yves S."));
+    }
+
+    #[test]
+    fn a_failed_hello_leaves_the_app_online_while_its_stream_is_open() {
+        let mut i = inner();
+        i.stream_up = true;
+        assert!(!i.hello_failed());
+        assert!(i.online, "the stream says Portia reaches this computer");
+
+        i.stream_up = false;
+        assert!(i.hello_failed());
+        assert!(!i.online);
+        assert!(!i.hello_failed(), "already offline: nothing changes");
+    }
+
+    #[test]
+    fn grants_expire() {
+        let mut i = Inner {
             grants: vec![
                 Grant { conversation_id: "a".into(), expires_at_ms: now_ms() + 60_000 },
                 Grant { conversation_id: "b".into(), expires_at_ms: now_ms() - 1 },
             ],
-            stream_url: None,
+            ..inner()
         };
         assert!(i.live_grant("a"));
         assert!(!i.live_grant("b"));

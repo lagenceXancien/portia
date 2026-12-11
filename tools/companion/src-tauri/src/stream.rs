@@ -4,18 +4,33 @@
 //! there (Centrifugo, unidirectional server-sent events) instead of asking
 //! for work every 25 seconds. The server only rings: each signal, and each
 //! (re)connection, makes the app read its actions from the API until there
-//! is none left. Nothing is ever asked on a timer.
+//! is none left, and makes an approval that waits read its answer. Nothing
+//! is ever asked on a timer.
 //!
-//! This module holds what can be decided without a network: reading the
-//! events, what each one asks for, and how long to wait before coming back.
+//! The stream is read in its own task ([`keep_listening`]); it rings the
+//! rest of the app through a counter ([`serve`] drains on it,
+//! [`await_answer`] reads an answer on it). Everything here is written
+//! against small traits and closures, so it is tested without a window or a
+//! network.
 
 use serde_json::Value;
 use std::collections::hash_map::RandomState;
+use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::sync::watch;
 
 /// The server pings every 25 s: a connection silent for this long is dead.
 pub const SILENCE: Duration = Duration::from_secs(60);
+
+/// A connection that stayed up this long was a good one: the next loss
+/// starts the waits from the beginning again.
+pub const STEADY: Duration = Duration::from_secs(60);
+
+/// The longest event this app reads (its own are a few hundred bytes).
+/// Longer: the connection is treated as lost.
+pub const MAX_EVENT: usize = 64 * 1024;
 
 const BACKOFF_FIRST: Duration = Duration::from_secs(1);
 const BACKOFF_CAP: Duration = Duration::from_secs(30);
@@ -33,17 +48,61 @@ pub enum Push {
     Nothing,
 }
 
+/// How a connection to the stream ended.
+#[derive(Debug, PartialEq)]
+pub enum End {
+    /// Unlinked, revoked or replaced by a newer session.
+    Stopped,
+    /// 4500-4999: not admitted with this token.
+    Refused,
+    /// The stream's address answered this HTTP status instead of a stream.
+    Rejected(u16),
+    /// Closed, cut, silent or never opened: come back later.
+    Lost(String),
+}
+
 /// What the app does after an event.
 #[derive(Debug, PartialEq)]
-pub enum Next {
-    /// Read the actions until there is none left.
-    Drain,
+pub enum Step {
+    /// Admitted: online, and what arrived while away is read once.
+    Admitted,
+    /// Read the actions (and any answer awaited).
+    Ring,
     /// Keep listening.
     Listen,
-    /// Refused (4500-4999): ask Portia whether the link still holds, then come back later.
-    Refused,
-    /// Closed for another reason: come back later.
-    Reconnect,
+    /// The connection is over.
+    End(End),
+}
+
+/// Why listening stopped, for the session.
+#[derive(Debug, PartialEq)]
+pub enum Listened {
+    /// Unlinked or replaced by a newer session.
+    Stopped,
+    /// Portia says the link was removed (401).
+    Revoked,
+    /// Back to the long poll for this session.
+    NoStream,
+}
+
+/// How a drain of the actions ended.
+#[derive(Debug, PartialEq)]
+pub enum Drained {
+    /// Portia said there is nothing left.
+    Empty,
+    Stopped,
+    Revoked,
+    Failed(String),
+}
+
+/// What hello answered when asked after the stream turned the app away.
+#[derive(Debug, PartialEq)]
+pub enum Hello {
+    Revoked,
+    /// Could not ask (network): no news.
+    Failed,
+    /// The stream it names now, if any (already checked by [`listen_url`]).
+    Names(Option<String>),
 }
 
 /// Reads one event's data (`{"connect":…}`, `{"channel":…,"pub":…}`,
@@ -64,13 +123,13 @@ pub fn classify(data: &str) -> Push {
     Push::Nothing
 }
 
-pub fn next(push: &Push) -> Next {
+pub fn step(push: &Push) -> Step {
     match push {
-        // Admitted: what arrived while away is read once.
-        Push::Connected | Push::Signal => Next::Drain,
-        Push::Nothing => Next::Listen,
-        Push::Disconnect(code) if (4500..=4999).contains(code) => Next::Refused,
-        Push::Disconnect(_) => Next::Reconnect,
+        Push::Connected => Step::Admitted,
+        Push::Signal => Step::Ring,
+        Push::Nothing => Step::Listen,
+        Push::Disconnect(code) if (4500..=4999).contains(code) => Step::End(End::Refused),
+        Push::Disconnect(code) => Step::End(End::Lost(format!("fermé par le serveur ({code})"))),
     }
 }
 
@@ -93,13 +152,59 @@ pub fn jitter() -> f64 {
     (hasher.finish() >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// The waits between connections. Being admitted proves nothing (a server
+/// may close right after, or the read that follows may fail): the waits
+/// start over only once the actions were read while connected, or once a
+/// connection stayed up for [`STEADY`].
+#[derive(Debug, Default)]
+pub struct Backoff {
+    failures: u32,
+    up_since: Option<Instant>,
+}
+
+impl Backoff {
+    /// Admitted on the channel at `now`.
+    pub fn connected(&mut self, now: Instant) {
+        self.up_since = Some(now);
+    }
+
+    /// The actions were read to the end.
+    pub fn drained(&mut self) {
+        if self.up_since.is_some() {
+            self.failures = 0;
+        }
+    }
+
+    /// The connection ended (or never opened) at `now`: how long to wait
+    /// before the next one.
+    pub fn lost(&mut self, now: Instant, fraction: f64) -> Duration {
+        if self.up_since.take().is_some_and(|since| now.saturating_duration_since(since) >= STEADY) {
+            self.failures = 0;
+        }
+        let wait = backoff(self.failures, fraction);
+        self.failures = self.failures.saturating_add(1);
+        wait
+    }
+}
+
 /// The stream Portia names, if the app may send its token there: the same
-/// address as Portia itself (scheme, host and port), never anywhere else.
+/// address as Portia itself (scheme, host and port), never anywhere else,
+/// with no user name, password, query or fragment.
 pub fn accepted(server: &str, offered: &str) -> Option<String> {
     let server = reqwest::Url::parse(server).ok()?;
     let stream = reqwest::Url::parse(offered).ok()?;
     let web = matches!(stream.scheme(), "https" | "http");
-    (web && stream.origin() == server.origin()).then(|| offered.to_string())
+    let plain = stream.username().is_empty()
+        && stream.password().is_none()
+        && stream.query().is_none()
+        && stream.fragment().is_none();
+    (web && plain && stream.origin() == server.origin()).then(|| offered.to_string())
+}
+
+/// Where to listen after a hello that offered `offered`: only a stream
+/// [`accepted`] for this server; otherwise none (the long poll).
+pub fn listen_url(server: &str, offered: Option<&str>) -> Option<String> {
+    offered.and_then(|url| accepted(server, url))
 }
 
 /// Server-sent events, read as they arrive. Lines end with `\n` (a `\r`
@@ -112,13 +217,20 @@ pub struct Events {
     data: Option<String>,
 }
 
+/// An event longer than [`MAX_EVENT`].
+#[derive(Debug, PartialEq)]
+pub struct TooLong;
+
 impl Events {
     /// The data of every event this chunk completes, in order.
-    pub fn feed(&mut self, chunk: &[u8]) -> Vec<String> {
+    pub fn feed(&mut self, chunk: &[u8]) -> Result<Vec<String>, TooLong> {
         let mut done = Vec::new();
         for &byte in chunk {
             if byte != b'\n' {
                 self.line.push(byte);
+                if self.line.len() + self.data.as_ref().map_or(0, String::len) > MAX_EVENT {
+                    return Err(TooLong);
+                }
                 continue;
             }
             if self.line.last() == Some(&b'\r') {
@@ -144,17 +256,235 @@ impl Events {
                 }
             }
         }
-        done
+        Ok(done)
+    }
+}
+
+/// An open stream, read chunk by chunk.
+pub trait Chunks: Send {
+    /// The next bytes; None when the server closed the stream.
+    fn next_chunk(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, String>> + Send;
+}
+
+/// What listening needs from the rest of the app.
+pub trait Line: Send {
+    type Stream: Chunks;
+    /// Still the session that listens (not unlinked, not replaced).
+    fn current(&self) -> bool;
+    /// Opens the stream at `url` with the token.
+    fn open(&mut self, url: &str) -> impl Future<Output = Result<Self::Stream, End>> + Send;
+    /// Admitted on the channel: the app is online.
+    fn admitted(&mut self);
+    /// Something may be waiting: wakes the drain and any approval waiting.
+    fn rung(&mut self);
+    /// The connection is over: offline until the next one.
+    fn down(&mut self);
+    /// Asks Portia whether the link holds and where to listen now.
+    fn hello(&mut self) -> impl Future<Output = Hello> + Send;
+    /// Waits before the next connection (« Réessayer maintenant » may cut it short).
+    fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send;
+    /// Where in the next wait to come back, in [0, 1).
+    fn fraction(&mut self) -> f64;
+    fn log(&self, what: &str);
+}
+
+/// Reads one open stream until it ends. Each connect reply and each signal
+/// rings; nothing else does.
+pub async fn read<L: Line>(stream: &mut L::Stream, line: &mut L, waits: &Mutex<Backoff>, silence: Duration) -> End {
+    let mut events = Events::default();
+    loop {
+        let chunk = match tokio::time::timeout(silence, stream.next_chunk()).await {
+            Err(_) => return End::Lost(format!("aucune nouvelle du serveur depuis {} s", silence.as_secs())),
+            Ok(Err(why)) => return End::Lost(why),
+            Ok(Ok(None)) => return End::Lost("flux fermé".into()),
+            Ok(Ok(Some(bytes))) => bytes,
+        };
+        let Ok(complete) = events.feed(&chunk) else {
+            return End::Lost("événement trop long".into());
+        };
+        for data in complete {
+            if !line.current() {
+                return End::Stopped;
+            }
+            match step(&classify(&data)) {
+                Step::Listen => {}
+                Step::Admitted => {
+                    waits.lock().unwrap().connected(Instant::now());
+                    line.admitted();
+                    line.rung();
+                }
+                Step::Ring => line.rung(),
+                Step::End(end) => return end,
+            }
+        }
+    }
+}
+
+/// Listens until the link ends or the stream turns the app away. After
+/// every lost connection: a random wait under a cap that doubles (1 s …
+/// 30 s), then back.
+///
+/// Refused (4500-4999), the token is not admitted there: hello tells
+/// whether the link still holds, and the app goes back to the long poll
+/// for this session rather than offering the same token again. An HTTP
+/// status instead of a stream: hello once, then the stream it names now.
+pub async fn keep_listening<L: Line>(line: &mut L, mut url: String, waits: &Mutex<Backoff>, silence: Duration) -> Listened {
+    loop {
+        if !line.current() {
+            return Listened::Stopped;
+        }
+        let end = match line.open(&url).await {
+            Ok(mut stream) => read(&mut stream, line, waits, silence).await,
+            Err(end) => end,
+        };
+        line.down();
+        match end {
+            End::Stopped => return Listened::Stopped,
+            End::Refused => {
+                line.log("refusé par le serveur d'événements : vérification du lien");
+                return match line.hello().await {
+                    Hello::Revoked => Listened::Revoked,
+                    _ => Listened::NoStream,
+                };
+            }
+            End::Rejected(status) => {
+                line.log(&format!("le serveur d'événements répond HTTP {status} : vérification du lien"));
+                match line.hello().await {
+                    Hello::Revoked => return Listened::Revoked,
+                    Hello::Names(None) => return Listened::NoStream,
+                    Hello::Names(Some(next)) => url = next,
+                    Hello::Failed => {}
+                }
+            }
+            End::Lost(why) => line.log(&format!("flux d'événements perdu : {why}")),
+        }
+        let fraction = line.fraction();
+        let wait = waits.lock().unwrap().lost(Instant::now(), fraction);
+        line.pause(wait).await;
+    }
+}
+
+/// Rings the app: one more reason to read.
+pub fn ring(rings: &watch::Sender<u64>) {
+    rings.send_modify(|n| *n = n.wrapping_add(1));
+}
+
+/// Drains the actions each time the app is rung, until `listener` ends.
+/// Rings heard before a drain starts are covered by it: they make one drain,
+/// not one each. A drain that fails is tried again after a wait that grows
+/// (`retry`), or at the next ring; one that reads to the end lets the waits
+/// between connections start over.
+pub async fn serve<U, D, DF>(
+    rings: &mut watch::Receiver<u64>,
+    listener: U,
+    mut drain: D,
+    waits: &Mutex<Backoff>,
+    mut retry: impl FnMut(u32) -> Duration,
+) -> Listened
+where
+    U: Future<Output = Listened>,
+    D: FnMut() -> DF,
+    DF: Future<Output = Drained>,
+{
+    tokio::pin!(listener);
+    let mut failures = 0u32;
+    let mut again: Option<Duration> = None;
+    loop {
+        tokio::select! {
+            biased;
+            ended = &mut listener => return ended,
+            heard = rings.changed() => {
+                if heard.is_err() {
+                    return listener.await;
+                }
+            }
+            _ = tokio::time::sleep(again.unwrap_or_default()), if again.is_some() => {}
+        }
+        rings.borrow_and_update();
+        match drain().await {
+            Drained::Empty => {
+                failures = 0;
+                again = None;
+                waits.lock().unwrap().drained();
+            }
+            Drained::Failed(_) => {
+                again = Some(retry(failures));
+                failures = failures.saturating_add(1);
+            }
+            Drained::Stopped => return Listened::Stopped,
+            Drained::Revoked => return Listened::Revoked,
+        }
+    }
+}
+
+/// Takes the waiting actions one at a time and handles each, until there
+/// is none left (`Ok`) or taking one fails.
+pub async fn drain_all<A, E, T, TF, H, HF>(mut take: T, mut handle: H) -> Result<(), E>
+where
+    T: FnMut() -> TF,
+    TF: Future<Output = Result<Option<A>, E>>,
+    H: FnMut(A) -> HF,
+    HF: Future<Output = ()>,
+{
+    while let Some(action) = take().await? {
+        handle(action).await;
+    }
+    Ok(())
+}
+
+/// Waits for the answer given in Portia until `deadline`. Listening
+/// (`listening()`), it reads once at once, then once on each ring (each
+/// signal, each reconnection), and the deadline is only a local timer.
+/// Otherwise (the long poll of servers without an event server) it reads
+/// every `poll`. `read` gives Some when there is something to return.
+pub async fn await_answer<R, F, FF>(
+    rings: &mut watch::Receiver<u64>,
+    listening: impl Fn() -> bool,
+    deadline: tokio::time::Instant,
+    poll: Duration,
+    mut read: F,
+) -> Option<R>
+where
+    F: FnMut() -> FF,
+    FF: Future<Output = Option<R>>,
+{
+    let mut first = true;
+    loop {
+        if listening() {
+            if !first {
+                tokio::select! {
+                    heard = rings.changed() => {
+                        if heard.is_err() {
+                            tokio::time::sleep_until(deadline).await;
+                            return None;
+                        }
+                    }
+                    _ = tokio::time::sleep_until(deadline) => return None,
+                }
+            }
+        } else {
+            if tokio::time::Instant::now() >= deadline {
+                return None;
+            }
+            tokio::time::sleep(poll).await;
+        }
+        first = false;
+        rings.borrow_and_update();
+        if let Some(answer) = read().await {
+            return Some(answer);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
+    use std::sync::Arc;
 
     fn all(chunks: &[&str]) -> Vec<String> {
         let mut events = Events::default();
-        chunks.iter().flat_map(|c| events.feed(c.as_bytes())).collect()
+        chunks.iter().flat_map(|c| events.feed(c.as_bytes()).unwrap()).collect()
     }
 
     #[test]
@@ -177,14 +507,14 @@ mod tests {
     #[test]
     fn an_event_split_across_chunks_comes_out_once_whole() {
         let mut events = Events::default();
-        assert!(events.feed(b"da").is_empty());
-        assert!(events.feed(b"ta: {\"pub\"").is_empty());
-        assert!(events.feed(b":{}}\n").is_empty());
-        assert_eq!(events.feed(b"\n"), vec!["{\"pub\":{}}"]);
+        assert!(events.feed(b"da").unwrap().is_empty());
+        assert!(events.feed(b"ta: {\"pub\"").unwrap().is_empty());
+        assert!(events.feed(b":{}}\n").unwrap().is_empty());
+        assert_eq!(events.feed(b"\n").unwrap(), vec!["{\"pub\":{}}"]);
         // A character cut between two chunks is not mangled.
         let word = "é".as_bytes();
-        assert!(events.feed(&[b"data: ".as_slice(), &word[..1]].concat()).is_empty());
-        assert_eq!(events.feed(&[&word[1..], b"\n\n".as_slice()].concat()), vec!["é"]);
+        assert!(events.feed(&[b"data: ".as_slice(), &word[..1]].concat()).unwrap().is_empty());
+        assert_eq!(events.feed(&[&word[1..], b"\n\n".as_slice()].concat()).unwrap(), vec!["é"]);
     }
 
     #[test]
@@ -198,26 +528,46 @@ mod tests {
     #[test]
     fn an_event_cut_by_the_end_of_the_stream_is_dropped() {
         let mut events = Events::default();
-        assert!(events.feed(b"data: {\"pub\":{}}\n").is_empty());
+        assert!(events.feed(b"data: {\"pub\":{}}\n").unwrap().is_empty());
         // No blank line came: nothing is dispatched, the reconnection drains anyway.
     }
 
     #[test]
+    fn an_endless_event_is_not_kept_in_memory() {
+        let mut events = Events::default();
+        let mut line = b"data: ".to_vec();
+        line.resize(MAX_EVENT, b'x');
+        assert_eq!(events.feed(&line), Ok(vec![]), "up to the limit, it is read");
+        assert_eq!(events.feed(b"x"), Err(TooLong));
+        // Many data lines that never end the event count together.
+        let mut events = Events::default();
+        let half = [b"data: ".as_slice(), &vec![b'y'; MAX_EVENT / 2], b"\n"].concat();
+        assert_eq!(events.feed(&half), Ok(vec![]));
+        assert_eq!(events.feed(&half), Err(TooLong));
+        // A long run of short events is fine.
+        let mut events = Events::default();
+        for _ in 0..10_000 {
+            assert_eq!(events.feed(b"data: {}\n\n"), Ok(vec!["{}".to_string()]));
+        }
+    }
+
+    #[test]
     fn what_each_push_asks_for() {
-        assert_eq!(next(&classify(r#"{"connect":{"subs":{"device:x":{}}}}"#)), Next::Drain);
-        assert_eq!(next(&classify(r#"{"channel":"device:x","pub":{"data":{"t":"jobs"}}}"#)), Next::Drain);
-        assert_eq!(next(&classify("{}")), Next::Listen);
-        assert_eq!(next(&classify("not json")), Next::Listen);
-        assert_eq!(next(&classify(r#"{"join":{}}"#)), Next::Listen);
-        assert_eq!(next(&Push::Disconnect(4500)), Next::Refused);
-        assert_eq!(next(&Push::Disconnect(4501)), Next::Refused);
-        assert_eq!(next(&Push::Disconnect(4999)), Next::Refused);
-        assert_eq!(next(&Push::Disconnect(4001)), Next::Reconnect, "unavailable: come back");
-        assert_eq!(next(&Push::Disconnect(4499)), Next::Reconnect);
-        assert_eq!(next(&Push::Disconnect(5000)), Next::Reconnect);
-        assert_eq!(next(&Push::Disconnect(3001)), Next::Reconnect, "shutdown");
-        assert_eq!(next(&Push::Disconnect(3005)), Next::Reconnect, "not prolonged: once more, the answer tells");
-        assert_eq!(next(&classify(r#"{"disconnect":{"reason":"?"}}"#)), Next::Reconnect);
+        assert_eq!(step(&classify(r#"{"connect":{"subs":{"device:x":{}}}}"#)), Step::Admitted);
+        assert_eq!(step(&classify(r#"{"channel":"device:x","pub":{"data":{"t":"jobs"}}}"#)), Step::Ring);
+        assert_eq!(step(&classify("{}")), Step::Listen);
+        assert_eq!(step(&classify("not json")), Step::Listen);
+        assert_eq!(step(&classify(r#"{"join":{}}"#)), Step::Listen);
+        assert_eq!(step(&Push::Disconnect(4500)), Step::End(End::Refused));
+        assert_eq!(step(&Push::Disconnect(4501)), Step::End(End::Refused));
+        assert_eq!(step(&Push::Disconnect(4999)), Step::End(End::Refused));
+        let lost = |code: u64| matches!(step(&Push::Disconnect(code)), Step::End(End::Lost(_)));
+        assert!(lost(4001), "unavailable: come back");
+        assert!(lost(4499));
+        assert!(lost(5000));
+        assert!(lost(3001), "shutdown");
+        assert!(lost(3005), "not prolonged: once more, the answer tells");
+        assert!(matches!(step(&classify(r#"{"disconnect":{"reason":"?"}}"#)), Step::End(End::Lost(_))));
     }
 
     #[test]
@@ -241,6 +591,49 @@ mod tests {
         assert!(draws.len() > 40, "not the same wait for everybody");
     }
 
+    fn halves(waits: &mut Backoff, now: Instant) -> u64 {
+        waits.lost(now, 0.5).as_millis() as u64
+    }
+
+    #[test]
+    fn being_admitted_does_not_start_the_waits_over() {
+        let t = Instant::now();
+        let mut waits = Backoff::default();
+        assert_eq!(halves(&mut waits, t), 500);
+        assert_eq!(halves(&mut waits, t), 1000);
+        // Admitted, then cut at once (or the read after it failed): the waits keep growing.
+        waits.connected(t);
+        assert_eq!(halves(&mut waits, t + Duration::from_secs(1)), 2000);
+        waits.connected(t);
+        assert_eq!(halves(&mut waits, t + Duration::from_secs(59)), 4000);
+    }
+
+    #[test]
+    fn the_waits_start_over_after_a_read_while_connected_or_a_long_connection() {
+        let t = Instant::now();
+        let mut waits = Backoff::default();
+        for _ in 0..4 {
+            waits.lost(t, 0.5);
+        }
+        waits.connected(t);
+        waits.drained();
+        assert_eq!(halves(&mut waits, t), 500, "the actions were read: the link works");
+
+        for _ in 0..4 {
+            waits.lost(t, 0.5);
+        }
+        waits.connected(t);
+        assert_eq!(halves(&mut waits, t + STEADY), 500, "up for a minute");
+
+        for _ in 0..4 {
+            waits.lost(t, 0.5);
+        }
+        assert_eq!(halves(&mut waits, t + STEADY * 2), 15_000, "not connected: time alone resets nothing");
+        // A read done while not connected proves nothing about the stream.
+        waits.drained();
+        assert_eq!(halves(&mut waits, t), 15_000);
+    }
+
     #[test]
     fn the_token_goes_only_to_portia_itself() {
         let ok = "https://app.example.com/connection/uni_sse";
@@ -253,5 +646,486 @@ mod tests {
         assert_eq!(accepted("https://app.example.com", "not a url"), None);
         let local = "http://localhost:8000/connection/uni_sse";
         assert_eq!(accepted("http://localhost:8000", local).as_deref(), Some(local));
+    }
+
+    #[test]
+    fn the_token_never_goes_to_a_lookalike_address() {
+        let server = "https://app.example.com";
+        for offered in [
+            "https://evilapp.example.com/connection/uni_sse",
+            "https://app.example.com.evil.net/connection/uni_sse",
+            "https://app.example.com@evil.net/connection/uni_sse",
+            "http://app.example.com:443/connection/uni_sse",
+            "wss://app.example.com/connection/uni_sse",
+        ] {
+            assert_eq!(accepted(server, offered), None, "{offered}");
+        }
+        // A port written out that is the scheme's own is the same address.
+        let explicit = "https://app.example.com:443/connection/uni_sse";
+        assert_eq!(accepted(server, explicit).as_deref(), Some(explicit));
+        // Only http(s): a server address of another scheme never lets a token out.
+        assert_eq!(accepted("ws://app.example.com", "ws://app.example.com/connection/uni_sse"), None);
+    }
+
+    #[test]
+    fn the_stream_address_carries_nothing_but_the_address() {
+        let server = "https://app.example.com";
+        for offered in [
+            "https://someone@app.example.com/connection/uni_sse",
+            "https://someone:secret@app.example.com/connection/uni_sse",
+            "https://:secret@app.example.com/connection/uni_sse",
+            "https://app.example.com/connection/uni_sse?cf_connect=x",
+            "https://app.example.com/connection/uni_sse?",
+            "https://app.example.com/connection/uni_sse#x",
+        ] {
+            assert_eq!(accepted(server, offered), None, "{offered}");
+        }
+    }
+
+    #[test]
+    fn hello_makes_the_app_listen_only_at_an_accepted_address() {
+        let server = "https://app.example.com";
+        let ok = "https://app.example.com/connection/uni_sse";
+        assert_eq!(listen_url(server, Some(ok)).as_deref(), Some(ok));
+        assert_eq!(listen_url(server, Some("https://evil.example.net/connection/uni_sse")), None);
+        assert_eq!(listen_url(server, None), None);
+    }
+
+    #[test]
+    fn only_a_publication_rings_not_a_join_or_a_leave() {
+        assert_eq!(classify(r#"{"channel":"device:x","join":{"info":{"user":"device:x"}}}"#), Push::Nothing);
+        assert_eq!(classify(r#"{"channel":"device:x","leave":{"info":{"user":"device:x"}}}"#), Push::Nothing);
+        assert_eq!(classify(r#"{"channel":"device:x","pub":{"data":{"t":"jobs"}}}"#), Push::Signal);
+    }
+
+    // ------------------------------------------------ listening, with fakes
+
+    /// A stream that hands out its chunks, then ends (`then_close`) or stays
+    /// silent forever.
+    struct Script {
+        chunks: VecDeque<Result<Vec<u8>, String>>,
+        then_close: bool,
+    }
+
+    impl Chunks for Script {
+        fn next_chunk(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, String>> + Send {
+            let next = self.chunks.pop_front();
+            let close = self.then_close;
+            async move {
+                match next {
+                    Some(chunk) => chunk.map(Some),
+                    None if close => Ok(None),
+                    None => std::future::pending().await,
+                }
+            }
+        }
+    }
+
+    fn script(chunks: &[&str]) -> Script {
+        Script { chunks: chunks.iter().map(|c| Ok(c.as_bytes().to_vec())).collect(), then_close: true }
+    }
+
+    /// The app as listening sees it: each call is written down.
+    struct Fake {
+        opens: VecDeque<Result<Script, End>>,
+        hellos: VecDeque<Hello>,
+        seen: Vec<String>,
+        pauses: Vec<Duration>,
+        current: bool,
+        /// After this many pauses, the session is no longer current.
+        stop_after_pauses: usize,
+    }
+
+    fn fake(opens: Vec<Result<Script, End>>) -> Fake {
+        Fake {
+            opens: opens.into(),
+            hellos: VecDeque::new(),
+            seen: Vec::new(),
+            pauses: Vec::new(),
+            current: true,
+            stop_after_pauses: usize::MAX,
+        }
+    }
+
+    impl Line for Fake {
+        type Stream = Script;
+        fn current(&self) -> bool {
+            self.current
+        }
+        fn open(&mut self, url: &str) -> impl Future<Output = Result<Script, End>> + Send {
+            self.seen.push(format!("open {url}"));
+            let next = self.opens.pop_front().unwrap_or(Err(End::Stopped));
+            async move { next }
+        }
+        fn admitted(&mut self) {
+            self.seen.push("admitted".into());
+        }
+        fn rung(&mut self) {
+            self.seen.push("rung".into());
+        }
+        fn down(&mut self) {
+            self.seen.push("down".into());
+        }
+        fn hello(&mut self) -> impl Future<Output = Hello> + Send {
+            self.seen.push("hello".into());
+            let next = self.hellos.pop_front().unwrap_or(Hello::Failed);
+            async move { next }
+        }
+        fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send {
+            self.seen.push("pause".into());
+            self.pauses.push(wait);
+            if self.pauses.len() >= self.stop_after_pauses {
+                self.current = false;
+            }
+            async {}
+        }
+        fn fraction(&mut self) -> f64 {
+            0.5
+        }
+        fn log(&self, _: &str) {}
+    }
+
+    const CONNECT: &str = "data: {\"connect\":{\"subs\":{\"device:x\":{}}}}\n\n";
+    const SIGNAL: &str = "data: {\"channel\":\"device:x\",\"pub\":{\"data\":{\"t\":\"jobs\"}}}\n\n";
+    const PING: &str = "data: {}\n\n";
+    const REFUSED: &str = "data: {\"disconnect\":{\"code\":4501,\"reason\":\"refused\"}}\n\n";
+
+    async fn read_all(line: &mut Fake, stream: &mut Script, waits: &Mutex<Backoff>) -> End {
+        read(stream, line, waits, Duration::from_millis(200)).await
+    }
+
+    #[tokio::test]
+    async fn the_connect_reply_and_each_signal_ring_and_nothing_else() {
+        let mut line = fake(vec![]);
+        let waits = Mutex::new(Backoff::default());
+        let mut stream = script(&["\r\n", CONNECT, PING, SIGNAL, ": comment\n\n", SIGNAL]);
+        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("flux fermé".into()));
+        assert_eq!(line.seen, vec!["admitted", "rung", "rung", "rung"]);
+        assert!(waits.lock().unwrap().up_since.is_some(), "the connection counts as up from its connect reply");
+    }
+
+    #[tokio::test]
+    async fn a_refusal_ends_the_connection_as_refused_and_another_code_as_lost() {
+        let mut line = fake(vec![]);
+        let waits = Mutex::new(Backoff::default());
+        let mut stream = script(&[CONNECT, REFUSED, SIGNAL]);
+        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Refused);
+        assert_eq!(line.seen, vec!["admitted", "rung"], "nothing is read after the refusal");
+
+        let mut stream = script(&["data: {\"disconnect\":{\"code\":3001}}\n\n"]);
+        assert!(matches!(read_all(&mut line, &mut stream, &waits).await, End::Lost(_)));
+    }
+
+    #[tokio::test]
+    async fn a_silent_broken_or_endless_stream_is_a_lost_connection() {
+        let mut line = fake(vec![]);
+        let waits = Mutex::new(Backoff::default());
+        let mut silent = Script { chunks: VecDeque::new(), then_close: false };
+        let started = Instant::now();
+        assert!(matches!(read_all(&mut line, &mut silent, &waits).await, End::Lost(_)));
+        assert!(started.elapsed() >= Duration::from_millis(200));
+
+        let mut broken = Script { chunks: vec![Err("reset".to_string())].into(), then_close: true };
+        assert_eq!(read_all(&mut line, &mut broken, &waits).await, End::Lost("reset".into()));
+
+        let endless = format!("data: {}", "x".repeat(MAX_EVENT));
+        let mut stream = script(&[&endless, SIGNAL]);
+        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("événement trop long".into()));
+        assert!(line.seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_session_replaced_meanwhile_stops_reading() {
+        let mut line = fake(vec![]);
+        line.current = false;
+        let waits = Mutex::new(Backoff::default());
+        let mut stream = script(&[CONNECT]);
+        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Stopped);
+        assert!(line.seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn after_each_lost_connection_it_waits_longer_then_comes_back() {
+        let mut line = fake(vec![Err(End::Lost("refused".into())), Ok(script(&[CONNECT])), Ok(script(&[CONNECT]))]);
+        line.stop_after_pauses = 3;
+        let waits = Mutex::new(Backoff::default());
+        let ended = keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await;
+        assert_eq!(ended, Listened::Stopped);
+        assert_eq!(
+            line.pauses,
+            vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)],
+            "a connection cut right after its connect reply does not start the waits over"
+        );
+        assert_eq!(
+            line.seen,
+            vec![
+                "open u1", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung",
+                "down", "pause",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn refused_it_asks_hello_and_goes_back_to_the_long_poll() {
+        for (hello, then) in [
+            (Hello::Names(Some("u1".into())), Listened::NoStream),
+            (Hello::Names(None), Listened::NoStream),
+            (Hello::Failed, Listened::NoStream),
+            (Hello::Revoked, Listened::Revoked),
+        ] {
+            let mut line = fake(vec![Ok(script(&[REFUSED])), Ok(script(&[CONNECT]))]);
+            line.hellos.push_back(hello);
+            let waits = Mutex::new(Backoff::default());
+            assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, then);
+            assert_eq!(line.seen, vec!["open u1", "down", "hello"], "never the same token again");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_http_status_instead_of_a_stream_asks_hello_once_per_reconnection() {
+        // 404, Portia still names a stream (another one): it waits, then goes there.
+        let mut line = fake(vec![Err(End::Rejected(404)), Err(End::Rejected(502))]);
+        line.hellos = vec![Hello::Names(Some("u2".into())), Hello::Failed].into();
+        line.stop_after_pauses = 2;
+        let waits = Mutex::new(Backoff::default());
+        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::Stopped);
+        assert_eq!(line.seen, vec!["open u1", "down", "hello", "pause", "open u2", "down", "hello", "pause"]);
+        assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)]);
+
+        // Portia no longer names a stream: the long poll.
+        let mut line = fake(vec![Err(End::Rejected(404))]);
+        line.hellos.push_back(Hello::Names(None));
+        let waits = Mutex::new(Backoff::default());
+        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::NoStream);
+
+        let mut line = fake(vec![Err(End::Rejected(404))]);
+        line.hellos.push_back(Hello::Revoked);
+        let waits = Mutex::new(Backoff::default());
+        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::Revoked);
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_never_asks_hello() {
+        let mut line = fake(vec![Err(End::Lost("x".into())), Ok(script(&[]))]);
+        line.stop_after_pauses = 2;
+        let waits = Mutex::new(Backoff::default());
+        keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await;
+        assert_eq!(line.seen, vec!["open u1", "down", "pause", "open u1", "down", "pause"]);
+    }
+
+    // ----------------------------------------------- draining, with closures
+
+    #[tokio::test]
+    async fn a_drain_reads_until_nothing_is_left() {
+        let mut queue: VecDeque<u32> = vec![1, 2, 3].into();
+        let mut handled = Vec::new();
+        let taken = drain_all(
+            || {
+                let next = queue.pop_front();
+                async move { Ok::<_, ()>(next) }
+            },
+            |a| {
+                handled.push(a);
+                async {}
+            },
+        )
+        .await;
+        assert_eq!(taken, Ok(()));
+        assert_eq!(handled, vec![1, 2, 3]);
+
+        let mut answers: VecDeque<Result<Option<u32>, &str>> = vec![Ok(Some(1)), Err("502"), Ok(Some(2))].into();
+        let mut handled = Vec::new();
+        let taken = drain_all(
+            || {
+                let next = answers.pop_front().unwrap();
+                async move { next }
+            },
+            |a| {
+                handled.push(a);
+                async {}
+            },
+        )
+        .await;
+        assert_eq!(taken, Err("502"));
+        assert_eq!(handled, vec![1]);
+    }
+
+    struct Served {
+        listened: Listened,
+        drains: u32,
+        retries: Vec<u32>,
+        failures: u32,
+    }
+
+    /// Runs `serve` with drains that answer `outcomes` in order (Empty after),
+    /// each taking 30 ms; `script` rings and ends the listener. The waits
+    /// between connections start at 3 failures, connected.
+    async fn serving(
+        outcomes: Vec<Drained>,
+        script: impl FnOnce(watch::Sender<u64>, tokio::sync::oneshot::Sender<Listened>, Arc<Mutex<u32>>),
+    ) -> Served {
+        let (bell, mut rings) = watch::channel(0u64);
+        let (end, ended) = tokio::sync::oneshot::channel();
+        let drains = Arc::new(Mutex::new(0u32));
+        let mut outcomes: VecDeque<Drained> = outcomes.into();
+        let waits = Mutex::new(Backoff::default());
+        for _ in 0..3 {
+            waits.lock().unwrap().lost(Instant::now(), 0.5);
+        }
+        waits.lock().unwrap().connected(Instant::now());
+        let mut retries = Vec::new();
+        let counter = drains.clone();
+        script(bell, end, drains.clone());
+        let listened = serve(
+            &mut rings,
+            async { ended.await.unwrap_or(Listened::Stopped) },
+            || {
+                *counter.lock().unwrap() += 1;
+                let outcome = outcomes.pop_front().unwrap_or(Drained::Empty);
+                async move {
+                    tokio::time::sleep(Duration::from_millis(30)).await;
+                    outcome
+                }
+            },
+            &waits,
+            |failures| {
+                retries.push(failures);
+                Duration::from_millis(20)
+            },
+        )
+        .await;
+        let drains = *drains.lock().unwrap();
+        Served { listened, drains, retries, failures: waits.into_inner().unwrap().failures }
+    }
+
+    #[tokio::test]
+    async fn rings_heard_before_a_drain_make_one_drain() {
+        let served = serving(vec![], |bell, end, _| {
+            tokio::spawn(async move {
+                ring(&bell);
+                ring(&bell);
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                let _ = end.send(Listened::NoStream);
+            });
+        })
+        .await;
+        assert_eq!(served.listened, Listened::NoStream);
+        assert_eq!(served.drains, 1);
+    }
+
+    #[tokio::test]
+    async fn a_ring_during_a_drain_makes_one_more() {
+        let served = serving(vec![], |bell, end, drains| {
+            tokio::spawn(async move {
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                if *drains.lock().unwrap() != 1 {
+                    return; // the end is dropped: the test sees too few drains
+                }
+                ring(&bell);
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                let _ = end.send(Listened::Stopped);
+            });
+        })
+        .await;
+        assert_eq!(served.drains, 2);
+    }
+
+    #[tokio::test]
+    async fn nothing_rung_nothing_read() {
+        let served = serving(vec![], |_bell, end, _| {
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let _ = end.send(Listened::Revoked);
+            });
+        })
+        .await;
+        assert_eq!((served.listened, served.drains), (Listened::Revoked, 0));
+        assert_eq!(served.failures, 3, "no drain: the waits are left as they were");
+    }
+
+    #[tokio::test]
+    async fn a_failed_drain_is_tried_again_later_with_longer_waits() {
+        let served = serving(vec![Drained::Failed("502".into()), Drained::Failed("429".into())], |bell, end, _| {
+            tokio::spawn(async move {
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                let _ = end.send(Listened::Stopped);
+            });
+        })
+        .await;
+        assert_eq!(served.drains, 3, "failed twice, then read to the end; then no more without a ring");
+        assert_eq!(served.retries, vec![0, 1]);
+        assert_eq!(served.failures, 0, "read to the end while connected: the waits start over");
+    }
+
+    #[tokio::test]
+    async fn a_drain_that_meets_an_unlinked_computer_stops_listening() {
+        for (outcome, then) in [(Drained::Revoked, Listened::Revoked), (Drained::Stopped, Listened::Stopped)] {
+            let served = serving(vec![outcome], |bell, end, _| {
+                ring(&bell);
+                // The listener never ends by itself here.
+                std::mem::forget(end);
+            })
+            .await;
+            assert_eq!((served.listened, served.drains), (then, 1));
+        }
+    }
+
+    // ------------------------------------------------- waiting for an answer
+
+    async fn waiting(listening: bool, answer_at: usize, ring_after: &'static [u64], deadline: Duration) -> (Option<&'static str>, Vec<Duration>) {
+        let (bell, mut rings) = watch::channel(0u64);
+        tokio::spawn(async move {
+            for after in ring_after {
+                tokio::time::sleep(Duration::from_millis(*after)).await;
+                ring(&bell);
+            }
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            drop(bell);
+        });
+        let started = Instant::now();
+        let mut reads = Vec::new();
+        let answer = await_answer(
+            &mut rings,
+            || listening,
+            tokio::time::Instant::now() + deadline,
+            Duration::from_millis(40),
+            || {
+                reads.push(started.elapsed());
+                let done = reads.len() == answer_at;
+                async move { done.then_some("approved") }
+            },
+        )
+        .await;
+        (answer, reads)
+    }
+
+    #[tokio::test]
+    async fn listening_it_reads_the_answer_at_once_then_only_when_rung() {
+        let started = Instant::now();
+        let (answer, reads) = waiting(true, usize::MAX, &[], Duration::from_millis(300)).await;
+        assert_eq!(answer, None);
+        assert!(started.elapsed() < Duration::from_secs(2), "given up at the deadline");
+        assert_eq!(reads.len(), 1, "once at the start, then the deadline is a local timer");
+        assert!(reads[0] < Duration::from_millis(30));
+
+        let (answer, reads) = waiting(true, 3, &[50, 50], Duration::from_secs(3)).await;
+        assert_eq!(answer, Some("approved"));
+        assert_eq!(reads.len(), 3, "at the start, then at each ring");
+        assert!(reads[2] < Duration::from_millis(500), "answered when rung, not at the deadline");
+    }
+
+    #[tokio::test]
+    async fn without_an_event_server_it_asks_on_its_own_as_before() {
+        let (answer, reads) = waiting(false, usize::MAX, &[], Duration::from_millis(300)).await;
+        assert_eq!(answer, None);
+        assert!(reads.len() >= 4, "every 40 ms: {reads:?}");
+        assert!(reads[0] >= Duration::from_millis(40), "the first read comes after one wait, as before");
+
+        let (answer, reads) = waiting(false, 2, &[], Duration::from_secs(3)).await;
+        assert_eq!((answer, reads.len()), (Some("approved"), 2));
     }
 }
