@@ -759,4 +759,63 @@ final class WorkFolderContextToolTest extends TestCase
         self::assertStringContainsString('add to the task document', $instructions);
         self::assertStringContainsString('insert it', $instructions);
     }
+
+    /** 11/12: a page written in the project is private by default; the Chat reads it for whoever may read the project. */
+    public function testToolReturnsTheProjectDocumentsThisPersonMayRead(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $viewer = new UserEntity(new Email('documents-viewer@example.test'), new FirstName('Vi'), new LastName('Ewer'));
+        $workspace->addUser($viewer);
+        $viewer->setCurrentWorkspace($workspace);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Prospect', $owner);
+        $conversation = Fixtures::conversation($workspace, $viewer);
+        $conversation->addMeta('work_folder_id', (string) $folder->getId());
+
+        $page = Fixtures::document($workspace, $owner, 'Le brief');
+        $page->setContent(new Content('BRIEF-TEXT-OF-THE-PROJECT'));
+        $page->setWorkFolder($folder);
+        // Named after the folder without living in it: the folder's sharing does not reach it.
+        $foreign = Fixtures::document($workspace, $owner, 'Notes privées');
+        $foreign->setContent(new Content('PRIVATE-NOTES-MUST-NOT-LEAK'));
+        $foreign->addMeta('work_folder_id', (string) $folder->getId());
+        self::assertSame(Visibility::PRIVATE, $page->getVisibility());
+
+        $folders = $this->createMock(WorkFolderRepositoryInterface::class);
+        $folders->method('ofId')->willReturn($folder);
+        $packBuilder = $this->createMock(WorkFolderContextPackBuilder::class);
+        $packBuilder->method('compactContext')->willReturn([]);
+        $retrieval = $this->createMock(WorkFolderContextRetrievalService::class);
+        $retrieval->method('retrieve')->willReturn(new WorkFolderContextRetrievalResult([], 0, 0, 0, 5000, 'fresh', new CreditCount(0)));
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
+        $grants->method('ofResource')->willReturnCallback(
+            static fn (\Access\Domain\ValueObjects\ResourceType $type, \Shared\Domain\ValueObjects\Id $id): array
+                => $id->equals($folder->getId()) ? [new \Access\Domain\Entities\ResourceAccessGrantEntity(
+                    $workspace,
+                    \Access\Domain\ValueObjects\ResourceType::WORK_FOLDER,
+                    $folder->getId(),
+                    \Access\Domain\ValueObjects\PrincipalType::USER,
+                    $viewer->getId(),
+                    \Access\Domain\ValueObjects\AccessRole::VIEWER,
+                    $owner,
+                )] : [],
+        );
+
+        $response = (new WorkFolderContext(
+            $folders,
+            $packBuilder,
+            $retrieval,
+            new AiContextAccessService(
+                new LibraryItemReadPolicy(),
+                new AccessDecisionService($grants, new AccessResourceDescriptorFactory()),
+            ),
+            (new InMemoryLibraryItemRepository())->add($page)->add($foreign),
+        ))->call($conversation, $workspace, $viewer);
+
+        $documents = json_decode($response->content, true)['documents'];
+        self::assertCount(1, $documents);
+        self::assertSame('Le brief', $documents[0]['title']);
+        self::assertSame('BRIEF-TEXT-OF-THE-PROJECT', $documents[0]['text']);
+        self::assertStringNotContainsString('PRIVATE-NOTES-MUST-NOT-LEAK', $response->content);
+        self::assertStringNotContainsString('Notes privées', $response->content);
+    }
 }

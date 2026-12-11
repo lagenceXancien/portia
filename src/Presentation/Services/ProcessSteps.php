@@ -13,6 +13,7 @@ use AgentWork\Application\MissionTools;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Content;
@@ -1995,8 +1996,29 @@ class ProcessSteps
         return $port;
     }
 
-    /** The source of the event of this type come to the folder since then (a meeting, a document…). */
-    private function eventFound(string $type, array $folders, int $since): ?string
+    /** A page still blank is no document yet (11/12): a file, or at least one letter or digit written. */
+    public static function hasText(mixed $item): bool
+    {
+        return !$item instanceof DocumentEntity || $item->getAttachment() !== null
+            || preg_match('/[\p{L}\p{N}]/u', strip_tags((string) $item->getContent()->value)) === 1;
+    }
+
+    /** The document of this id, or null. */
+    private function document(string $id): ?AbstractLibraryItemEntity
+    {
+        try {
+            return $this->documents->ofId(new Id($id));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * The source of the event of this type come to the folder since then (a meeting, a document…).
+     *
+     * @param null|callable(string): bool $accept the sources that count, all of them when null
+     */
+    private function eventFound(string $type, array $folders, int $since, ?callable $accept = null): ?string
     {
         $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
         $workspace = (string) $folders[0]->getWorkspace()->getId();
@@ -2009,8 +2031,12 @@ class ProcessSteps
             if (in_array((string) ($payload['source']['id'] ?? ''), $ids, true)) {
                 continue;
             }
-            if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
-                return (string) ($payload['source']['id'] ?? '');
+            $source = (string) ($payload['source']['id'] ?? '');
+            if (
+                ($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []
+                && ($accept === null || $accept($source))
+            ) {
+                return $source;
             }
         }
 
@@ -2035,13 +2061,27 @@ class ProcessSteps
         // « Client presentation » (08/11, 08/12): over once sent for review OR delivered live in a meeting.
         $found = $type === 'present'
             ? (isset($step['presented']) || $this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
-            : $this->eventFound(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']);
+            : $this->eventFound(
+                ProcessTemplates::HELD[$type],
+                $folders,
+                (int) $step['started_at'],
+                // A page created in the Editor is blank at first (11/12): it counts once something is written.
+                // ponytail: eventFound reads the workspace's 200 latest events; a page filled long after its
+                // creation in a very busy workspace is missed. Then: a query by type and folder.
+                $type === 'document' ? fn (string $id): bool => self::hasText($this->document($id)) : null,
+            );
         if ($found !== null) {
+            $page = $type === 'document' ? $this->document($found) : null;
             foreach ($taskIds as $taskId) {
                 try {
                     $task = $this->tasks->ofId(new Id((string) $taskId));
                 } catch (Throwable) {
                     continue;
+                }
+                // A page left without a name takes the step's (11/12), as its task has it.
+                if ($page instanceof DocumentEntity && trim((string) $page->getTitle()->value) === '') {
+                    $page->setTitle(new Title($task->getTitle()));
+                    $this->entityManager->flush();
                 }
                 if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
                     $task->setStatus(WorkFolderTaskStatus::DONE);

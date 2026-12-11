@@ -54975,6 +54975,9 @@ msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
 msgid "Credit threshold must be at least 1."
 msgstr "Le seuil en crédits doit être d’au moins 1."
 
+msgid "Write the document before marking this step done."
+msgstr "Rédigez le document avant de terminer cette étape."
+
 msgid "You were invited to the workspace :workspace on :site"
 msgstr "Vous êtes invité dans l’espace :workspace sur :site"
 

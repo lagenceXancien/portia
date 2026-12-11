@@ -63,9 +63,30 @@ final class AiContextAccessService
         WorkspaceEntity $workspace,
         WorkFolderEntity $folder,
     ): bool {
+        return $this->decides($user, $workspace, $folder, ResourceType::WORK_FOLDER);
+    }
+
+    /**
+     * A document read through its folder (11/12): unlike canReadLibraryItem, the access the folder gives counts,
+     * so a page a colleague wrote in the project is read by whoever may read the project, as the Agents do.
+     */
+    public function canReadFolderDocument(
+        UserEntity $user,
+        WorkspaceEntity $workspace,
+        AbstractLibraryItemEntity $item,
+    ): bool {
+        return $this->decides($user, $workspace, $item, ResourceType::LIBRARY_ITEM);
+    }
+
+    private function decides(
+        UserEntity $user,
+        WorkspaceEntity $workspace,
+        WorkFolderEntity|AbstractLibraryItemEntity $resource,
+        ResourceType $type,
+    ): bool {
         if (
             !$workspace->hasUser($user)
-            || !$this->belongsToWorkspace($folder->getWorkspace(), $workspace)
+            || !$this->belongsToWorkspace($resource->getWorkspace(), $workspace)
         ) {
             return false;
         }
@@ -74,12 +95,7 @@ final class AiContextAccessService
         // the decision engine exists, its READ decision is authoritative even
         // while regular UI routes still compare policies in shadow mode.
         if ($this->access !== null) {
-            return $this->access->isGranted(
-                AccessCapability::READ,
-                $user,
-                $folder,
-                ResourceType::WORK_FOLDER,
-            );
+            return $this->access->isGranted(AccessCapability::READ, $user, $resource, $type);
         }
 
         if ($this->enforceAccess) {
