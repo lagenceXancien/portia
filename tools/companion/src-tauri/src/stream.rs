@@ -127,7 +127,8 @@ impl Events {
             let line = String::from_utf8_lossy(&std::mem::take(&mut self.line)).into_owned();
             if line.is_empty() {
                 done.extend(self.data.take());
-            } else if !line.starts_with(':') {
+            } else {
+                // A comment (`:` first) has an empty field name: ignored like every field but `data`.
                 let (field, value) = match line.split_once(':') {
                     Some((field, value)) => (field, value.strip_prefix(' ').unwrap_or(value)),
                     None => (line.as_str(), ""),
