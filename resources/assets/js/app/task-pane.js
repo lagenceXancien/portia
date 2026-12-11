@@ -603,9 +603,10 @@ export function taskPaneView() {
 
         processLabel() {
             const kind = this.kind();
-            const { process_name: name, process_step: step, process_steps: steps } = this.task?.metadata || {};
-            // Where the task stands in its process (10/11); the tasks given before only know their kind.
-            const where = step ? __('Step :current of :total', { ':current': step, ':total': steps }) : (kind ? blockTitle(kind) : '');
+            const { process_name: name, process_step: step } = this.task?.metadata || {};
+            // Where the task stands in its process (10/11). No total here: the one frozen when the task
+            // was given counted every branch, and disagreed with the run's own counter (11/12).
+            const where = step ? __('Step :current', { ':current': step }) : (kind ? blockTitle(kind) : '');
 
             return [name, where].filter(Boolean).join(' · ');
         },

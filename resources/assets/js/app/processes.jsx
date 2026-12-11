@@ -32,7 +32,8 @@ const shownVersion = (process) => (process.published === false ? { ...process, .
 /** A process as the list shows it (lot 6): its blocks, its phases, how it starts. */
 function listed(process) {
     const nodes = shownVersion(process).nodes || [];
-    const blocks = nodes.filter((node) => !['start', 'end'].includes(node.type)).length;
+    // Counted like a run's steps everywhere else: a milestone is a mark, not a step.
+    const blocks = nodes.filter((node) => !['start', 'end', 'milestone'].includes(node.type)).length;
     const phases = new Set(nodes.map((node) => (node.config?.phase || '').trim().toLowerCase()).filter(Boolean)).size;
     const starts = process.starts;
     // In a few words in its column, as a sentence when pointed at.
