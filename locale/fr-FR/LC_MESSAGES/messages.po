@@ -4393,7 +4393,7 @@ msgstr ""
 #: /resources/views/snippets/chat/floating-widget.twig:27
 msgctxt "heading"
 msgid "Brainstorm"
-msgstr ""
+msgstr "Réfléchir ensemble"
 
 #: /resources/views/snippets/chat/floating-widget.twig:28
 msgid "Added to the form."
@@ -52648,6 +52648,7 @@ msgstr "Notre proposition · :name"
 
 msgid "Presentation · :name"
 msgstr "Présentation · :name"
+
 msgctxt "heading"
 msgid "Information"
 msgstr "Informations"
@@ -53677,6 +53678,7 @@ msgstr "Pas limité par le forfait"
 
 msgid "Create shared workspaces beyond what the plan allows. A limit set on the account itself still applies."
 msgstr "Créer des espaces partagés au-delà de ce que permet le forfait. Une limite posée sur le compte lui-même s’applique toujours."
+
 msgctxt "button"
 msgid "Always for this folder"
 msgstr "Toujours pour ce dossier"
@@ -53773,6 +53775,7 @@ msgstr "Aucun ordinateur en ligne. Lancez l’application Portia sur votre ordin
 
 msgid "This folder is not authorized on the computer yet."
 msgstr "Ce dossier n’est pas encore autorisé sur l’ordinateur."
+
 msgid "The folder is in the project."
 msgstr "Le dossier est dans le projet."
 
@@ -53932,6 +53935,7 @@ msgstr "1 autre version"
 
 msgid ":n other versions"
 msgstr ":n autres versions"
+
 msgid "Folder access"
 msgstr "Accès au dossier"
 
@@ -54970,3 +54974,135 @@ msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
 
 msgid "Credit threshold must be at least 1."
 msgstr "Le seuil en crédits doit être d’au moins 1."
+
+msgid "You were invited to the workspace :workspace on :site"
+msgstr "Vous êtes invité dans l’espace :workspace sur :site"
+
+msgid "You were invited to the workspace :workspace"
+msgstr "Vous êtes invité dans l’espace :workspace"
+
+msgid "Greetings from <strong>:site</strong>,"
+msgstr "Bonjour de la part de <strong>:site</strong>,"
+
+msgid "Hello,"
+msgstr "Bonjour,"
+
+msgid "You've been invited to be a member of the workspace <strong>:workspace</strong> on <strong>:site</strong>."
+msgstr "Vous êtes invité à rejoindre l’espace <strong>:workspace</strong> sur <strong>:site</strong>."
+
+msgid "You've been invited to be a member of the workspace <strong>:workspace</strong>."
+msgstr "Vous êtes invité à rejoindre l’espace <strong>:workspace</strong>."
+
+msgid "Click the button below to accept the invitation:"
+msgstr "Cliquez sur le bouton ci-dessous pour accepter l’invitation :"
+
+msgid "Accept Invitation"
+msgstr "Accepter l’invitation"
+
+msgid "If you don't recognize this, you may safely ignore it."
+msgstr "Si cette invitation ne vous dit rien, vous pouvez ignorer ce message."
+
+msgid "Warm regards,"
+msgstr "Bien cordialement,"
+
+msgid ":site team"
+msgstr "L’équipe :site"
+
+msgid "Email verification required for your account - :site"
+msgstr "Confirmez votre adresse e-mail - :site"
+
+msgid "Dear <strong>:name</strong>,"
+msgstr "Bonjour <strong>:name</strong>,"
+
+msgid "To ensure the security of your account, please verify your email address."
+msgstr "Pour protéger votre compte, merci de confirmer votre adresse e-mail."
+
+msgid "Click the button below to verify your email:"
+msgstr "Cliquez sur le bouton ci-dessous pour la confirmer :"
+
+msgid "Verify Your Email"
+msgstr "Confirmer mon adresse e-mail"
+
+msgid "Password Reset Request - :site"
+msgstr "Changement de mot de passe - :site"
+
+msgid "We received a request to reset the password for your <strong>:site</strong> account associated with this email address."
+msgstr "Nous avons reçu une demande de changement de mot de passe pour le compte <strong>:site</strong> lié à cette adresse e-mail."
+
+msgid "If you made this request, please follow the instructions below to create a new password."
+msgstr "Si cette demande vient de vous, suivez les indications ci-dessous pour choisir un nouveau mot de passe."
+
+msgid "<a href=\":url\">Click here</a> to reset your password."
+msgstr "<a href=\":url\">Cliquez ici</a> pour changer votre mot de passe."
+
+msgid "If you didn’t request a password reset, it’s possible that someone else entered your email address by mistake."
+msgstr "Si vous n’avez rien demandé, quelqu’un a peut-être saisi votre adresse e-mail par erreur."
+
+msgid "If you did not initiate this request, please ignore this email, and your password will remain the same."
+msgstr "Dans ce cas, ignorez ce message : votre mot de passe ne changera pas."
+
+msgid "Welcome to :site!"
+msgstr "Bienvenue sur :site !"
+
+msgid "Thank you for signing up!"
+msgstr "Merci pour votre inscription !"
+
+msgid "Welcome to <strong>:site</strong>!"
+msgstr "Bienvenue sur <strong>:site</strong> !"
+
+msgid "We are thrilled to have you on board."
+msgstr "Nous sommes ravis de vous compter parmi nous."
+
+msgid "Our team is committed to providing you with an exceptional experience, and we are here to support you every step of the way."
+msgstr "Notre équipe fait tout pour que votre expérience soit excellente, et reste à vos côtés à chaque étape."
+
+msgid "Export has been completed"
+msgstr "Votre export est prêt"
+
+msgid "Your export has been completed and is attached to this email."
+msgstr "Votre export est terminé : vous le trouverez en pièce jointe de ce message."
+
+msgid "The :provider account is empty"
+msgstr "Compte :provider vide"
+
+msgid "The :provider balance is low"
+msgstr "Solde :provider bas"
+
+msgid "The platform’s :provider account has no credit left: generations that go through it fail, and work in progress stops at those steps."
+msgstr "Le compte :provider de la plateforme n’a plus de crédit : les générations qui passent par lui échouent, et les travaux en cours s’arrêtent sur ces étapes."
+
+msgid "The balance of the platform’s :provider account is below the alert threshold: :balance left."
+msgstr "Le solde du compte :provider de la plateforme passe sous le seuil d’alerte : il reste :balance."
+
+msgid "The balance of the platform’s :provider account is below the alert threshold."
+msgstr "Le solde du compte :provider de la plateforme passe sous le seuil d’alerte."
+
+msgid "Provider’s answer: :detail"
+msgstr "Réponse du fournisseur : :detail"
+
+msgid "Top up the account at :provider, then check it or mark it as done in the provider balances."
+msgstr "Rechargez le compte chez :provider, puis vérifiez ou indiquez que c’est fait dans les soldes des fournisseurs."
+
+msgid "Open the provider balances"
+msgstr "Ouvrir les soldes des fournisseurs"
+
+msgid "This e-mail is sent only once per alert."
+msgstr "Cet e-mail n’est envoyé qu’une fois par alerte."
+
+msgid "Summarizing earlier conversation..."
+msgstr "Résumé du début de la conversation…"
+
+msgid "Conversation compacted."
+msgstr "Conversation résumée."
+
+msgid "This conversation is already compact enough."
+msgstr "Cette conversation est déjà assez courte."
+
+msgid "Unable to compact this conversation right now."
+msgstr "Impossible de résumer cette conversation pour l’instant."
+
+msgid "Previous version"
+msgstr "Version précédente"
+
+msgid "Next version"
+msgstr "Version suivante"
