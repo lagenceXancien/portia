@@ -90,13 +90,10 @@ export function prettifyToolName(name, processing = false, mcpNames = {}) {
     const composio = raw.match(/^composio__(.+)$/);
 
     if (composio) {
-        const parts = composio[1].split('_').filter(Boolean);
-        const toolkit = capitalize(parts.shift() || '');
-        const action = parts.join(' ');
+        // The app's name alone: the action's name only exists in English (11/12: « Outlook : Send email », « Load : Actions »).
+        if (composio[1] === 'load_actions') return __('Looking for the right action') + suffix;
 
-        return action
-            ? `${toolkit} : ${capitalize(action)}${suffix}`
-            : `${toolkit}${suffix}`;
+        return capitalize(composio[1].split('_').filter(Boolean)[0] || '') + suffix;
     }
 
     return capitalize(raw.replace(/[_-]+/g, ' ')) + suffix;

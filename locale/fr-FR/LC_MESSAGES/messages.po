@@ -55106,3 +55106,39 @@ msgstr "Version précédente"
 
 msgid "Next version"
 msgstr "Version suivante"
+
+msgctxt "label"
+msgid "Cc"
+msgstr "Cc"
+
+msgctxt "label"
+msgid "Bcc"
+msgstr "Cci"
+
+msgctxt "label"
+msgid "Attachments"
+msgstr "Pièces jointes"
+
+msgid "Allowed. The Agent goes on with its work."
+msgstr "Autorisé. L’Agent poursuit son travail."
+
+msgid "Looking for the right action"
+msgstr "Recherche de la bonne action"
+
+msgid "Step :current"
+msgstr "Étape :current"
+
+msgid ":names cannot see this project. Sharing it settles the next steps too; or reassign this step."
+msgstr ":names ne voient pas ce projet. Le partager règle aussi les étapes suivantes ; sinon, confiez cette étape à quelqu’un d’autre."
+
+msgid "This connector did not answer. Try again in a moment."
+msgstr "Ce connecteur n’a pas répondu. Réessayez dans un instant."
+
+msgid "Not responding"
+msgstr "Ne répond pas"
+
+msgid "Too many refreshes. Wait a minute and try again."
+msgstr "Trop d’actualisations à la suite. Patientez une minute, puis réessayez."
+
+msgid "Too many checks. Wait a minute and try again."
+msgstr "Trop de vérifications à la suite. Patientez une minute, puis réessayez."

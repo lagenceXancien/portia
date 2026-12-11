@@ -80,7 +80,7 @@
 {# Missing project access alert: holder exists in workspace but cannot see this folder. #}
 <template x-if="(item.step?.missing_access || []).length > 0">
 	<div class="flex flex-col gap-2 p-3 rounded-xl border border-line bg-intermediate {{ pad }}" data-testid="process-step-access-alert">
-		<p class="text-xs text-content" x-text="`{{ __(':names cannot see this project. Share the project or reassign the step.')|e('js') }}`.replace(':names', missingNames(item))"></p>
+		<p class="text-xs text-content" x-text="`{{ __(':names cannot see this project. Sharing it settles the next steps too; or reassign this step.')|e('js') }}`.replace(':names', missingNames(item))"></p>
 		<div class="flex flex-wrap gap-2 items-center">
 			<button type="button" class="button button-sm" :disabled="busy" @click="grantStepAccess(run, item)" data-testid="process-step-grant">
 				<i class="ti ti-share"></i>{{ p__('button', 'Share project') }}

@@ -616,7 +616,8 @@ export function agentThread() {
     /** Le nom métier de l'action, celui de la version que la mission exécute. */
     operationName(operation) {
       return (operation.native_provider && plainAction(operation.name, operation.arguments || {}))
-        || operation.label || (operation.name || '').replaceAll('_', ' ');
+        // The Agent's own sentence first; never the action's technical name (11/12: « Outlook · OUTLOOK_CREATE_DRAFT »).
+        || operation.context?.what || (operation.label || '').replace(/ · [A-Z0-9_]+$/, '') || (operation.name || '').replaceAll('_', ' ');
     },
 
     /** Le code d'un outil natif se replie : la phrase suffit pour décider, le détail reste à portée. */

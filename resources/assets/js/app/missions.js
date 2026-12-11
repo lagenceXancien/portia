@@ -359,7 +359,7 @@ export function missionsData() {
         // le chat : c'est le même objet, il n'a qu'un rendu.
         operationFields(operation) { return operationFields(operation); },
         // Un outil natif se dit en une phrase ; son code se replie (agent-operations.js).
-        operationTitle(operation) { return (operation.native_provider && plainAction(operation.name, operation.arguments || {})) || this.toolLabel(operation.name); },
+        operationTitle(operation) { return (operation.native_provider && plainAction(operation.name, operation.arguments || {})) || operation.context?.what || String(this.toolLabel(operation.name) || '').replace(/ · [A-Z0-9_]+$/, ''); },
         operationTechnical(operation) { return Boolean(operation.native_provider && plainAction(operation.name, operation.arguments || {})); },
         toolLabel(tool) { return this.models.find(m => m.id === this.selected?.model)?.tool_labels?.[tool] || tool.replaceAll('_', ' '); },
     });

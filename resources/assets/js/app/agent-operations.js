@@ -9,7 +9,7 @@
  * Ce rendu vit ici parce que deux écrans montrent le même objet : le panneau
  * de la conversation et le suivi des demandes. Ils divergeaient.
  */
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 
 // Un fichier que l'Agent produit : là où il range ses livrables, ou redirigé par le shell.
 const PRODUCED_FILE = /(?:outputs\/|\/workspace\/|>\s*|save\(\s*['"])([^\s'"()]+\.[A-Za-z0-9]{2,5})\b/g;
@@ -60,7 +60,14 @@ const KEY_LABELS = {
     negative_prompt: () => __('To avoid'), style: () => __('Style'), preset: () => __('Preset'),
     frames: () => __('Starting images'), images: () => __('Reference images'), take_ids: () => __('Clips'),
     music_length_ms: () => __('Duration'), instrumental: () => __('Instrumental'), size: () => __('Format'),
+    // Un e-mail se lit comme dans une messagerie (11/12), pas par « to recipients » ou « body ».
+    to: () => p__('label', 'To'), to_email: () => p__('label', 'To'), recipient_email: () => p__('label', 'To'), to_recipients: () => p__('label', 'To'),
+    cc: () => p__('label', 'Cc'), cc_emails: () => p__('label', 'Cc'), bcc: () => p__('label', 'Bcc'), bcc_emails: () => p__('label', 'Bcc'),
+    subject: () => p__('label', 'Subject'), body: () => p__('label', 'Message'), message: () => p__('label', 'Message'),
+    attachment: () => p__('label', 'Attachments'), attachments: () => p__('label', 'Attachments'),
 };
+// Ce qu'on lit d'abord, dans l'ordre d'une messagerie.
+const FIRST_KEYS = ['to', 'cc', 'bcc', 'subject', 'body'];
 // Une valeur se lit comme on la dit : 30 s plutôt que 30000 ms, oui plutôt que true.
 const readableValue = (key, value) => {
     if (typeof value === 'boolean') return value ? __('Yes') : __('No');
@@ -80,9 +87,9 @@ export function readableKey(key) {
 }
 
 // Ce qui sert à la machine et ne dit rien à la personne qui autorise.
-const TECHNICAL_KEYS = new Set(['key', 'parent_key', 'voice_id', 'brief_override', 'media', 'output_format', 'rendering_speed', 'enable_safety_checker', 'sync_mode', 'num_images', 'seed']);
+const TECHNICAL_KEYS = new Set(['key', 'parent_key', 'voice_id', 'brief_override', 'media', 'output_format', 'rendering_speed', 'enable_safety_checker', 'sync_mode', 'num_images', 'seed', 'app', 'action', 'what', 'is_html', 'user_id']);
 // Un conteneur dont le nom n'apporte rien : ses champs se lisent directement.
-const TRANSPARENT_KEYS = new Set(['blueprint', 'params', 'cinema']);
+const TRANSPARENT_KEYS = new Set(['blueprint', 'params', 'cinema', 'arguments']);
 const SOURCE_KEYS = { source_index: 'target', file_source_index: 'file' };
 
 /**
@@ -175,5 +182,10 @@ export function operationFields(operation) {
 
     walk(operation.arguments || {}, '');
 
-    return rows.map((row, index) => ({ ...row, id: `${row.key}-${index}` }));
+    const first = FIRST_KEYS.map(readableKey);
+    const rank = row => (first.indexOf(row.key) + 1) || first.length + 1;
+
+    // `long` : une valeur qui se lit en paragraphe (un corps de message), pas sur une ligne.
+    return rows.sort((a, b) => rank(a) - rank(b))
+        .map((row, index) => ({ ...row, id: `${row.key}-${index}`, long: row.value.length > 120 || row.value.includes('\n') }));
 }
