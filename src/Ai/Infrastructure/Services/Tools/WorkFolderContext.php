@@ -190,29 +190,32 @@ class WorkFolderContext extends AbstractTool implements ToolInterface
     /**
      * The pages written in the project (11/12): private by default, so the shared index leaves them out and the
      * Chat said there was none. Listed here as the Agents read them, each one only if this person may read it.
-     * ponytail: 20 documents of 20,000 characters at most, sent at every call (up to 400,000 characters);
-     * a total budget or a search when projects hold long documents.
+     * ponytail: 60,000 characters in all, first come first served; past it a document keeps its title only.
+     * A search over the documents when projects hold long ones.
      *
      * @return list<array{id:string,title:string,updated_at:?string,folder:string,text:string}>
      */
     private function documents(WorkFolderEntity $folder, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $documents = [];
+        $left = 60000;
         foreach ($this->libraryItems === null ? [] : MissionTools::documentsIn($this->libraryItems, $workspace, $folder) as [$item, $in]) {
             if (!$item instanceof DocumentEntity || !$this->contextAccess->canReadFolderDocument($user, $workspace, $item)) {
                 continue;
             }
             try {
-                $text = $this->excerpts?->plainText($item, 20000);
+                $text = $left > 0 ? $this->excerpts?->plainText($item, min(20000, $left)) : '';
             } catch (MissionException) {
                 $text = null;
             }
+            $text = mb_substr($text ?? (string) $item->getContent()->value, 0, min(20000, $left));
+            $left -= mb_strlen($text);
             $documents[] = [
                 'id' => (string) $item->getId(),
                 'title' => (string) $item->getTitle()->value,
                 'updated_at' => ($item->getUpdatedAt() ?? $item->getCreatedAt())->format('Y-m-d'),
                 'folder' => $in->getName(),
-                'text' => $text ?? mb_substr((string) $item->getContent()->value, 0, 20000),
+                'text' => $text,
             ];
         }
 
