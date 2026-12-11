@@ -400,7 +400,7 @@ where
             }
             _ = tokio::time::sleep(again.unwrap_or_default()), if again.is_some() => {}
         }
-        rings.borrow_and_update();
+        // rings.changed() marked every ring heard so far as read: this drain covers them all.
         match drain().await {
             Drained::Empty => {
                 failures = 0;
