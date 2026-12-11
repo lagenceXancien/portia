@@ -793,8 +793,8 @@ describe('agent turn inside the conversation', () => {
         const fields = view.operationFields(operation);
         expect(fields.map(f => `${f.key} = ${f.value}`)).toEqual([
             'destinataires = a@example.test, b@example.test',
-            'message · objet = Bilan',
-            'message · corps = Voici le bilan.',
+            'Message · objet = Bilan',
+            'Message · corps = Voici le bilan.',
         ]);
         expect(fields.some(f => f.value.includes('{'))).toBe(false);
     });
@@ -821,6 +821,7 @@ describe('agent turn inside the conversation', () => {
         const view = panel();
 
         expect(view.operationName({ name: 'read_document' })).toBe('read document');
+        expect(view.operationName({ name: 'x', label: 'Outlook · OUTLOOK_CREATE_DRAFT' })).toBe('Outlook');
     });
     it('attributes a delegated answer to the assistant that produced it', () => {
         const view = panel();

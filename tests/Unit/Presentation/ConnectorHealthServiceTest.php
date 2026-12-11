@@ -87,6 +87,37 @@ final class ConnectorHealthServiceTest extends TestCase
         self::assertCount(0, $this->alerts->openForUser($workspaceId, $memberId));
     }
 
+    /** The alert's button is written in the reader's language, like its title (11/12). */
+    public function testMcpAlertButtonIsWrittenWithinTheReadersLocale(): void
+    {
+        $workspaceId = '11111111-1111-4111-8111-111111111111';
+        $memberId = '33333333-3333-4333-8333-333333333333';
+        $locales = $this->createMock(\Shared\Infrastructure\I18n\LocaleTranslator::class);
+        $locales->method('within')->willReturnCallback(
+            static function (?string $locale, callable $callback) {
+                $out = $callback();
+                return is_array($out) ? array_map(static fn (string $v): string => "[{$locale}] {$v}", $out) : $out;
+            }
+        );
+        $service = new ConnectorHealthService($this->store, $this->alerts, null, null, null, $locales);
+
+        $conn = $this->mockMcpConnection(
+            '44444444-4444-4444-8444-444444444444',
+            $workspaceId,
+            '22222222-2222-4222-8222-222222222222',
+            $memberId,
+            'HubSpot MCP',
+            ConnectionState::ERROR,
+            2,
+        );
+        $service->onMcpFailure($conn, 'Server unreachable');
+
+        $open = $this->alerts->openForUser($workspaceId, $memberId);
+        self::assertCount(1, $open);
+        self::assertSame('[fr-FR] Reconnect', $open[0]['action_label']);
+        self::assertStringStartsWith('[fr-FR] ', $open[0]['title']);
+    }
+
     public function testComposioExpiredProbeTargetsOwnerAndImpactedProcessesAndAutoResolves(): void
     {
         $workspaceId = '11111111-1111-4111-8111-111111111111';

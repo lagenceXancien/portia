@@ -2,7 +2,7 @@
 
 import { copyTextToClipboard, inIframe } from "./helpers";
 import { toast } from "./toast";
-import { __ } from './translate';
+import { __, loadLocaleCatalog } from './translate';
 
 export class CopyElement extends HTMLElement {
     constructor() {
@@ -16,6 +16,8 @@ export class CopyElement extends HTMLElement {
 
         if (!this.hasAttribute('title')) {
             this.setAttribute('title', __("Click to copy"))
+            // Defined before the catalogue is loaded: translate once it is there.
+            loadLocaleCatalog().then(() => this.setAttribute('title', __("Click to copy")));
         }
 
         this.classList.add(

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-vi.mock('../../resources/assets/js/base/translate', () => ({ __: value => value }));
+vi.mock('../../resources/assets/js/base/translate', () => ({ __: value => value, loadLocaleCatalog: () => new Promise(() => {}) }));
 let CreditElement;
 beforeAll(async () => {
     vi.stubGlobal('HTMLElement', class {});

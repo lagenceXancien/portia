@@ -1357,23 +1357,35 @@ class ProcessSteps
 
             return is_string($id) ? '« ' . (($named === null ? null : $named($id)) ?: __('a document of the folder')) . ' »' : null;
         };
-        foreach ($arguments as $key => $value) {
-            if ($value === null || $value === '' || $value === []) {
-                continue;
-            }
-            $value = $document($value) ?? $value;
-            if (is_array($value) && array_is_list($value)) {
-                $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
-            }
-            // A plain list (recipients…) reads as words, not as code.
-            $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
-            $text = is_scalar($value) ? (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value)
-                : ($plainList ? implode(', ', $value) : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            $lines[] = mb_strimwidth(str_replace('_', ' ', (string) $key) . ' : ' . trim($text), 0, 300, '…');
-            if (count($lines) === 8) {
-                break;
-            }
+        // An action in an app (11/12) reads by what it sends, not by its envelope { app, action, arguments }.
+        if (isset($arguments['app'], $arguments['action']) && is_array($arguments['arguments'] ?? null)) {
+            $arguments = $arguments['arguments'];
         }
+        $walk = static function (array $fields, string $path) use (&$walk, &$lines, $document): void {
+            foreach ($fields as $key => $value) {
+                if ($value === null || $value === '' || $value === [] || in_array($key, ['is_html', 'user_id'], true)) {
+                    continue;
+                }
+                if (count($lines) === 8) {
+                    return;
+                }
+                $value = $document($value) ?? $value;
+                if (is_array($value) && array_is_list($value)) {
+                    $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
+                }
+                $label = ($path === '' ? '' : $path . ' · ') . (is_int($key) ? (string) ($key + 1) : str_replace('_', ' ', $key));
+                // A plain list (recipients…) reads as words, not as code.
+                $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
+                if (is_array($value) && !$plainList) {
+                    // A nested field reads « key · sub : value », never as JSON.
+                    $walk($value, $label);
+                    continue;
+                }
+                $text = is_array($value) ? implode(', ', $value) : (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value);
+                $lines[] = mb_strimwidth($label . ' : ' . trim($text), 0, 300, '…');
+            }
+        };
+        $walk($arguments, '');
 
         return $lines;
     }
