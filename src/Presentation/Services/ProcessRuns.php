@@ -964,14 +964,19 @@ class ProcessRuns
             throw new ValidationException(__('This step can no longer be updated.'), 'node');
         }
         $missing = (array) ($step['missing_access'] ?? []);
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        // One click settles the run: the holders of the steps still to come get the project too,
+        // so the launcher is not interrupted once per person and per step (recette 11/12).
         $ids = array_values(array_unique(array_filter(
-            $userIds !== [] ? $userIds : array_column($missing, 'id'),
+            [
+                ...($userIds !== [] ? $userIds : array_column($missing, 'id')),
+                ...array_column($this->missingAhead($run, $taskFolder, $launcher), 'id'),
+            ],
             static fn (mixed $id): bool => is_string($id) && trim($id) !== '',
         )));
         if ($ids === []) {
             throw new ValidationException(__('Nobody needs project access for this step.'), 'node');
         }
-        [$folder, $taskFolder, $launcher] = $this->context($run);
         $granted = [];
         foreach ($ids as $memberId) {
             try {
@@ -2119,6 +2124,36 @@ class ProcessRuns
     }
 
     /**
+     * The holders of the steps not yet done who cannot see the run's project.
+     * A role named by a « Designate » step still to come is unknown here and matches nobody.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function missingAhead(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    {
+        $whos = [];
+        foreach ((array) ($run['payload']['nodes'] ?? []) as $id => $node) {
+            if (in_array($run['payload']['steps'][$id]['status'] ?? '', ['done', 'skipped', 'not_asked'], true)) {
+                continue;
+            }
+            $config = (array) ($node['config'] ?? []);
+            foreach ([
+                $config['who'] ?? null,
+                ...(($node['type'] ?? '') === 'approval' ? [] : (array) ($config['others'] ?? [])),
+                ...(array) ($config['among'] ?? []),
+            ] as $who) {
+                if (is_array($who) && isset($who['type'], $who['id']) || (is_array($who) && ($who['type'] ?? '') === 'launcher')) {
+                    $whos[] = $who;
+                }
+            }
+        }
+
+        return $whos === []
+            ? []
+            : $this->steps->missingAccess($whos, $taskFolder, $launcher, (array) ($run['payload']['roles'] ?? []));
+    }
+
+    /**
      * Alerts the launcher via an actionable task in « My tasks » (and bell/email) when a holder lacks project access.
      *
      * @param list<array{id: string, name: string}> $missing
@@ -2132,7 +2167,13 @@ class ProcessRuns
     ): array {
         $node = $run['payload']['nodes'][$nodeId] ?? ['id' => $nodeId, 'label' => ''];
         try {
-            $task = $this->steps->accessAlertTask($run, $node, $folder, $launcher, $missing);
+            // The alert names everyone the rest of the run needs: sharing once settles them all.
+            $everyone = array_values(array_column(
+                [...$this->missingAhead($run, $folder, $launcher), ...$missing],
+                null,
+                'id',
+            ));
+            $task = $this->steps->accessAlertTask($run, $node, $folder, $launcher, $everyone);
             $run['payload']['steps'][$nodeId]['access_task_id'] = (string) $task->getId();
         } catch (Throwable $error) {
             error_log('process access alert: ' . $error->getMessage());
