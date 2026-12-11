@@ -301,16 +301,15 @@ export const projectPage = () => ({
     for (const file of list) {
       const kind = file.type.startsWith('image/') ? 'images' : (file.type.startsWith('video/') ? 'videos' : 'document');
       try {
+        const body = new FormData();
+        body.append('file', file);
+        body.append('work_folder_id', this.folder.id);
         if (kind === 'document') {
           if (!/\.(pdf|docx?|odt|txt|md|html?)$/i.test(file.name)) throw new Error('kind');
-          const page = (await api.post('/editor/documents', { title: file.name.replace(/\.[^.]+$/, ''), content: '', work_folder_id: this.folder.id }, { errorHandler: false })).data;
-          const body = new FormData();
-          body.append('file', file);
-          await api.post(`/editor/documents/${page.id}/import`, body, { errorHandler: false });
+          // One request: the page is created with the file's text, never empty first (recette 11/12).
+          body.append('title', file.name.replace(/\.[^.]+$/, ''));
+          await api.post('/editor/documents', body, { errorHandler: false });
         } else {
-          const body = new FormData();
-          body.append('file', file);
-          body.append('work_folder_id', this.folder.id);
           await api.post(`/library/${kind}`, body, { errorHandler: false });
         }
       } catch {

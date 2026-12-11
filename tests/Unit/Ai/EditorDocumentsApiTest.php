@@ -83,6 +83,30 @@ final class EditorDocumentsApiTest extends TestCase
         self::assertSame('paragraph', $payload['editor']['value']['blocks'][0]['type']);
     }
 
+    /** Recette 11/12: a Word file dropped on a project made an empty page, and the Agent waiting for it found nothing. */
+    public function testADocumentCreatedWithAFileHoldsItsTextFromTheStart(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $handler = new CreateEditorDocumentRequestHandler(
+            $this->accessControl(),
+            $this->createMock(Dispatcher::class),
+            $this->createMock(Validator::class),
+            new InMemoryLibraryItemRepository(),
+            $this->createMock(EntityManagerInterface::class),
+            import: new \Presentation\Services\EditorFileImport($this->createMock(\Ai\Infrastructure\Services\DocumentReader\DocumentReader::class)),
+        );
+        $stream = new \Laminas\Diactoros\Stream('php://temp', 'wb+');
+        $stream->write("# Brief\n\nLancement le 8 mars.");
+        $file = new \Laminas\Diactoros\UploadedFile($stream, $stream->getSize(), UPLOAD_ERR_OK, 'Brief.md', 'text/markdown');
+
+        $payload = $this->payload($handler->handle(
+            $this->request($workspace, $user)->withParsedBody(['title' => 'Brief'])->withUploadedFiles(['file' => $file])
+        ));
+
+        self::assertStringContainsString('Lancement le 8 mars.', $payload['content']);
+        self::assertNotSame([], $payload['editor']['value']['blocks']);
+    }
+
     public function testADocumentCreatedFromItsFolderLivesInItAndNeverInAnotherWorkspacesFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
