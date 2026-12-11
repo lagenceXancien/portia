@@ -25,6 +25,8 @@
 	</div>
 
 	<span class="flex justify-center items-center w-7 h-7 rounded-lg border border-line-dimmed shrink-0">
-		<i class="ti" :class="{{ item }}.connection ? 'ti-check' : 'ti-plus'"></i>
+		{# A server whose last check failed is not "connected" (11/12). #}
+		<i class="ti" :class="{{ item }}.connection?.sync_attempts ? 'ti-alert-circle-filled text-failure' : ({{ item }}.connection ? 'ti-check' : 'ti-plus')"
+			x-tooltip="{{ item }}.connection?.sync_attempts ? `{{ __('Not responding')|e('js') }}` : ''"></i>
 	</span>
 </a>
