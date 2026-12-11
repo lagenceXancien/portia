@@ -54970,3 +54970,6 @@ msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
 
 msgid "Credit threshold must be at least 1."
 msgstr "Le seuil en crédits doit être d’au moins 1."
+
+msgid "Step :current"
+msgstr "Étape :current"
