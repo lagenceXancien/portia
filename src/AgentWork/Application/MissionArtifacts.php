@@ -330,8 +330,17 @@ final class MissionArtifacts
             $doc = new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title(mb_substr($mission['payload']['prompt'], 0, 100)));
             $doc->setContent(new Content($text));
             $doc->addMeta('agent_mission_id', $mission['id']);
-            // La réponse vit dans la conversation ; la Bibliothèque ne liste que les livrables (22/09).
-            $doc->addMeta('agent_answer', true);
+            $folder = ($mission['payload']['created_by_trigger'] ?? '') === 'process' ? $this->folder($mission) : null;
+            if ($folder !== null) {
+                // A process has no conversation to answer in (recette 11/12: the report of an Agent step was read by
+                // nobody): it is filed in the project, named after its Agent, for the people and Agents that go on.
+                $label = trim((string) ($mission['payload']['configuration']['agent_label'] ?? ''));
+                if ($label !== '') { $doc->setTitle(new Title(mb_substr($label, 0, 100))); }
+                (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($folder, $doc, $owner);
+            } else {
+                // La réponse vit dans la conversation ; la Bibliothèque ne liste que les livrables (22/09).
+                $doc->addMeta('agent_answer', true);
+            }
             $this->em->persist($doc); $this->em->flush();
             $row['payload'] = ['document_id' => (string) $doc->getId(), 'sha256' => hash('sha256', $text)];
             $row['status'] = 'done';
