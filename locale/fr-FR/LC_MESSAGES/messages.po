@@ -54985,3 +54985,6 @@ msgstr "Pièces jointes"
 
 msgid "Allowed. The Agent goes on with its work."
 msgstr "Autorisé. L’Agent poursuit son travail."
+
+msgid "Looking for the right action"
+msgstr "Recherche de la bonne action"
