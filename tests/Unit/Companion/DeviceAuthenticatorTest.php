@@ -9,6 +9,7 @@ use Companion\Infrastructure\DeviceAuthenticator;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DatabaseException;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
 use Realtime\Application\ConnectionAttempt;
 use Tests\Support\CompanionDatabase;
@@ -31,8 +32,8 @@ final class DeviceAuthenticatorTest extends TestCase
     protected function setUp(): void
     {
         $this->db = $this->companionDatabase();
-        $this->store = new CompanionStore($this->db, new RecordingSignal(), new FakePresence());
-        $this->authenticator = new DeviceAuthenticator($this->store);
+        $this->store = new CompanionStore($this->db, new RecordingSignal(), new FakePresence(), new NullLogger());
+        $this->authenticator = new DeviceAuthenticator($this->store, true);
     }
 
     public function testAValidTokenHearsExactlyTheChannelOfItsComputer(): void
@@ -132,6 +133,17 @@ final class DeviceAuthenticatorTest extends TestCase
         yield 'too long' => ['Bearer pc_' . str_repeat('a', 65)];
         yield 'not a computer token' => ['Bearer ' . str_repeat('a', 67)];
         yield 'upper case' => ['Bearer pc_' . str_repeat('A', 64)];
+    }
+
+    public function testWithTheEventServerOffEveryComputerIsANoWithoutAQuery(): void
+    {
+        [$token, $device] = $this->link($this->person('yves@example.test'));
+        $off = new DeviceAuthenticator($this->store, false);
+        // Every query would fail now: the "no" is given without asking the database.
+        $this->db->executeStatement('DROP TABLE companion_device');
+
+        $this->assertNull($off->authenticate($this->attempt('Bearer ' . $token)));
+        $this->assertFalse($off->mayContinue($device));
     }
 
     public function testADatabaseThatCannotAnswerIsAFailureNotANo(): void

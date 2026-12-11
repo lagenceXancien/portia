@@ -94,8 +94,7 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         }
 
         if (str_ends_with($path, '/next')) {
-            // A computer that listens on the event server reads at once: it was rung, or it just connected.
-            return $this->next($device, $token, ($request->getQueryParams()['wait'] ?? null) === '0' ? 0 : self::WAIT_SECONDS);
+            return $this->next($device, $token, self::waitSeconds($request->getQueryParams()));
         }
 
         $done = $this->store->finish(
@@ -109,6 +108,15 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         return $done
             ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
             : new JsonResponse(['message' => 'This action is not waiting for a result.'], StatusCode::CONFLICT, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * How long `next` may hold the computer. A computer that listens on the event server asks with exactly `wait=0`
+     * and is answered at once: it was rung, or it just connected. Anything else is the long poll of the older apps.
+     */
+    public static function waitSeconds(array $query): int
+    {
+        return ($query['wait'] ?? null) === '0' ? 0 : self::WAIT_SECONDS;
     }
 
     private function hello(array $device, array $body): ResponseInterface
@@ -158,7 +166,7 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
             }
             usleep(700_000);
         } while (microtime(true) < $until && connection_status() === CONNECTION_NORMAL);
-        // Still seen: the Chat knows the computer is there.
+        // Still seen after a long wait: the Chat knows the computer is there.
         $this->store->deviceByToken($token);
 
         return new EmptyResponse(StatusCode::NO_CONTENT, ['Cache-Control' => 'no-store']);

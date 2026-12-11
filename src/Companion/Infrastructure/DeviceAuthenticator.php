@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Companion\Infrastructure;
 
+use Easy\Container\Attributes\Inject;
 use Override;
 use Realtime\Application\ConnectionAttempt;
 use Realtime\Application\ConnectionAuthenticatorInterface;
@@ -17,11 +18,17 @@ use Realtime\Domain\ChannelNamespace;
  *
  * A token that is malformed, unknown, unlinked, or whose owner is no longer active is a "no". A database
  * that cannot answer lets its exception through: the event server is told to retry later.
+ *
+ * With the event server turned off in Portia, every computer is a "no": nothing would ring it there, so it is
+ * refused, asks Portia again, and goes back to asking for work on its own.
  */
 final class DeviceAuthenticator implements ConnectionAuthenticatorInterface
 {
-    public function __construct(private CompanionStore $store)
-    {
+    public function __construct(
+        private CompanionStore $store,
+        #[Inject('config.realtime.enabled')]
+        private bool $enabled,
+    ) {
     }
 
     #[Override]
@@ -29,7 +36,7 @@ final class DeviceAuthenticator implements ConnectionAuthenticatorInterface
     {
         $token = $attempt->bearerToken();
         // Every token a computer receives has this shape: anything else is not one, and costs no query.
-        if ($token === null || preg_match('/\Apc_[0-9a-f]{64}\z/', $token) !== 1) {
+        if (!$this->enabled || $token === null || preg_match('/\Apc_[0-9a-f]{64}\z/', $token) !== 1) {
             return null;
         }
 
@@ -41,6 +48,6 @@ final class DeviceAuthenticator implements ConnectionAuthenticatorInterface
     #[Override]
     public function mayContinue(string $identifier): bool
     {
-        return $this->store->isLinked($identifier);
+        return $this->enabled && $this->store->isLinked($identifier);
     }
 }

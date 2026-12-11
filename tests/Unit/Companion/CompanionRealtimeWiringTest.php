@@ -7,8 +7,13 @@ namespace Tests\Unit\Companion;
 use Application;
 use Companion\Infrastructure\CompanionStore;
 use Companion\Infrastructure\DeviceAuthenticator;
+use Laminas\Diactoros\ServerRequest;
+use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\TestCase;
+use Presentation\RequestHandlers\Api\Companion\CompanionDeviceRequestHandler;
 use Psr\Container\ContainerInterface;
+use Psr\Log\NullLogger;
 use Realtime\Application\ConnectionAttempt;
 use Realtime\Application\ConnectionAuthenticatorInterface;
 use Realtime\Application\ConnectionProxy;
@@ -93,6 +98,60 @@ final class CompanionRealtimeWiringTest extends TestCase
         self::assertSame([self::API . '/publish', self::API . '/disconnect'], $this->calls);
     }
 
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testWithTheEventServerOffInPortiaALinkedComputerIsTurnedAway(): void
+    {
+        [$token, $device] = $this->linkedComputer();
+        $container = $this->application(['REALTIME_ENABLED' => 'false']);
+
+        $authenticator = iterator_to_array(
+            $container->get(ServiceCollectionInterface::class)->ofType(ConnectionAuthenticatorInterface::class)
+        )['device'];
+        $attempt = new ConnectionAttempt(['Authorization' => ['Bearer ' . $token]]);
+        self::assertNull($authenticator->authenticate($attempt));
+        self::assertFalse($authenticator->mayContinue($device));
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testHelloAsBuiltByTheApplicationNamesThePublicStream(): void
+    {
+        [$token] = $this->linkedComputer();
+        $handler = $this->application()->get(CompanionDeviceRequestHandler::class);
+
+        $hello = json_decode((string) $handler->handle($this->hello($token))->getBody(), true);
+
+        self::assertSame(['url' => 'https://app.example.test/connection/uni_sse'], $hello['stream'] ?? null);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testHelloAsBuiltByTheApplicationNamesNoStreamWhenTheEventServerIsOff(): void
+    {
+        [$token] = $this->linkedComputer();
+        $handler = $this->application(['REALTIME_ENABLED' => 'false'])->get(CompanionDeviceRequestHandler::class);
+
+        $hello = json_decode((string) $handler->handle($this->hello($token))->getBody(), true);
+
+        self::assertSame(['device', 'account'], array_keys($hello));
+    }
+
+    private function hello(string $token): ServerRequest
+    {
+        return (new ServerRequest())
+            ->withMethod('POST')
+            ->withUri(new Uri('https://app.example.test/api/companion/hello'))
+            ->withHeader('Authorization', 'Bearer ' . $token)
+            ->withBody((new StreamFactory())->createStream('{"name":"PC","version":"0.5.0"}'));
+    }
+
     /** @return array{string, string, UserEntity, WorkspaceEntity} the token, the computer's id, its owner, a workspace */
     private function linkedComputer(): array
     {
@@ -100,7 +159,7 @@ final class CompanionRealtimeWiringTest extends TestCase
         $db = $this->companionDatabase($this->database);
         $person = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->insertPerson($db, $person);
-        $store = new CompanionStore($db, new RecordingSignal(), new FakePresence());
+        $store = new CompanionStore($db, new RecordingSignal(), new FakePresence(), new NullLogger());
         $pairing = $store->createPairing('PC', 'windows', '0.5.0');
         $store->decidePairing($pairing['code'], $person, true);
         $claim = $store->claimPairing($pairing['id'], $pairing['secret']);
@@ -109,9 +168,10 @@ final class CompanionRealtimeWiringTest extends TestCase
         return [$claim['token'], $claim['device']['id'], $person, new WorkspaceEntity($person, new Name('Agence'))];
     }
 
-    private function application(): ContainerInterface
+    /** @param array<string, string> $env overrides of the environment the application starts from */
+    private function application(array $env = []): ContainerInterface
     {
-        foreach ([
+        foreach ($env + [
             'REALTIME_ENABLED' => 'true',
             'REALTIME_API_URL' => self::API,
             'REALTIME_API_KEY' => self::KEY,

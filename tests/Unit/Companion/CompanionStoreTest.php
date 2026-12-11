@@ -6,11 +6,13 @@ namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionStore;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DatabaseException;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\CompanionDatabase;
 use Tests\Support\FakePresence;
+use Tests\Support\RecordingLogger;
 use Tests\Support\RecordingSignal;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
@@ -30,6 +32,7 @@ final class CompanionStoreTest extends TestCase
     private WorkspaceEntity $workspace;
     private RecordingSignal $signal;
     private FakePresence $presence;
+    private RecordingLogger $logger;
 
     protected function setUp(): void
     {
@@ -53,8 +56,10 @@ final class CompanionStoreTest extends TestCase
             ),
         ]);
         $this->presence = new FakePresence();
-        $this->store = new CompanionStore($this->db, $this->signal, $this->presence);
+        $this->logger = new RecordingLogger();
+        $this->store = new CompanionStore($this->db, $this->signal, $this->presence, $this->logger);
     }
+
     public function testATokenIsHandedOverOnceAfterTheCodeIsConfirmed(): void
     {
         $pairing = $this->store->createPairing('PC-YVES', 'windows', '0.1.0');
@@ -300,6 +305,72 @@ final class CompanionStoreTest extends TestCase
         $this->assertNotSame($channel, 'device:' . Uuid::fromBytes($other['id'])->toString());
     }
 
+    public function testAnAnswerGivenInPortiaRingsTheComputerOnceItIsStored(): void
+    {
+        $device = $this->link();
+        $other = $this->link();
+        $write = $this->waitingWrite($device);
+        // What the database holds for the computer's action at the moment it is rung.
+        $signal = new RecordingSignal(fn (string $id): mixed => $this->db->fetchOne(
+            'SELECT decision FROM companion_action WHERE device_id = ?',
+            [Uuid::fromString($id)->getBytes()],
+            [ParameterType::BINARY]
+        ));
+        $store = new CompanionStore($this->db, $signal, $this->presence, $this->logger);
+        $someone = new UserEntity(new Email('other@example.test'), new FirstName('Other'), new LastName('Person'));
+
+        $this->assertFalse($store->decide($someone, $write, 'approved'));
+        $this->assertFalse($store->decide($this->yves, $write, 'conversation_hour'));
+        $this->assertSame([], $signal->calls, 'nothing was decided: nobody is rung');
+
+        $this->assertTrue($store->decide($this->yves, $write, 'always_folder'));
+        $this->assertSame(
+            [['ring', 'device:' . Uuid::fromBytes($device['id'])->toString(), 'jobs', 'always_folder']],
+            $signal->calls,
+            'its own computer, once, and the answer is already there to be read'
+        );
+        $this->assertFalse($store->decide($this->yves, $write, 'refused'));
+        $this->assertCount(1, $signal->calls, 'an answer already given rings nobody');
+        $this->assertNotSame($device['id'], $other['id']);
+    }
+
+    public function testAnAnswerTheDatabaseDidNotStoreRingsNobody(): void
+    {
+        $device = $this->link();
+        $write = $this->waitingWrite($device);
+        $this->signal->calls = [];
+        // The action is still waiting when read, but the update changes nothing (another answer won the race).
+        $this->db->executeStatement(
+            'CREATE TRIGGER lost BEFORE UPDATE OF decision ON companion_action BEGIN SELECT RAISE(IGNORE); END'
+        );
+
+        $this->assertFalse($this->store->decide($this->yves, $write, 'approved'));
+        $this->assertSame([], $this->signal->calls);
+    }
+
+    public function testARingInsideATransactionLeavesAWarning(): void
+    {
+        $device = $this->link();
+        $write = $this->waitingWrite($device);
+        $this->store->decide($this->yves, $write, 'approved');
+        $this->assertSame([], $this->logger->records, 'no transaction, nothing to say');
+        $warning = [
+            'level' => 'warning',
+            'message' => 'Computers: a computer is rung inside a transaction, before what it reads is committed.',
+            'context' => [],
+        ];
+
+        $this->db->beginTransaction();
+        $command = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir']);
+        $this->assertSame([$warning], $this->logger->records);
+        $this->assertCount(3, $this->signal->calls, 'the computer is still rung');
+        $this->store->claimNext($device);
+        $this->assertTrue($this->store->decide($this->yves, $command, 'approved'));
+        $this->db->commit();
+
+        $this->assertSame([$warning, $warning], $this->logger->records);
+        $this->assertCount(4, $this->signal->calls);
+    }
     public function testARequestThePageRefusesRingsNobody(): void
     {
         $device = $this->link();
@@ -391,6 +462,53 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame($claim['device']['id'], $this->store->linkedDeviceId($claim['token']));
         $this->assertTrue($this->store->isLinked($claim['device']['id']));
         $this->assertSame('2020-01-01 00:00:00', $this->db->fetchOne('SELECT last_seen_at FROM companion_device'));
+    }
+
+    public function testAnActionThatCouldNotBeStoredRingsNobody(): void
+    {
+        $device = $this->link();
+        // No probe: it would read the dropped table and hide a ring behind its own failure.
+        $signal = new RecordingSignal();
+        $store = new CompanionStore($this->db, $signal, $this->presence, $this->logger);
+        $this->db->executeStatement('DROP TABLE companion_action');
+
+        try {
+            $store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\']);
+            $this->fail('the insert should have failed');
+        } catch (DatabaseException) {
+        }
+
+        $this->assertSame([], $signal->calls, 'rung for nothing: the computer would read an empty queue');
+    }
+
+    public function testAFolderJustFiledShowsItsListeningComputerOnline(): void
+    {
+        $device = $this->link();
+        $this->store->hello($device, 'PC', '0.5.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $this->stale($device);
+        $channel = 'device:' . Uuid::fromBytes($device['id'])->toString();
+        $this->presence->present = [$channel];
+        $project = Uuid::uuid4();
+        $this->db->insert('work_folder', ['id' => $project->getBytes(), 'name' => 'Clients'], ['id' => ParameterType::BINARY]);
+        $deviceId = Uuid::fromBytes($device['id'])->toString();
+
+        $filed = $this->store->fileInProject($this->yves, $project->toString(), $deviceId, 'C:\\Devis');
+        $again = $this->store->fileInProject($this->yves, $project->toString(), $deviceId, 'C:\\Devis');
+
+        $this->assertTrue($filed['created']);
+        $this->assertSame([true, true], [$filed['folder']['online'], $filed['folder']['available']]);
+        $this->assertFalse($again['created']);
+        $this->assertTrue($again['folder']['online'], 'the folder already filed reads the same computer');
+        $this->assertSame([$channel, $channel], $this->presence->asked);
+    }
+
+    /** A write the computer took and that now waits for an answer in Portia; returns its id. */
+    private function waitingWrite(array $device): string
+    {
+        $id = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\a.txt']);
+        $this->store->claimNext($device);
+
+        return $id;
     }
 
     private function stale(array $device): void

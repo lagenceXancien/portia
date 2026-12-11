@@ -7,6 +7,7 @@ namespace Companion\Infrastructure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use Realtime\Application\PresenceInterface;
 use Realtime\Application\SignalInterface;
@@ -22,7 +23,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * Plain SQL rather than entities: the computer's long poll and the Chat's wait both read rows another process
  * just wrote, and an entity manager would hand back its own stale copy. Each statement is committed as it runs: no
- * caller holds a transaction around this store, which is what lets the doorbell ring right after an insert.
+ * caller holds a transaction around this store, which is what lets the doorbell ring right after an insert. Should one
+ * ever do so, the ring may come before the commit: a warning says so in the log.
  */
 final class CompanionStore
 {
@@ -42,6 +44,7 @@ final class CompanionStore
         private Connection $db,
         private SignalInterface $signal,
         private PresenceInterface $presence,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -340,7 +343,7 @@ final class CompanionStore
 
         // Not held until the request ends: the Chat and « My computers » wait for the answer inside this very request.
         // The insert above is already committed, so the computer finds the action when it comes to read.
-        $this->signal->ring(self::channel($device['id']), SignalKind::Jobs);
+        $this->ring($device['id']);
 
         return $id->toString();
     }
@@ -462,7 +465,8 @@ final class CompanionStore
             return false;
         }
         $row = $this->db->fetchAssociative(
-            "SELECT kind, conversation_id FROM companion_action WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            'SELECT kind, conversation_id, device_id FROM companion_action'
+            . " WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
             [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
             [ParameterType::BINARY, ParameterType::BINARY]
         );
@@ -470,11 +474,17 @@ final class CompanionStore
             return false;
         }
 
-        return $this->db->executeStatement(
+        $decided = $this->db->executeStatement(
             "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
             [$decision, Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
             [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
         ) === 1;
+        if ($decided) {
+            // The computer waits for this answer: it reads it when rung, as it reads its work (same reason as enqueue).
+            $this->ring($row['device_id']);
+        }
+
+        return $decided;
     }
 
     /**
@@ -782,6 +792,19 @@ final class CompanionStore
         }
 
         return $this->presence->isPresent(self::channel((string) ($row['device_id'] ?? $row['id'])));
+    }
+
+    /**
+     * Tells the computer there is something for it to read. What it reads must already be committed: this store
+     * commits each statement as it runs, so a transaction open here was opened by a caller, and the ring may then
+     * come before the commit (the computer reads too early and finds nothing new until the next ring).
+     */
+    private function ring(string $deviceBytes): void
+    {
+        if ($this->db->isTransactionActive()) {
+            $this->logger->warning('Computers: a computer is rung inside a transaction, before what it reads is committed.');
+        }
+        $this->signal->ring(self::channel($deviceBytes), SignalKind::Jobs);
     }
 
     /** The computer's own channel on the event server. */

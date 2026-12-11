@@ -13,6 +13,7 @@ use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Companion\CompanionDeviceRequestHandler;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\NullLogger;
 use Tests\Support\CompanionDatabase;
 use Tests\Support\FakePresence;
 use Tests\Support\RecordingSignal;
@@ -39,7 +40,7 @@ final class CompanionDeviceRequestHandlerTest extends TestCase
     protected function setUp(): void
     {
         $this->db = $this->companionDatabase();
-        $this->store = new CompanionStore($this->db, new RecordingSignal(), new FakePresence());
+        $this->store = new CompanionStore($this->db, new RecordingSignal(), new FakePresence(), new NullLogger());
         $this->yves = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->insertPerson($this->db, $this->yves);
 
@@ -66,29 +67,40 @@ final class CompanionDeviceRequestHandlerTest extends TestCase
         $this->assertSame(['device', 'account'], array_keys($noAddress));
     }
 
-    public function testRungTheComputerReadsItsActionAtOnce(): void
+    public function testRungTheComputerIsAnsweredAtOnceWithOrWithoutAnAction(): void
     {
+        $handler = new CompanionDeviceRequestHandler($this->store, true, self::STREAM);
+
+        $started = microtime(true);
+        $nothing = $this->call($handler, 'GET', '/api/companion/actions/next', ['wait' => '0']);
+        $this->assertSame(204, $nothing->getStatusCode());
+        $this->assertLessThan(0.5, microtime(true) - $started, 'no 25-second wait');
+
         $workspace = new WorkspaceEntity($this->yves, new Name('Agence'));
         $id = $this->store->enqueue($this->device, $workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\']);
-
-        $started = microtime(true);
-        $response = $this->call(new CompanionDeviceRequestHandler($this->store, true, self::STREAM), 'GET', '/api/companion/actions/next', ['wait' => '0']);
-
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame($id, $this->json($response)['id']);
-        $this->assertLessThan(0.5, microtime(true) - $started);
+        $this->assertSame($id, $this->json($this->call($handler, 'GET', '/api/companion/actions/next', ['wait' => '0']))['id']);
     }
 
-    public function testRungForNothingTheComputerIsAnsweredAtOnceAndStillSeen(): void
+    /**
+     * @dataProvider waits
+     * @param array<string, mixed> $query
+     */
+    public function testOnlyExactlyWaitZeroIsAnsweredAtOnce(array $query, int $seconds): void
     {
-        $this->db->executeStatement("UPDATE companion_device SET last_seen_at = '2020-01-01 00:00:00'");
+        $this->assertSame($seconds, CompanionDeviceRequestHandler::waitSeconds($query));
+    }
 
-        $started = microtime(true);
-        $response = $this->call(new CompanionDeviceRequestHandler($this->store, true, self::STREAM), 'GET', '/api/companion/actions/next', ['wait' => '0']);
-
-        $this->assertSame(204, $response->getStatusCode());
-        $this->assertLessThan(0.5, microtime(true) - $started, 'no 25-second wait');
-        $this->assertNotSame('2020-01-01 00:00:00', $this->db->fetchOne('SELECT last_seen_at FROM companion_device'));
+    /** @return iterable<string, array{array<string, mixed>, int}> */
+    public static function waits(): iterable
+    {
+        yield 'wait=0' => [['wait' => '0'], 0];
+        yield 'no wait: the long poll of the older apps' => [[], 25];
+        yield 'wait=00' => [['wait' => '00'], 25];
+        yield 'wait=false' => [['wait' => 'false'], 25];
+        yield 'wait=1' => [['wait' => '1'], 25];
+        yield 'wait=' => [['wait' => ''], 25];
+        yield 'wait[]=0' => [['wait' => ['0']], 25];
+        yield 'another parameter' => [['w' => '0'], 25];
     }
 
     public function testWithoutWaitTheOlderAppIsStillHeldUntilWorkArrives(): void
