@@ -379,6 +379,10 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(tpl).toContain('data-testid="task-pane-alert-dismiss"');
       expect(tpl).toContain('alertHasExternalLink()');
       expect(tpl).toContain('impacted_processes');
+
+      // PR E: discrete credit-alert settings block on /app/billing.
+      const billingTpl = readTemplate('templates/app/billing/overview.twig');
+      expect(billingTpl).toContain('data-testid="billing-credit-alerts"');
     });
   });
 });

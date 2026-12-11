@@ -54917,3 +54917,52 @@ msgstr "Processus concernés :"
 
 msgid "To reconnect"
 msgstr "À reconnecter"
+
+msgctxt "heading"
+msgid "Credit alerts"
+msgstr "Alertes de crédits"
+
+msgid "Get notified before your credits reach zero so your Agents and processes never stop unexpectedly."
+msgstr "Recevez un avertissement avant que vos crédits n’atteignent zéro afin que vos Agents et processus ne s’arrêtent pas de façon imprévue."
+
+msgid "Warn me when credits run low"
+msgstr "Me prévenir quand les crédits approchent de zéro"
+
+msgid "Alert threshold"
+msgstr "Seuil d’alerte"
+
+msgid "Credit alert settings saved."
+msgstr "Réglages des alertes de crédits enregistrés."
+
+msgid "Top up credits"
+msgstr "Recharger les crédits"
+
+msgid "Workspace credits exhausted"
+msgstr "Crédits de l’espace épuisés"
+
+msgid "Your workspace has no credits left to run :context. Top up credits so your Agents and processes can continue."
+msgstr "Votre espace n’a plus de crédits pour exécuter :context. Rechargez des crédits pour que vos Agents et processus puissent continuer."
+
+msgid "Your workspace has no credits left. Top up credits so your Agents and processes can continue."
+msgstr "Votre espace n’a plus de crédits. Rechargez des crédits pour que vos Agents et processus puissent continuer."
+
+msgid "Credits running low"
+msgstr "Crédits bientôt épuisés"
+
+msgid "Your workspace has :count credits left (below your :threshold% alert threshold)."
+msgstr "Il reste :count crédits sur votre espace (en dessous de votre seuil d’alerte de :threshold %)."
+
+msgid "Your workspace has :count credits left (below your :threshold credits alert threshold)."
+msgstr "Il reste :count crédits sur votre espace (en dessous de votre seuil d’alerte de :threshold crédits)."
+
+msgid "Invalid threshold mode."
+msgstr "Mode de seuil invalide."
+
+msgid "Threshold must be a positive number."
+msgstr "Le seuil doit être un nombre positif."
+
+msgid "Percentage threshold must be between 1 and 95."
+msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
+
+msgid "Credit threshold must be at least 1."
+msgstr "Le seuil en crédits doit être d’au moins 1."
