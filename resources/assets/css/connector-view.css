@@ -79,10 +79,6 @@ x-connector-view {
 
 .connector-view-confirm-box {
   @apply flex flex-col gap-3 p-4 w-full max-w-md text-sm rounded-xl shadow-lg bg-main text-content;
-
-  & pre {
-    @apply overflow-auto p-3 max-h-48 font-mono text-xs whitespace-pre-wrap rounded-lg bg-intermediate;
-  }
 }
 
 .connector-view-confirm-actions {
