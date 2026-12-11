@@ -1082,6 +1082,37 @@ class ProcessSteps
         return array_map(static fn (UserEntity $person): string => (string) $person->getId(), $people);
     }
 
+    /**
+     * The report of the Agent step that ran just before, for the person who goes on from it (recette 11/12: asked
+     * « is the brief complete? », they had no way to read what the Agent had found). None once a person has acted since.
+     *
+     * @return array{process_report_id?: string}
+     */
+    public function reportBefore(array $run): array
+    {
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
+            if (isset($step['task_id']) || isset($step['task_ids'])) {
+                return [];
+            }
+            if (($entry['port'] ?? '') !== 'next' || (string) ($step['mission_id'] ?? '') === '') {
+                continue;
+            }
+            // Its written answer, not a file it rendered; the last one when it answered more than once.
+            $report = [];
+            foreach ($this->store->all('artifact', (string) $run['workspace_id'], (string) $step['mission_id']) as $artifact) {
+                if (isset($artifact['payload']['document_id']) && !isset($artifact['payload']['file_id'])) {
+                    $report = ['process_report_id' => (string) $artifact['payload']['document_id']];
+                }
+            }
+
+            return $report;
+        }
+
+        return [];
+    }
+
     /** @param UserEntity|non-empty-list<UserEntity> $assignee */
     private function giveTask(
         array $run,
@@ -1109,7 +1140,7 @@ class ProcessSteps
         $task->setAssignees($assigned)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind + $this->reportBefore($run));
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));

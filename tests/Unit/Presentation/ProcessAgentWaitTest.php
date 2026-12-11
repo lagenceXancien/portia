@@ -57,4 +57,36 @@ final class ProcessAgentWaitTest extends TestCase
         self::assertSame('failed', $failed['status']);
         self::assertSame('!agent_failed', $steps->outcome($node, $step, [$folder]), 'woken too late or past its cap');
     }
+    /** Recette 11/12: asked « is the brief complete? », the person had no way to read what the Agent had found. */
+    public function testTheTaskThatFollowsAnAgentStepCarriesItsReport(): void
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema();
+        AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
+        $store = new MissionStore($db);
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $steps = new ProcessSteps(
+            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            $store,
+            $this->createMock(EntityManagerInterface::class),
+        );
+        $ws = (string) $workspace->getId();
+        $mission = $store->create('mission', $ws, (string) $owner->getId(), 'm', ['created_by_trigger' => 'process'], status: 'succeeded');
+        $store->create('artifact', $ws, (string) $owner->getId(), 'm:text:1', ['document_id' => 'answer', 'sha256' => 'x'], $mission['id'], 'done');
+        $store->create('artifact', $ws, (string) $owner->getId(), 'm:render:1', ['document_id' => 'file', 'file_id' => 'f', 'path' => 'a.pdf'], $mission['id'], 'done');
+        $run = ['workspace_id' => $ws, 'payload' => [
+            'steps' => ['t1' => ['task_id' => 'task'], 'a1' => ['mission_id' => $mission['id']], 'if1' => ['result' => 'yes']],
+            'history' => [['node' => 't1', 'port' => 'next'], ['node' => 'a1', 'port' => 'blocked'], ['node' => 'a1', 'port' => 'next'], ['node' => 'if1', 'port' => 'yes']],
+        ]];
+
+        self::assertSame(['process_report_id' => 'answer'], $steps->reportBefore($run), 'its written answer, not the file it rendered');
+
+        $run['payload']['steps']['t2'] = ['task_id' => 'later'];
+        $run['payload']['history'][] = ['node' => 't2', 'port' => 'next'];
+        self::assertSame([], $steps->reportBefore($run), 'a person has acted since: the report is no longer the news');
+    }
 }
