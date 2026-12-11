@@ -41,6 +41,8 @@ class ConnectionResource implements JsonSerializable
             'status' => $connection->getStatus(),
             'headers' => $this->headers,
             'tool_count' => count($tools),
+            // Checks failed in a row: the screen stops saying "connected".
+            'sync_attempts' => $connection->getSyncAttempts()->value,
             'connected_at' => new DateTimeResource($connection->getConnectedAt()),
             'tools_synced_at' => new DateTimeResource($connection->getToolsSyncedAt()),
             'created_at' => new DateTimeResource($connection->getCreatedAt()),

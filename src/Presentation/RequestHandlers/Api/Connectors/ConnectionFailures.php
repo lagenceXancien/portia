@@ -52,7 +52,13 @@ trait ConnectionFailures
         }
 
         if ($th instanceof SyncFailedException) {
-            throw new HttpException($th->getMessage(), StatusCode::BAD_GATEWAY, previous: $th);
+            // The cause is the server's or the network's own text: it stays in
+            // `previous` for the log, the user reads one plain sentence.
+            throw new HttpException(
+                'This connector did not answer. Try again in a moment.',
+                StatusCode::BAD_GATEWAY,
+                previous: $th
+            );
         }
 
         throw $th;
