@@ -73,7 +73,8 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
         $conversation = new ConversationEntity($document->getWorkspace(), $user);
         $conversation->setExternalId($externalId);
         $conversation->setTitle(new Title(
-            trim('Editor - ' . (string) ($document->getTitle()->value ?? 'Document'))
+            // The document's own name: « Editor - Document » was shown as is to French readers (11/12).
+            trim((string) $document->getTitle()->value) ?: __('Untitled document')
         ));
         $conversation->addMeta('editor_document_id', (string) $document->getId());
         $conversation->addMeta('editor_document_context_enabled', true);
