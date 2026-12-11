@@ -8,6 +8,12 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
+use Realtime\Application\PresenceInterface;
+use Realtime\Application\SignalInterface;
+use Realtime\Domain\Channel;
+use Realtime\Domain\ChannelNamespace;
+use Realtime\Domain\SignalKind;
+use Realtime\Domain\Subject;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -15,11 +21,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Portia on the person's computer: pairings, computers and the actions the Chat sends them.
  *
  * Plain SQL rather than entities: the computer's long poll and the Chat's wait both read rows another process
- * just wrote, and an entity manager would hand back its own stale copy.
+ * just wrote, and an entity manager would hand back its own stale copy. Each statement is committed as it runs: no
+ * caller holds a transaction around this store, which is what lets the doorbell ring right after an insert.
  */
 final class CompanionStore
 {
-    /** A computer that has not asked for work for this long is not offered to the Chat. */
+    /**
+     * A computer that has not asked for work for this long is not offered to the Chat, unless it listens on the event
+     * server: such a computer asks only when it is rung.
+     */
     public const ONLINE_SECONDS = 90;
 
     /** How long the computer waits for an answer in Portia before refusing. */
@@ -28,8 +38,11 @@ final class CompanionStore
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     private const PAIRING_MINUTES = 10;
 
-    public function __construct(private Connection $db)
-    {
+    public function __construct(
+        private Connection $db,
+        private SignalInterface $signal,
+        private PresenceInterface $presence,
+    ) {
     }
 
     /** @return array{id:string,code:string,secret:string,expires_in:int} */
@@ -154,6 +167,42 @@ final class CompanionStore
     }
 
     /**
+     * The id of the computer a token belongs to, for the event server; null when unknown, unlinked or its owner is no
+     * longer active. Reads only: listening is not asking for work, so the computer is not marked as seen.
+     */
+    public function linkedDeviceId(string $token): ?string
+    {
+        if ($token === '') {
+            return null;
+        }
+        $deviceId = $this->db->fetchOne(
+            'SELECT d.id FROM companion_device d JOIN user u ON u.id = d.user_id'
+            . ' WHERE d.token_hash = ? AND u.status = 1',
+            [hash('sha256', $token)]
+        );
+
+        return is_string($deviceId) ? Uuid::fromBytes($deviceId)->toString() : null;
+    }
+
+    /**
+     * Whether this computer is still linked to an active person.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) a Uuid is only made through its static constructors
+     */
+    public function isLinked(string $deviceId): bool
+    {
+        if (!Uuid::isValid($deviceId)) {
+            return false;
+        }
+
+        return $this->db->fetchOne(
+            'SELECT 1 FROM companion_device d JOIN user u ON u.id = d.user_id WHERE d.id = ? AND u.status = 1',
+            [Uuid::fromString($deviceId)->getBytes()],
+            [ParameterType::BINARY]
+        ) !== false;
+    }
+
+    /**
      * @param list<array{path:string,label:string}> $folders
      * @param list<array{path:string,label:string}> $rules
      */
@@ -196,7 +245,7 @@ final class CompanionStore
         );
 
         return array_map(function (array $row) use ($filed): array {
-            $device = self::present($row);
+            $device = $this->present($row);
             foreach ($device['folders'] as $i => $folder) {
                 $device['folders'][$i]['projects'] = [];
                 foreach ($filed as $f) {
@@ -210,7 +259,10 @@ final class CompanionStore
         }, $rows);
     }
 
-    /** The computer the Chat may use for this person: the one that asked for work most recently, if it is online. */
+    /**
+     * The computer the Chat may use for this person: the one that asked for work most recently, if it is online. The
+     * event server is asked only when no computer asked lately.
+     */
     public function onlineDeviceOf(UserEntity $user): ?array
     {
         $row = $this->db->fetchAssociative(
@@ -218,8 +270,22 @@ final class CompanionStore
             [self::bytes($user), self::now(-self::ONLINE_SECONDS)],
             [ParameterType::BINARY]
         );
+        if ($row !== false) {
+            return $row;
+        }
 
-        return $row === false ? null : $row;
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT * FROM companion_device WHERE user_id = ? ORDER BY last_seen_at DESC',
+            [self::bytes($user)],
+            [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            if ($this->presence->isPresent(self::channel($row['id']))) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     public function deviceOf(UserEntity $user, string $deviceId): ?array
@@ -236,11 +302,16 @@ final class CompanionStore
         return $row === false ? null : $row;
     }
 
-    /** Unlinking forgets the computer: its token stops working and its waiting actions go with it. */
+    /**
+     * Unlinking forgets the computer: its token stops working and its waiting actions go with it. A computer that
+     * listens on the event server is cut off once it is gone, and told not to come back with that token.
+     */
     public function forget(string $deviceBytes): void
     {
         $this->db->executeStatement('DELETE FROM companion_action WHERE device_id = ?', [$deviceBytes], [ParameterType::BINARY]);
         $this->db->executeStatement('DELETE FROM companion_device WHERE id = ?', [$deviceBytes], [ParameterType::BINARY]);
+        $device = self::channel($deviceBytes);
+        $this->signal->disconnect(new Subject($device->namespace->value, $device->identifier));
     }
 
     /** @param array<string,mixed> $params */
@@ -266,6 +337,10 @@ final class CompanionStore
             'status' => 'pending',
             'created_at' => self::now(),
         ], ['id' => ParameterType::BINARY, 'device_id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+
+        // Not held until the request ends: the Chat and « My computers » wait for the answer inside this very request.
+        // The insert above is already committed, so the computer finds the action when it comes to read.
+        $this->signal->ring(self::channel($device['id']), SignalKind::Jobs);
 
         return $id->toString();
     }
@@ -511,7 +586,14 @@ final class CompanionStore
             [ParameterType::BINARY, ParameterType::BINARY]
         );
 
-        return array_map(fn (array $row): array => self::presentProjectFolder($row), $rows);
+        $online = [];
+
+        return array_map(function (array $row) use (&$online): array {
+            // Several folders of one computer: the event server is asked once.
+            $online[$row['device_id']] ??= $this->isOnline($row);
+
+            return $this->presentProjectFolder($row, $online[$row['device_id']]);
+        }, $rows);
     }
 
     /**
@@ -577,13 +659,13 @@ final class CompanionStore
             [ParameterType::BINARY]
         );
 
-        return self::presentProjectFolder((array) $row);
+        $row = (array) $row;
+
+        return $this->presentProjectFolder($row, $this->isOnline($row));
     }
 
-    private static function presentProjectFolder(array $row): array
+    private function presentProjectFolder(array $row, bool $online): array
     {
-        $online = $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS);
-
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
             'device_id' => Uuid::fromBytes($row['device_id'])->toString(),
@@ -671,7 +753,7 @@ final class CompanionStore
         return array_values(array_filter($list, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
     }
 
-    public static function present(array $row): array
+    public function present(array $row): array
     {
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -683,8 +765,29 @@ final class CompanionStore
             'places' => self::places($row),
             'created_at' => (string) $row['created_at'],
             'last_seen_at' => $row['last_seen_at'] !== null ? (string) $row['last_seen_at'] : null,
-            'online' => $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS),
+            'online' => $this->isOnline($row),
         ];
+    }
+
+    /**
+     * Online: it asked for work lately (the long poll of the older apps), or it listens on its channel of the event
+     * server. The event server is not asked about a computer that asked lately.
+     *
+     * @param array<string,mixed> $row a computer, or a project folder's row that names its computer device_id
+     */
+    private function isOnline(array $row): bool
+    {
+        if ($row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS)) {
+            return true;
+        }
+
+        return $this->presence->isPresent(self::channel((string) ($row['device_id'] ?? $row['id'])));
+    }
+
+    /** The computer's own channel on the event server. */
+    private static function channel(string $deviceBytes): Channel
+    {
+        return new Channel(ChannelNamespace::Device, Uuid::fromBytes($deviceBytes)->toString());
     }
 
     public static function normalizeCode(string $code): string

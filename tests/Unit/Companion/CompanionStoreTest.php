@@ -6,13 +6,12 @@ namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionStore;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\DBAL\Schema\Schema;
-use Migrations\Sqlite\Version46950;
-use Migrations\Sqlite\Version46970;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
+use Ramsey\Uuid\Uuid;
+use Tests\Support\CompanionDatabase;
+use Tests\Support\FakePresence;
+use Tests\Support\RecordingSignal;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -23,43 +22,39 @@ use Workspace\Domain\ValueObjects\Name;
 /** Portia on the person's computer: linking, the token, and the queue the Chat and the computer share. */
 final class CompanionStoreTest extends TestCase
 {
+    use CompanionDatabase;
+
     private Connection $db;
     private CompanionStore $store;
     private UserEntity $yves;
     private WorkspaceEntity $workspace;
+    private RecordingSignal $signal;
+    private FakePresence $presence;
 
     protected function setUp(): void
     {
-        $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $this->db->executeStatement('CREATE TABLE user (id BLOB PRIMARY KEY, first_name VARCHAR(80), last_name VARCHAR(80), email VARCHAR(255), status SMALLINT)');
-        $this->db->executeStatement('CREATE TABLE workspace (id BLOB PRIMARY KEY)');
-        require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46950.php";
-        $migration = new Version46950($this->db, new NullLogger());
-        $migration->up(new Schema());
-        foreach ($migration->getSql() as $query) {
-            $this->db->executeStatement($query->getStatement());
-        }
-        $this->db->executeStatement('CREATE TABLE work_folder (id BLOB PRIMARY KEY, name VARCHAR(255))');
-        require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46980.php";
-        $projects = new \Migrations\Sqlite\Version46980($this->db, new NullLogger());
-        $projects->up(new Schema());
-        foreach ($projects->getSql() as $query) {
-            $this->db->executeStatement($query->getStatement());
-        }
-        require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46970.php";
-        $columns = new Version46970($this->db, new NullLogger());
-        $columns->up($this->db->createSchemaManager()->introspectSchema());
-        foreach ($columns->getSql() as $query) {
-            $this->db->executeStatement($query->getStatement());
-        }
-
+        $this->db = $this->companionDatabase();
         $this->yves = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->workspace = new WorkspaceEntity($this->yves, new Name('Agence'));
-        $this->db->insert('user', ['id' => $this->yves->getId()->getValue()->getBytes(), 'first_name' => 'Yves', 'last_name' => 'Sieni', 'email' => 'yves@example.test', 'status' => 1], ['id' => ParameterType::BINARY]);
+        $this->insertPerson($this->db, $this->yves);
         $this->db->insert('workspace', ['id' => $this->workspace->getId()->getValue()->getBytes()], ['id' => ParameterType::BINARY]);
-        $this->store = new CompanionStore($this->db);
-    }
 
+        // What the database holds for the computer at the moment it is rung or cut off.
+        $this->signal = new RecordingSignal(fn (string $device): array => [
+            'actions' => (int) $this->db->fetchOne(
+                'SELECT COUNT(*) FROM companion_action WHERE device_id = ?',
+                [Uuid::fromString($device)->getBytes()],
+                [ParameterType::BINARY]
+            ),
+            'linked' => (int) $this->db->fetchOne(
+                'SELECT COUNT(*) FROM companion_device WHERE id = ?',
+                [Uuid::fromString($device)->getBytes()],
+                [ParameterType::BINARY]
+            ),
+        ]);
+        $this->presence = new FakePresence();
+        $this->store = new CompanionStore($this->db, $this->signal, $this->presence);
+    }
     public function testATokenIsHandedOverOnceAfterTheCodeIsConfirmed(): void
     {
         $pairing = $this->store->createPairing('PC-YVES', 'windows', '0.1.0');
@@ -286,6 +281,139 @@ final class CompanionStoreTest extends TestCase
         $this->assertFalse($this->store->decide($other, $write, 'approved'));
         $this->assertSame([], $this->store->awaitingApproval($other));
         $this->assertNull($this->store->decisionFor($this->link(), $write), 'another computer reads nothing of it');
+    }
+
+    public function testEachActionRingsItsComputerOnceItIsStored(): void
+    {
+        $mine = $this->link();
+        $other = $this->link();
+        $channel = 'device:' . Uuid::fromBytes($mine['id'])->toString();
+
+        $this->store->enqueue($mine, $this->workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\']);
+        $this->assertSame([['ring', $channel, 'jobs', ['actions' => 1, 'linked' => 1]]], $this->signal->calls,
+            'exactly its own channel, once, and the action is already there to be read');
+
+        // « My computers » asks through the same queue.
+        $this->store->request($mine, $this->workspace, $this->yves, 'pick_folder', []);
+        $this->assertSame(['ring', $channel, 'jobs', ['actions' => 2, 'linked' => 1]], $this->signal->calls[1]);
+        $this->assertCount(2, $this->signal->calls, 'the other computer is never rung');
+        $this->assertNotSame($channel, 'device:' . Uuid::fromBytes($other['id'])->toString());
+    }
+
+    public function testARequestThePageRefusesRingsNobody(): void
+    {
+        $device = $this->link();
+        $this->assertNull($this->store->request($device, $this->workspace, $this->yves, 'run_command', ['command' => 'dir']));
+
+        $this->assertSame([], $this->signal->calls);
+    }
+
+    public function testAnUnlinkedComputerIsCutOffOnceItIsGone(): void
+    {
+        $device = $this->link();
+        $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\']);
+        $this->signal->calls = [];
+
+        $this->store->forget($device['id']);
+
+        $this->assertSame(
+            [['disconnect', 'device:' . Uuid::fromBytes($device['id'])->toString(), null, ['actions' => 0, 'linked' => 0]]],
+            $this->signal->calls,
+            'the subscriber the event server knows, after its rows are deleted'
+        );
+    }
+
+    public function testAComputerThatAskedLatelyIsOnlineWithoutAskingTheEventServer(): void
+    {
+        $device = $this->link();
+        $project = $this->project($device);
+
+        $this->assertSame($device['id'], $this->store->onlineDeviceOf($this->yves)['id']);
+        $this->assertTrue($this->store->devicesOf($this->yves)[0]['online']);
+        $this->assertSame([[true, true], [true, true]], array_map(
+            fn (array $f): array => [$f['online'], $f['available']],
+            $this->store->projectFolders($this->yves, $project)
+        ));
+        $this->assertSame([], $this->presence->asked);
+    }
+
+    public function testAComputerThatListensIsOnlineThoughItHasNotAskedForALongTime(): void
+    {
+        $device = $this->link();
+        $project = $this->project($device);
+        $this->stale($device);
+        $channel = 'device:' . Uuid::fromBytes($device['id'])->toString();
+        $this->presence->present = [$channel];
+
+        $this->assertSame($device['id'], $this->store->onlineDeviceOf($this->yves)['id']);
+        $this->assertTrue($this->store->devicesOf($this->yves)[0]['online']);
+        $folders = $this->store->projectFolders($this->yves, $project);
+        $this->assertSame([[true, true], [true, true]], array_map(fn (array $f): array => [$f['online'], $f['available']], $folders));
+        $this->assertSame([$channel, $channel, $channel], $this->presence->asked, 'two folders of one computer: asked once');
+    }
+
+    public function testAComputerThatNeitherAskedNorListensIsOffline(): void
+    {
+        $device = $this->link();
+        $project = $this->project($device);
+        $this->stale($device);
+        $this->presence->present = ['device:' . Uuid::uuid4()->toString()];
+
+        $this->assertNull($this->store->onlineDeviceOf($this->yves));
+        $this->assertFalse($this->store->devicesOf($this->yves)[0]['online']);
+        $this->assertSame([[false, false], [false, false]], array_map(
+            fn (array $f): array => [$f['online'], $f['available']],
+            $this->store->projectFolders($this->yves, $project)
+        ));
+    }
+
+    public function testTheChatPrefersTheComputerThatAskedLatelyAndOtherwiseOneThatListens(): void
+    {
+        $listening = $this->link();
+        $this->stale($listening);
+        $this->presence->present = ['device:' . Uuid::fromBytes($listening['id'])->toString()];
+        $polling = $this->link();
+
+        $this->assertSame($polling['id'], $this->store->onlineDeviceOf($this->yves)['id']);
+        $this->assertSame([], $this->presence->asked);
+
+        $this->stale($polling);
+        $this->assertSame($listening['id'], $this->store->onlineDeviceOf($this->yves)['id']);
+    }
+
+    public function testListeningIsNotAskingForWork(): void
+    {
+        $pairing = $this->store->createPairing('PC', 'windows', '0.5.0');
+        $this->store->decidePairing($pairing['code'], $this->yves, true);
+        $claim = $this->store->claimPairing($pairing['id'], $pairing['secret']);
+        $this->db->executeStatement("UPDATE companion_device SET last_seen_at = '2020-01-01 00:00:00'");
+
+        $this->assertSame($claim['device']['id'], $this->store->linkedDeviceId($claim['token']));
+        $this->assertTrue($this->store->isLinked($claim['device']['id']));
+        $this->assertSame('2020-01-01 00:00:00', $this->db->fetchOne('SELECT last_seen_at FROM companion_device'));
+    }
+
+    private function stale(array $device): void
+    {
+        $this->db->executeStatement(
+            "UPDATE companion_device SET last_seen_at = '2020-01-01 00:00:00' WHERE id = ?",
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+    }
+
+    /** A project with two folders of this computer filed in it; returns the project's id. */
+    private function project(array $device): string
+    {
+        $this->store->hello($device, 'PC', '0.5.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $project = Uuid::uuid4();
+        $this->db->insert('work_folder', ['id' => $project->getBytes(), 'name' => 'Clients'], ['id' => ParameterType::BINARY]);
+        $id = Uuid::fromBytes($device['id'])->toString();
+        $this->assertIsArray($this->store->fileInProject($this->yves, $project->toString(), $id, 'C:\\Devis'));
+        $this->assertIsArray($this->store->fileInProject($this->yves, $project->toString(), $id, 'C:\\Devis\\2026'));
+        $this->presence->asked = [];
+
+        return $project->toString();
     }
 
     private function link(): array

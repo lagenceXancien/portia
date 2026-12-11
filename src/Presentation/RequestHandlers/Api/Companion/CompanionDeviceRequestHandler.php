@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Companion;
 
 use Companion\Infrastructure\CompanionStore;
 use DateTimeImmutable;
+use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
@@ -21,7 +22,9 @@ use Ramsey\Uuid\Uuid;
 /**
  * What a linked computer calls with its token: say hello, wait for work, hand back a result, unlink itself.
  *
- * The computer only ever calls out (long polling), so nothing on it listens and no tunnel is needed.
+ * The computer only ever calls out, so nothing on it listens and no tunnel is needed. Since 0.5, when the event
+ * server is on, hello tells it where to listen: it reads its actions (`next?wait=0`) each time it is rung there and
+ * once each time it connects, and never asks otherwise. Older apps keep the long poll (`next` without `wait`).
  */
 #[Middleware(ExceptionMiddleware::class)]
 #[Route(path: '/api/companion/hello', method: RequestMethod::POST)]
@@ -34,8 +37,13 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
     /** Held under the usual proxy timeouts; the computer asks again straight away. */
     private const WAIT_SECONDS = 25;
 
-    public function __construct(private CompanionStore $store)
-    {
+    public function __construct(
+        private CompanionStore $store,
+        #[Inject('config.realtime.enabled')]
+        private bool $realtime,
+        #[Inject('config.realtime.stream_url')]
+        private string $streamUrl,
+    ) {
     }
 
     /** @return list<array{path:string,label:string}> */
@@ -73,19 +81,7 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         }
 
         if (str_ends_with($path, '/hello')) {
-            $this->store->hello(
-                $device,
-                is_string($body['name'] ?? null) ? $body['name'] : '',
-                is_string($body['version'] ?? null) ? $body['version'] : '',
-                self::paths($body['folders'] ?? null),
-                self::paths($body['rules'] ?? null),
-                self::paths($body['places'] ?? null),
-            );
-
-            return new JsonResponse([
-                'device' => ['id' => Uuid::fromBytes($device['id'])->toString(), 'name' => (string) $device['name']],
-                'account' => ['name' => $this->store->accountName($device['user_id'])],
-            ], StatusCode::OK, ['Cache-Control' => 'no-store']);
+            return $this->hello($device, $body);
         }
 
         // A write's approval given from the Chat; the computer asks while its card is open.
@@ -98,28 +94,8 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         }
 
         if (str_ends_with($path, '/next')) {
-            set_time_limit(self::WAIT_SECONDS + 15);
-            $until = microtime(true) + self::WAIT_SECONDS;
-            do {
-                $action = $this->store->claimNext($device);
-                if ($action !== null) {
-                    return new JsonResponse([
-                        'id' => Uuid::fromBytes($action['id'])->toString(),
-                        'kind' => (string) $action['kind'],
-                        'params' => json_decode((string) $action['params'], true) ?: (object) [],
-                        'asked_at' => (new DateTimeImmutable((string) $action['created_at']))->format(DATE_ATOM),
-                        'conversation' => array_filter(
-                            ['id' => $action['conversation_id'] ?? null, 'title' => (string) $action['conversation_title']],
-                            fn ($value): bool => $value !== null
-                        ),
-                    ], StatusCode::OK, ['Cache-Control' => 'no-store']);
-                }
-                usleep(700_000);
-            } while (microtime(true) < $until && connection_status() === CONNECTION_NORMAL);
-            // Still seen: the Chat knows the computer is there.
-            $this->store->deviceByToken($token);
-
-            return new EmptyResponse(StatusCode::NO_CONTENT, ['Cache-Control' => 'no-store']);
+            // A computer that listens on the event server reads at once: it was rung, or it just connected.
+            return $this->next($device, $token, ($request->getQueryParams()['wait'] ?? null) === '0' ? 0 : self::WAIT_SECONDS);
         }
 
         $done = $this->store->finish(
@@ -133,5 +109,58 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         return $done
             ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
             : new JsonResponse(['message' => 'This action is not waiting for a result.'], StatusCode::CONFLICT, ['Cache-Control' => 'no-store']);
+    }
+
+    private function hello(array $device, array $body): ResponseInterface
+    {
+        $this->store->hello(
+            $device,
+            is_string($body['name'] ?? null) ? $body['name'] : '',
+            is_string($body['version'] ?? null) ? $body['version'] : '',
+            self::paths($body['folders'] ?? null),
+            self::paths($body['rules'] ?? null),
+            self::paths($body['places'] ?? null),
+        );
+
+        $hello = [
+            'device' => ['id' => Uuid::fromBytes($device['id'])->toString(), 'name' => (string) $device['name']],
+            'account' => ['name' => $this->store->accountName($device['user_id'])],
+        ];
+        // Where to listen instead of polling. Absent: the event server is off, the computer keeps the long poll.
+        if ($this->realtime && $this->streamUrl !== '') {
+            $hello['stream'] = ['url' => $this->streamUrl];
+        }
+
+        return new JsonResponse($hello, StatusCode::OK, ['Cache-Control' => 'no-store']);
+    }
+
+    /** The oldest action waiting for the computer, held up to $wait seconds for one to come; 204 when none came. */
+    private function next(array $device, string $token, int $wait): ResponseInterface
+    {
+        set_time_limit($wait + 15);
+        $until = microtime(true) + $wait;
+        do {
+            $action = $this->store->claimNext($device);
+            if ($action !== null) {
+                return new JsonResponse([
+                    'id' => Uuid::fromBytes($action['id'])->toString(),
+                    'kind' => (string) $action['kind'],
+                    'params' => json_decode((string) $action['params'], true) ?: (object) [],
+                    'asked_at' => (new DateTimeImmutable((string) $action['created_at']))->format(DATE_ATOM),
+                    'conversation' => array_filter(
+                        ['id' => $action['conversation_id'] ?? null, 'title' => (string) $action['conversation_title']],
+                        fn ($value): bool => $value !== null
+                    ),
+                ], StatusCode::OK, ['Cache-Control' => 'no-store']);
+            }
+            if ($wait === 0) {
+                break;
+            }
+            usleep(700_000);
+        } while (microtime(true) < $until && connection_status() === CONNECTION_NORMAL);
+        // Still seen: the Chat knows the computer is there.
+        $this->store->deviceByToken($token);
+
+        return new EmptyResponse(StatusCode::NO_CONTENT, ['Cache-Control' => 'no-store']);
     }
 }
