@@ -43,8 +43,9 @@ final class PrivacySubscriptionCanceller
                 continue;
             }
 
-            $gatewayKey = trim($subscription->getPaymentGateway()->value);
-            $externalId = trim($subscription->getExternalId()->value);
+            // A free or admin-granted plan has no gateway: both values are null.
+            $gatewayKey = trim((string) $subscription->getPaymentGateway()->value);
+            $externalId = trim((string) $subscription->getExternalId()->value);
             if ($gatewayKey !== '' && $externalId !== '') {
                 $this->gateways
                     ->create($gatewayKey)
