@@ -41,9 +41,23 @@ final class DeploymentContractTest extends TestCase
     public function testNoSubscriberChoosesWhatItHears(): void
     {
         foreach ($this->centrifugo['channel']['namespaces'] as $namespace) {
-            self::assertSame(['name'], array_keys($namespace), 'A namespace option opens a right to subscribers.');
+            // Presence only lets the server API count who listens: reading it from a subscriber would take an
+            // "allow_presence_…" option, and a listening connection sends no command anyway.
+            $options = array_diff(array_keys($namespace), ['name', 'presence']);
+            self::assertSame([], array_values($options), 'A namespace option opens a right to subscribers.');
         }
         self::assertArrayNotHasKey('without_namespace', $this->centrifugo['channel']);
+    }
+
+    /**
+     * A computer that listens is online for the Chat because Centrifugo counts it on its channel: without
+     * presence the server API answers "not available" (108) and every such computer looks offline.
+     */
+    public function testCentrifugoCountsWhoListensOnTheChannelOfAComputer(): void
+    {
+        $presence = array_column($this->centrifugo['channel']['namespaces'], 'presence', 'name');
+
+        self::assertSame(['device' => true], $presence);
     }
 
     public function testTheApplicationIsAskedAboutEveryConnectionWithItsCredentials(): void

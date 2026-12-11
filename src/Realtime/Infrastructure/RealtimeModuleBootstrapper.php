@@ -7,6 +7,7 @@ namespace Realtime\Infrastructure;
 use Application;
 use Easy\Container\Attributes\Inject;
 use Override;
+use Realtime\Application\PresenceInterface;
 use Realtime\Application\SignalInterface;
 use Shared\Infrastructure\BootstrapperInterface;
 
@@ -26,6 +27,10 @@ final class RealtimeModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             SignalInterface::class,
             $this->enabled ? CentrifugoSignal::class : NullSignal::class,
+        );
+        $this->app->set(
+            PresenceInterface::class,
+            $this->enabled ? CentrifugoPresence::class : NullPresence::class,
         );
     }
 }

@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Realtime\Application\AfterCommitSignal;
+use Realtime\Application\PresenceInterface;
 use Realtime\Application\SignalInterface;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
@@ -54,6 +55,26 @@ final class RealtimeModuleBootstrapperTest extends TestCase
         self::assertSame(['http://centrifugo:3701/api/publish'], $this->calls);
     }
 
+    public function testOffNobodyIsPresentAndTheEventServerIsNeverAsked(): void
+    {
+        $container = $this->boot(['enabled' => false, 'api_url' => '', 'api_key' => '']);
+
+        self::assertFalse($container->get(PresenceInterface::class)->isPresent($this->channel()));
+        self::assertSame([], $this->calls);
+    }
+
+    public function testTurnedOnPresenceIsAskedOfTheConfiguredServerApi(): void
+    {
+        $container = $this->boot([
+            'enabled' => true,
+            'api_url' => 'http://centrifugo:3701/api',
+            'api_key' => 'k3y-0123456789-0123456789-012345',
+        ]);
+
+        self::assertTrue($container->get(PresenceInterface::class)->isPresent($this->channel()));
+        self::assertSame(['http://centrifugo:3701/api/presence_stats'], $this->calls);
+    }
+
     public function testARequestHandlerAndTheFrontControllerShareTheSameHeldSignals(): void
     {
         $container = $this->boot([
@@ -83,7 +104,7 @@ final class RealtimeModuleBootstrapperTest extends TestCase
         $container->set(HttpClientInterface::class, new MockHttpClient(function (string $method, string $url) {
             $this->calls[] = $url;
 
-            return new MockResponse('{"result":{}}');
+            return new MockResponse('{"result":{"num_clients":1,"num_users":1}}');
         }));
 
         // A stand-in for the application: a real one would replace the container the other tests share.

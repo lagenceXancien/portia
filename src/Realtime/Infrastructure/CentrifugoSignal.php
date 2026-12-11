@@ -16,8 +16,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Throwable;
 
 /**
- * The only place of the application that talks to Centrifugo's server API. That API listens on an
- * internal port only and is never routed from outside.
+ * With CentrifugoPresence, the only place of the application that talks to Centrifugo's server API. That
+ * API listens on an internal port only and is never routed from outside.
  */
 final class CentrifugoSignal implements SignalInterface
 {
