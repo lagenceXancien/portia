@@ -189,6 +189,52 @@ final class ProcessStepPeopleTest extends TestCase
         self::assertSame((string) $mamadou->getId(), $run['payload']['steps']['val']['assignee']);
     }
 
+    /** One click on the first alert shares the project with the holders of the later steps too (11/12). */
+    public function testSharingOnceCoversTheHoldersOfTheStepsStillToCome(): void
+    {
+        $owner = $this->user('Yves', 'Sieni', 'yves@example.com');
+        $mamadou = $this->user('Mamadou', 'Diallo', 'mamadou@example.com');
+        $awa = $this->user('Awa', 'Traore', 'awa@example.com');
+        $workspace = $this->workspace($owner, [$mamadou, $awa]);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Maison Kora', $owner);
+
+        $hasAccess = [(string) $owner->getId() => true, (string) $mamadou->getId() => false, (string) $awa->getId() => false];
+        $tasksById = [];
+        $runs = $this->buildRuns($owner, $workspace, $folder, [$owner, $mamadou, $awa], [
+            'positions' => [
+                ['id' => 'dir', 'name' => 'Direction', 'description' => ''],
+                ['id' => 'fin', 'name' => 'Finance', 'description' => ''],
+            ],
+            'members' => [(string) $mamadou->getId() => ['dir'], (string) $awa->getId() => ['fin']],
+            'agents' => [],
+        ], $hasAccess, $tasksById, $templates, $grantCalls);
+
+        $process = $templates->save((string) $workspace->getId(), (string) $owner->getId(), [
+            'name' => 'Deux validations',
+            'nodes' => [
+                ['id' => 'start', 'type' => 'start', 'label' => '', 'config' => []],
+                ['id' => 'val', 'type' => 'task', 'label' => 'Valider le budget', 'config' => ['who' => ['type' => 'position', 'id' => 'dir'], 'due_days' => 0]],
+                ['id' => 'pay', 'type' => 'task', 'label' => 'Payer', 'config' => ['who' => ['type' => 'position', 'id' => 'fin'], 'due_days' => 0]],
+                ['id' => 'end', 'type' => 'end', 'label' => '', 'config' => []],
+            ],
+            'edges' => [['from' => 'start', 'to' => 'val'], ['from' => 'val', 'to' => 'pay'], ['from' => 'pay', 'to' => 'end']],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $alert = $tasksById[(string) $run['payload']['steps']['val']['access_task_id']];
+        self::assertEqualsCanonicalizing(
+            [(string) $mamadou->getId(), (string) $awa->getId()],
+            array_column($alert->getMetadata()['process_missing_access'] ?? [], 'id'),
+        );
+
+        $runs->grantAccess($run, 'val', $owner, [(string) $mamadou->getId()]);
+
+        self::assertEqualsCanonicalizing(
+            [(string) $mamadou->getId(), (string) $awa->getId()],
+            array_column($grantCalls, 'member'),
+        );
+    }
+
     public function testPartialAccessAlertsLauncherAndGrantAddsMissingHolderToActiveStep(): void
     {
         $owner = $this->user('Yves', 'Sieni', 'yves@example.com');

@@ -6,6 +6,7 @@ namespace User\Application\Privacy;
 
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use InvalidArgumentException;
+use Psr\Log\LoggerInterface;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use User\Infrastructure\Privacy\PrivacyErasureExecutor;
@@ -24,6 +25,7 @@ final class PrivacyErasureOrchestrator implements
         private PrivacyErasureStore $store,
         private PrivacyErasureExecutor $executor,
         private ?SecurityAuditTrail $audit = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -175,6 +177,12 @@ final class PrivacyErasureOrchestrator implements
                 $failureCode
             );
             $this->recordStepFailure($requestId, $step, $failureCode);
+            // The receipt keeps a code only; the cause goes to the server log.
+            $this->logger?->error('Privacy erasure step failed', [
+                'request_id' => $requestId,
+                'step' => $step->value,
+                'exception' => $error,
+            ]);
 
             return $this->store->receiptById($requestId);
         }
