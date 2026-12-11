@@ -48922,6 +48922,10 @@ msgctxt "button"
 msgid "Open the document"
 msgstr "Ouvrir le document"
 
+msgctxt "button"
+msgid "Read the Agent’s report"
+msgstr "Lire le compte rendu de l’Agent"
+
 msgid "Planned in (days, empty = no date)"
 msgstr "Prévue dans (jours, vide = pas de date)"
 
