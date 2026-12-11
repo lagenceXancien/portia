@@ -54970,3 +54970,15 @@ msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
 
 msgid "Credit threshold must be at least 1."
 msgstr "Le seuil en crédits doit être d’au moins 1."
+
+msgid "This connector did not answer. Try again in a moment."
+msgstr "Ce connecteur n’a pas répondu. Réessayez dans un instant."
+
+msgid "Not responding"
+msgstr "Ne répond pas"
+
+msgid "Too many refreshes. Wait a minute and try again."
+msgstr "Trop d’actualisations à la suite. Patientez une minute, puis réessayez."
+
+msgid "Too many checks. Wait a minute and try again."
+msgstr "Trop de vérifications à la suite. Patientez une minute, puis réessayez."
