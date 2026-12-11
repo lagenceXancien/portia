@@ -1091,6 +1091,11 @@ final class ProcessesTest extends TestCase
 
         $run = $runs->launch($prospect['id'], $folder, $owner, 0, ['nom du prospect' => ' Orange ', 'Digital' => 'yes']);
         $this->assertSame(['Orange', 'yes'], array_column($run['payload']['answers'], 'value'));
+        // From the Chat (recette 11/12): a label of several words comes in backticks, a yes/no as « Non ».
+        $chat = $runs->launch($prospect['id'], $folder, $owner, 0, ['`Nom  du prospect`' => 'Orange', '`Digital`' => 'Non']);
+        $this->assertSame(['Orange', 'no'], array_column($chat['payload']['answers'], 'value'));
+        $typed = ProcessRuns::validateAnswers([['label' => "Secteur d'activité", 'type' => 'text']], ['`Secteur d’activité`' => 'Beauté']);
+        $this->assertSame('Beauté', $typed[0]['value']);
         $node = ['id' => 'n', 'type' => 'notify', 'label' => 'Appeler {Nom du prospect}', 'config' => [
             'message' => 'Digital : {digital} ; {inconnu}',
         ]];
