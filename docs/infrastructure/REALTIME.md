@@ -44,7 +44,7 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 | Prévenir depuis le cron, la console, un worker | `Realtime\Application\SignalInterface` | appeler **après** le `flush()` : un abonné qui arrive avant ne trouve rien |
 | Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris. Par `AfterCommitSignal`, dans une requête web, la réponse est toujours `true` : la coupure part après la réponse, et un échec est écrit au journal avec le nom de l'abonné |
 | Admettre un nouveau type d'abonné | une classe `ConnectionAuthenticatorInterface`, inscrite dans la collection de services sous le nom du type (`device`, `session`…) par le bootstrapper de son module | c'est elle qui choisit les canaux ; elle est rappelée toutes les 15 minutes pour chaque connexion ouverte |
-| Savoir si quelqu'un écoute un canal, maintenant | `Realtime\Application\PresenceInterface::isPresent()` | demande à Centrifugo (`presence_stats`) à chaque appel, rien n'est gardé ; la famille doit avoir `"presence": true` dans `centrifugo.json`. Même règle qu'un signal : 0,5 seconde au plus, jamais d'exception ; éteint, absent ou en panne, la réponse est « personne » (`NullPresence` quand c'est éteint) |
+| Savoir si quelqu'un écoute un canal, maintenant | `Realtime\Application\PresenceInterface::isPresent()` | demande à Centrifugo (`presence_stats`) à chaque appel, rien n'est gardé, sauf un échec : pendant les 30 secondes qui suivent un échec ou un refus, la réponse est « personne » sans rien demander ; la famille doit avoir `"presence": true` dans `centrifugo.json`. Même règle qu'un signal : 0,5 seconde au plus, jamais d'exception ; éteint, absent ou en panne, la réponse est « personne » (`NullPresence` quand c'est éteint) |
 
 Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
 0,5 seconde (`CentrifugoSignal::TIMEOUT`) et répond `true` ou `false` : pris
@@ -91,15 +91,16 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 ## 2 bis. Le premier abonné : Portia Desktop
 
 Un ordinateur appairé (module `Companion`) écoute son propre canal,
-`device:<id de l'ordinateur>`. Portia le sonne quand une action l'attend ;
-l'ordinateur vient alors la lire par l'API, avec son jeton.
+`device:<id de l'ordinateur>`. Portia le sonne quand une action l'attend, et
+quand la personne répond dans Portia à une action qui demandait son accord ;
+l'ordinateur vient alors lire par l'API, avec son jeton.
 
 | Pièce | Où | Ce qu'elle fait |
 | --- | --- | --- |
-| Entrée | `Companion\Infrastructure\DeviceAuthenticator`, inscrite sous `device` par `CompanionModuleBootstrapper` | `Authorization: Bearer pc_…` (le jeton de l'ordinateur) : admis sur `device:<son id>`, rien d'autre. Jeton mal formé, inconnu, ordinateur délié ou propriétaire qui n'est plus actif : refusé (4501). À chaque question des 15 minutes : l'ordinateur existe-t-il encore, son propriétaire est-il actif. Une base qui ne répond pas lève une exception (4001, « plus tard »). Écouter ne compte pas comme « vu » : `last_seen_at` n'est pas écrit |
-| Sonnerie | `CompanionStore::enqueue()` | après chaque insertion d'une action (le Chat, « Mes ordinateurs »), sonne `device:<id>` avec `{"t":"jobs"}` |
+| Entrée | `Companion\Infrastructure\DeviceAuthenticator`, inscrite sous `device` par `CompanionModuleBootstrapper` | `Authorization: Bearer pc_…` (le jeton de l'ordinateur) : admis sur `device:<son id>`, rien d'autre. Jeton mal formé, inconnu, ordinateur délié ou propriétaire qui n'est plus actif : refusé (4501). Serveur d'événements éteint dans Portia (`REALTIME_ENABLED` faux) : tout ordinateur est refusé et aucun ne reste ; l'application refait alors `hello`, n'y trouve pas de flux et reprend le long poll. À chaque question des 15 minutes : l'ordinateur existe-t-il encore, son propriétaire est-il actif. Une base qui ne répond pas lève une exception (4001, « plus tard »). Écouter ne compte pas comme « vu » : `last_seen_at` n'est pas écrit |
+| Sonnerie | `CompanionStore::enqueue()`, `CompanionStore::decide()` | après chaque insertion d'une action (le Chat, « Mes ordinateurs »), et après chaque réponse enregistrée dans Portia à une demande d'accord, sonne `device:<id>` avec `{"t":"jobs"}`. Rien n'est enregistré (insertion en échec, réponse déjà donnée) : pas de sonnerie |
 | Coupure | `CompanionStore::forget()` | après la suppression de l'ordinateur et de ses actions (« Délier » dans Portia, `DELETE /api/companion/device` depuis l'application), coupe `device:<id>` (4501) |
-| En ligne | `CompanionStore` (`onlineDeviceOf()`, `devicesOf()`, `projectFolders()`) | en ligne = a demandé du travail il y a moins de 90 secondes (long poll des anciennes applications) **ou** écoute son canal (présence Centrifugo). Centrifugo n'est interrogé que pour un ordinateur qui n'a rien demandé depuis 90 secondes, une fois par ordinateur et par lecture |
+| En ligne | `CompanionStore` (`onlineDeviceOf()`, `devicesOf()`, `projectFolders()`) | en ligne = a demandé du travail il y a moins de 90 secondes (long poll des anciennes applications) **ou** écoute son canal (présence Centrifugo). Centrifugo n'est interrogé que pour un ordinateur qui n'a rien demandé depuis 90 secondes, une fois par ordinateur et par lecture. Après un échec ou un refus de Centrifugo, `CentrifugoPresence` ne lui demande plus rien pendant 30 secondes (réponse « personne ») : une page qui liste dix ordinateurs n'attend qu'une fois |
 
 Pourquoi la sonnerie passe par `SignalInterface` et pas par
 `AfterCommitSignal` : le Chat (`OnMyComputer`) et « Mes ordinateurs »
@@ -108,7 +109,8 @@ la fin de la requête, la sonnerie ne partirait qu'une fois qu'ils ont renoncé.
 C'est correct parce que `CompanionStore` écrit en SQL simple, sans transaction
 ouverte autour : chaque insertion est enregistrée au moment où elle s'exécute,
 avant la sonnerie. Un appelant qui ouvrirait un jour une transaction autour de
-`enqueue()` ferait sonner trop tôt.
+`enqueue()` ou de `decide()` ferait sonner trop tôt : le store l'écrit alors au
+journal (avertissement « rung inside a transaction »), sans bloquer.
 
 Ce que fait l'ordinateur (Portia Desktop 0.5) :
 
@@ -116,19 +118,44 @@ Ce que fait l'ordinateur (Portia Desktop 0.5) :
    réponse contient `"stream": {"url": REALTIME_STREAM_URL}` ; sinon rien, et
    l'application garde le long poll de 25 secondes (`GET /api/companion/actions/next`),
    comme les versions précédentes. L'application n'envoie son jeton qu'à une
-   adresse du même site que Portia (même schéma, même nom, même port).
-2. Ouvre le flux (§ 7, règle 1). À la réponse de connexion, puis à chaque
-   signal, elle lit ses actions par `GET /api/companion/actions/next?wait=0`
-   (réponse immédiate : une action, ou 204), une à la fois, jusqu'au 204.
-3. Flux coupé, silencieux 60 secondes ou lecture impossible : elle revient
-   selon la règle 4 du § 7, et relit une fois à la connexion.
-4. Refusée (4500 à 4999) : elle refait `hello`. Un 401 veut dire « délié »
-   (l'application se délie) ; sinon elle revient plus tard.
+   adresse du même site que Portia (même schéma, même nom, même port), sans
+   nom d'utilisateur, mot de passe, paramètres ni fragment ; elle ne suit
+   aucune redirection du flux, et parle HTTPS seulement quand Portia est en
+   HTTPS ailleurs que sur l'ordinateur même.
+2. Ouvre le flux (§ 7, règle 1), lu dans une tâche à part. À la réponse de
+   connexion, puis à chaque signal, elle lit ses actions par
+   `GET /api/companion/actions/next?wait=0` (réponse immédiate : une action,
+   ou 204), une à la fois, jusqu'au 204. Les sonneries arrivées avant le début
+   d'une lecture sont couvertes par elle : une seule lecture, pas une par
+   sonnerie ; une sonnerie arrivée pendant la lecture en fait faire une de plus.
+3. Une action qui demande l'accord de la personne (écrire un fichier, lancer
+   une commande) attend sa réponse 2 minutes au plus. Elle lit la décision
+   (`GET /api/companion/actions/{id}`) une fois au début, puis à chaque
+   sonnerie et à chaque reconnexion ; les 2 minutes sont un minuteur local qui
+   n'appelle rien. Sans flux (long poll), elle demande toutes les 1,5 seconde,
+   comme avant.
+4. Flux coupé, silencieux 60 secondes ou événement de plus de 64 Ko : elle
+   revient selon la règle 4 du § 7, et relit une fois à la connexion. Être
+   admise ne remet pas l'attente à zéro (un serveur peut couper juste après) :
+   seule une lecture des actions menée jusqu'au 204 pendant la connexion, ou
+   une connexion restée ouverte 60 secondes, la remet à zéro. Une lecture des
+   actions en échec (502, 429, délai) est retentée après une attente qui
+   double, ou à la sonnerie suivante.
+5. Refusée (4500 à 4999) : elle refait `hello`. Un 401 veut dire « délié »
+   (l'application se délie) ; sinon elle reprend le long poll jusqu'à son
+   prochain démarrage ou appairage, sans représenter le même jeton.
+6. L'adresse du flux répond un statut HTTP au lieu d'un flux (404…) : elle
+   refait `hello`, une fois par reconnexion. Plus de flux nommé : le long
+   poll ; sinon elle revient, à l'adresse nommée, selon la règle 4 du § 7.
 
-Elle ne demande jamais rien à intervalle régulier, ni connectée, ni flux
-coupé. Un signal perdu laisse l'action en base : elle sera lue à la prochaine
-sonnerie ou à la prochaine connexion, ou expirera (5 minutes,
-`CompanionStore::claimNext()`).
+Elle ne demande jamais rien à intervalle régulier tant qu'elle écoute, ni
+connectée, ni flux coupé : seules une sonnerie, une connexion ou une lecture
+en échec la font lire. Un signal perdu laisse l'action en base : elle sera
+lue à la prochaine sonnerie ou à la prochaine connexion, ou expirera
+(5 minutes, `CompanionStore::claimNext()`). Une réponse dont la sonnerie se
+perd est lue à la reconnexion suivante ; sinon l'action est refusée au bout
+des 2 minutes. Tant que le flux est ouvert, un `hello` en échec ne fait pas
+passer l'application « hors ligne ».
 
 | Situation | Ce que voit Portia |
 | --- | --- |
