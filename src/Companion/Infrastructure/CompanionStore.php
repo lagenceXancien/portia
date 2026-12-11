@@ -25,6 +25,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * just wrote, and an entity manager would hand back its own stale copy. Each statement is committed as it runs: no
  * caller holds a transaction around this store, which is what lets the doorbell ring right after an insert. Should one
  * ever do so, the ring may come before the commit: a warning says so in the log.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the module's one way to its tables, its doorbell and its log
  */
 final class CompanionStore
 {

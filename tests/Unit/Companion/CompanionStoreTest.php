@@ -361,7 +361,14 @@ final class CompanionStoreTest extends TestCase
         ];
 
         $this->db->beginTransaction();
-        $command = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir']);
+        $command = $this->store->enqueue(
+            $device,
+            $this->workspace,
+            $this->yves,
+            'Chat',
+            'run_command',
+            ['command' => 'dir'],
+        );
         $this->assertSame([$warning], $this->logger->records);
         $this->assertCount(3, $this->signal->calls, 'the computer is still rung');
         $this->store->claimNext($device);
@@ -489,7 +496,11 @@ final class CompanionStoreTest extends TestCase
         $channel = 'device:' . Uuid::fromBytes($device['id'])->toString();
         $this->presence->present = [$channel];
         $project = Uuid::uuid4();
-        $this->db->insert('work_folder', ['id' => $project->getBytes(), 'name' => 'Clients'], ['id' => ParameterType::BINARY]);
+        $this->db->insert(
+            'work_folder',
+            ['id' => $project->getBytes(), 'name' => 'Clients'],
+            ['id' => ParameterType::BINARY],
+        );
         $deviceId = Uuid::fromBytes($device['id'])->toString();
 
         $filed = $this->store->fileInProject($this->yves, $project->toString(), $deviceId, 'C:\\Devis');
@@ -505,7 +516,14 @@ final class CompanionStoreTest extends TestCase
     /** A write the computer took and that now waits for an answer in Portia; returns its id. */
     private function waitingWrite(array $device): string
     {
-        $id = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\a.txt']);
+        $id = $this->store->enqueue(
+            $device,
+            $this->workspace,
+            $this->yves,
+            'Chat',
+            'write_file',
+            ['path' => 'C:\\a.txt'],
+        );
         $this->store->claimNext($device);
 
         return $id;
