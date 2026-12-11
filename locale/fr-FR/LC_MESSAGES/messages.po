@@ -54970,3 +54970,18 @@ msgstr "Le seuil en pourcentage doit être compris entre 1 et 95."
 
 msgid "Credit threshold must be at least 1."
 msgstr "Le seuil en crédits doit être d’au moins 1."
+
+msgctxt "label"
+msgid "Cc"
+msgstr "Cc"
+
+msgctxt "label"
+msgid "Bcc"
+msgstr "Cci"
+
+msgctxt "label"
+msgid "Attachments"
+msgstr "Pièces jointes"
+
+msgid "Allowed. The Agent goes on with its work."
+msgstr "Autorisé. L’Agent poursuit son travail."

@@ -134,12 +134,12 @@
 				<template x-if="messageController({{ ref }}).canAnswer() && !refusing && !editing">
 					<div class="relative self-start" @click.outside="menuOpen = false">
 						<div class="flex gap-2 items-center">
+							{# Refuser reste visible à côté d'Autoriser (audit du 17/11) : on a toujours le choix. Refuser d'abord, comme partout (11/12). #}
+							<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ p__('button', 'Refuse') }}</button>
 							<div class="flex gap-px items-center">
 								<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
 								<button type="button" class="button button-sm icon-only" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 							</div>
-							{# Refuser reste visible à côté d'Autoriser (audit du 17/11) : on a toujours le choix. #}
-							<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ __('Refuse') }}</button>
 						</div>
 						<div class="w-64 menu menu-tl" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
 							<ul>
@@ -163,7 +163,7 @@
 							<input :id="'refusal-' + request.id" x-init="$nextTick(() => $el.focus())" class="mt-2 input input-sm" type="text" maxlength="500" x-model="reason" @keydown.enter.prevent="respondToMessage({{ ref }}, request, { approve: false, reason })">
 						</div>
 						<div class="flex flex-wrap gap-2">
-							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: false, reason })">{{ __('Refuse') }}</button>
+							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: false, reason })">{{ p__('button', 'Refuse') }}</button>
 							<button type="button" class="button button-sm button-outline" @click="refusing = false">{{ p__('button', 'Cancel') }}</button>
 						</div>
 					</div>

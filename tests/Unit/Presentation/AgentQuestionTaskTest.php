@@ -156,7 +156,7 @@ final class AgentQuestionTaskTest extends TestCase
         $asked = $task->getMetadata()['agent_question'];
         self::assertTrue($asked['approval']);
         self::assertSame([$mission['id'], $operation['id'], 'fp-2'], [$asked['mission_id'], $asked['operation_id'], $asked['fingerprint']]);
-        self::assertSame(['firstname : Awa', 'lastname : Koné', 'company : {"name":"Kinkeliba Café"}'], $asked['details']);
+        self::assertSame(['firstname : Awa', 'lastname : Koné', 'company · name : Kinkeliba Café'], $asked['details']);
 
         // Someone else falls back to the usual rules; the assignee decides, and the task closes.
         $handler = $this->handler($tasks);
@@ -183,6 +183,12 @@ final class AgentQuestionTaskTest extends TestCase
 
         self::assertSame('Partager le projet Kinkeliba avec l’équipe Créax', ProcessSteps::actionLabel(['payload' => ['configuration' => []]], $operation));
         self::assertSame(['members : Fanta, Caris', 'role : editor'], ProcessSteps::actionDetails($operation['payload']['arguments']));
+
+        // An action in an app reads by what it sends: no envelope, no JSON for a nested argument.
+        $lines = ProcessSteps::actionDetails(['app' => 'outlook', 'action' => 'OUTLOOK_SEND_EMAIL', 'what' => 'Envoyer le devis',
+            'arguments' => ['subject' => 'Devis', 'is_html' => false, 'options' => ['save_to_sent' => true, 'tags' => [['name' => 'devis']]]]]);
+        self::assertSame(['subject : Devis', 'options · save to sent : true', 'options · tags · 1 · name : devis'], $lines);
+        self::assertStringNotContainsString('{', implode("\n", $lines));
     }
 
     public function testAProcessStepOrARoutineAsksWhateverItsModeButADryRunNever(): void

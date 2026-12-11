@@ -21,6 +21,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
+import { operationFields } from './agent-operations.js';
 
 /** The kinds of process step a person answers rather than ticks. */
 export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access'];
@@ -275,7 +276,7 @@ export async function decideApproval(task, approve, reason = '') {
             toast.error(__('This action was already decided or is no longer asked.'));
             return 'closed';
         }
-        toast.success(approve ? __('Approved. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
+        toast.success(approve ? __('Allowed. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
 
         return approve ? 'approved' : 'refused';
     } catch (error) {
@@ -853,17 +854,12 @@ export function taskPaneView() {
 
         agentApprovalDetails(op) {
             if (!op) return [];
-            const lines = [];
-            const args = op.arguments && typeof op.arguments === 'object' ? op.arguments : {};
-            Object.entries(args).forEach(([key, value]) => {
-                if (value == null || value === '' || key === 'what') return;
-                const text = typeof value === 'string' ? value.trim() : JSON.stringify(value);
-                if (text) lines.push(`${key} : ${text}`);
-            });
+            // The same readable rows as the chat's card (agent-operations.js): never keys or JSON.
+            const rows = operationFields(op);
             if (Number(op.estimated_credits) > 0) {
-                lines.push(`~${Math.round(Number(op.estimated_credits))} ${__('credits')}`);
+                rows.push({ id: 'cost', key: __('Cost'), value: `~${Math.round(Number(op.estimated_credits))} ${__('credits')}`, long: false });
             }
-            return lines;
+            return rows;
         },
 
         agentPendingQuestion() {
@@ -958,7 +954,7 @@ export function taskPaneView() {
                     reason: this.reason.trim(),
                 }, { errorHandler: false, headers: { 'Idempotency-Key': key } });
                 this.reason = '';
-                toast.success(approve ? __('Approved. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
+                toast.success(approve ? __('Allowed. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
                 this.changed({ id: `mission:${id}`, mission: this.agentMission });
                 Alpine.store('waiting')?.load?.();
                 await this.open({ missionId: id, mission: this.agentMission });

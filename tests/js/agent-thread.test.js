@@ -793,8 +793,8 @@ describe('agent turn inside the conversation', () => {
         const fields = view.operationFields(operation);
         expect(fields.map(f => `${f.key} = ${f.value}`)).toEqual([
             'destinataires = a@example.test, b@example.test',
-            'message · objet = Bilan',
-            'message · corps = Voici le bilan.',
+            'Message · objet = Bilan',
+            'Message · corps = Voici le bilan.',
         ]);
         expect(fields.some(f => f.value.includes('{'))).toBe(false);
     });

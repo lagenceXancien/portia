@@ -43,7 +43,7 @@
 
 			<div class="flex flex-wrap gap-2 items-center">
 				<button type="button" class="button button-outline button-sm" :disabled="busy" @click="decide(item, 'refused')">
-					{{ p__('button', 'Deny') }}
+					{{ p__('button', 'Refuse') }}
 				</button>
 
 				<template x-if="item.standing">
@@ -52,7 +52,7 @@
 				</template>
 
 				<button type="button" class="button button-sm" :class="!item.standing && 'ms-auto'" :disabled="busy" @click="decide(item, 'approved')" data-testid="computer-approve">
-					<span x-text="item.kind === 'add_folder' ? '{{ p__('button', 'Allow')|e('js') }}' : '{{ p__('button', 'Allow once')|e('js') }}'"></span>
+					{{ p__('button', 'Allow') }}
 				</button>
 			</div>
 		</div>
