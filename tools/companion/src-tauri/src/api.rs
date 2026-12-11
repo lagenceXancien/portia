@@ -61,6 +61,16 @@ pub fn client() -> reqwest::Client {
         .expect("http client")
 }
 
+/// For the event server's stream only: no overall time limit, the
+/// connection is meant to stay open (silence is watched by the caller).
+pub fn stream_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .user_agent(concat!("Portia-Companion/", env!("CARGO_PKG_VERSION"), " (Windows)"))
+        .build()
+        .expect("stream client")
+}
+
 fn net(e: reqwest::Error) -> ApiError {
     ApiError::Retry(e.to_string())
 }
@@ -105,7 +115,18 @@ pub async fn poll_pairing(http: &reqwest::Client, base: &str, id: &str, secret: 
     }
 }
 
-pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value) -> Result<Option<String>, ApiError> {
+/// What Portia answers to hello.
+pub struct HelloReply {
+    pub account: Option<String>,
+    /// Where to listen instead of asking for work; absent: keep the long poll.
+    pub stream: Option<String>,
+}
+
+fn stream_url(v: &Value) -> Option<String> {
+    v.get("stream")?.get("url")?.as_str().filter(|u| !u.is_empty()).map(str::to_string)
+}
+
+pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value) -> Result<HelloReply, ApiError> {
     let res = http
         .post(format!("{base}/api/companion/hello"))
         .bearer_auth(token)
@@ -117,7 +138,7 @@ pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value
         401 => Err(ApiError::Unauthorized),
         200..=299 => {
             let v: Value = res.json().await.unwrap_or(Value::Null);
-            Ok(account_name(&v))
+            Ok(HelloReply { account: account_name(&v), stream: stream_url(&v) })
         }
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
     }
@@ -134,6 +155,41 @@ pub async fn next_action(http: &reqwest::Client, base: &str, token: &str) -> Res
         204 => Ok(None),
         401 => Err(ApiError::Unauthorized),
         200 => res.json::<Action>().await.map(Some).map_err(net),
+        s => Err(ApiError::Retry(format!("HTTP {s}"))),
+    }
+}
+
+/// The oldest action waiting, answered at once (rung, or just connected):
+/// None when there is none.
+pub async fn take_action(http: &reqwest::Client, base: &str, token: &str) -> Result<Option<Action>, ApiError> {
+    let res = http
+        .get(format!("{base}/api/companion/actions/next?wait=0"))
+        .bearer_auth(token)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(net)?;
+    match res.status().as_u16() {
+        204 => Ok(None),
+        401 => Err(ApiError::Unauthorized),
+        200 => res.json::<Action>().await.map(Some).map_err(net),
+        s => Err(ApiError::Retry(format!("HTTP {s}"))),
+    }
+}
+
+/// Opens the event server's stream with the token. The server answers 200
+/// and says in the stream itself whether it admits us.
+pub async fn open_stream(http: &reqwest::Client, url: &str, token: &str) -> Result<reqwest::Response, ApiError> {
+    let res = http
+        .post(url)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body("{}")
+        .send()
+        .await
+        .map_err(net)?;
+    match res.status().as_u16() {
+        200 => Ok(res),
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
     }
 }
