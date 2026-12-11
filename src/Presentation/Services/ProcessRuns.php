@@ -529,11 +529,13 @@ class ProcessRuns
     {
         $given = [];
         foreach ($answers as $label => $value) {
-            $given[mb_strtolower(trim((string) $label))] = trim((string) $value);
+            $given[self::labelKey((string) $label)] = trim((string) $value);
         }
         $kept = [];
         foreach ($questions as $question) {
-            $value = mb_substr($given[mb_strtolower($question['label'])] ?? '', 0, 500);
+            // « Non », « oui », a choice in other case: read as the address reads them (recette 11/12).
+            $value = WebhookAnswerMapper::normalizeForQuestion($question, $given[self::labelKey((string) $question['label'])] ?? '');
+            $value = mb_substr($value, 0, 500);
             $wrong = match ($question['type']) {
                 'yesno' => !in_array($value, ['yes', 'no'], true),
                 // One of its choices (11/11), as written.
@@ -552,6 +554,17 @@ class ProcessRuns
         }
 
         return $kept;
+    }
+
+    /**
+     * A question's label as the key of its answer. From the Chat (recette 11/12), a model wraps a label of several
+     * words in backticks and writes either apostrophe: « `Secteur d’activité` » answers « Secteur d'activité ».
+     */
+    private static function labelKey(string $label): string
+    {
+        $bare = strtr(trim($label, " \t\n\r`\""), ['’' => "'"]);
+
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $bare)));
     }
 
     /** Whether this person may launch the process: anyone, or only the positions and members it names. */
