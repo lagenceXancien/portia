@@ -40,10 +40,9 @@ class SendInvitationEmail
             'accept_invitation_url' => $this->publicUrls->forPath($path),
         ];
 
-        $user = $this->getUser($inv->getEmail()->value);
-        if ($user) {
-            $data['locale'] = $user->getLanguage()->value;
-        }
+        // No account yet: the language of the workspace that invites, not of whoever's request this is.
+        $user = $this->getUser($inv->getEmail()->value) ?? $ws->getOwner();
+        $data['locale'] = $user->getLanguage()->value;
 
         $this->service->sendTemplate(
             $inv->getEmail()->value,

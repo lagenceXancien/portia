@@ -24,6 +24,7 @@ final class ProviderAlertsTest extends TestCase
 
         $admin = $this->createMock(UserEntity::class);
         $admin->method('getEmail')->willReturn(new Email('admin@example.test'));
+        $admin->method('getLanguage')->willReturn(new \User\Domain\ValueObjects\Language('fr-FR'));
         $admin->method('canAdmin')->willReturnCallback(fn (AdminPermission $right) => $right === AdminPermission::ALERTS_RECEIVE);
         // An admin whose role does not receive the alerts (admin roles, lot 4).
         $support = $this->createMock(UserEntity::class);

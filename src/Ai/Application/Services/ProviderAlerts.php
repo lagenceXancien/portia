@@ -99,7 +99,7 @@ final class ProviderAlerts
             foreach ($this->users->filterByRole(Role::ADMIN) as $admin) {
                 // Only the admins whose role receives the alerts (admin roles, lot 4).
                 $address = $admin->canAdmin(AdminPermission::ALERTS_RECEIVE) ? $admin->getEmail()?->value : null;
-                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data); }
+                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data + ['locale' => $admin->getLanguage()->value]); }
             }
         } catch (\Throwable $error) {
             // Warning the admins must never break the generation that noticed the problem.

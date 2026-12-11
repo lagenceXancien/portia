@@ -27,7 +27,10 @@ final class PersonalizationBuilder
         . "a real person's face, voice or likeness (deepfake, face swap, voice clone, lip sync) without their documented consent; "
         . "graphic violence; instructions for self-harm, weapons or other serious harm; threats, harassment or hate against people or groups.\n"
         . "When a request crosses these rules, refuse in one short sentence and, if possible, offer a lawful alternative.\n"
-        . "</platform_content_rules>";
+        . "</platform_content_rules>\n"
+        // Visible reasoning came out in English for a user writing French (11/12).
+        . "Write everything the user can see (answers, progress notes and visible reasoning) in the language of the user's latest message, "
+        . "unless the user or the assistant's instructions ask for another language.";
 
     public function build(MessageEntity $message): ?string
     {
