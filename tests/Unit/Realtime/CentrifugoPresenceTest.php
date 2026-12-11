@@ -92,6 +92,50 @@ final class CentrifugoPresenceTest extends TestCase
         ], $this->logs);
     }
 
+    /**
+     * @dataProvider failures
+     * @param Closure(): MockResponse $response
+     */
+    public function testAfterAFailureItAsksNothingMoreForAWhileAndSaysNobody(Closure $response): void
+    {
+        $presence = $this->presence([$response(), new MockResponse('{"result":{"num_clients":1,"num_users":1}}')]);
+
+        $presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-42'));
+        $present = $presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-43'));
+
+        self::assertFalse($present);
+        self::assertCount(1, $this->calls, 'a page with many computers waits for one failure only');
+        self::assertCount(1, $this->logs);
+    }
+
+    public function testOnceTheQuietIsOverItIsAskedAgain(): void
+    {
+        $presence = $this->presence(
+            [
+                new MockResponse('', ['error' => 'Connection refused']),
+                new MockResponse('{"result":{"num_clients":1,"num_users":1}}'),
+            ],
+            quiet: 0.0,
+        );
+
+        self::assertFalse($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-42')));
+        self::assertTrue($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-42')));
+        self::assertCount(2, $this->calls);
+    }
+
+    public function testAnEventServerThatAnswersIsAskedEachTime(): void
+    {
+        $presence = $this->presence([
+            new MockResponse('{"result":{"num_clients":0,"num_users":0}}'),
+            new MockResponse('{"result":{"num_clients":1,"num_users":1}}'),
+        ]);
+
+        self::assertFalse($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-42')));
+        self::assertTrue($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-43')));
+        self::assertCount(2, $this->calls);
+        self::assertSame(30.0, CentrifugoPresence::QUIET_SECONDS);
+    }
+
     /** @return iterable<string, array{Closure(): MockResponse, string}> */
     public static function failures(): iterable
     {
@@ -118,13 +162,18 @@ final class CentrifugoPresenceTest extends TestCase
         ];
     }
 
-    private function presence(MockResponse $response, string $apiUrl = 'http://127.0.0.1:3701/api'): CentrifugoPresence
-    {
+    /** @param MockResponse|list<MockResponse> $responses the answers, in order */
+    private function presence(
+        MockResponse|array $responses,
+        string $apiUrl = 'http://127.0.0.1:3701/api',
+        float $quiet = CentrifugoPresence::QUIET_SECONDS,
+    ): CentrifugoPresence {
         $this->calls = [];
-        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($response) {
+        $responses = is_array($responses) ? $responses : [$responses];
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use (&$responses) {
             $this->calls[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
-            return $response;
+            return array_shift($responses);
         });
 
         $logger = new class ($this->logs) extends AbstractLogger {
@@ -139,6 +188,6 @@ final class CentrifugoPresenceTest extends TestCase
             }
         };
 
-        return new CentrifugoPresence($client, $logger, $apiUrl, self::KEY);
+        return new CentrifugoPresence($client, $logger, $apiUrl, self::KEY, $quiet);
     }
 }
