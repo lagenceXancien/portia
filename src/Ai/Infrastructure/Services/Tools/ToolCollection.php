@@ -40,6 +40,15 @@ class ToolCollection implements IteratorAggregate
         . 'the workspace\'s connections unless the person named that application. Always answer in the language the person '
         . 'wrote in.';
 
+    /**
+     * Recette 12/12: asked « which documents does project X hold? » outside a project, the Chat
+     * went reading one of the workspace's connections, then blamed the workspace's knowledge.
+     */
+    public const NO_PROJECT = 'PROJECTS: no project is attached to this conversation, so you cannot read any project\'s '
+        . 'documents, tasks or memory here. If the person asks about the content of a project, do not search for it '
+        . 'in the workspace\'s connections or knowledge: say in one sentence that this conversation is not in that project, '
+        . 'and that they can ask from the project itself, or attach it here with « + » then « %s » under the message box.';
+
     private array $tools = [];
 
     /**
@@ -686,6 +695,9 @@ class ToolCollection implements IteratorAggregate
         // Only a model with tools wanders off looking for a way: without any, it can but answer.
         if ($seen !== []) {
             $static[] = self::LIMITS;
+            if (!$this->hasWorkFolderContext($message) && !$message->getConversation()->isTemporary()) {
+                $static[] = sprintf(self::NO_PROJECT, function_exists('__') ? __('Work context') : 'Work context');
+            }
         }
 
         return new SystemContextSplit($static, $dynamic);
