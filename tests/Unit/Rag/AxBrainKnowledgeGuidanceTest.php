@@ -29,7 +29,9 @@ final class AxBrainKnowledgeGuidanceTest extends TestCase
         // A button that exists where the member is, not an owner-only card.
         self::assertStringContainsString('Link my Microsoft account', $instruction);
         self::assertStringContainsString('above the message box', $instruction);
-        self::assertStringContainsString('/app/sources)', $instruction);
+        self::assertStringContainsString('« Sources » page', $instruction);
+        // The person must never read an address (12/12).
+        self::assertStringNotContainsString('/app/', $instruction);
         self::assertStringContainsString('Never send them to « Outils connectés »', $instruction);
     }
 
