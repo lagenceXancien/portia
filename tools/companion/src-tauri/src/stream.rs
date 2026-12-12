@@ -5,13 +5,15 @@
 //! for work every 25 seconds. The server only rings: each signal, and each
 //! (re)connection, makes the app read its actions from the API until there
 //! is none left, and makes an approval that waits read its answer. Nothing
-//! is ever asked on a timer.
+//! is ever asked on a timer while listening: a read that fails ends the
+//! connection, and the reconnection (after its growing wait) reads again.
 //!
 //! The stream is read in its own task ([`keep_listening`]); it rings the
 //! rest of the app through a counter ([`serve`] drains on it,
-//! [`await_answer`] reads an answer on it). Everything here is written
-//! against small traits and closures, so it is tested without a window or a
-//! network.
+//! [`await_answer`] reads an answer on it), and is asked to drop the
+//! connection through another counter (the cuts). Everything here is
+//! written against small traits and closures, so it is tested without a
+//! window or a network.
 
 use serde_json::Value;
 use std::collections::hash_map::RandomState;
@@ -24,8 +26,8 @@ use tokio::sync::watch;
 /// The server pings every 25 s: a connection silent for this long is dead.
 pub const SILENCE: Duration = Duration::from_secs(60);
 
-/// A connection that stayed up this long was a good one: the next loss
-/// starts the waits from the beginning again.
+/// A connection that held this long was a good one: the next loss starts
+/// the waits from the beginning again. Nothing else does.
 pub const STEADY: Duration = Duration::from_secs(60);
 
 /// The longest event this app reads (its own are a few hundred bytes).
@@ -105,6 +107,17 @@ pub enum Hello {
     Names(Option<String>),
 }
 
+/// What one read of an awaited answer gave.
+#[derive(Debug, PartialEq)]
+pub enum Read<R> {
+    /// The wait is over, with this.
+    Answer(R),
+    /// Portia answered: nothing yet.
+    NotYet,
+    /// Portia could not be read (network, 5xx).
+    Failed,
+}
+
 /// Reads one event's data (`{"connect":…}`, `{"channel":…,"pub":…}`,
 /// `{"disconnect":{"code":…}}`, `{}` for a ping).
 pub fn classify(data: &str) -> Push {
@@ -152,10 +165,9 @@ pub fn jitter() -> f64 {
     (hasher.finish() >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// The waits between connections. Being admitted proves nothing (a server
-/// may close right after, or the read that follows may fail): the waits
-/// start over only once the actions were read while connected, or once a
-/// connection stayed up for [`STEADY`].
+/// The waits between connections. Being admitted proves nothing, nor does a
+/// quick read of the actions (a server may close a moment later, each time):
+/// the waits start over only once a connection held for [`STEADY`].
 #[derive(Debug, Default)]
 pub struct Backoff {
     failures: u32,
@@ -166,13 +178,6 @@ impl Backoff {
     /// Admitted on the channel at `now`.
     pub fn connected(&mut self, now: Instant) {
         self.up_since = Some(now);
-    }
-
-    /// The actions were read to the end.
-    pub fn drained(&mut self) {
-        if self.up_since.is_some() {
-            self.failures = 0;
-        }
     }
 
     /// The connection ended (or never opened) at `now`: how long to wait
@@ -285,15 +290,36 @@ pub trait Line: Send {
     fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send;
     /// Where in the next wait to come back, in [0, 1).
     fn fraction(&mut self) -> f64;
+    /// Listening is over: said at once, from the task that listened, so an
+    /// approval waiting stops waiting for a ring that cannot come.
+    fn stopped(&mut self, how: &Listened);
     fn log(&self, what: &str);
 }
 
+/// Waits until the app asks to drop the connection (never, once nobody can ask).
+async fn cut_asked(cuts: &mut watch::Receiver<u64>) {
+    if cuts.changed().await.is_err() {
+        std::future::pending::<()>().await;
+    }
+}
+
 /// Reads one open stream until it ends. Each connect reply and each signal
-/// rings; nothing else does.
-pub async fn read<L: Line>(stream: &mut L::Stream, line: &mut L, waits: &Mutex<Backoff>, silence: Duration) -> End {
+/// rings; nothing else does. A cut asked by the app (a read that failed)
+/// ends it as lost.
+pub async fn read<L: Line>(
+    stream: &mut L::Stream,
+    line: &mut L,
+    waits: &Mutex<Backoff>,
+    silence: Duration,
+    cuts: &mut watch::Receiver<u64>,
+) -> End {
     let mut events = Events::default();
     loop {
-        let chunk = match tokio::time::timeout(silence, stream.next_chunk()).await {
+        let next = tokio::select! {
+            next = tokio::time::timeout(silence, stream.next_chunk()) => next,
+            _ = cut_asked(cuts) => return End::Lost("une lecture a échoué : reconnexion".into()),
+        };
+        let chunk = match next {
             Err(_) => return End::Lost(format!("aucune nouvelle du serveur depuis {} s", silence.as_secs())),
             Ok(Err(why)) => return End::Lost(why),
             Ok(Ok(None)) => return End::Lost("flux fermé".into()),
@@ -320,21 +346,42 @@ pub async fn read<L: Line>(stream: &mut L::Stream, line: &mut L, waits: &Mutex<B
     }
 }
 
-/// Listens until the link ends or the stream turns the app away. After
-/// every lost connection: a random wait under a cap that doubles (1 s …
-/// 30 s), then back.
+/// Listens until the link ends or the stream turns the app away, then says
+/// so ([`Line::stopped`]). After every lost connection: a random wait under
+/// a cap that doubles (1 s … 30 s), then back.
 ///
 /// Refused (4500-4999), the token is not admitted there: hello tells
 /// whether the link still holds, and the app goes back to the long poll
 /// for this session rather than offering the same token again. An HTTP
 /// status instead of a stream: hello once, then the stream it names now.
-pub async fn keep_listening<L: Line>(line: &mut L, mut url: String, waits: &Mutex<Backoff>, silence: Duration) -> Listened {
+pub async fn keep_listening<L: Line>(
+    line: &mut L,
+    url: String,
+    waits: &Mutex<Backoff>,
+    silence: Duration,
+    cuts: &mut watch::Receiver<u64>,
+) -> Listened {
+    let how = listen_until_over(line, url, waits, silence, cuts).await;
+    line.stopped(&how);
+    how
+}
+
+async fn listen_until_over<L: Line>(
+    line: &mut L,
+    mut url: String,
+    waits: &Mutex<Backoff>,
+    silence: Duration,
+    cuts: &mut watch::Receiver<u64>,
+) -> Listened {
     loop {
         if !line.current() {
             return Listened::Stopped;
         }
+        // A cut asked between two connections is answered by the next one's
+        // first read: it does not drop that connection.
+        cuts.borrow_and_update();
         let end = match line.open(&url).await {
-            Ok(mut stream) => read(&mut stream, line, waits, silence).await,
+            Ok(mut stream) => read(&mut stream, line, waits, silence, cuts).await,
             Err(end) => end,
         };
         line.down();
@@ -364,31 +411,23 @@ pub async fn keep_listening<L: Line>(line: &mut L, mut url: String, waits: &Mute
     }
 }
 
-/// Rings the app: one more reason to read.
+/// Rings: one more reason to read (on the rings), or to reconnect (on the cuts).
 pub fn ring(rings: &watch::Sender<u64>) {
     rings.send_modify(|n| *n = n.wrapping_add(1));
 }
 
 /// Drains the actions each time the app is rung, until `listener` ends.
 /// Rings heard before a drain starts are covered by it: they make one drain,
-/// not one each. A drain that fails is tried again after a wait that grows
-/// (`retry`), or at the next ring; one that reads to the end lets the waits
-/// between connections start over.
-pub async fn serve<U, D, DF>(
-    rings: &mut watch::Receiver<u64>,
-    listener: U,
-    mut drain: D,
-    waits: &Mutex<Backoff>,
-    mut retry: impl FnMut(u32) -> Duration,
-) -> Listened
+/// not one each. A drain that fails asks for the connection to be dropped
+/// (`cut`): the reconnection, after its growing wait, rings and reads again.
+/// No timer reads.
+pub async fn serve<U, D, DF>(rings: &mut watch::Receiver<u64>, listener: U, mut drain: D, mut cut: impl FnMut()) -> Listened
 where
     U: Future<Output = Listened>,
     D: FnMut() -> DF,
     DF: Future<Output = Drained>,
 {
     tokio::pin!(listener);
-    let mut failures = 0u32;
-    let mut again: Option<Duration> = None;
     loop {
         tokio::select! {
             biased;
@@ -398,19 +437,11 @@ where
                     return listener.await;
                 }
             }
-            _ = tokio::time::sleep(again.unwrap_or_default()), if again.is_some() => {}
         }
         // rings.changed() marked every ring heard so far as read: this drain covers them all.
         match drain().await {
-            Drained::Empty => {
-                failures = 0;
-                again = None;
-                waits.lock().unwrap().drained();
-            }
-            Drained::Failed(_) => {
-                again = Some(retry(failures));
-                failures = failures.saturating_add(1);
-            }
+            Drained::Empty => {}
+            Drained::Failed(_) => cut(),
             Drained::Stopped => return Listened::Stopped,
             Drained::Revoked => return Listened::Revoked,
         }
@@ -434,19 +465,22 @@ where
 
 /// Waits for the answer given in Portia until `deadline`. Listening
 /// (`listening()`), it reads once at once, then once on each ring (each
-/// signal, each reconnection), and the deadline is only a local timer.
-/// Otherwise (the long poll of servers without an event server) it reads
-/// every `poll`. `read` gives Some when there is something to return.
+/// signal, each reconnection, the end of listening), and the deadline is
+/// only a local timer; a read that fails asks for the connection to be
+/// dropped (`cut`), and the reconnection rings. Otherwise (the long poll of
+/// servers without an event server, or once listening is over) it reads
+/// every `poll`.
 pub async fn await_answer<R, F, FF>(
     rings: &mut watch::Receiver<u64>,
     listening: impl Fn() -> bool,
     deadline: tokio::time::Instant,
     poll: Duration,
     mut read: F,
+    mut cut: impl FnMut(),
 ) -> Option<R>
 where
     F: FnMut() -> FF,
-    FF: Future<Output = Option<R>>,
+    FF: Future<Output = Read<R>>,
 {
     let mut first = true;
     loop {
@@ -469,9 +503,16 @@ where
             tokio::time::sleep(poll).await;
         }
         first = false;
+        // A ring that comes while this read is on its way makes one more read.
         rings.borrow_and_update();
-        if let Some(answer) = read().await {
-            return Some(answer);
+        match read().await {
+            Read::Answer(answer) => return Some(answer),
+            Read::NotYet => {}
+            Read::Failed => {
+                if listening() {
+                    cut();
+                }
+            }
         }
     }
 }
@@ -480,6 +521,7 @@ where
 mod tests {
     use super::*;
     use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
 
     fn all(chunks: &[&str]) -> Vec<String> {
@@ -609,16 +651,9 @@ mod tests {
     }
 
     #[test]
-    fn the_waits_start_over_after_a_read_while_connected_or_a_long_connection() {
+    fn the_waits_start_over_only_after_a_connection_that_held() {
         let t = Instant::now();
         let mut waits = Backoff::default();
-        for _ in 0..4 {
-            waits.lost(t, 0.5);
-        }
-        waits.connected(t);
-        waits.drained();
-        assert_eq!(halves(&mut waits, t), 500, "the actions were read: the link works");
-
         for _ in 0..4 {
             waits.lost(t, 0.5);
         }
@@ -629,9 +664,8 @@ mod tests {
             waits.lost(t, 0.5);
         }
         assert_eq!(halves(&mut waits, t + STEADY * 2), 15_000, "not connected: time alone resets nothing");
-        // A read done while not connected proves nothing about the stream.
-        waits.drained();
-        assert_eq!(halves(&mut waits, t), 15_000);
+        // The connection that counted is over: the next loss is counted from there.
+        assert_eq!(halves(&mut waits, t + STEADY * 3), 15_000);
     }
 
     #[test]
@@ -725,6 +759,10 @@ mod tests {
         Script { chunks: chunks.iter().map(|c| Ok(c.as_bytes().to_vec())).collect(), then_close: true }
     }
 
+    fn silent(chunks: &[&str]) -> Script {
+        Script { then_close: false, ..script(chunks) }
+    }
+
     /// The app as listening sees it: each call is written down.
     struct Fake {
         opens: VecDeque<Result<Script, End>>,
@@ -734,6 +772,8 @@ mod tests {
         current: bool,
         /// After this many pauses, the session is no longer current.
         stop_after_pauses: usize,
+        /// What the app does when listening is over.
+        on_stop: Option<Box<dyn FnMut() + Send>>,
     }
 
     fn fake(opens: Vec<Result<Script, End>>) -> Fake {
@@ -744,6 +784,7 @@ mod tests {
             pauses: Vec::new(),
             current: true,
             stop_after_pauses: usize::MAX,
+            on_stop: None,
         }
     }
 
@@ -782,6 +823,12 @@ mod tests {
         fn fraction(&mut self) -> f64 {
             0.5
         }
+        fn stopped(&mut self, how: &Listened) {
+            self.seen.push(format!("stopped {how:?}"));
+            if let Some(on_stop) = self.on_stop.as_mut() {
+                on_stop();
+            }
+        }
         fn log(&self, _: &str) {}
     }
 
@@ -790,8 +837,17 @@ mod tests {
     const PING: &str = "data: {}\n\n";
     const REFUSED: &str = "data: {\"disconnect\":{\"code\":4501,\"reason\":\"refused\"}}\n\n";
 
+    /// A cut channel nobody uses.
+    fn no_cuts() -> watch::Receiver<u64> {
+        watch::channel(0u64).1
+    }
+
     async fn read_all(line: &mut Fake, stream: &mut Script, waits: &Mutex<Backoff>) -> End {
-        read(stream, line, waits, Duration::from_millis(200)).await
+        read(stream, line, waits, Duration::from_millis(200), &mut no_cuts()).await
+    }
+
+    async fn listening(line: &mut Fake, waits: &Mutex<Backoff>) -> Listened {
+        keep_listening(line, "u1".into(), waits, Duration::from_secs(5), &mut no_cuts()).await
     }
 
     #[tokio::test]
@@ -820,9 +876,9 @@ mod tests {
     async fn a_silent_broken_or_endless_stream_is_a_lost_connection() {
         let mut line = fake(vec![]);
         let waits = Mutex::new(Backoff::default());
-        let mut silent = Script { chunks: VecDeque::new(), then_close: false };
+        let mut quiet = silent(&[]);
         let started = Instant::now();
-        assert!(matches!(read_all(&mut line, &mut silent, &waits).await, End::Lost(_)));
+        assert!(matches!(read_all(&mut line, &mut quiet, &waits).await, End::Lost(_)));
         assert!(started.elapsed() >= Duration::from_millis(200));
 
         let mut broken = Script { chunks: vec![Err("reset".to_string())].into(), then_close: true };
@@ -849,8 +905,7 @@ mod tests {
         let mut line = fake(vec![Err(End::Lost("refused".into())), Ok(script(&[CONNECT])), Ok(script(&[CONNECT]))]);
         line.stop_after_pauses = 3;
         let waits = Mutex::new(Backoff::default());
-        let ended = keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await;
-        assert_eq!(ended, Listened::Stopped);
+        assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
         assert_eq!(
             line.pauses,
             vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)],
@@ -860,7 +915,7 @@ mod tests {
             line.seen,
             vec![
                 "open u1", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung",
-                "down", "pause",
+                "down", "pause", "stopped Stopped",
             ]
         );
     }
@@ -876,8 +931,9 @@ mod tests {
             let mut line = fake(vec![Ok(script(&[REFUSED])), Ok(script(&[CONNECT]))]);
             line.hellos.push_back(hello);
             let waits = Mutex::new(Backoff::default());
-            assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, then);
-            assert_eq!(line.seen, vec!["open u1", "down", "hello"], "never the same token again");
+            assert_eq!(listening(&mut line, &waits).await, then);
+            let stopped = format!("stopped {then:?}");
+            assert_eq!(line.seen, vec!["open u1", "down", "hello", stopped.as_str()], "never the same token again");
         }
     }
 
@@ -888,20 +944,25 @@ mod tests {
         line.hellos = vec![Hello::Names(Some("u2".into())), Hello::Failed].into();
         line.stop_after_pauses = 2;
         let waits = Mutex::new(Backoff::default());
-        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::Stopped);
-        assert_eq!(line.seen, vec!["open u1", "down", "hello", "pause", "open u2", "down", "hello", "pause"]);
+        assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
+        assert_eq!(
+            line.seen,
+            vec!["open u1", "down", "hello", "pause", "open u2", "down", "hello", "pause", "stopped Stopped"]
+        );
         assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)]);
 
         // Portia no longer names a stream: the long poll.
         let mut line = fake(vec![Err(End::Rejected(404))]);
         line.hellos.push_back(Hello::Names(None));
         let waits = Mutex::new(Backoff::default());
-        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::NoStream);
+        assert_eq!(listening(&mut line, &waits).await, Listened::NoStream);
+        assert_eq!(line.seen.last().map(String::as_str), Some("stopped NoStream"));
 
         let mut line = fake(vec![Err(End::Rejected(404))]);
         line.hellos.push_back(Hello::Revoked);
         let waits = Mutex::new(Backoff::default());
-        assert_eq!(keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await, Listened::Revoked);
+        assert_eq!(listening(&mut line, &waits).await, Listened::Revoked);
+        assert_eq!(line.seen.last().map(String::as_str), Some("stopped Revoked"));
     }
 
     #[tokio::test]
@@ -909,8 +970,43 @@ mod tests {
         let mut line = fake(vec![Err(End::Lost("x".into())), Ok(script(&[]))]);
         line.stop_after_pauses = 2;
         let waits = Mutex::new(Backoff::default());
-        keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5)).await;
-        assert_eq!(line.seen, vec!["open u1", "down", "pause", "open u1", "down", "pause"]);
+        listening(&mut line, &waits).await;
+        assert_eq!(line.seen, vec!["open u1", "down", "pause", "open u1", "down", "pause", "stopped Stopped"]);
+    }
+
+    #[tokio::test]
+    async fn a_cut_drops_the_connection_and_it_comes_back_after_its_wait() {
+        let (cut, mut cuts) = watch::channel(0u64);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            ring(&cut);
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        });
+        let mut line = fake(vec![Ok(silent(&[CONNECT])), Ok(script(&[CONNECT]))]);
+        line.stop_after_pauses = 2;
+        let waits = Mutex::new(Backoff::default());
+        let started = Instant::now();
+        let ended = keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut cuts).await;
+        assert_eq!(ended, Listened::Stopped);
+        assert!(started.elapsed() < Duration::from_secs(2), "dropped when asked, not at the silence");
+        assert_eq!(
+            line.seen,
+            vec!["open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "stopped Stopped"]
+        );
+        assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)], "the wait keeps growing");
+    }
+
+    #[tokio::test]
+    async fn a_cut_asked_between_two_connections_spares_the_next_one() {
+        let (cut, mut cuts) = watch::channel(0u64);
+        ring(&cut);
+        let mut line = fake(vec![Ok(silent(&[CONNECT]))]);
+        line.stop_after_pauses = 1;
+        let waits = Mutex::new(Backoff::default());
+        let started = Instant::now();
+        keep_listening(&mut line, "u1".into(), &waits, Duration::from_millis(200), &mut cuts).await;
+        assert!(started.elapsed() >= Duration::from_millis(200), "the new connection lived until its silence");
+        drop(cut);
     }
 
     // ----------------------------------------------- draining, with closures
@@ -953,13 +1049,11 @@ mod tests {
     struct Served {
         listened: Listened,
         drains: u32,
-        retries: Vec<u32>,
-        failures: u32,
+        cuts: u32,
     }
 
     /// Runs `serve` with drains that answer `outcomes` in order (Empty after),
-    /// each taking 30 ms; `script` rings and ends the listener. The waits
-    /// between connections start at 3 failures, connected.
+    /// each taking 30 ms; `script` rings and ends the listener.
     async fn serving(
         outcomes: Vec<Drained>,
         script: impl FnOnce(watch::Sender<u64>, tokio::sync::oneshot::Sender<Listened>, Arc<Mutex<u32>>),
@@ -968,12 +1062,7 @@ mod tests {
         let (end, ended) = tokio::sync::oneshot::channel();
         let drains = Arc::new(Mutex::new(0u32));
         let mut outcomes: VecDeque<Drained> = outcomes.into();
-        let waits = Mutex::new(Backoff::default());
-        for _ in 0..3 {
-            waits.lock().unwrap().lost(Instant::now(), 0.5);
-        }
-        waits.lock().unwrap().connected(Instant::now());
-        let mut retries = Vec::new();
+        let mut cuts = 0u32;
         let counter = drains.clone();
         script(bell, end, drains.clone());
         let listened = serve(
@@ -987,15 +1076,11 @@ mod tests {
                     outcome
                 }
             },
-            &waits,
-            |failures| {
-                retries.push(failures);
-                Duration::from_millis(20)
-            },
+            || cuts += 1,
         )
         .await;
         let drains = *drains.lock().unwrap();
-        Served { listened, drains, retries, failures: waits.into_inner().unwrap().failures }
+        Served { listened, drains, cuts }
     }
 
     #[tokio::test]
@@ -1042,23 +1127,45 @@ mod tests {
             });
         })
         .await;
-        assert_eq!((served.listened, served.drains), (Listened::Revoked, 0));
-        assert_eq!(served.failures, 3, "no drain: the waits are left as they were");
+        assert_eq!((served.listened, served.drains, served.cuts), (Listened::Revoked, 0, 0));
     }
 
     #[tokio::test]
-    async fn a_failed_drain_is_tried_again_later_with_longer_waits() {
-        let served = serving(vec![Drained::Failed("502".into()), Drained::Failed("429".into())], |bell, end, _| {
+    async fn a_failed_drain_drops_the_connection_and_no_timer_reads_again() {
+        let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
             tokio::spawn(async move {
                 ring(&bell);
-                tokio::time::sleep(Duration::from_millis(400)).await;
+                tokio::time::sleep(Duration::from_millis(300)).await;
                 let _ = end.send(Listened::Stopped);
             });
         })
         .await;
-        assert_eq!(served.drains, 3, "failed twice, then read to the end; then no more without a ring");
-        assert_eq!(served.retries, vec![0, 1]);
-        assert_eq!(served.failures, 0, "read to the end while connected: the waits start over");
+        assert_eq!((served.drains, served.cuts), (1, 1), "read again only when the reconnection rings");
+
+        let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
+            tokio::spawn(async move {
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                ring(&bell); // the reconnection's connect reply
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let _ = end.send(Listened::Stopped);
+            });
+        })
+        .await;
+        assert_eq!((served.drains, served.cuts), (2, 1));
+    }
+
+    #[tokio::test]
+    async fn a_drain_to_the_end_drops_nothing() {
+        let served = serving(vec![Drained::Empty], |bell, end, _| {
+            tokio::spawn(async move {
+                ring(&bell);
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let _ = end.send(Listened::Stopped);
+            });
+        })
+        .await;
+        assert_eq!((served.drains, served.cuts), (1, 0));
     }
 
     #[tokio::test]
@@ -1076,7 +1183,15 @@ mod tests {
 
     // ------------------------------------------------- waiting for an answer
 
-    async fn waiting(listening: bool, answer_at: usize, ring_after: &'static [u64], deadline: Duration) -> (Option<&'static str>, Vec<Duration>) {
+    struct Waited {
+        answer: Option<&'static str>,
+        reads: Vec<Duration>,
+        cuts: u32,
+    }
+
+    /// `await_answer` with reads that answer `script` in order (NotYet after),
+    /// rings sent after `ring_after` ms each (one after another).
+    async fn waiting_with(listening: bool, script: Vec<Read<&'static str>>, ring_after: &'static [u64], deadline: Duration) -> Waited {
         let (bell, mut rings) = watch::channel(0u64);
         tokio::spawn(async move {
             for after in ring_after {
@@ -1088,6 +1203,8 @@ mod tests {
         });
         let started = Instant::now();
         let mut reads = Vec::new();
+        let mut script: VecDeque<Read<&'static str>> = script.into();
+        let mut cuts = 0u32;
         let answer = await_answer(
             &mut rings,
             || listening,
@@ -1095,12 +1212,22 @@ mod tests {
             Duration::from_millis(40),
             || {
                 reads.push(started.elapsed());
-                let done = reads.len() == answer_at;
-                async move { done.then_some("approved") }
+                let next = script.pop_front().unwrap_or(Read::NotYet);
+                async move { next }
             },
+            || cuts += 1,
         )
         .await;
-        (answer, reads)
+        Waited { answer, reads, cuts }
+    }
+
+    async fn waiting(listening: bool, answer_at: usize, ring_after: &'static [u64], deadline: Duration) -> (Option<&'static str>, Vec<Duration>) {
+        let mut script: Vec<Read<&'static str>> = (1..answer_at.min(100)).map(|_| Read::NotYet).collect();
+        if answer_at < 100 {
+            script.push(Read::Answer("approved"));
+        }
+        let waited = waiting_with(listening, script, ring_after, deadline).await;
+        (waited.answer, waited.reads)
     }
 
     #[tokio::test]
@@ -1127,5 +1254,198 @@ mod tests {
 
         let (answer, reads) = waiting(false, 2, &[], Duration::from_secs(3)).await;
         assert_eq!((answer, reads.len()), (Some("approved"), 2));
+    }
+
+    #[tokio::test]
+    async fn a_read_that_fails_while_listening_drops_the_connection_and_the_reconnection_reads_again() {
+        let waited = waiting_with(true, vec![Read::Failed, Read::Answer("approved")], &[80], Duration::from_secs(3)).await;
+        assert_eq!(waited.answer, Some("approved"));
+        assert_eq!(waited.cuts, 1);
+        assert_eq!(waited.reads.len(), 2);
+        assert!(waited.reads[1] >= Duration::from_millis(80), "read again at the reconnection, not on a timer");
+    }
+
+    #[tokio::test]
+    async fn a_read_that_fails_without_a_stream_is_simply_asked_again() {
+        let waited = waiting_with(false, vec![Read::Failed, Read::Answer("approved")], &[], Duration::from_secs(3)).await;
+        assert_eq!((waited.answer, waited.cuts, waited.reads.len()), (Some("approved"), 0, 2));
+    }
+
+    #[tokio::test]
+    async fn a_ring_during_the_approvals_read_makes_one_more_read() {
+        let (bell, mut rings) = watch::channel(0u64);
+        let bell = Arc::new(bell);
+        let mut reads = 0u32;
+        let started = Instant::now();
+        let answer = await_answer(
+            &mut rings,
+            || true,
+            tokio::time::Instant::now() + Duration::from_millis(800),
+            Duration::from_millis(40),
+            || {
+                reads += 1;
+                let (bell, n) = (bell.clone(), reads);
+                async move {
+                    if n == 1 {
+                        tokio::time::sleep(Duration::from_millis(30)).await;
+                        ring(&bell); // decided and rung while this read was answered "not yet"
+                        tokio::time::sleep(Duration::from_millis(30)).await;
+                        return Read::NotYet;
+                    }
+                    Read::Answer("approved")
+                }
+            },
+            || {},
+        )
+        .await;
+        assert_eq!(answer, Some("approved"));
+        assert!(started.elapsed() < Duration::from_millis(400), "read again at once, not at the deadline");
+    }
+
+    // ------------------------------------------- composed: the app's pieces together
+
+    /// As the app does: the stream is read in its own task, which says when
+    /// listening is over (clearing the flag approvals read and ringing them);
+    /// the approval waits inside a drain. The stream is refused while the
+    /// approval waits (hello: the long poll); the person answers in Portia
+    /// 100 ms later. The approval must still get it, well before its deadline.
+    #[tokio::test]
+    async fn an_approval_waiting_when_the_stream_task_ends_still_hears_its_answer() {
+        let bell = Arc::new(watch::channel(0u64).0);
+        let mut rings = bell.subscribe();
+        let flag = Arc::new(AtomicBool::new(true));
+        let reads = Arc::new(AtomicUsize::new(0));
+        let answer: Arc<Mutex<Option<Option<&'static str>>>> = Arc::new(Mutex::new(None));
+        let started = Instant::now();
+        let mut line = fake(vec![Ok(script(&[REFUSED]))]);
+        line.on_stop = Some(Box::new({
+            let (bell, flag) = (bell.clone(), flag.clone());
+            move || {
+                flag.store(false, Ordering::SeqCst);
+                ring(&bell);
+            }
+        }));
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let waits = Mutex::new(Backoff::default());
+            keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
+        });
+        let mut first = true;
+        let served = serve(
+            &mut rings,
+            async { task.await.unwrap_or(Listened::Stopped) },
+            || {
+                let (bell, flag, reads, answer) = (bell.clone(), flag.clone(), reads.clone(), answer.clone());
+                let approval = std::mem::replace(&mut first, false);
+                async move {
+                    if approval {
+                        let mut mine = bell.subscribe();
+                        let got = await_answer(
+                            &mut mine,
+                            || flag.load(Ordering::SeqCst),
+                            tokio::time::Instant::now() + Duration::from_millis(600),
+                            Duration::from_millis(40),
+                            || {
+                                reads.fetch_add(1, Ordering::SeqCst);
+                                let decided = started.elapsed() > Duration::from_millis(100);
+                                async move { if decided { Read::Answer("approved") } else { Read::NotYet } }
+                            },
+                            || {},
+                        )
+                        .await;
+                        *answer.lock().unwrap() = Some(got);
+                    }
+                    Drained::Empty
+                }
+            },
+            || {},
+        );
+        ring(&bell); // the connect reply: the drain starts and meets the approval
+        assert_eq!(served.await, Listened::NoStream);
+        assert_eq!(
+            *answer.lock().unwrap(),
+            Some(Some("approved")),
+            "approved in Portia after the stream task ended: read {} time(s), gave up after {:?}",
+            reads.load(Ordering::SeqCst),
+            started.elapsed()
+        );
+        assert!(started.elapsed() < Duration::from_millis(400), "heard at once, not at the deadline");
+    }
+
+    /// A stream that is admitted, then closed by the server 50 ms later, with
+    /// Portia's API answering the drain in 5 ms: the waits between connections
+    /// still grow (the stream does not hold), they do not start over each time.
+    #[tokio::test]
+    async fn a_stream_closed_shortly_after_each_connect_backs_off() {
+        struct Brief {
+            sent: bool,
+        }
+        impl Chunks for Brief {
+            fn next_chunk(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, String>> + Send {
+                let first = !std::mem::replace(&mut self.sent, true);
+                async move {
+                    if first {
+                        Ok(Some(CONNECT.as_bytes().to_vec()))
+                    } else {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        Ok(None)
+                    }
+                }
+            }
+        }
+        struct Ringing {
+            bell: Arc<watch::Sender<u64>>,
+            pauses: Arc<Mutex<Vec<Duration>>>,
+        }
+        impl Line for Ringing {
+            type Stream = Brief;
+            fn current(&self) -> bool {
+                self.pauses.lock().unwrap().len() < 4
+            }
+            async fn open(&mut self, _: &str) -> Result<Brief, End> {
+                Ok(Brief { sent: false })
+            }
+            fn admitted(&mut self) {}
+            fn rung(&mut self) {
+                ring(&self.bell);
+            }
+            fn down(&mut self) {}
+            async fn hello(&mut self) -> Hello {
+                Hello::Failed
+            }
+            fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send {
+                self.pauses.lock().unwrap().push(wait);
+                async {}
+            }
+            fn fraction(&mut self) -> f64 {
+                0.5
+            }
+            fn stopped(&mut self, _: &Listened) {}
+            fn log(&self, _: &str) {}
+        }
+        let bell = Arc::new(watch::channel(0u64).0);
+        let mut rings = bell.subscribe();
+        let pauses = Arc::new(Mutex::new(Vec::new()));
+        let mut line = Ringing { bell: bell.clone(), pauses: pauses.clone() };
+        let task = tokio::spawn(async move {
+            let waits = Mutex::new(Backoff::default());
+            keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
+        });
+        serve(
+            &mut rings,
+            async { task.await.unwrap_or(Listened::Stopped) },
+            || async {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                Drained::Empty
+            },
+            || {},
+        )
+        .await;
+        let pauses = pauses.lock().unwrap().clone();
+        assert_eq!(
+            pauses,
+            vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000), Duration::from_millis(4000)],
+            "a stream that never holds more than 50 ms"
+        );
     }
 }

@@ -274,42 +274,7 @@ pub async fn delete_device(http: &reqwest::Client, base: &str, token: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    use std::sync::mpsc;
-
-    /// A one-request HTTP server on 127.0.0.1: answers `reply` (status line,
-    /// headers and body) and hands back the request it received.
-    fn serve_once(reply: &'static str) -> (String, mpsc::Receiver<String>) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let (mut socket, _) = listener.accept().unwrap();
-            let mut seen = Vec::new();
-            let mut buf = [0u8; 4096];
-            loop {
-                let n = socket.read(&mut buf).unwrap();
-                seen.extend_from_slice(&buf[..n]);
-                let text = String::from_utf8_lossy(&seen).to_string();
-                if let Some(end) = text.find("\r\n\r\n") {
-                    let length = text[..end]
-                        .lines()
-                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
-                        .unwrap_or(0);
-                    if seen.len() >= end + 4 + length || n == 0 {
-                        break;
-                    }
-                }
-                if n == 0 {
-                    break;
-                }
-            }
-            socket.write_all(reply.as_bytes()).unwrap();
-            tx.send(String::from_utf8_lossy(&seen).to_string()).unwrap();
-        });
-        (base, rx)
-    }
+    use crate::testhttp::serve_once;
 
     fn request_line(request: &str) -> &str {
         request.lines().next().unwrap_or("")
