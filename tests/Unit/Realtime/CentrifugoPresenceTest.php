@@ -133,7 +133,29 @@ final class CentrifugoPresenceTest extends TestCase
         self::assertFalse($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-42')));
         self::assertTrue($presence->isPresent(new Channel(ChannelNamespace::Device, 'pc-43')));
         self::assertCount(2, $this->calls);
-        self::assertSame(30.0, CentrifugoPresence::QUIET_SECONDS);
+    }
+
+    public function testTheSameInstanceLeavesAFailedEventServerAloneForThirtySeconds(): void
+    {
+        $now = 1000.0;
+        $presence = $this->presence(
+            [
+                new MockResponse('', ['error' => 'Connection refused']),
+                new MockResponse('{"result":{"num_clients":1,"num_users":1}}'),
+            ],
+            clock: static function () use (&$now): float {
+                return $now;
+            },
+        );
+        $channel = new Channel(ChannelNamespace::Device, 'pc-42');
+
+        self::assertFalse($presence->isPresent($channel));
+        $now = 1029.9;
+        self::assertFalse($presence->isPresent($channel));
+        self::assertCount(1, $this->calls, 'still quiet 29.9 seconds later');
+        $now = 1030.0;
+        self::assertTrue($presence->isPresent($channel));
+        self::assertCount(2, $this->calls, 'asked again once the 30 seconds are over');
     }
 
     /** @return iterable<string, array{Closure(): MockResponse, string}> */
@@ -167,6 +189,7 @@ final class CentrifugoPresenceTest extends TestCase
         MockResponse|array $responses,
         string $apiUrl = 'http://127.0.0.1:3701/api',
         float $quiet = CentrifugoPresence::QUIET_SECONDS,
+        ?Closure $clock = null,
     ): CentrifugoPresence {
         $this->calls = [];
         $responses = is_array($responses) ? $responses : [$responses];
@@ -188,6 +211,6 @@ final class CentrifugoPresenceTest extends TestCase
             }
         };
 
-        return new CentrifugoPresence($client, $logger, $apiUrl, self::KEY, $quiet);
+        return new CentrifugoPresence($client, $logger, $apiUrl, self::KEY, $quiet, $clock);
     }
 }
