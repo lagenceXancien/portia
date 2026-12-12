@@ -149,7 +149,7 @@ final class CompanionRealtimeWiringTest extends TestCase
             ->withMethod('POST')
             ->withUri(new Uri('https://app.example.test/api/companion/hello'))
             ->withHeader('Authorization', 'Bearer ' . $token)
-            ->withBody((new StreamFactory())->createStream('{"name":"PC","version":"0.5.0"}'));
+            ->withBody((new StreamFactory())->createStream('{"name":"PC","version":"0.6.0"}'));
     }
 
     /** @return array{string, string, UserEntity, WorkspaceEntity} the token, the computer's id, its owner, a workspace */
@@ -160,7 +160,7 @@ final class CompanionRealtimeWiringTest extends TestCase
         $person = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->insertPerson($db, $person);
         $store = new CompanionStore($db, new RecordingSignal(), new FakePresence(), new NullLogger());
-        $pairing = $store->createPairing('PC', 'windows', '0.5.0');
+        $pairing = $store->createPairing('PC', 'windows', '0.6.0');
         $store->decidePairing($pairing['code'], $person, true);
         $claim = $store->claimPairing($pairing['id'], $pairing['secret']);
         $db->close();

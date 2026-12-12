@@ -44,7 +44,7 @@ final class CompanionDeviceRequestHandlerTest extends TestCase
         $this->yves = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->insertPerson($this->db, $this->yves);
 
-        $pairing = $this->store->createPairing('PC', 'windows', '0.5.0');
+        $pairing = $this->store->createPairing('PC', 'windows', '0.6.0');
         $this->store->decidePairing($pairing['code'], $this->yves, true);
         $this->token = $this->store->claimPairing($pairing['id'], $pairing['secret'])['token'];
         $this->device = $this->store->deviceByToken($this->token);
@@ -131,7 +131,7 @@ final class CompanionDeviceRequestHandlerTest extends TestCase
             ->withUri(new Uri('https://app.example.test' . $path . ($query === [] ? '' : '?' . http_build_query($query))))
             ->withQueryParams($query)
             ->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->withBody((new StreamFactory())->createStream($method === 'POST' ? '{"name":"PC","version":"0.5.0"}' : ''));
+            ->withBody((new StreamFactory())->createStream($method === 'POST' ? '{"name":"PC","version":"0.6.0"}' : ''));
 
         return $handler->handle($request);
     }

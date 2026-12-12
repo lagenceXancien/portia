@@ -6,7 +6,7 @@
 //! Portia web page and Chat. The window only shows the link status and the
 //! pairing flow.
 //!
-//! Since 0.5, when Portia's hello names an event server, the app listens
+//! Since 0.6, when Portia's hello names an event server, the app listens
 //! there and reads its actions each time it is rung and once each time it
 //! connects; an approval waiting reads its answer the same way. It never
 //! asks on a timer. Without it, the long poll goes on (see `stream`).

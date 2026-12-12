@@ -461,7 +461,7 @@ final class CompanionStoreTest extends TestCase
 
     public function testListeningIsNotAskingForWork(): void
     {
-        $pairing = $this->store->createPairing('PC', 'windows', '0.5.0');
+        $pairing = $this->store->createPairing('PC', 'windows', '0.6.0');
         $this->store->decidePairing($pairing['code'], $this->yves, true);
         $claim = $this->store->claimPairing($pairing['id'], $pairing['secret']);
         $this->db->executeStatement("UPDATE companion_device SET last_seen_at = '2020-01-01 00:00:00'");
@@ -491,7 +491,7 @@ final class CompanionStoreTest extends TestCase
     public function testAFolderJustFiledShowsItsListeningComputerOnline(): void
     {
         $device = $this->link();
-        $this->store->hello($device, 'PC', '0.5.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $this->store->hello($device, 'PC', '0.6.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
         $this->stale($device);
         $channel = 'device:' . Uuid::fromBytes($device['id'])->toString();
         $this->presence->present = [$channel];
@@ -541,7 +541,7 @@ final class CompanionStoreTest extends TestCase
     /** A project with two folders of this computer filed in it; returns the project's id. */
     private function project(array $device): string
     {
-        $this->store->hello($device, 'PC', '0.5.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $this->store->hello($device, 'PC', '0.6.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
         $project = Uuid::uuid4();
         $this->db->insert('work_folder', ['id' => $project->getBytes(), 'name' => 'Clients'], ['id' => ParameterType::BINARY]);
         $id = Uuid::fromBytes($device['id'])->toString();

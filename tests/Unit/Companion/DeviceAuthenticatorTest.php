@@ -180,7 +180,7 @@ final class DeviceAuthenticatorTest extends TestCase
     /** @return array{string, string} the token and the computer's id */
     private function link(UserEntity $person): array
     {
-        $pairing = $this->store->createPairing('PC', 'windows', '0.5.0');
+        $pairing = $this->store->createPairing('PC', 'windows', '0.6.0');
         $this->store->decidePairing($pairing['code'], $person, true);
         $claim = $this->store->claimPairing($pairing['id'], $pairing['secret']);
 

@@ -22,7 +22,7 @@ use Ramsey\Uuid\Uuid;
 /**
  * What a linked computer calls with its token: say hello, wait for work, hand back a result, unlink itself.
  *
- * The computer only ever calls out, so nothing on it listens and no tunnel is needed. Since 0.5, when the event
+ * The computer only ever calls out, so nothing on it listens and no tunnel is needed. Since 0.6, when the event
  * server is on, hello tells it where to listen: it reads its actions (`next?wait=0`) each time it is rung there and
  * once each time it connects, and never asks otherwise. Older apps keep the long poll (`next` without `wait`).
  */

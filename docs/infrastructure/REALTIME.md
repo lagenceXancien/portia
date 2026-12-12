@@ -11,7 +11,7 @@ même pour tout le monde dans l'image Docker : le Nginx du conteneur accepte
 4 096 connexions par processus au lieu de 768 (`docker/nginx-main.conf`), et
 l'image contient RoadRunner, qui reste endormi. Allumé, le serveur n'admet
 qu'un type d'abonné : un ordinateur appairé, avec son jeton, à partir de
-Portia Desktop 0.5 (§ 2 bis, au 11/12/2026). Rien n'est installé sur un
+Portia Desktop 0.6 (§ 2 bis, au 11/12/2026). Rien n'est installé sur un
 serveur réel.
 
 ## 1. Les pièces
@@ -83,7 +83,7 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 
 | Famille | Désigne | Utilisée par |
 | --- | --- | --- |
-| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.5 (§ 2 bis) ; seule famille où Centrifugo compte qui écoute (`presence`) |
+| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.6 (§ 2 bis) ; seule famille où Centrifugo compte qui écoute (`presence`) |
 | `user` | une personne, sur tous ses écrans | réservée |
 | `conversation` | une conversation du Chat | réservée |
 | `mission` | une mission d'un Agent | réservée |
@@ -112,7 +112,7 @@ avant la sonnerie. Un appelant qui ouvrirait un jour une transaction autour de
 `enqueue()` ou de `decide()` ferait sonner trop tôt : le store l'écrit alors au
 journal (avertissement « rung inside a transaction »), sans bloquer.
 
-Ce que fait l'ordinateur (Portia Desktop 0.5) :
+Ce que fait l'ordinateur (Portia Desktop 0.6) :
 
 1. `POST /api/companion/hello`. Quand le serveur d'événements est allumé, la
    réponse contient `"stream": {"url": REALTIME_STREAM_URL}` ; sinon rien, et
@@ -162,10 +162,10 @@ passer l'application « hors ligne ».
 
 | Situation | Ce que voit Portia |
 | --- | --- |
-| Application 0.5, flux ouvert | en ligne (présence) ; l'action part au coup de sonnette |
-| Application 0.5, Centrifugo arrêté ou injoignable | hors ligne, même si l'application tourne : la présence répond « personne ». Accepté |
+| Application 0.6, flux ouvert | en ligne (présence) ; l'action part au coup de sonnette |
+| Application 0.6, Centrifugo arrêté ou injoignable | hors ligne, même si l'application tourne : la présence répond « personne ». Accepté |
 | `centrifugo.json` sans `"presence": true` sur `device` (configuration d'avant ce lot encore en place sur le serveur) | Centrifugo répond 108 « not available » : les ordinateurs à l'écoute paraissent hors ligne. Sur le VPS, relancer `provision-vps.sh --realtime` puis redémarrer Centrifugo à une heure choisie (§ 6) |
-| Application d'avant 0.5 | inchangé : long poll, en ligne selon `last_seen_at` |
+| Application d'avant 0.6 | inchangé : long poll, en ligne selon `last_seen_at` |
 
 ## 3. Réglages (`.env`)
 

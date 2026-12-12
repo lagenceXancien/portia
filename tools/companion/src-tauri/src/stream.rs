@@ -1,4 +1,4 @@
-//! Listening on Portia's event server (since 0.5).
+//! Listening on Portia's event server (since 0.6).
 //!
 //! When Portia's hello names a stream, the app keeps one connection open
 //! there (Centrifugo, unidirectional server-sent events) instead of asking
