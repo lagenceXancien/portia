@@ -113,6 +113,8 @@ export default defineConfig({
     baseURL: process.env.AVATAWORK_E2E_BASE_URL
       ?? 'http://avatawork.localhost',
     trace: 'retain-on-failure',
+    // A browser already on the computer (msedge, chrome) instead of Playwright's own download.
+    ...(process.env.AVATAWORK_E2E_CHANNEL ? { channel: process.env.AVATAWORK_E2E_CHANNEL } : {}),
   },
   projects,
 });
