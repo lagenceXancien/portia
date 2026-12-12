@@ -218,29 +218,6 @@ function generateSummary(text) {
     return truncated + '...';
 }
 
-function generateReasoningSummary(text) {
-    text = String(text || '').trim();
-    if (!text) return '';
-
-    const emphasizedTitle = text.match(/^\s*(?:\*\*|__)(.+?)(?:\*\*|__)(?=\s|$)/s);
-    if (emphasizedTitle) {
-        return generateSummary(reasoningPlainText(emphasizedTitle[1]));
-    }
-
-    return generateSummary(reasoningPlainText(text));
-}
-
-function reasoningPlainText(markdown) {
-    return String(markdown || '')
-        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-        .replace(/^\s{0,3}(?:#{1,6}|>|[-+*]\s|\d+[.)]\s)\s*/gm, '')
-        .replace(/```|\*\*|__|~~|`/g, '')
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
 // Mirrors UploadPolicy::CHAT_MAX_BYTES / CHAT_MAX_TOTAL_BYTES: over these
 // the server answers 413 with a non-JSON body the client cannot explain.
 const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -1741,33 +1718,18 @@ export function chat() {
                 return this.processingLabel;
             }
 
-            const lastReasoning = [...g.parts].reverse().find(p => ['thinking', 'reasoning'].includes(p.type));
-            if (lastReasoning) return this.getReasoningSummary(lastReasoning);
+            // Once done, the group is named by what was done, not by « Thinking… ».
             const lastTool = [...g.parts].reverse().find(p => ['tool', 'tool_call'].includes(p.type));
             if (lastTool) return this.getToolLabel(lastTool, isProcessing);
+            const lastReasoning = [...g.parts].reverse().find(p => ['thinking', 'reasoning'].includes(p.type));
+            if (lastReasoning) return this.getReasoningSummary(lastReasoning);
             return this.processingLabel;
         },
 
-        getReasoningSummary(part) {
-            const sections = part.sections || [];
-            const lastSection = sections[sections.length - 1];
-            // Le modèle titre sa réflexion en anglais (« Refining Promo Strategy ») : hors anglais, un
-            // libellé neutre plutôt qu'une phrase étrangère en tête de réponse (recette 27/09).
-            const text = lastSection?.text || part.text || part.content || '';
-            const summary = lastSection?.title ? generateReasoningSummary(lastSection.title) : (text ? generateReasoningSummary(text) : '');
-            const english = /^[A-Z][a-z]+ing\b/.test(String(summary || '').replace(/^[*_#\s]+/, ''))
-                && !String(document.documentElement.lang || 'en').toLowerCase().startsWith('en');
-            return summary && !english ? summary : this.thinkingLabel;
-        },
-
-        reasoningContent(part) {
-            const sections = Array.isArray(part?.sections) ? part.sections : [];
-            const content = sections
-                .map(section => [section?.title, section?.text].filter(Boolean).join('\n\n'))
-                .filter(Boolean)
-                .join('\n\n');
-
-            return content || part?.text || part?.content || '';
+        // The model's reasoning notes are not shown (11/12): they come in English whatever the user's
+        // language. A neutral label says the model is at work.
+        getReasoningSummary() {
+            return this.thinkingLabel;
         },
 
         generationPhaseLabel(phase, fallback = null) {
