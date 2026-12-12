@@ -2001,18 +2001,19 @@ mod tests {
     }
 
     /// Listens on a test server whose stream admits the app then closes;
-    /// `drain` sees the app as each drain starts.
+    /// `drain` sees the app as each drain starts. Never rung, it would
+    /// listen forever: it fails after 10 s instead.
     async fn listening_once(c: &Shared, mut drain: impl FnMut() -> Drained) -> Listened {
         let (base, _) = serve_once_with(|_| {
             let body = "data: {\"connect\":{\"client\":\"c1\"}}\n\n";
             format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\n\r\n{body}", body.len())
         });
         c.inner.lock().unwrap().config.server_url = base.clone();
-        listen_with(c, Seen::default(), 1, format!("{base}/connection/uni_sse"), || {
+        let listening = listen_with(c, Seen::default(), 1, format!("{base}/connection/uni_sse"), || {
             let outcome = drain();
             async move { outcome }
-        })
-        .await
+        });
+        tokio::time::timeout(Duration::from_secs(10), listening).await.expect("the connect reply never rang a drain")
     }
 
     #[tokio::test]
