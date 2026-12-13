@@ -364,6 +364,13 @@ class ToolCollection implements IteratorAggregate
                 continue;
             }
 
+            // A studio's brainstorm writes the text its form will take (« Use this text »): put in a file, the form
+            // received only the sentence that announces the file (recette 13/12).
+            if (in_array($key, [...$canvasToolKeys, GenerateDocument::LOOKUP_KEY], true)
+                && in_array($message->getConversation()->getMeta('brainstorm_module'), ['imagine', 'video', 'composer'], true)) {
+                continue;
+            }
+
             if ($key === EmbeddingSearch::LOOKUP_KEY && !$this->hasFiles($message)) {
                 // If the message has no files, don't use the embedding search tool
                 continue;

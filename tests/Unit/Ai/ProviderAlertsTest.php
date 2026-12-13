@@ -61,9 +61,16 @@ final class ProviderAlertsTest extends TestCase
         $alerts->recharged('fal');
         self::assertSame('ok', $alerts->all()['fal']['status']);
 
+        // A request served again clears an alert raised by a refusal, and changes nothing otherwise.
+        $alerts->exhausted('fal', 'User is locked. Reason: Exhausted balance.');
+        $alerts->answered('fal');
+        self::assertSame('ok', $alerts->all()['fal']['status']);
+        $alerts->answered('fal');
+        self::assertSame('ok', $alerts->all()['fal']['status']);
+
         // Unknown providers are ignored.
         $alerts->exhausted('nobody');
         self::assertArrayNotHasKey('nobody', $alerts->all());
-        self::assertCount(3, $sent);
+        self::assertCount(4, $sent);
     }
 }

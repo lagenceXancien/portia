@@ -98,6 +98,8 @@ class Client
                 'Unexpected error occurred while communicating with Fal AI API',
             );
         }
+        // ponytail: one small read per accepted request; cache the status if fal traffic ever makes it count.
+        if ($method === 'POST') { $this->alerts?->answered('fal'); }
 
         return $response;
     }
