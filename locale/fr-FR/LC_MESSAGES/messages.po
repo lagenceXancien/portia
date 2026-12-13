@@ -6350,7 +6350,7 @@ msgstr "Voix off"
 #: /resources/views/templates/admin/settings/features/index.twig:185
 msgctxt "voiceover-tool-description"
 msgid "Convert your texts into lifelike speech"
-msgstr "Convertissez vos textes en discours réaliste"
+msgstr "Convertissez vos textes en voix off réaliste"
 
 #: /resources/views/templates/admin/plan-snapshot.twig:396
 #: /resources/views/templates/admin/plan.twig:562
@@ -16890,7 +16890,7 @@ msgstr "Voix off"
 
 #: /resources/views/templates/app/voiceover.twig:50
 msgid "No speeches yet"
-msgstr "Pas encore de discours"
+msgstr "Pas encore de voix off"
 
 #: /resources/views/templates/app/voiceover.twig:80
 msgctxt "heading"
@@ -16909,7 +16909,7 @@ msgstr "Télécharger le fichier"
 #: /resources/views/templates/app/voiceover.twig:229
 #: /resources/views/templates/app/library/speeches.twig:137
 msgid "Do you really want to delete the speech?"
-msgstr "Voulez-vous vraiment supprimer le discours ?"
+msgstr "Voulez-vous vraiment supprimer la voix off ?"
 
 #: /resources/views/templates/app/voiceover.twig:255
 msgctxt "heading"
@@ -21041,7 +21041,7 @@ msgstr "Discours"
 
 #: /resources/views/templates/app/library/speeches.twig:6
 msgid "Speech has been deleted successfully."
-msgstr "Le discours a été supprimé avec succès."
+msgstr "La voix off a été supprimée."
 
 #: /resources/views/templates/app/library/speeches.twig:14
 msgctxt "title"
@@ -21054,11 +21054,11 @@ msgstr "Total :count transcriptions"
 
 #: /resources/views/templates/app/library/speeches.twig:51
 msgid "There are no speech yet."
-msgstr "Il n'y a pas encore de discours."
+msgstr "Il n'y a pas encore de voix off."
 
 #: /resources/views/templates/app/library/speeches.twig:51
 msgid "There are no speech matching your search."
-msgstr "Aucun discours ne correspond à votre recherche."
+msgstr "Aucune voix off ne correspond à votre recherche."
 
 #: /resources/views/templates/app/library/transcriptions.twig:6
 msgid "Transcription deleted."
@@ -27334,7 +27334,7 @@ msgstr "Discours"
 #: resources/views/templates/app/voiceover.twig:129
 msgctxt "heading"
 msgid "Delete speech"
-msgstr "Supprimer le discours"
+msgstr "Supprimer la voix off"
 
 #: resources/views/templates/app/library/transcriptions.twig:14
 msgctxt "title"

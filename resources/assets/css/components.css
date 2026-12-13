@@ -124,7 +124,7 @@ ul.info {
 .tabs {
   @apply flex items-center gap-0.5 p-[3px] rounded-control bg-intermediate shrink-0;
 
-  & button {
+  & :is(button, a) {
     @apply flex gap-1.5 items-center justify-center h-7 px-3 rounded-[7px]
       text-[13px] font-medium text-content-dimmed whitespace-nowrap text-center
       bg-transparent border-0 cursor-pointer transition-colors;
@@ -150,7 +150,7 @@ ul.info {
   &.tabs-sm {
     @apply p-0.5 rounded-[9px];
 
-    & button {
+    & :is(button, a) {
       @apply h-6 px-2 text-xs rounded-md;
     }
   }
@@ -159,7 +159,7 @@ ul.info {
 .tabs-line {
   @apply flex items-center gap-5 border-b border-line-dimmed shrink-0;
 
-  & button {
+  & :is(button, a) {
     @apply relative flex gap-1.5 items-center h-10 px-px text-sm font-medium text-content-dimmed
       whitespace-nowrap bg-transparent border-0 cursor-pointer transition-colors;
 
