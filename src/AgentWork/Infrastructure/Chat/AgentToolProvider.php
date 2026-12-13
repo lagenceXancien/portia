@@ -81,6 +81,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
     }
 
+    public const NO_PROCESS = 'PROCESSES: you cannot create or change a process (a workflow) in this conversation, and no '
+        . 'page creates one. Processes are made by talking to you, in a shared workspace, by its owner or a person the owner '
+        . 'allowed. If the person asks for one, say so in one or two sentences; never send them to a page or a menu to create it.';
+
     public function __construct(
         private RuntimeProfile $profile,
         private AgentDefinitions $agents,
@@ -134,7 +138,11 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
     public function splitInstructionsFor(MessageEntity $message): SystemContextSplit
     {
         $context = $this->context($message);
-        if ($context === null) { return new SystemContextSplit(); }
+        // Recette 13/12: in a personal workspace the Chat sent the person to « the dedicated page »
+        // to create a process; no page creates one.
+        $noProcess = $this->processSheets && !$message->getConversation()->isTemporary() && !$this->makesProcesses($message)
+            ? [self::NO_PROCESS] : [];
+        if ($context === null) { return new SystemContextSplit($noProcess); }
         [$user, $workspace, $agents] = $context;
 
         $lines = [];
@@ -215,7 +223,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             $dynamic[] = "AGENT WORK IN THIS CONVERSATION (most recent last). Use it to answer follow-up questions:\n" . $work;
         }
 
-        return new SystemContextSplit($static, $dynamic);
+        return new SystemContextSplit([...$static, ...$noProcess], $dynamic);
     }
 
     /**
