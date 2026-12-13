@@ -1,0 +1,23 @@
+{#
+	What a row's menu offers in the trash (e22): back where it was, or gone for good.
+
+	Takes:
+	  item    JS expression of the trashed item (default 'doc')
+	  before  optional JS statements run first, e.g. to close a shared popover
+#}
+{% set item = item|default('doc') %}
+<ul>
+	<li>
+		<button type="button" class="menu-item" @click.prevent="{{ before|default('') }}restoreResource({{ item }})">
+			<i class="ti ti-restore"></i>
+			{{ __('Restore') }}
+		</button>
+	</li>
+
+	<li>
+		<button type="button" class="menu-item" @click.prevent="{{ before|default('') }}currentResource = {{ item }}; modal.open('purge-modal')">
+			<i class="ti ti-trash-x"></i>
+			{{ __('Delete permanently') }}
+		</button>
+	</li>
+</ul>

@@ -1,0 +1,16 @@
+{#
+	The trash (e22), where a deletion goes in enforce mode: restorable for 30 days.
+	One pair of tabs for every library screen.
+
+	Takes:
+	  path   the screen's address, e.g. 'app/library/documents'
+	  label  the screen's own heading, for the tab that is not the trash
+#}
+{% if trash_enabled|default(false) %}
+	<div class="overflow-x-auto scrollbar-hairline">
+		<div class="tabs w-max">
+			<a href="{{ path }}" class="{{ trash|default(false) ? '' : 'active' }}">{{ label }}</a>
+			<a href="{{ path }}?trash=1" class="{{ trash|default(false) ? 'active' : '' }}">{{ __('Trash') }}</a>
+		</div>
+	</div>
+{% endif %}

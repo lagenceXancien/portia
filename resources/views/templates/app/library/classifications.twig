@@ -24,6 +24,8 @@ list("/library/classifications",
 		<h1>{{ p__('heading', 'Classifications') }}</h1>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/classifications', label: p__('heading', 'Classifications')} %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
   search_placeholder: p__('placeholder', 'Search a classification'),
@@ -79,7 +81,9 @@ list("/library/classifications",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					{% if not trash|default(false) %}
 					<a :href="`app/classifier/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title"></x-avatar>
@@ -101,6 +105,9 @@ list("/library/classifications",
 							} only %}
 
 							<div class="menu" x-ref="context">
+								{% if trash|default(false) %}
+								{% include "snippets/library/trash-menu-items.twig" with {item: 'doc'} only %}
+								{% else %}
 								<ul>
 									<li>
 										<a :href="`app/classifier/${doc.id}`" class="menu-item">
@@ -124,6 +131,7 @@ list("/library/classifications",
 										</button>
 									</li>
 								</ul>
+								{% endif %}
 							</div>
 						</div>
 					</div>
@@ -140,4 +148,6 @@ list("/library/classifications",
   title: 'currentResource.title',
   details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the classification?'), title: 'currentResource.title'} %}
 {% endblock %}

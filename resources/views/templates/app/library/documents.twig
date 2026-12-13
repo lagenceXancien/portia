@@ -23,15 +23,7 @@ list("/library/documents",
 		<h1>{{ p__('heading', 'Documents') }}</h1>
 	</div>
 
-	{# The trash (e22), where a deletion goes in enforce mode: restorable for 30 days. #}
-	{% if trash_enabled|default(false) %}
-		<div class="overflow-x-auto scrollbar-hairline">
-			<div class="tabs w-max">
-				<a href="app/library/documents" class="{{ trash ? '' : 'active' }}">{{ p__('heading', 'Documents') }}</a>
-				<a href="app/library/documents?trash=1" class="{{ trash ? 'active' : '' }}">{{ __('Trash') }}</a>
-			</div>
-		</div>
-	{% endif %}
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/documents', label: p__('heading', 'Documents')} %}
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
@@ -113,21 +105,7 @@ list("/library/documents",
 
 							<div class="menu" x-ref="context">
 								{% if trash|default(false) %}
-								<ul>
-									<li>
-										<button class="menu-item" @click.prevent="restoreResource(doc)">
-											<i class="ti ti-restore"></i>
-											{{ __('Restore') }}
-										</button>
-									</li>
-
-									<li>
-										<button class="menu-item" @click.prevent="currentResource = doc; modal.open('purge-modal')">
-											<i class="ti ti-trash-x"></i>
-											{{ __('Delete permanently') }}
-										</button>
-									</li>
-								</ul>
+								{% include "snippets/library/trash-menu-items.twig" with {item: 'doc'} only %}
 								{% else %}
 								<ul>
 									<li>
@@ -172,15 +150,5 @@ list("/library/documents",
 			: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
 
-	{% if trash|default(false) %}
-		{% include "sections/delete-modal.twig" with {
-			name: 'purge-modal',
-			heading: p__('heading', 'Delete permanently'),
-			action: 'purgeResource(currentResource)',
-			message: __('Do you really want to delete the document?'),
-			title: 'currentResource.title',
-			details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.'),
-			confirm_label: __('Delete permanently'),
-		} %}
-	{% endif %}
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the document?'), title: 'currentResource.title'} %}
 {% endblock %}
