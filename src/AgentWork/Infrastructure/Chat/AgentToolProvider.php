@@ -81,9 +81,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
     }
 
-    public const NO_PROCESS = 'PROCESSES: you cannot create or change a process (a workflow) in this conversation, and no '
-        . 'page creates one. Processes are made by talking to you, in a shared workspace, by its owner or a person the owner '
-        . 'allowed. If the person asks for one, say so in one or two sentences; never send them to a page or a menu to create it.';
+    public const NO_PROCESS = 'PROCESSES: in this conversation you cannot create or change a process (a workflow). There is no '
+        . 'page, menu or setting where a process is created: never mention one, whatever another rule says about pages. '
+        . 'The only way: in a shared workspace, its owner (or a person the owner allowed) describes the process to you in the '
+        . 'Chat. When the person asks for a process, answer exactly that in one or two sentences.';
 
     public function __construct(
         private RuntimeProfile $profile,
