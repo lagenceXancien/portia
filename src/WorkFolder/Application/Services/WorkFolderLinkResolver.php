@@ -95,6 +95,11 @@ class WorkFolderLinkResolver
             return $this->unavailable('unavailable');
         }
 
+        // In the trash: gone from its project until restored, as any other creation (13/12).
+        if ($item->isTrashed()) {
+            return $this->unavailable('removed');
+        }
+
         if (
             !($item instanceof ConversationEntity)
             || !$this->canResolveLibraryItem($link, $item, $user)
