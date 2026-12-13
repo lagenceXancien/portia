@@ -98,7 +98,7 @@ list("/library/artifacts",
 							<div x-text="doc.title || `{{ __('Untitled artifact') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
 
 							<div class="mt-1 text-xs text-content-dimmed flex items-center gap-1">
-								<span class="uppercase" x-text="doc.format === 'code' ? (doc.language || 'code') : doc.format"></span>
+								<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[doc.format] || doc.language || `{{ __('Code') }}`"></span>
 								<span>·</span>
 								<x-filesize :data-value="doc.size"></x-filesize>
 								<span>·</span>

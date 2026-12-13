@@ -27454,7 +27454,7 @@ msgstr "Comment l'IA doit-elle vous appeler ?"
 #: resources/views/templates/app/settings/account.twig:125
 msgctxt "label"
 msgid "User ID"
-msgstr "ID utilisateur"
+msgstr "Identifiant du compte"
 
 #: resources/views/templates/app/settings/api-keys.twig:6
 msgctxt "title"
@@ -28972,7 +28972,7 @@ msgid "Describe this image"
 msgstr "Décrire cette image"
 
 msgid "Describe as JSON"
-msgstr "Décrire en JSON"
+msgstr "Décrire en fiche détaillée"
 
 msgctxt "heading"
 msgid "New style"
@@ -55158,3 +55158,6 @@ msgstr "Les processus se créent dans un espace partagé, par son propriétaire 
 
 msgid "This goes to the trash, where it can be restored for 30 days."
 msgstr "Cet élément part à la corbeille, où il reste restaurable 30 jours."
+
+msgid "Code"
+msgstr "Code"
