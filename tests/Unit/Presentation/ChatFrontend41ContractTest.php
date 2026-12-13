@@ -58,8 +58,8 @@ final class ChatFrontend41ContractTest extends TestCase
     {
         $chat = $this->read('resources/assets/js/app/chat.js');
 
-        self::assertStringContainsString('function generateReasoningSummary(text)', $chat);
-        self::assertStringContainsString('function reasoningPlainText(markdown)', $chat);
+        // The model's reasoning notes are no longer shown (11/12): a neutral label only.
+        self::assertStringContainsString("getReasoningSummary() {\n            return this.thinkingLabel;", $chat);
         self::assertStringContainsString('async refreshConversationAfterStreamError()', $chat);
         self::assertStringContainsString('await this.refreshConversationAfterStreamError();', $chat);
         self::assertStringContainsString("{ errorHandler: false, cache: 'no-store' }", $chat);

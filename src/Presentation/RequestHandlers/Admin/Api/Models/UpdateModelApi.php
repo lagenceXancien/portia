@@ -86,6 +86,10 @@ class UpdateModelApi extends ModelsApi implements
         }
 
         if (property_exists($payload, 'description')) {
+            // The form always sends the field: only a real change is the administrator's own text.
+            if (($model['description'] ?? null) !== $payload->description) {
+                $model['description_edited'] = true;
+            }
             $model['description'] = $payload->description;
         }
 

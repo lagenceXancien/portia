@@ -18490,7 +18490,7 @@ msgstr "Importer web"
 #: /resources/views/templates/app/work-folder.twig:485
 msgctxt "button"
 msgid "Note"
-msgstr ""
+msgstr "Note"
 
 #: /resources/views/templates/app/work-folder.twig:97
 #: /resources/views/templates/app/work-folder.twig:222
@@ -54217,7 +54217,7 @@ msgid "Application"
 msgstr "Logiciel"
 
 msgid "Write {Question} to put in an answer given before."
-msgstr "Pour reprendre une réponse donnée plus tôt, écrivez son nom entre accolades, par exemple {Client}."
+msgstr "Pour reprendre une réponse donnée plus tôt, écrivez son nom entre accolades, par exemple {Question}."
 
 msgid "Ask whoever launches to approve it first"
 msgstr "Demander l’accord de celui qui lance avant"
@@ -55145,3 +55145,10 @@ msgstr "Trop d’actualisations à la suite. Patientez une minute, puis réessay
 
 msgid "Too many checks. Wait a minute and try again."
 msgstr "Trop de vérifications à la suite. Patientez une minute, puis réessayez."
+
+msgid "The trigger could not be saved. Check that this application is still connected, then try again."
+msgstr "Le déclencheur n'a pas pu être enregistré. Vérifiez que cette application est toujours connectée, puis réessayez."
+
+msgctxt "label"
+msgid "Note"
+msgstr "Note"
