@@ -146,6 +146,13 @@ final class ExceptionMiddlewareTest extends TestCase
         self::assertStringNotContainsString('flux-3', (string) $response->getBody());
     }
 
+    public function testAnEmptyPlatformAccountIsToldWithItsOwnSentence(): void
+    {
+        $error = new \Presentation\Exceptions\AiProviderException(new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException());
+
+        self::assertSame(\Ai\Domain\Exceptions\ProviderQuotaExhaustedException::MESSAGE, $error->getMessage());
+    }
+
     public function testUnexpectedExceptionIsLoggedWithoutChangingHtmlResponseContract(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
