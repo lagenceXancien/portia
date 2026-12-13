@@ -501,7 +501,7 @@ class ProcessRuns
                 $run = $this->leave($run, $nodeId, $port, $folder, $taskFolder, $launcher);
             }
         }
-        $run = $this->stepsLeftAlone($run, $taskFolder, $launcher);
+        $run = $this->stepsLeftAlone($run, $launcher);
         $run = $this->followUps($run, $taskFolder, $launcher);
         // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
         try {
@@ -1539,12 +1539,11 @@ class ProcessRuns
 
     /**
      * Seen on the recette (13/12): the account that held a step was deleted; its task stayed with nobody and the
-     * run went on naming that person, for ever. A step whose open tasks have nobody left in the workspace goes
+     * run went on naming that person, for ever. A step whose open tasks have nobody left goes
      * back to the launcher, who finds it in « My tasks ».
      */
-    private function stepsLeftAlone(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    private function stepsLeftAlone(array $run, UserEntity $launcher): array
     {
-        $workspace = $taskFolder->getWorkspace();
         foreach ($run['payload']['steps'] as $nodeId => $step) {
             if ($step['status'] !== 'active' || empty($step['assignee'])) {
                 continue;
@@ -1559,10 +1558,8 @@ class ProcessRuns
                 if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
                     continue;
                 }
-                foreach ($task->getAssignees() as $person) {
-                    if ($person->getId()->equals($workspace->getOwner()->getId()) || $workspace->hasUser($person)) {
-                        continue 3;
-                    }
+                if ($task->getAssignees() !== []) {
+                    continue 2;
                 }
                 $open[] = $task;
             }
