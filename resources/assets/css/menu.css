@@ -41,6 +41,11 @@
     @apply end-0 start-auto bottom-full top-auto mt-0 mb-1;
   }
 
+  /* Set by base/index.js when the menu would run past the bottom of the screen. */
+  &.menu-up {
+    @apply bottom-full top-auto mt-0 mb-1;
+  }
+
   &.menu-tl {
     @apply start-0 end-auto bottom-full top-auto mt-0 mb-1;
   }

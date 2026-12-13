@@ -96,9 +96,9 @@ list("/library/transcriptions",
 
 								<span class="text-xs ti ti-point-filled"></span>
 
-								<span x-text="doc.content.language" class="capitalize"></span>
+								<span x-text="doc.content.language" class="capitalize" x-show="doc.content.language"></span>
 
-								<span class="text-xs ti ti-point-filled"></span>
+								<span class="text-xs ti ti-point-filled" x-show="doc.content.language"></span>
 								<span>
 									{# A meeting lasts minutes, not thousands of seconds. #}
 									<span x-text="doc.content.duration >= 60 ? Math.round(doc.content.duration / 60) + ' min' : Math.round(doc.content.duration) + ' s'"></span>
