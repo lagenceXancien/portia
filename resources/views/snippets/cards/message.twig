@@ -864,7 +864,7 @@
 
 												<template x-if="!card.pending">
 													<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1">
-														<span class="uppercase" x-text="card.format === 'code' ? (card.language || 'code') : card.format"></span>
+														<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
 														<span>·</span>
 														<x-filesize :data-value="card.size"></x-filesize>
 													</div>

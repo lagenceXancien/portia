@@ -961,9 +961,9 @@ export function canvasView() {
                 return '';
             }
 
-            return artifact.format === 'code'
-                ? (artifact.language || 'code')
-                : artifact.format;
+            return { markdown: __('Text'), html: __('Web page'), svg: __('Image') }[artifact.format]
+                || artifact.language
+                || __('Code');
         },
 
         get sourceLanguage() {
