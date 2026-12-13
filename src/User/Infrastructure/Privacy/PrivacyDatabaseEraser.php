@@ -254,6 +254,17 @@ final class PrivacyDatabaseEraser
                         );
                 }
 
+                // Seen on the recette (13/12): the erased person stayed in the sharing list of a colleague's
+                // project, as « Erased User ». A grant names its holder without a foreign key: nothing removed it.
+                if ($this->tableHasColumns('resource_access_grant', ['principal_type', 'principal_id'])) {
+                    $counts['access_grants_deleted'] =
+                        $connection->executeStatement(
+                            "DELETE FROM resource_access_grant WHERE principal_type = 'user' AND principal_id = ?",
+                            [$userId],
+                            [ParameterType::BINARY]
+                        );
+                }
+
                 if ($this->tableHasColumns('workspace_user', ['user_id'])) {
                     $counts['memberships_deleted'] =
                         $connection->executeStatement(
