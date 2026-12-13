@@ -117,6 +117,6 @@ list("/library/isolated-voices",
   heading: p__('heading', 'Delete isolated voice'),
   message: __('Do you really want to delete the isolated voice?'),
   title: 'currentResource.title',
-  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
 {% endblock %}

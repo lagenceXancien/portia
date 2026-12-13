@@ -55155,3 +55155,6 @@ msgstr "Note"
 
 msgid "Processes are made in a shared workspace, by its owner or a person the owner allowed."
 msgstr "Les processus se créent dans un espace partagé, par son propriétaire ou une personne qu'il y autorise."
+
+msgid "This goes to the trash, where it can be restored for 30 days."
+msgstr "Cet élément part à la corbeille, où il reste restaurable 30 jours."

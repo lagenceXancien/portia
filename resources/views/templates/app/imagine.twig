@@ -278,7 +278,7 @@
 	action: 'remove(preview)',
 	processing: 'isDeleting',
 	message: __('Do you really want to delete the image?'),
-	details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+	details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}{% endblock %}{% block footer %}
 <div class="sticky bottom-0 z-40 mt-auto">
 	<div class="h-8 to-transparent bg-linear-to-t from-main"></div>

@@ -581,7 +581,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 		resource: 'preview',
 		action: 'remove(preview)',
 		message: __('Do you really want to delete the transcription?'),
-		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+		details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
 
 	{# « Ranger dans un projet » (lot 2 of « Projets »): the Library's window. #}

@@ -87,6 +87,8 @@ class ViewEngineProvider implements ServiceProviderInterface
         $twig->addExtension(new AdminAccessExtension());
         // Only what templates read: the whole $_ENV put the database password and JWT secret in every template (27/09).
         $twig->addGlobal('env', array_intersect_key($_ENV, ['HMR' => true, 'COOKIE_PREFIX' => true]));
+        // A deletion goes to the trash in enforce mode: every deletion window says which it is (13/12).
+        $twig->addGlobal('trash_enabled', \Access\Domain\ValueObjects\AccessPolicyMode::current() === \Access\Domain\ValueObjects\AccessPolicyMode::ENFORCE);
 
         $twig->addRuntimeLoader(new class implements RuntimeLoaderInterface
         {
