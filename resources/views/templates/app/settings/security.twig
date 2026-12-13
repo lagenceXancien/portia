@@ -76,13 +76,13 @@ account({{ user|json_encode|raw }})
 		<section class="flex flex-col gap-6 box" data-density="comfortable">
 			<h2>{{ p__('heading', 'Data portability') }}</h2>
 
-			<div class="flex gap-4 justify-between items-center">
+			<div class="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
 				<div>
 					<label>{{ p__('label', 'Export my data') }}</label>
 					<p>{{ __('Download a tenant-scoped JSON export with a checksum manifest. Secrets, provider capability URLs and embeddings are excluded.') }}</p>
 				</div>
 
-				<a class="shrink-0 button button-outline button-sm" href="/api/account/export" download>
+				<a class="shrink-0 self-start button button-outline button-sm" href="/api/account/export" download>
 					<i class="ti ti-download"></i>
 					{{ p__('button', 'Download export') }}
 				</a>
