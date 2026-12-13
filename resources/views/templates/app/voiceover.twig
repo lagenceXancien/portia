@@ -129,7 +129,7 @@ voiceover(
 		resource: 'preview',
 		action: 'remove(preview)',
 		message: __('Do you really want to delete the speech?'),
-		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+		details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
 
 	{% include "/snippets/voiceover-modals.twig" %}
