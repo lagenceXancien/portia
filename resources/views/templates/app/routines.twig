@@ -43,7 +43,7 @@
           {# Search opens in place and filters the list as you type. #}
           <div class="flex items-center" x-data="{ open: false }" @click.outside="open = open && query.trim() !== ''">
             <input type="search" class="px-2 h-8 text-sm bg-transparent rounded-lg border border-line focus:outline-hidden focus:border-line w-44" x-show="open" x-cloak x-ref="search" placeholder="{{ __('Search...') }}" autocomplete="off" x-model="query" @keydown.escape="query = ''; open = false" aria-label="{{ __('Search') }}">
-            <button type="button" class="{{ icon_button }}" x-show="!open" @click="open = true; $nextTick(() => $refs.search.focus())" x-tooltip.raw="{{ __('Search') }}"><i class="text-xl ti ti-search"></i></button>
+            <button type="button" class="{{ icon_button }}" x-show="!open" @click="open = true; $nextTick(() => $refs.search.focus())" aria-label="{{ __('Search') }}" x-tooltip.raw="{{ __('Search') }}"><i class="text-xl ti ti-search"></i></button>
           </div>
 
           <div class="relative" x-show="routinesTab === 'mine'" @click.outside="$refs.stateMenu.removeAttribute('data-open')">
@@ -55,7 +55,7 @@
                 {% endfor %}
               </ul>
             </div>
-            <button type="button" class="relative {{ icon_button }}" :class="statusFilter !== 'all' && 'text-content'" @click="$refs.stateMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'State') }}"><i class="text-xl ti ti-filter"></i><i class="absolute top-0.5 text-xs end-0.5 ti ti-point-filled text-failure" x-show="statusFilter !== 'all'"></i></button>
+            <button type="button" class="relative {{ icon_button }}" :class="statusFilter !== 'all' && 'text-content'" @click="$refs.stateMenu.toggleAttribute('data-open')" aria-label="{{ p__('label', 'State') }}" x-tooltip.raw="{{ p__('label', 'State') }}"><i class="text-xl ti ti-filter"></i><i class="absolute top-0.5 text-xs end-0.5 ti ti-point-filled text-failure" x-show="statusFilter !== 'all'"></i></button>
           </div>
 
           <div class="relative" x-show="routinesTab === 'mine'" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
@@ -65,7 +65,7 @@
                 <li><button type="button" class="menu-item" @click="sortBy = 'name'">{{ p__('label', 'Name') }}<i class="ti ti-check ms-auto text-success" x-show="sortBy === 'name'"></i></button></li>
               </ul>
             </div>
-            <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
+            <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" aria-label="{{ p__('label', 'Sort by') }}" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
           </div>
 
         </div>

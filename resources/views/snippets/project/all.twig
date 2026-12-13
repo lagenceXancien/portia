@@ -46,7 +46,7 @@
 		{% include "/snippets/project/empty.twig" %}
 	</template>
 
-	<ul class="flex overflow-x-auto gap-2 [scrollbar-width:none] md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4" x-show="children.length > 0">
+	<ul class="flex overflow-x-auto gap-2 no-scrollbar md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4" x-show="children.length > 0">
 		<template x-for="child in children" :key="child.id">
 			<li class="shrink-0 md:shrink">
 				<a :href="child.href || `app/work-folders/${child.id}`" class="flex gap-2 items-center px-3 h-9 text-sm rounded-xl md:gap-3 md:h-11 box hover:border-line" data-testid="project-folder"

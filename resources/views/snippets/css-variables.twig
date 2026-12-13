@@ -1,84 +1,126 @@
 <style>
   :root {
     /* Typography */
-    --font-family-primary: 'Inter', sans-serif;
-    --font-family-secondary: 'Inter', sans-serif;
-    --font-family-editor: 'Inter', sans-serif;
-    --font-family-editor-heading: 'Noto Serif';
-    --font-family-mono: "Google Sans Flex", -apple-system, "system-ui", sans-serif;
+    --font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-family-secondary: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-family-editor: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-family-editor-heading: 'Noto Serif', Georgia, serif;
+    --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
-    /* Theme colors */
-    --color-accent: rgb({{ option.color_scheme.accent.rgb ?? '211 243 107' }});
-    --color-accent-content: rgb({{ option.color_scheme.accent_content.rgb ?? '63 66 70' }});
+    /* Claude-like single-ink & surface primitives */
+    --ground: #f7f6f4;
+    --surface: #ffffff;
+    --surface-2: #f2f1ee;
+    --label-1: rgba(0, 0, 0, 0.88);
+    --label-2: rgba(0, 0, 0, 0.58);
+    --label-3: rgba(0, 0, 0, 0.42);
+    --label-4: rgba(0, 0, 0, 0.28);
+    --fill-1: rgba(0, 0, 0, 0.03);
+    --fill-1-hover: rgba(0, 0, 0, 0.06);
+    --fill-2: rgba(0, 0, 0, 0.055);
+    --fill-2-hover: rgba(0, 0, 0, 0.09);
+    --fill-3: rgba(0, 0, 0, 0.14);
+    --hairline: rgba(0, 0, 0, 0.06);
+    --stroke: rgba(0, 0, 0, 0.09);
+    --separator: rgba(0, 0, 0, 0.14);
 
-    --color-main: rgb(255, 255, 255);
+    /* Unified Avatawork editorial accent (#ca061a) + neutral charcoal primary CTAs */
+    --color-accent: rgb({{ option.color_scheme.accent.rgb ?? '202 6 26' }});
+    --color-accent-content: rgb({{ option.color_scheme.accent_content.rgb ?? '255 255 255' }});
 
-    --color-content: rgb(63, 66, 70);
-    /* Design system V2: secondary text darkened from 172 174 175 (2.3:1 on white) to
-       107 110 114 (5.2:1 on white, 4.7:1 on intermediate), readable for everyone. Placeholders and empty values keep
-       the lighter --color-content-super-dimmed. */
+    --color-main: var(--surface);
+
+    --color-content: var(--label-1);
     --color-content-dimmed: rgb(107, 110, 114);
-    --color-content-super-dimmed: rgb(207, 208, 208);
+    --color-content-super-dimmed: var(--label-3);
 
-    --color-line: rgb(227, 228, 228);
-    --color-line-dimmed: rgb(245, 246, 246);
-    --color-line-super-dimmed: rgb(250, 251, 251);
+    --color-line: var(--separator);
+    --color-line-dimmed: var(--stroke);
+    --color-line-super-dimmed: var(--fill-1);
 
     /* Design system V2: the faint edge of a field, inside its shadow. */
-    --color-field-ring: rgba(16, 24, 40, 0.07);
-    --color-field-ring-focus: rgba(16, 24, 40, 0.12);
+    --color-field-ring: rgba(16, 24, 40, 0.08);
+    --color-field-ring-focus: rgba(16, 24, 40, 0.16);
 
-    --color-intermediate: rgb(245, 246, 246);
-    --color-intermediate-content: rgb(63, 66, 70);
-    --color-intermediate-content-dimmed: rgb(107, 110, 114);
+    --color-intermediate: var(--ground);
+    --color-intermediate-content: var(--label-1);
+    --color-intermediate-content-dimmed: var(--label-2);
 
-    --color-button: rgb(63, 66, 70);
-    --color-button-content: rgb(255, 255, 255);
+    --color-button: #1c1c1a;
+    --color-button-content: #ffffff;
 
-    --color-button-dimmed: rgb(245, 246, 246);
-    --color-button-dimmed-content: rgb(63, 66, 70);
+    --color-button-dimmed: var(--surface-2);
+    --color-button-dimmed-content: var(--label-1);
 
-    --color-button-accent: var(--color-accent);
-    --color-button-accent-content: var(--color-accent-content);
+    /* Unified primary CTA styling in neutral charcoal across all screens */
+    --color-button-accent: var(--color-button);
+    --color-button-accent-content: var(--color-button-content);
 
-    --color-gradient-from: rgb(231, 255, 155);
-    --color-gradient-to: rgb(207, 230, 255);
-    --color-gradient-content: rgb(63, 66, 70);
+    --color-gradient-from: rgba(202, 6, 26, 0.10);
+    --color-gradient-to: rgba(28, 28, 26, 0.06);
+    --color-gradient-content: var(--label-1);
 
-    /* --------------- */
-    --color-info: rgb(0, 166, 251);
-    --color-success: rgb(48, 200, 98);
-    --color-failure: rgb(254, 81, 87);
-    --color-alert: rgb(254, 212, 73);
+    /* Status */
+    --color-info: #0284c7;
+    --color-success: #16a34a;
+    --color-failure: #c0392b;
+    --color-alert: #b45309;
 
-    --color-scrim: rgb(20, 23, 28);
+    --color-scrim: rgb(20, 20, 19);
     --color-test: rgb(255, 200, 255);
   }
 
   :root[data-mode="dark"] {
-    /* Theme colors */
-    --color-main: rgb(38, 40, 43);
+    /* Claude-like dark primitives */
+    --ground: #141413;
+    --surface: #1b1b1a;
+    --surface-2: #242422;
+    --label-1: rgba(255, 255, 255, 0.88);
+    --label-2: rgba(255, 255, 255, 0.58);
+    --label-3: rgba(255, 255, 255, 0.42);
+    --label-4: rgba(255, 255, 255, 0.28);
+    --fill-1: rgba(255, 255, 255, 0.04);
+    --fill-1-hover: rgba(255, 255, 255, 0.075);
+    --fill-2: rgba(255, 255, 255, 0.09);
+    --fill-2-hover: rgba(255, 255, 255, 0.13);
+    --fill-3: rgba(255, 255, 255, 0.18);
+    --hairline: rgba(255, 255, 255, 0.07);
+    --stroke: rgba(255, 255, 255, 0.11);
+    --separator: rgba(255, 255, 255, 0.16);
 
-    --color-content: rgb(245, 246, 246);
-    --color-content-dimmed: rgb(172, 174, 175);
-    --color-content-super-dimmed: rgb(144, 145, 148);
+    --color-accent: rgb({{ option.color_scheme.accent.rgb ?? '244 63 82' }});
+    --color-accent-content: #ffffff;
 
-    --color-line: rgb(96, 98, 101);
-    --color-line-dimmed: rgb(63, 66, 70);
-    --color-line-super-dimmed: rgb(44, 46, 49);
+    --color-main: var(--surface);
+
+    --color-content: var(--label-1);
+    --color-content-dimmed: var(--label-2);
+    --color-content-super-dimmed: var(--label-3);
+
+    --color-line: var(--separator);
+    --color-line-dimmed: var(--stroke);
+    --color-line-super-dimmed: var(--fill-1);
 
     --color-field-ring: rgba(255, 255, 255, 0.10);
     --color-field-ring-focus: rgba(255, 255, 255, 0.18);
 
-    --color-intermediate: rgb(25, 26, 28);
-    --color-intermediate-content: rgb(245, 246, 246);
-    --color-intermediate-content-dimmed: rgb(172, 174, 175);
+    --color-intermediate: var(--ground);
+    --color-intermediate-content: var(--label-1);
+    --color-intermediate-content-dimmed: var(--label-2);
 
-    --color-button: rgb(245, 246, 246);
-    --color-button-content: rgb(38, 40, 43);
+    --color-button: #f4f3ef;
+    --color-button-content: #141413;
 
-    --color-button-dimmed: rgb(96, 98, 101);
-    --color-button-dimmed-content: rgb(255, 255, 255);
+    --color-button-dimmed: var(--surface-2);
+    --color-button-dimmed-content: var(--label-1);
+
+    --color-button-accent: var(--color-button);
+    --color-button-accent-content: var(--color-button-content);
+
+    --color-info: #38bdf8;
+    --color-success: #86cfa9;
+    --color-failure: #ec8a78;
+    --color-alert: #e0b35a;
 
     --color-scrim: rgb(0, 0, 0);
   }

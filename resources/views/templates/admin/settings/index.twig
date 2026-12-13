@@ -5,10 +5,88 @@
 {% block title p__('title', 'Settings')|title %}
 
 {% block template %}
-	<h1>{{ p__('heading', 'Settings') }}</h1>
+	<div class="flex flex-col gap-6" x-data="{
+		activeSection: 'common',
+		query: '',
+		sections: [
+			{ id: 'common', label: {{ p__('heading', 'Common')|json_encode|e('html_attr') }}, icon: 'ti-settings' },
+			{ id: 'branding', label: {{ p__('heading', 'Branding')|json_encode|e('html_attr') }}, icon: 'ti-brush' },
+			{ id: 'finance', label: {{ p__('heading', 'Finance')|json_encode|e('html_attr') }}, icon: 'ti-file-invoice' },
+			{ id: 'email', label: {{ p__('heading', 'Email')|json_encode|e('html_attr') }}, icon: 'ti-at' },
+			{ id: 'accounts', label: {{ p__('heading', 'User accounts')|json_encode|e('html_attr') }}, icon: 'ti-user-cog' },
+			{ id: 'storage', label: {{ p__('heading', 'Storage')|json_encode|e('html_attr') }}, icon: 'ti-database' },
+			{ id: 'integrations', label: {{ p__('heading', 'Integrations')|json_encode|e('html_attr') }}, icon: 'ti-plug-connected' },
+			{ id: 'llms', label: {{ p__('heading', 'Custom LLM Servers')|json_encode|e('html_attr') }}, icon: 'ti-server' }
+		],
+		availableIds: [],
+		initSections() {
+			const ids = [];
+			this.$refs.sectionsHost.querySelectorAll('[data-settings-section]').forEach((sec) => {
+				if (sec.querySelector('a')) {
+					ids.push(sec.dataset.settingsSection);
+				}
+			});
+			this.availableIds = ids;
+			if (ids.length && !ids.includes(this.activeSection)) {
+				this.activeSection = ids[0];
+			}
+			this.applyFilter();
+		},
+		applyFilter() {
+			const q = this.query.trim().toLowerCase();
+			this.$refs.sectionsHost.querySelectorAll('[data-settings-section]').forEach((sec) => {
+				const id = sec.dataset.settingsSection;
+				const inSection = q !== '' || this.activeSection === 'all' || this.activeSection === id;
+				if (!inSection) {
+					sec.classList.add('!hidden');
+					return;
+				}
+				let visibleCount = 0;
+				sec.querySelectorAll(':scope > .grid > a, :scope > .grid > div').forEach((card) => {
+					const match = q === '' || (card.textContent || '').toLowerCase().includes(q);
+					card.classList.toggle('!hidden', !match);
+					if (match) visibleCount++;
+				});
+				sec.classList.toggle('!hidden', visibleCount === 0);
+			});
+		}
+	}" x-init="$nextTick(() => initSections())" x-effect="activeSection; query; $nextTick(() => applyFilter())">
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<h1>{{ p__('heading', 'Settings') }}</h1>
 
+			<div class="relative w-full sm:w-72">
+				<i class="ti ti-search absolute start-3 top-1/2 -translate-y-1/2 text-base text-content-dimmed pointer-events-none" aria-hidden="true"></i>
+				<input type="search"
+					class="input input-sm ps-9 w-full"
+					x-model="query"
+					placeholder="{{ __('Filter settings…') }}"
+					aria-label="{{ __('Filter settings…') }}">
+			</div>
+		</div>
+
+		<div class="flex flex-col gap-6 lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
+			<nav class="flex gap-1 overflow-x-auto no-scrollbar pb-1 lg:pb-0 lg:flex-col lg:sticky lg:top-6" aria-label="{{ p__('heading', 'Settings') }}">
+				<button type="button"
+					class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors duration-150 text-start shrink-0"
+					:class="query === '' && activeSection === 'all' ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed hover:bg-intermediate hover:text-content'"
+					@click="query = ''; activeSection = 'all'">
+					<i class="ti ti-layout-grid text-base shrink-0" aria-hidden="true"></i>
+					<span>{{ p__('button', 'All') }}</span>
+				</button>
+				<template x-for="sec in sections.filter(s => !availableIds.length || availableIds.includes(s.id))" :key="sec.id">
+					<button type="button"
+						class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors duration-150 text-start shrink-0"
+						:class="query === '' && activeSection === sec.id ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed hover:bg-intermediate hover:text-content'"
+						@click="query = ''; activeSection = sec.id">
+						<i class="ti text-base shrink-0" :class="sec.icon" aria-hidden="true"></i>
+						<span x-text="sec.label"></span>
+					</button>
+				</template>
+			</nav>
+
+			<div class="flex flex-col gap-8 min-w-0" x-ref="sectionsHost">
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="common" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Common') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -160,7 +238,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="branding" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Branding') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -193,7 +271,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="finance" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Finance') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -295,7 +373,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="email" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Email') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -328,7 +406,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="accounts" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'User accounts') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -374,7 +452,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="storage" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Storage') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -433,7 +511,7 @@
 	</div>
 
 	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
-	<div class="hidden has-[a]:block">
+	<div data-settings-section="integrations" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Integrations') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -775,7 +853,7 @@
 		</div>
 	</div>
 
-	<div x-data="llm" class="hidden has-[a]:block">
+	<div data-settings-section="llms" x-data="llm" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Custom LLM Servers') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
@@ -856,6 +934,9 @@
 			message: __('Are you sure you want to delete the LLM server?'),
 			details: __('This LLM server will be permanently deleted. This action cannot be reverted once confirmed.')
 		} %}
+	</div>
+			</div>
+		</div>
 	</div>
 
 {% endblock %}

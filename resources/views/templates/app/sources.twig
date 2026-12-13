@@ -22,34 +22,46 @@ list("/sources",
 			<p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('The files and web pages Portia reads to answer you. Add them once, use them everywhere.') }}</p>
 		</div>
 
-		<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
-			<button type="button" data-shortcut="create" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm">
-				<i class="ti ti-plus"></i>
-				{{ p__('button', 'Add') }}
-				{% include "/snippets/kbd.twig" with { id: 'create' } only %}
+		<div class="relative shrink-0" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+			<button type="button" data-shortcut="create" @click="open = !open" :aria-expanded="open.toString()" class="button button-sm">
+				<i class="ti ti-plus" aria-hidden="true"></i>
+				<span>{{ p__('button', 'Add') }}</span>
+				<i class="ti ti-chevron-down text-sm opacity-75 transition-transform duration-150" :class="open && 'rotate-180'" aria-hidden="true"></i>
 			</button>
 
-			<div class="menu" x-ref="context">
+			<div class="menu w-72 whitespace-normal" :data-open="open ? '' : null">
+				<div class="menu-label">{{ __('Documents & links') }}</div>
 				<ul>
 					<li>
-						<button class="menu-item" @click.prevent="modal.open('new-file-source-modal')">
-							<i class="ti ti-file-text"></i>
-							{{ __('Add files') }}
+						<button type="button" class="menu-item items-start" @click.prevent="open = false; modal.open('new-file-source-modal')">
+							<i class="ti ti-file-text text-base mt-0.5 text-content-dimmed shrink-0" aria-hidden="true"></i>
+							<span class="min-w-0">
+								<span class="block font-medium">{{ __('Add files') }}</span>
+								<span class="menu-item-desc">{{ __('Import PDF, Office, or text files from this device.') }}</span>
+							</span>
 						</button>
 					</li>
 
 					<li>
-						<button class="menu-item" @click.prevent="modal.open('new-link-source-modal')">
-							<i class="ti ti-link"></i>
-							{{ __('Add links') }}
-					</button>
+						<button type="button" class="menu-item items-start" @click.prevent="open = false; modal.open('new-link-source-modal')">
+							<i class="ti ti-link text-base mt-0.5 text-content-dimmed shrink-0" aria-hidden="true"></i>
+							<span class="min-w-0">
+								<span class="block font-medium">{{ __('Add links') }}</span>
+								<span class="menu-item-desc">{{ __('Index web pages or documentation URLs.') }}</span>
+							</span>
+						</button>
 					</li>
 
 					{% if ax_brain.active %}
 					<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id"><li>
-						<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $dispatch('sharepoint-source-open')">
-							<i class="ti ti-brand-office"></i>
-							{{ __('SharePoint') }}
+						<hr class="my-1 border-line-dimmed">
+						<div class="menu-label">{{ __('Workspace knowledge') }}</div>
+						<button type="button" class="menu-item items-start" @click.prevent="open = false; $dispatch('sharepoint-source-open')">
+							<i class="ti ti-brand-office text-base mt-0.5 text-content-dimmed shrink-0" aria-hidden="true"></i>
+							<span class="min-w-0">
+								<span class="block font-medium">{{ __('SharePoint') }}</span>
+								<span class="menu-item-desc">{{ __('Connect a shared Microsoft 365 folder for your team.') }}</span>
+							</span>
 						</button>
 					</li></template>
 					{% endif %}
@@ -242,12 +254,12 @@ list("/sources",
 	   the chat point here. #}
 	<template x-if="!$store.workspace.is_personal"><section id="knowledge" class="flex flex-col gap-6 box" data-density="comfortable"
 		x-data="sharePointSources()" x-init="load()">
-		<div class="flex gap-4 justify-between items-start">
+		<div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
 			<div class="min-w-0">
 				<h2>{{ __('Knowledge for') }} « <span x-text="$store.workspace.name"></span> »</h2>
 				<p class="mt-1 text-sm text-content-dimmed">{{ __('The SharePoint documents the owner chose, each member reading only what Microsoft lets them open.') }}</p>
 			</div>
-			<div class="flex gap-2 items-center shrink-0">
+			<div class="flex flex-wrap gap-2 items-center shrink-0">
 				<span x-cloak x-show="knowledge" class="badge" :class="knowledge?.ready ? 'badge-success' : ''" x-text="knowledge?.statusLabel"></span>
 				<button type="button" x-cloak x-show="isOwner && knowledge?.status !== 'disabled'" class="button button-sm button-outline" @click="$dispatch('sharepoint-source-open')">
 					<i class="ti ti-plus"></i>

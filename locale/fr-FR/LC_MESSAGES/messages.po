@@ -55161,3 +55161,25 @@ msgstr "Cet élément part à la corbeille, où il reste restaurable 30 jours."
 
 msgid "Code"
 msgstr "Code"
+
+msgid "Documents & links"
+msgstr "Documents et liens"
+
+msgid "Import PDF, Office, or text files from this device."
+msgstr "Importer des fichiers PDF, Office ou texte depuis cet appareil."
+
+msgid "Index web pages or documentation URLs."
+msgstr "Indexer des pages web ou des adresses de documentation."
+
+msgid "Connect a shared Microsoft 365 folder for your team."
+msgstr "Connecter un dossier Microsoft 365 partagé pour votre équipe."
+
+msgid "Filter settings…"
+msgstr "Filtrer les réglages…"
+
+msgid "AI can make mistakes. Check important information."
+msgstr "L’IA peut faire des erreurs. Vérifiez les informations importantes."
+
+msgctxt "button"
+msgid "All"
+msgstr "Tout"

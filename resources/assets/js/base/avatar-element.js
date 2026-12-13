@@ -50,23 +50,53 @@ export class AvatarElement extends HTMLElement {
         this.render();
     }
 
+    isUnreachableLocalhostSrc(src) {
+        try {
+            const url = new URL(src, window.location.origin);
+            const targetIsLocal = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
+            const pageIsLocal = window.location.hostname === 'localhost' || window.location.hostname.endsWith('.localhost');
+            return targetIsLocal && !pageIsLocal;
+        } catch {
+            return false;
+        }
+    }
+
     render() {
-        let title = this.normalizeOptionalValue(this.getAttribute('title') || this.dataset.title);
+        const rawTitleAttr = this.getAttribute('title');
+        if (rawTitleAttr !== null) {
+            if (rawTitleAttr.trim()) {
+                this.dataset.title = rawTitleAttr;
+            }
+            this.removeAttribute('title');
+        }
+
+        let title = this.normalizeOptionalValue(this.dataset.title);
         let icon = this.normalizeOptionalValue(this.getAttribute('icon') || this.dataset.icon);
         let src = this.normalizeOptionalValue(this.getAttribute('src') || this.dataset.src);
         let mask = this.normalizeOptionalValue(this.getAttribute('mask') || this.dataset.mask);
         let hash = this.getAttribute('hash') || this.dataset.hash;
         let initials = title ? avatarInitials(title, this.initialsLength()) : null;
 
+        if (src && this.isUnreachableLocalhostSrc(src)) {
+            src = null;
+        }
+
         this.innerHTML = '';
 
         if (src && src !== this.failedSrc) {
             let el = document.createElement('img');
             el.alt = title || '';
-            el.addEventListener('error', () => {
+            const fallbackToInitials = () => {
                 if (this.contains(el)) {
                     this.failedSrc = src;
                     this.render();
+                }
+            };
+            el.addEventListener('error', fallbackToInitials, { once: true });
+            el.addEventListener('load', () => {
+                // Gravatar ?d=blank returns a 1x1 transparent pixel with HTTP 200.
+                if (el.naturalWidth <= 1 && el.naturalHeight <= 1) {
+                    fallbackToInitials();
                 }
             }, { once: true });
             el.src = src;
