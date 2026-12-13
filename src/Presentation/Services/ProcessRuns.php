@@ -1539,7 +1539,7 @@ class ProcessRuns
 
     /**
      * Seen on the recette (13/12): the account that held a step was deleted; its task stayed with nobody and the
-     * run went on naming that person, for ever. A step whose open tasks have nobody left goes
+     * run went on naming that person, for ever. A step whose open tasks are held by erased accounts only goes
      * back to the launcher, who finds it in « My tasks ».
      */
     private function stepsLeftAlone(array $run, UserEntity $launcher): array
@@ -1558,8 +1558,10 @@ class ProcessRuns
                 if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
                     continue;
                 }
-                if ($task->getAssignees() !== []) {
-                    continue 2;
+                foreach ($task->getAssignees() as $person) {
+                    if ($person->getErasedAt() === null) {
+                        continue 3;
+                    }
                 }
                 $open[] = $task;
             }

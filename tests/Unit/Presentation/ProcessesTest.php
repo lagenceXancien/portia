@@ -206,7 +206,10 @@ final class ProcessesTest extends TestCase
         $tasks->method('ofId')->willReturnCallback(function () use (&$given) {
             $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
             $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
-            $task->method('getAssignees')->willReturn([]);
+            // An erased account stays on the task as an empty shell (« Erased User »): the task is not left without a holder.
+            $erased = $this->createMock(\User\Domain\Entities\UserEntity::class);
+            $erased->method('getErasedAt')->willReturn(new \DateTimeImmutable());
+            $task->method('getAssignees')->willReturn([$erased]);
             $task->method('setAssignees')->willReturnCallback(static function (array $people) use (&$given, $task) {
                 $given = $people;
 
