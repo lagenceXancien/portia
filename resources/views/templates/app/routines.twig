@@ -229,7 +229,7 @@
           <label for="routine-folder">{{ p__('label', 'Project') }} <span class="font-normal text-content-dimmed">· {{ __('optional') }}</span></label>
           <select id="routine-folder" class="mt-2 input" x-model="routineForm.folder_id">
             <option value="">{{ p__('placeholder', 'None') }}</option>
-            <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
+            <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.path || folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
           </select>
         </div>
       </div>

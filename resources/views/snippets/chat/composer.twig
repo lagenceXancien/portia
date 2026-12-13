@@ -193,6 +193,8 @@
 			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
 					x-ref="prompt"
+					{# On the Chat page the box is ready to type in; not on a phone, where it would raise the keyboard. #}
+					{% if autofocus|default(false) %}x-init="matchMedia('(pointer: fine)').matches && $el.focus()"{% endif %}
 					data-testid="{{ composer_testid }}-compose-input"
 					:value="prompt"
 					@input="prompt = $event.target.value; mentionIndex = 0"

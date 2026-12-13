@@ -405,7 +405,7 @@ chat(
 				</div>
 			</template>
 
-			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities} %}
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true} %}
 
 			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
 			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">

@@ -49023,7 +49023,7 @@ msgid "New task"
 msgstr "Nouvelle tâche"
 
 msgid "What needs doing? Enter to add"
-msgstr "Que faut-il faire ? Entrée pour ajouter"
+msgstr "À faire ? Entrée pour ajouter"
 
 msgid "No task matches these filters."
 msgstr "Aucune tâche ne correspond à ces filtres."
