@@ -501,6 +501,7 @@ class ProcessRuns
                 $run = $this->leave($run, $nodeId, $port, $folder, $taskFolder, $launcher);
             }
         }
+        $run = $this->stepsLeftAlone($run, $taskFolder, $launcher);
         $run = $this->followUps($run, $taskFolder, $launcher);
         // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
         try {
@@ -1534,6 +1535,53 @@ class ProcessRuns
         $this->missionEvents?->folderCreated($project);
 
         return $project;
+    }
+
+    /**
+     * Seen on the recette (13/12): the account that held a step was deleted; its task stayed with nobody and the
+     * run went on naming that person, for ever. A step whose open tasks have nobody left in the workspace goes
+     * back to the launcher, who finds it in « My tasks ».
+     */
+    private function stepsLeftAlone(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    {
+        $workspace = $taskFolder->getWorkspace();
+        foreach ($run['payload']['steps'] as $nodeId => $step) {
+            if ($step['status'] !== 'active' || empty($step['assignee'])) {
+                continue;
+            }
+            $open = [];
+            foreach ((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])) as $taskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id((string) $taskId));
+                } catch (Throwable) {
+                    continue;
+                }
+                if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                    continue;
+                }
+                foreach ($task->getAssignees() as $person) {
+                    if ($person->getId()->equals($workspace->getOwner()->getId()) || $workspace->hasUser($person)) {
+                        continue 3;
+                    }
+                }
+                $open[] = $task;
+            }
+            if ($open === []) {
+                continue;
+            }
+            foreach ($open as $task) {
+                $task->setAssignees([$launcher]);
+            }
+            $this->tasks->flush();
+            $run['payload']['steps'][$nodeId]['assignee'] = (string) $launcher->getId();
+            $run['payload']['steps'][$nodeId]['assignees'] = [(string) $launcher->getId()];
+            $run['payload']['steps'][$nodeId]['assignee_name'] = self::nameOf($launcher);
+            $run['payload']['history'][] = [
+                'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($launcher), 'at' => time(),
+            ];
+        }
+
+        return $run;
     }
 
     /** Reminders and lateness of the steps still waiting (06/11): their trouble never stops the run. */

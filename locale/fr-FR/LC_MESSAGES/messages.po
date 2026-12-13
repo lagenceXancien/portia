@@ -20009,7 +20009,7 @@ msgstr "Exporter mes données"
 
 #: /resources/views/templates/app/account/overview.twig:216
 msgid "Download a tenant-scoped JSON export with a checksum manifest. Secrets, provider capability URLs and embeddings are excluded."
-msgstr "Téléchargez une exportation JSON limitée à votre espace de travail, accompagnée d’un manifeste de sommes de contrôle. Les secrets, les URL de capacité des fournisseurs et les embeddings en sont exclus."
+msgstr "Téléchargez une copie de vos données de cet espace, dans un fichier. Les mots de passe et les clés d’accès n’y figurent pas."
 
 #: /resources/views/templates/app/account/overview.twig:220
 msgctxt "button"
@@ -20023,7 +20023,7 @@ msgstr "Demander l’effacement du compte"
 
 #: /resources/views/templates/app/account/overview.twig:234
 msgid "Erasure runs asynchronously and cannot be reversed once an irreversible step has completed."
-msgstr "L’effacement est exécuté de manière asynchrone et ne peut plus être annulé dès qu’une étape irréversible a été effectuée."
+msgstr "L’effacement se fait en plusieurs étapes, après votre demande. Une fois une étape définitive passée, il ne peut plus être annulé."
 
 #: /resources/views/templates/app/account/overview.twig:239
 #: /resources/views/templates/app/account/overview.twig:415
@@ -20033,7 +20033,7 @@ msgstr "Demander l’effacement"
 
 #: /resources/views/templates/app/account/overview.twig:247
 msgid "Private content and exclusively referenced files in workspaces you own are erased. A minimal anonymized shell can be retained for billing or legal records."
-msgstr "Le contenu privé et les fichiers référencés exclusivement dans les espaces de travail dont vous êtes propriétaire sont supprimés. Une fiche minimale anonymisée peut être conservée à des fins de facturation ou d’obligations légales."
+msgstr "Vos contenus privés et les fichiers qui ne servent qu’à vos propres espaces sont supprimés. Une fiche minimale, sans votre nom, peut être conservée pour la facturation ou les obligations légales."
 
 #: /resources/views/templates/app/account/overview.twig:250
 msgid "Shared contributions are retained without your identity so collaborators do not lose their data."
