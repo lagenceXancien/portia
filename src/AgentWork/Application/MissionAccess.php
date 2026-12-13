@@ -41,8 +41,19 @@ final class MissionAccess
             // Comme WorkFolderRepository : l'identifiant binaire, pas l'entité (sinon aucune ligne).
             ->setParameter('workspace', $workspace->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::STRING)
             ->setParameter('active', \WorkFolder\Domain\ValueObjects\WorkFolderStatus::ACTIVE->value)->getResult();
-        return array_values(array_map(static fn (WorkFolderEntity $f) => ['id' => (string) $f->getId(), 'name' => $f->getName()],
+        return array_values(array_map(static fn (WorkFolderEntity $f) => ['id' => (string) $f->getId(), 'name' => $f->getName(), 'path' => self::path($f)],
             array_filter($folders, fn (WorkFolderEntity $f) => $this->access->isGranted(AccessCapability::READ, $user, $f))));
+    }
+
+    /** « Client / Campagne / Brief »: seven folders named « Brief » are told apart by where they sit (13/12). */
+    private static function path(WorkFolderEntity $folder): string
+    {
+        $names = [];
+        for ($f = $folder, $depth = 0; $f !== null && $depth < 50; $f = $f->getParent(), $depth++) {
+            array_unshift($names, $f->getName());
+        }
+
+        return implode(' / ', $names);
     }
 
     public function identities(array $mission, bool $requireMembership = true): array
