@@ -6,7 +6,10 @@ namespace Tests\Unit\Realtime;
 
 use Application;
 use PHPUnit\Framework\TestCase;
+use Presentation\ServerRequestHandler;
 use Psr\Container\ContainerInterface;
+use Realtime\Application\RequestingPage;
+use ReflectionProperty;
 use Realtime\Application\AfterCommitSignal;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
@@ -48,6 +51,25 @@ final class RealtimeApplicationWiringTest extends TestCase
 
         self::assertTrue($container->get(AfterCommitSignal::class)->ring($this->channel(), SignalKind::Jobs));
         self::assertSame([], $this->calls);
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testTheRequestHandlerForgetsThePageOnTheInstanceTheChatReads(): void
+    {
+        $container = $this->application([
+            'REALTIME_ENABLED' => 'false',
+            'REALTIME_API_URL' => '',
+            'REALTIME_API_KEY' => '',
+            'REALTIME_STREAM_URL' => '',
+        ]);
+        $page = $container->get(RequestingPage::class);
+
+        self::assertSame($page, $container->get(RequestingPage::class), 'one instance per process: why it is forgotten');
+        $handler = $container->get(ServerRequestHandler::class);
+        self::assertSame($page, (new ReflectionProperty($handler, 'page'))->getValue($handler), 'the very instance each request forgets');
     }
 
     /**

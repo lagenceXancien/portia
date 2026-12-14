@@ -13,6 +13,7 @@ use Easy\HttpServerHandler\HttpServerHandler;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Realtime\Application\RequestingPage;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 
 class ServerRequestHandler implements RequestHandlerInterface
@@ -20,6 +21,7 @@ class ServerRequestHandler implements RequestHandlerInterface
     public function __construct(
         private DispatcherInterface $dispatcher,
         private PerformanceRecorder $performance,
+        private RequestingPage $page,
     ) {
     }
 
@@ -32,6 +34,9 @@ class ServerRequestHandler implements RequestHandlerInterface
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // One instance per process: what the previous request's page said is forgotten before anything else runs.
+        $this->page->forget();
+
         $route = $this->performance->measure(
             'http.route',
             fn() => $this->route($request),

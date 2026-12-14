@@ -14,6 +14,11 @@ use User\Domain\Entities\UserEntity;
  * Request-scoped: the request handler that reads the page's word sets it, whoever needs it during that request reads
  * it. Nothing is stored, so a later request (a regenerate from another tab) never inherits it. It is the page's own
  * claim: it can only make that page's own turns wait for a ring, never reach anything else.
+ *
+ * The container keeps one instance for the life of the process, so every HTTP request starts by forgetting it
+ * (Presentation\ServerRequestHandler::handle(), which each request goes through first): a persistent worker serving
+ * request after request never hands one person's word to the next request (security review of 14/12). Not at the
+ * end of a request: a Chat turn streams while the response is emitted, after the handler returned.
  */
 final class RequestingPage
 {
@@ -46,5 +51,12 @@ final class RequestingPage
     public function listens(): bool
     {
         return $this->listens;
+    }
+
+    /** A new request begins: nobody sent it yet, and no page said it listens. */
+    public function forget(): void
+    {
+        $this->senderId = null;
+        $this->listens = false;
     }
 }
