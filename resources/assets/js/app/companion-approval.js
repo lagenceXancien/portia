@@ -1,9 +1,6 @@
 import api from './api.js';
 import { listening } from './realtime.js';
 
-/** What the computer is allowed to do once the person answered yes. */
-const ALLOWED = ['approved', 'always_folder', 'conversation_hour'];
-
 /**
  * The Chat's card while Portia waits for the person's computer. Every approval is given here since 24/11, writes
  * and commands alike.
@@ -14,8 +11,8 @@ const ALLOWED = ['approved', 'always_folder', 'conversation_hour'];
  * while the computer works, and nothing else would show the approval.
  *
  * `messageId` names the Chat message parked on the change (lot 5b, 14/12): the card then also reads where that
- * message's action stands, to say « Running on your computer… » once it is allowed, and to offer « Stop waiting »
- * until then.
+ * message's action stands, to say « Running on your computer… » once the computer took it, and to offer « Stop
+ * waiting » until then.
  *
  * What the design reads, per item:
  * - `summary`, `path`, `preview` (a write's content) or `command`;
@@ -62,12 +59,16 @@ export function companionApproval({ messageId = null } = {}) {
             return this.items.filter(item => item.final === null);
         },
 
-        /** The parked action was allowed and the computer is doing it: stopping now would not stop it. */
+        /**
+         * The computer took the parked action and has not been told no: it is doing it, or asking for the approval
+         * this card shows. A write one of the person's rules covers is taken with no decision and runs at once, so
+         * « taken » is what counts, not « allowed » (review of 14/12). Stopping now would not stop it.
+         */
         get running() {
-            return this.action?.status === 'claimed' && ALLOWED.includes(this.action?.decision);
+            return this.action?.status === 'claimed' && this.action?.decision !== 'refused';
         },
 
-        /** The parked turn can still be let go: nothing was allowed yet. */
+        /** The parked turn can still be let go: the computer has not taken the action. */
         get stoppable() {
             return this.messageId !== null && !this.running;
         },

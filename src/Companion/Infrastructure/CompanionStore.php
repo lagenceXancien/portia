@@ -54,6 +54,11 @@ final class CompanionStore
     /** The most actions one expiry pass gives up, so a pass stays short whatever was left behind. */
     public const EXPIRE_BATCH = 200;
 
+    /** What stopWaiting() made of an action: dropped before the computer took it, left to the computer, or finished. */
+    public const STOP_DROPPED = 'dropped';
+    public const STOP_TAKEN = 'taken';
+    public const STOP_FINISHED = 'finished';
+
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     private const PAIRING_MINUTES = 10;
 
@@ -535,34 +540,45 @@ final class CompanionStore
     }
 
     /**
-     * The person stopped waiting in the Chat. What the computer had not started is dropped, and an approval it still
-     * waits for is refused, so nothing runs after the turn moved on; the computer is rung to read that refusal. Returns
-     * whether anything changed: false when the computer had already finished.
+     * The person stopped waiting in the Chat, or the turn moved on without this action.
+     *
+     * What the computer had not taken yet is dropped (STOP_DROPPED). What it took stays taken, so its result still
+     * lands (review of 14/12: a write covered by one of the person's rules runs without any decision, and dropping it
+     * made the Chat say it was not done while the computer did it); an approval it still waits for is refused, so
+     * nothing is allowed after the turn moved on (STOP_TAKEN). A refused one is dropped like one not taken. Nothing
+     * changes once the computer finished (STOP_FINISHED). The computer is rung whenever something changed.
+     *
+     * @return self::STOP_* what became of the action
      */
-    public function stopWaiting(string $actionId): bool
+    public function stopWaiting(string $actionId): string
     {
         if (!Uuid::isValid($actionId)) {
-            return false;
+            return self::STOP_FINISHED;
         }
         $id = Uuid::fromString($actionId)->getBytes();
-        $this->db->executeStatement(
-            "UPDATE companion_action SET decision = 'refused' WHERE id = ? AND status = 'claimed' AND decision IS NULL",
-            [$id],
-            [ParameterType::BINARY]
-        );
-        $stopped = $this->db->executeStatement(
-            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ? AND status IN ('pending','claimed')",
+        $dropped = $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ?"
+            . " AND (status = 'pending' OR (status = 'claimed' AND decision = 'refused'))",
             [self::now(), $id],
             [ParameterType::STRING, ParameterType::BINARY]
         ) === 1;
-        if ($stopped) {
+        $refused = !$dropped && $this->db->executeStatement(
+            "UPDATE companion_action SET decision = 'refused' WHERE id = ? AND status = 'claimed' AND decision IS NULL",
+            [$id],
+            [ParameterType::BINARY]
+        ) === 1;
+        if ($dropped || $refused) {
             $device = $this->db->fetchOne('SELECT device_id FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
             if (is_string($device)) {
                 $this->ring($device);
             }
         }
+        if ($dropped) {
+            return self::STOP_DROPPED;
+        }
+        $status = $this->db->fetchOne('SELECT status FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
 
-        return $stopped;
+        return $status === 'claimed' ? self::STOP_TAKEN : self::STOP_FINISHED;
     }
 
     /**

@@ -246,17 +246,32 @@ final class ComputerChatTest extends TestCase
         $this->assertSame('done', $this->change()->normalizeAnswer($this->conversation, $call, [])['status'], 'its own conversation reads it');
     }
 
-    public function testStoppingWaitingRefusesTheApprovalTheComputerStillWaitsFor(): void
+    public function testStoppingBeforeTheComputerTookItSaysItWasNotDone(): void
     {
         [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);
         $this->change()->start($parked, $call, $this->workspace, $this->user);
-        $id = Uuid::fromBytes($this->store->claimNext($this->device)['id'])->toString();
 
         $answer = $this->change()->normalizeAnswer($this->conversation, $call, ['declined' => true]);
 
         $this->assertSame(['stopped', true], [$answer['status'], $answer['declined']]);
         $this->assertStringContainsString('not done', $answer['result']);
-        $this->assertSame(['expired', 'refused'], [$this->store->outcome($id)['status'], $this->store->decisionFor($this->device, $id)]);
+        $this->assertSame('expired', $this->db->fetchOne('SELECT status FROM companion_action'));
+    }
+
+    public function testStoppingOnceTheComputerTookItNeverSaysItWasNotDone(): void
+    {
+        [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);
+        $this->change()->start($parked, $call, $this->workspace, $this->user);
+        // Taken with no decision: a write one of the person's rules covers runs at once.
+        $id = Uuid::fromBytes($this->store->claimNext($this->device)['id'])->toString();
+
+        $answer = $this->change()->normalizeAnswer($this->conversation, $call, ['declined' => true]);
+
+        $this->assertSame(['stopped', true], [$answer['status'], $answer['declined']]);
+        $this->assertStringContainsString('may have been done', $answer['result']);
+        $this->assertStringNotContainsString('not done', $answer['result']);
+        $this->assertSame('claimed', $this->store->outcome($id)['status'], 'still the computer\'s');
+        $this->assertTrue($this->store->finish($this->device, $id, 'done', ['written' => true], null), 'its result lands');
     }
 
     public function testStoppingAfterTheComputerFinishedReadsWhatItDid(): void

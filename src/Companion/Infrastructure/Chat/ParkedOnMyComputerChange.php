@@ -11,6 +11,7 @@ use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\CallResponse;
 use Ai\Infrastructure\Services\Tools\DeferredToolInterface;
+use Companion\Infrastructure\CompanionStore;
 use InvalidArgumentException;
 use Override;
 use Throwable;
@@ -28,8 +29,6 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class ParkedOnMyComputerChange extends OnMyComputerChange implements DeferredToolInterface
 {
-    private const APPROVED = ['approved', 'always_folder', 'conversation_hour'];
-
     /** Never run by the agent loop: the call is interactive. */
     #[Override]
     public function call(
@@ -112,11 +111,13 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
             if (!$declined) {
                 throw new InvalidArgumentException('The computer has not finished this call yet.');
             }
-            $allowed = in_array($action['decision'], self::APPROVED, true);
-            if ($this->store->stopWaiting($action['id'])) {
-                return ['status' => 'stopped', 'declined' => true, 'result' => $allowed
-                    ? 'The user stopped waiting. They had allowed it on the computer, so it may have been done: say so, and do not retry unless the user asks.'
-                    : 'The user stopped waiting, so it was not done on the computer. Do not retry unless the user asks.'];
+            $stopped = $this->store->stopWaiting($action['id']);
+            if ($stopped === CompanionStore::STOP_DROPPED) {
+                return ['status' => 'stopped', 'declined' => true, 'result' => 'The user stopped waiting, so it was not done on the computer. Do not retry unless the user asks.'];
+            }
+            if ($stopped === CompanionStore::STOP_TAKEN) {
+                return ['status' => 'stopped', 'declined' => true, 'result' => 'The user stopped waiting, but the computer had already taken the request: '
+                    . 'it may have been done, and its result will not be shown here. Say so, and do not retry unless the user asks.'];
             }
             // Finished meanwhile: the real outcome.
             $action = $this->store->actionForCall((string) $message, $call->id) ?? $action;

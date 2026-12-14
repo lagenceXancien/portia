@@ -3,7 +3,7 @@
    no window. Same card as a connector's approval (cards/connector-approval.twig), so the Chat asks one way: Yves,
    24/11, « les cartes actuelles vont être réutilisées pour avoir une expérience unique ». Behaviour:
    companion-approval.js. `group.parked`: the turn is parked on a change (lot 5b, 14/12) and the card holds it, with
-   « Stop waiting » until the change is allowed (the dismiss route, like a questions card). #}
+   « Stop waiting » until the computer takes it (the dismiss route, like a questions card). #}
 <div x-data="companionApproval(group.parked ? { messageId: {{ ref }}.id } : {})" class="flex flex-col gap-2 w-full max-w-2xl" data-testid="computer-approval">
 	<template x-if="waiting.length === 0">
 		<div class="flex flex-wrap gap-2 items-center py-1">

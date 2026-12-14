@@ -630,21 +630,45 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame('expired', $this->store->actionOfMessage($this->yves, $this->workspace, $message)['status']);
     }
 
-    public function testStoppingWaitingRefusesWhatTheComputerStillAsksAbout(): void
+    public function testStoppingWaitingDropsOnlyWhatTheComputerHasNotTaken(): void
     {
         $device = $this->link();
+        $deviceChannel = 'device:' . Uuid::fromBytes($device['id'])->toString();
+
+        // Not taken yet: dropped, and the computer will never see it.
+        $waiting = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\\a.txt'], Uuid::uuid4()->toString(), 'm-0', 'call-1');
+        $this->signal->calls = [];
+        $this->assertSame(CompanionStore::STOP_DROPPED, $this->store->stopWaiting($waiting));
+        $this->assertSame('expired', $this->store->outcome($waiting)['status']);
+        $this->assertSame([$deviceChannel], array_column($this->signal->calls, 1));
+
+        // Taken, no decision (an approval still asked, or a write one of the person's rules covers): it stays taken so
+        // its result lands, and an approval is refused so nothing is allowed after the turn moved on.
         $id = $this->parkedWrite($this->store, $device);
         $this->signal->calls = [];
+        $this->assertSame(CompanionStore::STOP_TAKEN, $this->store->stopWaiting($id));
+        $this->assertSame(['claimed', 'refused'], [$this->store->outcome($id)['status'], $this->store->decisionFor($device, $id)]);
+        $this->assertSame([$deviceChannel], array_column($this->signal->calls, 1), 'the computer reads the refusal');
+        $this->assertTrue($this->store->finish($device, $id, 'done', ['written' => true], null), 'a write a rule covered still lands');
 
-        $this->assertTrue($this->store->stopWaiting($id));
-        $this->assertSame(['expired', 'refused'], [$this->store->outcome($id)['status'], $this->store->decisionFor($device, $id)]);
-        $this->assertSame(['device:' . Uuid::fromBytes($device['id'])->toString()], array_column($this->signal->calls, 1), 'the computer reads the refusal');
+        // Taken and approved: left to the computer, nothing changes, nobody is rung.
+        $approved = $this->parkedWrite($this->store, $device, 'm-3');
+        $this->store->decide($this->yves, $approved, 'approved');
+        $this->signal->calls = [];
+        $this->assertSame(CompanionStore::STOP_TAKEN, $this->store->stopWaiting($approved));
+        $this->assertSame(['claimed', 'approved'], [$this->store->outcome($approved)['status'], $this->store->decisionFor($device, $approved)]);
+        $this->assertSame([], $this->signal->calls);
+
+        // Taken and refused: the computer will not do it, so it is dropped like one not taken.
+        $refused = $this->parkedWrite($this->store, $device, 'm-4');
+        $this->store->decide($this->yves, $refused, 'refused');
+        $this->assertSame(CompanionStore::STOP_DROPPED, $this->store->stopWaiting($refused));
 
         $done = $this->parkedWrite($this->store, $device, 'm-2');
         $this->store->decide($this->yves, $done, 'approved');
         $this->store->finish($device, $done, 'done', ['written' => true], null);
         $this->signal->calls = [];
-        $this->assertFalse($this->store->stopWaiting($done), 'finished: nothing to stop');
+        $this->assertSame(CompanionStore::STOP_FINISHED, $this->store->stopWaiting($done), 'finished: nothing to stop');
         $this->assertSame(['done', 'approved'], [$this->store->outcome($done)['status'], $this->store->decisionFor($device, $done)]);
         $this->assertSame([], $this->signal->calls);
     }

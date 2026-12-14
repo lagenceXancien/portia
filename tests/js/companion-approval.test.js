@@ -86,15 +86,29 @@ describe('the card while Portia waits for the computer', () => {
         expect(card.stoppable).toBe(false);
     });
 
-    it('parked: offers to stop waiting while nothing is allowed', async () => {
+    it('parked: a change taken with no decision (a rule covers it) runs, and cannot be stopped', async () => {
         get.mockImplementation(url => url.startsWith('/companion/messages/')
-            ? Promise.resolve({ data: { id: 'a1', kind: 'run_command', status: 'claimed', decision: null } })
+            ? Promise.resolve({ data: { id: 'a1', kind: 'write_file', status: 'claimed', decision: null } })
             : answers(url));
         card = companionApproval({ messageId: 'm1' });
         card.init();
         await vi.advanceTimersByTimeAsync(0);
 
-        expect(card.running).toBe(false);
-        expect(card.stoppable).toBe(true);
+        expect(card.running).toBe(true);
+        expect(card.stoppable).toBe(false);
+    });
+
+    it('parked: offers to stop waiting until the computer takes it, or once it was refused', async () => {
+        let action = { id: 'a1', kind: 'run_command', status: 'pending', decision: null };
+        get.mockImplementation(url => url.startsWith('/companion/messages/') ? Promise.resolve({ data: action }) : answers(url));
+        card = companionApproval({ messageId: 'm1' });
+        card.init();
+        await vi.advanceTimersByTimeAsync(0);
+        expect([card.running, card.stoppable]).toEqual([false, true]);
+
+        action = { ...action, status: 'claimed', decision: 'refused' };
+        window.dispatchEvent(new Event('realtime:jobs'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect([card.running, card.stoppable]).toEqual([false, true]);
     });
 });
