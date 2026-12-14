@@ -62,11 +62,11 @@
         },
         {
             "name": "avatawork/ax-brain",
-            "version": "0.1.15",
+            "version": "0.1.16",
             "dist": {
                 "type": "path",
                 "url": "packages/avatawork/ax-brain",
-                "reference": "63421cb5c83421c4eca9e5419b20150ed85dd9d8"
+                "reference": "c42a283edc6a2ac222e94de79dc623ac6e5ace23"
             },
             "require": {
                 "avatawork/composer": "^1.2"

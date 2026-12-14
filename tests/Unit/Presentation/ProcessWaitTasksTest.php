@@ -6,11 +6,17 @@ namespace Tests\Unit\Presentation;
 
 use AgentWork\Application\RoutineEvents;
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\ValueObjects\{Content, Model, Title};
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
+use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Presentation\RequestHandlers\Api\WorkFolders\Tasks\UpdateWorkFolderTaskRequestHandler;
+use Presentation\Validation\{ValidationException, Validator};
+use Tests\Support\InMemoryWorkFolderTaskRepository;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
 use Presentation\Services\{ProcessRuns, ProcessSteps, ProcessTemplates, TaskNotices};
 use Tests\Support\Fixtures;
@@ -36,6 +42,8 @@ final class ProcessWaitTasksTest extends TestCase
     private WorkFolderEntity $folder;
     /** @var array<string, WorkFolderTaskEntity> */
     private array $tasks = [];
+    /** @var array<string, DocumentEntity> */
+    private array $pages = [];
 
     protected function setUp(): void
     {
@@ -50,6 +58,17 @@ final class ProcessWaitTasksTest extends TestCase
         $this->follower = new UserEntity(new Email('koffi@example.test'), new FirstName('Koffi'), new LastName('Mensah'));
         $this->folder = new WorkFolderEntity($this->workspace, WorkFolderType::PROJECT, 'Prospect Baoulé', $this->launcher);
         $this->tasks = [];
+        $this->pages = [];
+    }
+
+    private function pages(): LibraryItemRepositoryInterface
+    {
+        $pages = $this->createMock(LibraryItemRepositoryInterface::class);
+        $pages->method('ofId')->willReturnCallback(
+            fn ($id): DocumentEntity => $this->pages[(string) $id] ?? throw new \RuntimeException('no page'),
+        );
+
+        return $pages;
     }
 
     private function engine(): array
@@ -70,7 +89,7 @@ final class ProcessWaitTasksTest extends TestCase
 
         $steps = new ProcessSteps(
             $taskRepo,
-            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->pages(),
             $assignees,
             $notices,
             $this->store,
@@ -244,5 +263,78 @@ final class ProcessWaitTasksTest extends TestCase
         $replyStep = $run['payload']['steps']['reply'] ?? [];
         self::assertSame('active', $replyStep['status']);
         self::assertSame($followerId, $replyStep['assignee'], 'Client wait step must honor remind_who so whoever follows up receives the task');
+    }
+
+    /** 11/12: a page just created in the Editor is blank; the step waits until something is written in it. */
+    public function testDocumentStepWaitsForAPageWithTextAndNamesIt(): void
+    {
+        [$runs, $templates] = $this->engine();
+        $ws = (string) $this->workspace->getId();
+        $launcherId = (string) $this->launcher->getId();
+
+        $process = $templates->save($ws, $launcherId, [
+            'name' => 'Brief',
+            'nodes' => [
+                ['id' => 's', 'type' => 'start', 'label' => 'Début', 'config' => []],
+                ['id' => 'd', 'type' => 'document', 'label' => 'Le brief', 'config' => ['who' => ['type' => 'user', 'id' => $launcherId]]],
+                ['id' => 'e', 'type' => 'end', 'label' => 'Fin', 'config' => []],
+            ],
+            'edges' => [
+                ['from' => 's', 'to' => 'd', 'port' => 'next'],
+                ['from' => 'd', 'to' => 'e', 'port' => 'next'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $this->folder, $this->launcher);
+        $task = $this->tasks[$run['payload']['steps']['d']['task_id']];
+
+        $page = new DocumentEntity($this->workspace, $this->launcher, new Model(null), new Title(null));
+        $page->setContent(new Content(''));
+        $this->pages[(string) $page->getId()] = $page;
+        $this->store->create('trigger_event', $ws, $launcherId, 'evt-page', [
+            'type' => RoutineEvents::FOLDER_DOCUMENT,
+            'folders' => [(string) $this->folder->getId()],
+            'source' => ['id' => (string) $page->getId()],
+        ], null, 'done');
+
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['payload']['steps']['d']['status'], 'A blank page is no document yet');
+        self::assertNotSame(WorkFolderTaskStatus::DONE, $task->getStatus());
+
+        $page->setContent(new Content("<p>Brief du client</p>"));
+        $run = $runs->advance($run);
+        self::assertSame('done', $run['status']);
+        self::assertSame(WorkFolderTaskStatus::DONE, $task->getStatus());
+        self::assertSame('Le brief', $page->getTitle()->value);
+    }
+
+    /** 11/12: the document a step made from a model is not ticked done while it says nothing. */
+    public function testATemplateDocumentStepIsNotDoneOnABlankPage(): void
+    {
+        $page = new DocumentEntity($this->workspace, $this->launcher, new Model(null), new Title('Le brief'));
+        $page->setContent(new Content("<p> </p>\n"));
+        $this->pages[(string) $page->getId()] = $page;
+        $task = new WorkFolderTaskEntity($this->folder, 'Le brief', Fixtures::document($this->workspace, $this->launcher, 'Le brief'), $this->launcher);
+        $task->setMetadata(['process_kind' => 'document', 'process_document_id' => (string) $page->getId()]);
+        $handler = new UpdateWorkFolderTaskRequestHandler(
+            $this->createMock(Validator::class),
+            (new InMemoryWorkFolderTaskRepository())->add($task),
+            documents: $this->pages(),
+        );
+        $request = (new ServerRequest())
+            ->withAttribute(WorkspaceEntity::class, $this->workspace)
+            ->withAttribute(UserEntity::class, $this->launcher)
+            ->withAttribute('id', (string) $task->getId())
+            ->withParsedBody(['status' => 'done']);
+
+        try {
+            $handler->handle($request);
+            self::fail('A blank page must not be done');
+        } catch (ValidationException) {
+            self::assertNotSame(WorkFolderTaskStatus::DONE, $task->getStatus());
+        }
+
+        $page->setContent(new Content('Brief du client'));
+        $handler->handle($request);
+        self::assertSame(WorkFolderTaskStatus::DONE, $task->getStatus());
     }
 }

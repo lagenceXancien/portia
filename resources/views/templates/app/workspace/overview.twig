@@ -38,8 +38,8 @@
 		@workspace-tab.window="go($event.detail)"
 		@hashchange.window="const t = (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1]; if (t) tab = t"
 		x-init="$nextTick(() => { const b = $el.querySelector(`[data-tab='${tab}']`); if (b && b.style.display === 'none') go('general'); })">
-		<div class="overflow-x-auto pb-1">
-		<div class="tabs-line w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
+		<div class="overflow-x-auto no-scrollbar -mx-1 px-1">
+		<div class="tabs-line min-w-full w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="general" :aria-selected="tab === 'general'" :class="{ active: tab === 'general' }" @click="go('general')"><i class="ti ti-building" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'General') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="members" :aria-selected="tab === 'members'" :class="{ active: tab === 'members' }" @click="go('members')"><i class="ti ti-users" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Members') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="agents" :aria-selected="tab === 'agents'" :class="{ active: tab === 'agents' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('agents')"><i class="ti ti-robot" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Agents') }}</span></button>
@@ -294,7 +294,7 @@
 							<div class="grid grid-cols-2 order-last col-span-4 gap-2 md:order-none md:col-span-1 md:w-80">
 								<select class="input" aria-label="{{ p__('label', 'Role')|e('html_attr') }}"
 									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed || $store.agentAccess.member(u.id).from_microsoft"
-									:title="$store.agentAccess.member(u.id).from_microsoft ? '{{ __('This role comes from a Microsoft group.')|e('js') }}' : ''"
+									x-tooltip="$store.agentAccess.member(u.id).from_microsoft ? '{{ __('This role comes from a Microsoft group.')|e('js') }}' : ''"
 									@change="$store.agentAccess.setRole(u.id, $event.target.value)">
 									<option value="viewer" :selected="$store.agentAccess.member(u.id).role === 'viewer'">{{ p__('input-value', 'Reader') }}</option>
 									<option value="editor" :selected="($store.agentAccess.member(u.id).role || 'editor') === 'editor'">{{ p__('input-value', 'Editor') }}</option>

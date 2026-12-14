@@ -24,6 +24,8 @@ list("/library/transcriptions",
 		<h1>{{ p__('heading', 'Meetings') }}</h1>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/transcriptions', label: p__('heading', 'Meetings')} %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
   search_placeholder: p__('placeholder', 'Search a meeting'),
@@ -79,7 +81,9 @@ list("/library/transcriptions",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					{% if not trash|default(false) %}
 					<a :href="`app/transcriber/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title"></x-avatar>
@@ -92,15 +96,12 @@ list("/library/transcriptions",
 
 								<span class="text-xs ti ti-point-filled"></span>
 
-								<span x-text="doc.content.language" class="capitalize"></span>
+								<span x-text="doc.content.language" class="capitalize" x-show="doc.content.language"></span>
 
-								<span class="text-xs ti ti-point-filled"></span>
+								<span class="text-xs ti ti-point-filled" x-show="doc.content.language"></span>
 								<span>
-									{% set count %}
-									<span x-text="Math.round(doc.content.duration)"></span>
-									{% endset %}
-
-									{{ __(":count seconds", {':count': count})|raw }}
+									{# A meeting lasts minutes, not thousands of seconds. #}
+									<span x-text="doc.content.duration >= 60 ? Math.round(doc.content.duration / 60) + ' min' : Math.round(doc.content.duration) + ' s'"></span>
 								</span>
 							</div>
 						</div>
@@ -114,6 +115,9 @@ list("/library/transcriptions",
 							} only %}
 
 							<div class="menu" x-ref="context">
+								{% if trash|default(false) %}
+								{% include "snippets/library/trash-menu-items.twig" with {item: 'doc'} only %}
+								{% else %}
 								<ul>
 									<li>
 										<a :href="`app/transcriber/${doc.id}`" class="menu-item">
@@ -176,6 +180,7 @@ list("/library/transcriptions",
 										</button>
 									</li>
 								</ul>
+								{% endif %}
 							</div>
 						</div>
 					</div>
@@ -190,6 +195,8 @@ list("/library/transcriptions",
   heading: p__('heading', 'Delete transcription'),
   message: __('Are you sure you want to delete this transcription?'),
   title: 'currentResource.title',
-  details: __('All related content and files will be permanently deleted. This can’t be undone.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All related content and files will be permanently deleted. This can’t be undone.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Are you sure you want to delete this transcription?'), title: 'currentResource.title'} %}
 {% endblock %}

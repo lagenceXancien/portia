@@ -810,8 +810,15 @@ class ModelRegistry implements ArrayAccess
                     $map[$key]['models'][$model['key']]['name'] = $model['name'];
                 }
 
-                if (isset($model['description'])) {
+                // The stored copy holds every shipped description as it read on the day of the
+                // last save: only one the administrator rewrote wins over the shipped text,
+                // or a shipped description rewritten since would never show (12/12).
+                if (
+                    isset($model['description'])
+                    && (!empty($model['description_edited']) || !isset($map[$key]['models'][$model['key']]['description']))
+                ) {
                     $map[$key]['models'][$model['key']]['description'] = $model['description'];
+                    $map[$key]['models'][$model['key']]['description_edited'] = true;
                 }
 
                 if (isset($model['enabled'])) {

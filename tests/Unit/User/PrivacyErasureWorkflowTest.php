@@ -532,6 +532,8 @@ final class PrivacyErasureWorkflowTest extends TestCase
             $this->userId
         );
         self::assertGreaterThan(0, array_sum($deleted));
+        self::assertSame(1, $deleted['access_grants_deleted']);
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM resource_access_grant'));
         foreach ([
             'microsoft_workspace_identity',
             'microsoft_delegated_credential',
@@ -1047,6 +1049,11 @@ final class PrivacyErasureWorkflowTest extends TestCase
             'user_id' => ParameterType::BINARY,
         ]);
 
+        // Recette 13/12: a project of the other tenant shared with the subject.
+        $this->connection->insert('resource_access_grant', [
+            'workspace_id' => $this->sharedWorkspaceId, 'principal_type' => 'user', 'principal_id' => $this->userId,
+        ], ['workspace_id' => ParameterType::BINARY, 'principal_id' => ParameterType::BINARY]);
+
         $this->insertFile(
             $this->exclusiveFileId,
             'users/private-output.png'
@@ -1355,6 +1362,8 @@ final class PrivacyErasureWorkflowTest extends TestCase
             . ', anthropic_api_key_ciphertext CLOB)',
             'CREATE TABLE workspace_user (workspace_id BLOB NOT NULL'
             . ', user_id BLOB NOT NULL)',
+            'CREATE TABLE resource_access_grant (workspace_id BLOB NOT NULL'
+            . ', principal_type VARCHAR(16) NOT NULL, principal_id BLOB NOT NULL)',
             'CREATE TABLE subscription (id BLOB PRIMARY KEY'
             . ', workspace_id BLOB NOT NULL, canceled_at DATETIME)',
             'CREATE TABLE "order" (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL'

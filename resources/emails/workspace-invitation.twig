@@ -2,55 +2,43 @@
 
 {% block subject %}
 	{% if option.site.name is defined and option.site.name %}
-		You were invited to the workspace
-		{{ workspace.name }}
-		on
-		{{ option.site.name }}
+		{{ __('You were invited to the workspace :workspace on :site')|replace({':workspace': workspace.name, ':site': option.site.name}) }}
 	{% else %}
-		You were invited to the workspace
-		{{ workspace.name }}
+		{{ __('You were invited to the workspace :workspace')|replace({':workspace': workspace.name}) }}
 	{% endif %}
 {% endblock %}
 
 {% block content %}
 	<div>
 		{% if option.site.name is defined and option.site.name  %}
-			Greetings form
-			<strong>{{ option.site.name }}</strong>,
+			{{ __('Greetings from <strong>:site</strong>,')|replace({':site': option.site.name|e})|raw }}
 		{% else %}
-			Hello,
+			{{ __('Hello,') }}
 		{% endif %}
 
 		<p>
 			{% if option.site.name is defined and option.site.name  %}
-				You've been invited to be a member of the workspace
-				<strong>{{ workspace.name }}</strong>
-				on
-				<strong>{{ option.site.name }}</strong>.
+				{{ __("You've been invited to be a member of the workspace <strong>:workspace</strong> on <strong>:site</strong>.")|replace({':workspace': workspace.name|e, ':site': option.site.name|e})|raw }}
 			{% else %}
-				You've been invited to be a member of the workspace
-				<strong>{{ workspace.name }}</strong>.
+				{{ __("You've been invited to be a member of the workspace <strong>:workspace</strong>.")|replace({':workspace': workspace.name|e})|raw }}
 			{% endif %}
 		</p>
 
 		<p>
-			Click the button below to accept the invitation:
+			{{ __('Click the button below to accept the invitation:') }}
 		</p>
 
 		<p>
-			<a href="{{ accept_invitation_url }}" class="button">Accept Invitation</a>
+			<a href="{{ accept_invitation_url }}" class="button">{{ __('Accept Invitation') }}</a>
 		</p>
 
-		<p>If you don't recognize this, you may safely ignore it.</p>
+		<p>{{ __("If you don't recognize this, you may safely ignore it.") }}</p>
 
 		<p>
-			Warm regards,
+			{{ __('Warm regards,') }}
 			<br/>
 
-			<strong>
-				{{ option.site.name ?? '' }}
-				team
-			</strong>
+			<strong>{{ __(':site team')|replace({':site': option.site.name ?? ''}) }}</strong>
 		</p>
 	</div>
 {% endblock %}

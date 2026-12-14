@@ -47,7 +47,7 @@ export function authView() {
                 .then(response => {
                     if (response.data.authenticated) {
                         // Redirect user to the app or admin dashboard
-                        let path = response.data.is_admin ? '/admin' : appPath;
+                        let path = response.data.is_admin ? '/admin' : (appPath || '/app');
 
                         // If the user was redirected to the login page
                         let redirectPath = helper.getRedirectPath();

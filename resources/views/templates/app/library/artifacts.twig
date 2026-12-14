@@ -24,6 +24,8 @@ list("/library/artifacts",
 		<h1>{{ p__('heading', 'Artifacts') }}</h1>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/artifacts', label: p__('heading', 'Artifacts')} %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
   search_placeholder: p__('placeholder', 'Search an artifact'),
@@ -83,9 +85,11 @@ list("/library/artifacts",
 					   opens where it was written, with the panel already open.
 					   A document whose conversation is gone stays readable in
 					   the list but has nowhere to open. #}
+					{% if not trash|default(false) %}
 					<template x-if="doc.conversation_id">
 						<a :href="`app/chat/${doc.conversation_id}?artifact=${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
 					</template>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title"></x-avatar>
@@ -94,7 +98,7 @@ list("/library/artifacts",
 							<div x-text="doc.title || `{{ __('Untitled artifact') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
 
 							<div class="mt-1 text-xs text-content-dimmed flex items-center gap-1">
-								<span class="uppercase" x-text="doc.format === 'code' ? (doc.language || 'code') : doc.format"></span>
+								<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[doc.format] || doc.language || `{{ __('Code') }}`"></span>
 								<span>·</span>
 								<x-filesize :data-value="doc.size"></x-filesize>
 								<span>·</span>
@@ -111,6 +115,9 @@ list("/library/artifacts",
 							} only %}
 
 							<div class="menu" x-ref="context">
+								{% if trash|default(false) %}
+								{% include "snippets/library/trash-menu-items.twig" with {item: 'doc'} only %}
+								{% else %}
 								<ul>
 									<template x-if="doc.conversation_id">
 										<li>
@@ -128,6 +135,7 @@ list("/library/artifacts",
 										</button>
 									</li>
 								</ul>
+								{% endif %}
 							</div>
 						</div>
 					</div>
@@ -140,6 +148,8 @@ list("/library/artifacts",
   heading: p__('heading', 'Delete artifact'),
   message: __('Do you really want to delete the artifact?'),
   title: 'currentResource.title',
-  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the artifact?'), title: 'currentResource.title'} %}
 {% endblock %}

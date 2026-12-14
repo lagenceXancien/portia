@@ -117,6 +117,13 @@ class ExceptionMiddleware implements MiddlewareInterface
                 StatusCode::FORBIDDEN
             );
         } catch (HttpException $th) {
+            // The person reads a stable sentence; the provider's own reason is kept for whoever has to fix it (13/12).
+            if ($th instanceof \Presentation\Exceptions\AiProviderException) {
+                $this->logger->warning('AI provider request rejected', [
+                    'path' => $request->getUri()->getPath(),
+                    'reason' => mb_substr((string) $th->getPrevious()?->getMessage(), 0, 500),
+                ]);
+            }
             $payload = [
                 'message' => $this->translate($th->getMessage()),
                 'param' => $th->param,

@@ -12,6 +12,12 @@
     @apply text-[13px];
   }
 
+  /* A child that truncates hides what overflows its line: with leading-none
+     the accent of « Étape » was cut off (recette 11/12). */
+  & .truncate {
+    @apply leading-normal;
+  }
+
   &:disabled {
     @apply opacity-50
             cursor-not-allowed

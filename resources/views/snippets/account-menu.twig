@@ -1,4 +1,4 @@
-<div class="relative" @click.outside="$refs.usermenu.removeAttribute('data-open')">
+<div class="relative" @click.outside="$refs.usermenu.removeAttribute('data-open')" @keydown.escape.window="$refs.usermenu.removeAttribute('data-open')">
 	<div class="start-0 top-auto end-auto bottom-full mb-1 min-w-60 menu max-h-max peer" x-ref="usermenu" @click="$el.removeAttribute('data-open')">
 		<div class="flex flex-col gap-1">
 			{% if view_namespace == 'app' %}
@@ -107,6 +107,36 @@
 						{% include "/snippets/kbd.twig" with { id: 'help' } only %}
 					</button>
 				</li>
+
+				{% set available_modes = option.color_scheme.modes|default(['light', 'dark']) %}
+				{% if available_modes|length > 1 %}
+					<li class="px-2.5 py-1.5" @click.stop>
+						<div class="flex items-center justify-between gap-2 text-xs text-content-dimmed" x-data="{
+								pref: localStorage.mode_preference || 'system',
+								choose(value) {
+									this.pref = value;
+									localStorage.mode_preference = value;
+									localStorage.mode = value === 'system'
+										? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+										: value;
+									document.documentElement.dataset.mode = localStorage.mode;
+								}
+							}">
+							<span class="font-medium">{{ p__('label', 'Appearance') }}</span>
+							<div class="flex gap-0.5 p-0.5 rounded-lg bg-intermediate">
+								<button type="button" class="flex size-6 items-center justify-center rounded-md transition-colors hover:text-content" :class="pref === 'system' ? 'bg-main text-content border border-line-dimmed' : 'text-content-dimmed'" @click="choose('system')" x-tooltip.raw="{{ __('System') }}" aria-label="{{ __('System') }}">
+									<i class="text-sm ti ti-device-desktop" aria-hidden="true"></i>
+								</button>
+								<button type="button" class="flex size-6 items-center justify-center rounded-md transition-colors hover:text-content" :class="pref === 'light' ? 'bg-main text-content border border-line-dimmed' : 'text-content-dimmed'" @click="choose('light')" x-tooltip.raw="{{ __('Light') }}" aria-label="{{ __('Light') }}">
+									<i class="text-sm ti ti-brightness-up" aria-hidden="true"></i>
+								</button>
+								<button type="button" class="flex size-6 items-center justify-center rounded-md transition-colors hover:text-content" :class="pref === 'dark' ? 'bg-main text-content border border-line-dimmed' : 'text-content-dimmed'" @click="choose('dark')" x-tooltip.raw="{{ __('Dark') }}" aria-label="{{ __('Dark') }}">
+									<i class="text-sm ti ti-moon" aria-hidden="true"></i>
+								</button>
+							</div>
+						</div>
+					</li>
+				{% endif %}
 
 				{% if option.affiliates is defined and option.affiliates.is_enabled and view_namespace == 'app' %}
 					<li>

@@ -236,6 +236,17 @@ function observeLazyDefinitions() {
         });
     };
 
+    // A context menu that would run past the bottom of the screen opens upward.
+    new MutationObserver((mutations) => {
+        mutations.forEach(({ target }) => {
+            if (!target.classList.contains('menu')) return;
+            target.classList.remove('menu-up');
+            if (!target.hasAttribute('data-open')) return;
+            const box = target.getBoundingClientRect();
+            if (box.bottom > window.innerHeight && box.top - box.height > 0) target.classList.add('menu-up');
+        });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-open'], subtree: true });
+
     const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
             mutation.addedNodes.forEach((node) => {

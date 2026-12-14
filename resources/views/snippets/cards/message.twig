@@ -694,59 +694,20 @@
 					<template x-for="(group, groupIdx) in groups"
 						:key="group.type + ':' + groupIdx + ':' + (group.part?.id || group.cards?.[0]?.id || '')">
 						<div>
-							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant'">
-								<div x-data="{ expanded: false }">
-									<button type="button" @click="expanded = !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
+							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant' && ({{ ref }}.isProcessing || group.parts.some(p => p.type === 'tool'))">
+								<div x-data="{ expanded: false, get opens() { return group.parts.some(p => p.type === 'tool'); } }">
+									<button type="button" @click="expanded = opens && !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
 										<span class="min-w-0 truncate" :class="groupIdx === groups.length - 1 && {{ ref }}.isProcessing && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
 
-										<i class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
+										<i x-show="opens" class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
 									</button>
 
 									<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
 										<div class="overflow-hidden flex flex-col gap-2">
 											<template x-for="(part, partIdx) in group.parts" :key="partIdx">
 												<div>
-													<template x-if="part.type === 'reasoning' && ((part.sections && part.sections.some(s => (s.text || '').trim().length > 0 || s.title)) || ((!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0))">
-														<div class="flex gap-4">
-															<div class="flex flex-col gap-2 items-center w-4 shrink-0">
-																<i class="ti ti-point text-base text-content-dimmed"></i>
-																<span class="w-px h-full grow bg-line"></span>
-															</div>
-
-															<div class="text-content-dimmed flex flex-col gap-4 w-full min-w-0" :class="groupIdx < groups.length-1 || !{{ ref }}.isProcessing ? 'pb-2' : ''">
-																<template x-if="part.sections && part.sections.length > 0">
-																	<template x-for="(section, sIdx) in part.sections" :key="sIdx">
-																		<div class="flex flex-col gap-1" x-data="{ showFull: false }" x-show="(section.text || '').trim().length > 0 || section.title">
-																			<template x-if="section.title">
-																				<p class="font-semibold text-sm text-content" x-text="section.title"></p>
-																			</template>
-																			<template x-if="(section.text || '').trim().length > 0">
-																				<div>
-																					<div :class="!showFull && 'line-clamp-2'">
-																						<x-markdown size="sm" x-effect="$el.setContent(section.text || '')" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
-																					</div>
-																					<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content mt-1">
-																						<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
-																					</button>
-																				</div>
-																			</template>
-																		</div>
-																	</template>
-																</template>
-																<template x-if="(!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0">
-																	<div x-data="{ showFull: false }">
-																		<div :class="!showFull && 'line-clamp-2'">
-																			<x-markdown size="sm" x-effect="$el.setContent(part.text)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
-																		</div>
-																		<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content" :class="showFull ? 'mt-5' : 'mt-2'">
-																			<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
-																		</button>
-																	</div>
-																</template>
-															</div>
-														</div>
-													</template>
-
+													{# The model's reasoning notes are not shown (11/12): they come in English whatever the user's language,
+													   and a general public reader has no use for them. « Thinking… » says the model is at work. #}
 													<template x-if="part.type === 'tool'">
 														<div class="flex gap-4">
 															<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
@@ -903,7 +864,7 @@
 
 												<template x-if="!card.pending">
 													<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1">
-														<span class="uppercase" x-text="card.format === 'code' ? (card.language || 'code') : card.format"></span>
+														<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
 														<span>·</span>
 														<x-filesize :data-value="card.size"></x-filesize>
 													</div>
@@ -1144,7 +1105,7 @@
 			{# A preset seed turn is excluded: the user did not write it, so
 			   there is nothing to copy or edit. #}
 			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
-				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed">
+				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 focus-within:opacity-100 group-last/turn:opacity-100">
 					<template x-if="{{ ref }}.silent">
 						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
 							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
@@ -1174,7 +1135,7 @@
 							</template>
 
 							<template x-if="{{ ref }}.role == 'assistant'">
-								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Change model') }}">
+								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Change model') }}" x-tooltip.raw="{{ __('Change model') }}">
 									<i class="text-xl ti ti-sparkles"></i>
 								</button>
 							</template>
@@ -1182,7 +1143,7 @@
 							{# Avatawork's actions on an answer, in the same shape. #}
 							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
 								<span class="contents">
-									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Open in editor') }}">
+									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Open in editor') }}" x-tooltip.raw="{{ __('Open in editor') }}">
 										<i class="text-xl ti ti-file-text-spark"></i>
 									</button>
 

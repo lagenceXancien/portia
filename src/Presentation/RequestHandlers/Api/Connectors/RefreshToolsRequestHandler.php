@@ -13,6 +13,7 @@ use Mcp\Infrastructure\Sync\Exceptions\SyncFailedException;
 use Presentation\AccessControls\ConnectorAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\ConnectorHealthService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -38,6 +39,7 @@ class RefreshToolsRequestHandler extends ConnectorsApi implements
         private Dispatcher $dispatcher,
         private ConnectorPresenter $presenter,
         private RateLimiter $limiter,
+        private ?ConnectorHealthService $health = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -60,6 +62,9 @@ class RefreshToolsRequestHandler extends ConnectorsApi implements
 
         try {
             $this->dispatcher->dispatch(new SyncConnectionCommand($connection));
+            // The server answers again: its « reconnection required » alert leaves « My tasks » now,
+            // not at the next scheduled check hours later (11/12).
+            $this->health?->onMcpHealthy($connection);
         } catch (OAuthException | SyncFailedException $th) {
             $this->refuse($th, $connector);
         }

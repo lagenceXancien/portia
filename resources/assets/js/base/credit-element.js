@@ -1,6 +1,6 @@
 'use strict';
 
-import { __ } from "./translate";
+import { __, loadLocaleCatalog } from "./translate";
 
 export class CreditElement extends HTMLElement {
     static observedAttributes = [
@@ -34,6 +34,13 @@ export class CreditElement extends HTMLElement {
 
         if (value === '' || value === 'null' || isNaN(value) || value === null) {
             this.textContent = format.replaceAll(':count', this.dataset.emptyLabel ?? __('Unlimited'));
+
+            // The element is defined before the catalogue is loaded: say the
+            // word again, once, when the user's language has arrived.
+            if (this.dataset.emptyLabel == null && !this.catalogAwaited) {
+                this.catalogAwaited = true;
+                loadLocaleCatalog().then(() => this.render());
+            }
             return;
         }
 

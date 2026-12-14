@@ -231,7 +231,9 @@
 
 					<div class="flex flex-col gap-2">
 						<div class="flex justify-between items-center text-sm">
-							<span>{{ __("%s used", option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent ~ '%') }}</span>
+							{# The value comes with two decimals for the bar below: the text reads « 100 % », in the reader's language. #}
+							{% set used_share = option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent %}
+							<span>{{ __("%s used", (used_share|replace({'%': '', ',': ''}) / 100)|format_percent_number({max_fraction_digit: 0}, locale=locale.code|default('en-US'))) }}</span>
 
 							{% if option.billing.usage_mode|default('unpaced') == "unpaced" %}
 								<x-credit data-value="{{ workspace.subscription.credit_count }}" format="{{ __(":count credits left") }}"></x-credit>

@@ -496,6 +496,22 @@ TEXT, $item->getBody());
         self::assertSame('document', $resolved['object']);
     }
 
+    /** 13/12: a deleted conversation stayed listed in its project, and opened from there. */
+    public function testAConversationInTheTrashLeavesItsProject(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
+        $conversation = new \Ai\Domain\Entities\ConversationEntity($workspace, $user);
+        $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::CONVERSATION, $conversation->getId(), $user);
+        $libraryItems = $this->createStub(LibraryItemRepositoryInterface::class);
+        $libraryItems->method('ofId')->willReturn($conversation);
+        $resolver = new WorkFolderLinkResolver($libraryItems, $this->dataUnits(), $this->assistants());
+
+        self::assertTrue($resolver->resolve($link, $user)['is_available']);
+        $conversation->trash($user);
+        self::assertSame('removed', $resolver->resolve($link, $user)['unavailable_reason']);
+    }
+
     public function testACreationInTheTrashLeavesItsProjectUntilRestored(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

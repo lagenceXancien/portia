@@ -84,8 +84,9 @@ final class ProcessComposioTriggerRequestHandler extends ProcessesApi implements
                 is_array($data['config'] ?? null) ? $data['config'] : [],
                 ($data['enabled'] ?? true) !== false,
             );
-        } catch (ComposioRequestException $error) {
-            return new JsonResponse(['message' => $error->getMessage()], StatusCode::BAD_GATEWAY, $headers);
+        } catch (ComposioRequestException) {
+            // The provider's own words are not for the person (12/12).
+            return new JsonResponse(['message' => __('The trigger could not be saved. Check that this application is still connected, then try again.')], StatusCode::BAD_GATEWAY, $headers);
         }
 
         return new JsonResponse(['trigger' => $saved], headers: $headers);

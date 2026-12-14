@@ -155,6 +155,25 @@ final class ModelRegistryAtRestEncryptionTest extends TestCase
         self::assertContains('moved-provider', array_column($reloaded['directory'] ?? [], 'key'));
     }
 
+    public function testAShippedDescriptionRewrittenSinceTheLastSaveShows(): void
+    {
+        $model = static fn (string $key, string $description, array $more = []): array
+            => ['key' => $key, 'name' => $key, 'description' => $description] + $more;
+        file_put_contents($this->root . '/config/registry/base.json', json_encode(['directory' => [[
+            'key' => 'svc', 'models' => [$model('a', 'Nouveau texte'), $model('b', 'Nouveau texte')],
+        ]]], JSON_THROW_ON_ERROR));
+        file_put_contents($this->registryPath(), json_encode(['directory' => [[
+            'key' => 'svc',
+            'models' => [$model('a', 'Old text'), $model('b', 'Le mien', ['description_edited' => true])],
+        ]]], JSON_THROW_ON_ERROR));
+
+        $registry = new ModelRegistry($this->createMock(AssetHelper::class), $this->root, $this->cipher, 'dev');
+        $models = $registry['directory'][0]['models'];
+
+        self::assertSame('Nouveau texte', $models[0]['description']);
+        self::assertSame('Le mien', $models[1]['description']);
+    }
+
     private function writePlaintextRegistry(): void
     {
         file_put_contents(

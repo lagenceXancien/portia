@@ -33,6 +33,20 @@ const DEFAULT_HEIGHT = 560;
 /** Distance from the viewport edge when no geometry has been stored yet. */
 const EDGE_GAP = 24;
 
+/**
+ * An answer as a form field takes it: the model's « ### », « ** » and « * » would be sent to the image model as
+ * they are (recette 13/12).
+ * ponytail: the usual marks only (titles, bold, italics, bullets); a table or a link stays as written.
+ */
+export function plainForForm(content) {
+    return String(content || '')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/(\*\*|__)(.+?)\1/g, '$2')
+        .replace(/^\s*[*-]\s+/gm, '- ')
+        .replace(/\*(\S(?:[^*\n]*\S)?)\*/g, '$1')
+        .trim();
+}
+
 export function readGeometry(storage = window.localStorage) {
     try {
         const raw = storage.getItem(STORAGE_KEY);
@@ -497,7 +511,7 @@ export function brainstormView() {
          * subscribe just as well as an Alpine one.
          */
         apply(content) {
-            const text = (content || '').trim();
+            const text = plainForForm(content);
 
             if (!text) {
                 return;

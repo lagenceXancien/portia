@@ -32,7 +32,8 @@ const shownVersion = (process) => (process.published === false ? { ...process, .
 /** A process as the list shows it (lot 6): its blocks, its phases, how it starts. */
 function listed(process) {
     const nodes = shownVersion(process).nodes || [];
-    const blocks = nodes.filter((node) => !['start', 'end'].includes(node.type)).length;
+    // Counted like a run's steps everywhere else: a milestone is a mark, not a step.
+    const blocks = nodes.filter((node) => !['start', 'end', 'milestone'].includes(node.type)).length;
     const phases = new Set(nodes.map((node) => (node.config?.phase || '').trim().toLowerCase()).filter(Boolean)).size;
     const starts = process.starts;
     // In a few words in its column, as a sentence when pointed at.
@@ -281,7 +282,10 @@ function ProcessesRoot() {
                         <span className="grid place-items-center mb-3 rounded-[13px] size-11 bg-intermediate text-content-dimmed"><i className="text-xl ti ti-route"></i></span>
                         <span className="text-[15px] leading-[22px] font-semibold">{p__('heading', 'No process yet')}</span>
                         <span className="max-w-[42ch] text-[13px] leading-[19px] text-content-dimmed">
-                            {__('Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance.')}
+                            {/* Recette 13/12: in a personal workspace this sent the person to a Chat that cannot make one. */}
+                            {state.can_change_in_chat
+                                ? __('Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance.')
+                                : __('Processes are made in a shared workspace, by its owner or a person the owner allowed.')}
                         </span>
                         {state.can_change_in_chat && (
                             <a className="mt-4 button button-sm" href="/app/chat"><i className="ti ti-message-2"></i> {p__('button', 'Describe one in the Chat')}</a>

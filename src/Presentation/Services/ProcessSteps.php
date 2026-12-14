@@ -13,6 +13,7 @@ use AgentWork\Application\MissionTools;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Content;
@@ -1082,6 +1083,37 @@ class ProcessSteps
         return array_map(static fn (UserEntity $person): string => (string) $person->getId(), $people);
     }
 
+    /**
+     * The report of the Agent step that ran just before, for the person who goes on from it (recette 11/12: asked
+     * « is the brief complete? », they had no way to read what the Agent had found). None once a person has acted since.
+     *
+     * @return array{process_report_id?: string}
+     */
+    public function reportBefore(array $run): array
+    {
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
+            if (isset($step['task_id']) || isset($step['task_ids'])) {
+                return [];
+            }
+            if (($entry['port'] ?? '') !== 'next' || (string) ($step['mission_id'] ?? '') === '') {
+                continue;
+            }
+            // Its written answer, not a file it rendered; the last one when it answered more than once.
+            $report = [];
+            foreach ($this->store->all('artifact', (string) $run['workspace_id'], (string) $step['mission_id']) as $artifact) {
+                if (isset($artifact['payload']['document_id']) && !isset($artifact['payload']['file_id'])) {
+                    $report = ['process_report_id' => (string) $artifact['payload']['document_id']];
+                }
+            }
+
+            return $report;
+        }
+
+        return [];
+    }
+
     /** @param UserEntity|non-empty-list<UserEntity> $assignee */
     private function giveTask(
         array $run,
@@ -1109,7 +1141,7 @@ class ProcessSteps
         $task->setAssignees($assigned)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind + $this->reportBefore($run));
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
@@ -1325,23 +1357,35 @@ class ProcessSteps
 
             return is_string($id) ? '« ' . (($named === null ? null : $named($id)) ?: __('a document of the folder')) . ' »' : null;
         };
-        foreach ($arguments as $key => $value) {
-            if ($value === null || $value === '' || $value === []) {
-                continue;
-            }
-            $value = $document($value) ?? $value;
-            if (is_array($value) && array_is_list($value)) {
-                $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
-            }
-            // A plain list (recipients…) reads as words, not as code.
-            $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
-            $text = is_scalar($value) ? (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value)
-                : ($plainList ? implode(', ', $value) : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            $lines[] = mb_strimwidth(str_replace('_', ' ', (string) $key) . ' : ' . trim($text), 0, 300, '…');
-            if (count($lines) === 8) {
-                break;
-            }
+        // An action in an app (11/12) reads by what it sends, not by its envelope { app, action, arguments }.
+        if (isset($arguments['app'], $arguments['action']) && is_array($arguments['arguments'] ?? null)) {
+            $arguments = $arguments['arguments'];
         }
+        $walk = static function (array $fields, string $path) use (&$walk, &$lines, $document): void {
+            foreach ($fields as $key => $value) {
+                if ($value === null || $value === '' || $value === [] || in_array($key, ['is_html', 'user_id'], true)) {
+                    continue;
+                }
+                if (count($lines) === 8) {
+                    return;
+                }
+                $value = $document($value) ?? $value;
+                if (is_array($value) && array_is_list($value)) {
+                    $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
+                }
+                $label = ($path === '' ? '' : $path . ' · ') . (is_int($key) ? (string) ($key + 1) : str_replace('_', ' ', $key));
+                // A plain list (recipients…) reads as words, not as code.
+                $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
+                if (is_array($value) && !$plainList) {
+                    // A nested field reads « key · sub : value », never as JSON.
+                    $walk($value, $label);
+                    continue;
+                }
+                $text = is_array($value) ? implode(', ', $value) : (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value);
+                $lines[] = mb_strimwidth($label . ' : ' . trim($text), 0, 300, '…');
+            }
+        };
+        $walk($arguments, '');
 
         return $lines;
     }
@@ -1952,8 +1996,29 @@ class ProcessSteps
         return $port;
     }
 
-    /** The source of the event of this type come to the folder since then (a meeting, a document…). */
-    private function eventFound(string $type, array $folders, int $since): ?string
+    /** A page still blank is no document yet (11/12): a file, or at least one letter or digit written. */
+    public static function hasText(mixed $item): bool
+    {
+        return !$item instanceof DocumentEntity || $item->getAttachment() !== null
+            || preg_match('/[\p{L}\p{N}]/u', strip_tags((string) $item->getContent()->value)) === 1;
+    }
+
+    /** The document of this id, or null. */
+    private function document(string $id): ?AbstractLibraryItemEntity
+    {
+        try {
+            return $this->documents->ofId(new Id($id));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * The source of the event of this type come to the folder since then (a meeting, a document…).
+     *
+     * @param null|callable(string): bool $accept the sources that count, all of them when null
+     */
+    private function eventFound(string $type, array $folders, int $since, ?callable $accept = null): ?string
     {
         $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
         $workspace = (string) $folders[0]->getWorkspace()->getId();
@@ -1966,8 +2031,12 @@ class ProcessSteps
             if (in_array((string) ($payload['source']['id'] ?? ''), $ids, true)) {
                 continue;
             }
-            if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
-                return (string) ($payload['source']['id'] ?? '');
+            $source = (string) ($payload['source']['id'] ?? '');
+            if (
+                ($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []
+                && ($accept === null || $accept($source))
+            ) {
+                return $source;
             }
         }
 
@@ -1992,13 +2061,27 @@ class ProcessSteps
         // « Client presentation » (08/11, 08/12): over once sent for review OR delivered live in a meeting.
         $found = $type === 'present'
             ? (isset($step['presented']) || $this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
-            : $this->eventFound(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']);
+            : $this->eventFound(
+                ProcessTemplates::HELD[$type],
+                $folders,
+                (int) $step['started_at'],
+                // A page created in the Editor is blank at first (11/12): it counts once something is written.
+                // ponytail: eventFound reads the workspace's 200 latest events; a page filled long after its
+                // creation in a very busy workspace is missed. Then: a query by type and folder.
+                $type === 'document' ? fn (string $id): bool => self::hasText($this->document($id)) : null,
+            );
         if ($found !== null) {
+            $page = $type === 'document' ? $this->document($found) : null;
             foreach ($taskIds as $taskId) {
                 try {
                     $task = $this->tasks->ofId(new Id((string) $taskId));
                 } catch (Throwable) {
                     continue;
+                }
+                // A page left without a name takes the step's (11/12), as its task has it.
+                if ($page instanceof DocumentEntity && trim((string) $page->getTitle()->value) === '') {
+                    $page->setTitle(new Title($task->getTitle()));
+                    $this->entityManager->flush();
                 }
                 if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
                     $task->setStatus(WorkFolderTaskStatus::DONE);

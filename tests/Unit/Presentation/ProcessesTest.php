@@ -181,6 +181,57 @@ final class ProcessesTest extends TestCase
         self::assertNotNull($store->claim($read['id']), 'The run was let go.');
     }
 
+    /** Recette 11/12: a project deleted for good left its run failing each minute; the run stops instead. */
+    public function testARunWhoseProjectIsGoneStops(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $gone = $this->createMock(\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface::class);
+        $gone->method('ofId')->willThrowException(new \WorkFolder\Domain\Exceptions\WorkFolderNotFoundException($folder->getId()));
+        (new \ReflectionProperty($runs, 'folders'))->setValue($runs, $gone);
+
+        $run = $runs->advance($run);
+
+        self::assertSame('cancelled', $run['status']);
+        self::assertSame('stopped', $run['payload']['steps']['brief']['status']);
+    }
+
+    /** Recette 13/12: the account holding a step was deleted; the step named it for ever. It goes back to the launcher. */
+    public function testAStepWhoseHolderIsGoneGoesBackToTheLauncher(): void
+    {
+        $given = [];
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturnCallback(function () use (&$given) {
+            $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+            $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+            // An erased account stays on the task as an empty shell (« Erased User »): the task is not left without a holder.
+            $erased = $this->createMock(\User\Domain\Entities\UserEntity::class);
+            $erased->method('getErasedAt')->willReturn(new \DateTimeImmutable());
+            $task->method('getAssignees')->willReturn([$erased]);
+            $task->method('setAssignees')->willReturnCallback(static function (array $people) use (&$given, $task) {
+                $given = $people;
+
+                return $task;
+            });
+
+            return $task;
+        });
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine($tasks);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'task'
+            ? ['task_id' => '00000000-0000-0000-0000-0000000000aa', 'assignee' => '00000000-0000-0000-0000-0000000000bb', 'assignee_name' => 'Adjoua Kouassi']
+            : []);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame([$owner], $given);
+        self::assertSame((string) $owner->getId(), $run['payload']['steps']['brief']['assignee']);
+        self::assertStringNotContainsString('Adjoua', (string) $run['payload']['steps']['brief']['assignee_name']);
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {
@@ -1091,6 +1142,11 @@ final class ProcessesTest extends TestCase
 
         $run = $runs->launch($prospect['id'], $folder, $owner, 0, ['nom du prospect' => ' Orange ', 'Digital' => 'yes']);
         $this->assertSame(['Orange', 'yes'], array_column($run['payload']['answers'], 'value'));
+        // From the Chat (recette 11/12): a label of several words comes in backticks, a yes/no as « Non ».
+        $chat = $runs->launch($prospect['id'], $folder, $owner, 0, ['`Nom  du prospect`' => 'Orange', '`Digital`' => 'Non']);
+        $this->assertSame(['Orange', 'no'], array_column($chat['payload']['answers'], 'value'));
+        $typed = ProcessRuns::validateAnswers([['label' => "Secteur d'activité", 'type' => 'text']], ['`Secteur d’activité`' => 'Beauté']);
+        $this->assertSame('Beauté', $typed[0]['value']);
         $node = ['id' => 'n', 'type' => 'notify', 'label' => 'Appeler {Nom du prospect}', 'config' => [
             'message' => 'Digital : {digital} ; {inconnu}',
         ]];

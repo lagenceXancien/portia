@@ -13,7 +13,7 @@
                     "type": "image",
                     "key": "gpt-image-2.5-sunburst",
                     "name": "GPT Image 2.5 Sunburst",
-                    "description": "OpenAI's most capable image model, with the highest quality settings for detailed, precise images",
+                    "description": "Le modèle d'image le plus abouti d'OpenAI, avec les réglages de qualité les plus élevés pour des images détaillées et précises",
                     "multiplier": 6250,
                     "modalities": {
                         "input": [
@@ -158,7 +158,7 @@
                     "type": "image",
                     "key": "gpt-image-2.5-flare",
                     "name": "GPT Image 2.5 Flare",
-                    "description": "OpenAI's GPT Image 2.5 model tuned for fast, expressive image generation and editing",
+                    "description": "Le modèle GPT Image 2.5 d'OpenAI, réglé pour créer et retoucher vite des images expressives",
                     "multiplier": 6250,
                     "modalities": {
                         "input": [
@@ -303,7 +303,7 @@
                     "type": "image",
                     "key": "gpt-image-2",
                     "name": "GPT Image 2",
-                    "description": "State-of-the-art image generation model",
+                    "description": "Modèle de création d'images de pointe",
                     "multiplier": 6250,
                     "modalities": {
                         "input": [
@@ -436,7 +436,7 @@
                     "type": "transcription",
                     "key": "whisper-1",
                     "name": "Whisper",
-                    "description": "General-purpose speech recognition model",
+                    "description": "Modèle généraliste de reconnaissance de la parole",
                     "modalities": {
                         "input": [
                             "audio"
@@ -461,7 +461,7 @@
                     "type": "transcription",
                     "key": "gpt-4o-transcribe-diarize",
                     "name": "GPT-4o Transcribe (speakers)",
-                    "description": "Meeting transcription that tells the speakers apart",
+                    "description": "Transcription de réunion qui distingue les personnes qui parlent",
                     "modalities": {
                         "input": [
                             "audio"
@@ -486,7 +486,7 @@
                     "type": "transcription",
                     "key": "gpt-transcribe",
                     "name": "GPT Transcribe",
-                    "description": "Speech to text, text only (dictation); replaces Whisper",
+                    "description": "De la parole au texte, texte seul (dictée) ; remplace Whisper",
                     "modalities": {
                         "input": [
                             "audio"
@@ -511,7 +511,7 @@
                     "type": "tts",
                     "key": "tts-1",
                     "name": "TTS 1",
-                    "description": "Text-to-speech model optimized for speed",
+                    "description": "Modèle de synthèse vocale réglé pour la rapidité",
                     "modalities": {
                         "input": [
                             "text"
@@ -536,7 +536,7 @@
                     "type": "tts",
                     "key": "tts-1-hd",
                     "name": "TTS 1 HD",
-                    "description": "Text-to-speech model optimized for quality",
+                    "description": "Modèle de synthèse vocale réglé pour la qualité",
                     "modalities": {
                         "input": [
                             "text"
@@ -561,7 +561,7 @@
                     "type": "embedding",
                     "key": "text-embedding-3-small",
                     "name": "Text Embedding 3 Small",
-                    "description": "Small embedding model",
+                    "description": "Petit modèle d'indexation",
                     "modalities": {
                         "input": [
                             "text"
@@ -586,7 +586,7 @@
                     "type": "embedding",
                     "key": "text-embedding-3-large",
                     "name": "Text Embedding 3 Large",
-                    "description": "Most capable embedding model",
+                    "description": "Le modèle d'indexation le plus abouti",
                     "modalities": {
                         "input": [
                             "text"
@@ -611,7 +611,7 @@
                     "type": "embedding",
                     "key": "text-embedding-ada-002",
                     "name": "Text Embedding Ada 002",
-                    "description": "Older embedding model",
+                    "description": "Ancien modèle d'indexation",
                     "modalities": {
                         "input": [
                             "text"
@@ -664,7 +664,7 @@
                     "type": "image",
                     "key": "grok-imagine-image-2.0",
                     "name": "Grok Image 2.0",
-                    "description": "xAI's latest image model with sharper detail, better text rendering and multi-image editing.",
+                    "description": "Le dernier modèle d'image de xAI : détails plus nets, texte mieux rendu et retouche de plusieurs images.",
                     "modalities": {
                         "input": [
                             "text",
@@ -985,7 +985,7 @@
                     "type": "video",
                     "key": "grok-imagine-video-1.5",
                     "name": "Grok Video 1.5",
-                    "description": "xAI's latest video model: generate up to 15-second videos from text or images, in up to 1080p.",
+                    "description": "Le dernier modèle vidéo de xAI : des vidéos jusqu'à 15 secondes à partir d'un texte ou d'images, jusqu'en 1080p.",
                     "rates": [
                         {
                             "key": "grok-imagine-video-1.5-image",
@@ -1188,7 +1188,7 @@
                     "type": "video",
                     "key": "grok-imagine-video-1.5-lite",
                     "name": "Grok Video 1.5 Lite",
-                    "description": "A faster, lower-cost version of xAI's Grok Video 1.5 for quick iterations.",
+                    "description": "Une version plus rapide et moins chère de Grok Video 1.5 de xAI, pour des essais rapides.",
                     "rates": [
                         {
                             "key": "grok-imagine-video-1.5-lite-image",
@@ -1565,7 +1565,7 @@
                     "type": "transcription",
                     "key": "scribe_v2",
                     "name": "Scribe v2",
-                    "description": "Meetings and subtitles: tells the speakers apart, times every word",
+                    "description": "Réunions et sous-titres : distingue les personnes qui parlent et date chaque mot",
                     "modalities": {
                         "input": [
                             "audio"
@@ -1690,7 +1690,7 @@
                         "recommended": true
                     },
                     "name": "Nano Banana 2.1",
-                    "description": "Google's latest image generation and editing model: up to 14 reference images, 1K to 4K output.",
+                    "description": "Le dernier modèle de Google pour créer et retoucher des images : jusqu'à 14 images de référence, de 1K à 4K.",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"
@@ -1866,7 +1866,7 @@
                     "type": "image",
                     "key": "fal-ai/nano-banana-2",
                     "name": "Nano Banana 2",
-                    "description": "Google's fast, high-quality image generation and editing model with up to 4K output",
+                    "description": "Le modèle rapide et de haute qualité de Google pour créer et retoucher des images, jusqu'en 4K",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"
@@ -2276,7 +2276,7 @@
                         "recommended": true
                     },
                     "name": "FLUX 3",
-                    "description": "Black Forest Labs' newest image model: native 2K and 4K, layout control, sharper text, up to 10 reference images.",
+                    "description": "Le dernier modèle d'image de Black Forest Labs : 2K et 4K d'origine, maîtrise de la mise en page, texte plus net, jusqu'à 10 images de référence.",
                     "provider": {
                         "name": "Black Forest Labs",
                         "icon": "/assets/icons/monochrome/bfl.svg"
@@ -3834,7 +3834,7 @@
                         "recommended": true
                     },
                     "name": "Seedance 2.5",
-                    "description": "ByteDance's latest video model with native audio, up to 30-second clips and multi-image reference support.",
+                    "description": "Le dernier modèle vidéo de ByteDance : avec le son, des séquences jusqu'à 30 secondes et plusieurs images de référence.",
                     "provider": {
                         "name": "ByteDance",
                         "icon": "/assets/icons/monochrome/bytedance.svg"
@@ -4137,7 +4137,7 @@
                         "recommended": true
                     },
                     "name": "Seedream 5.0 Pro",
-                    "description": "ByteDance's highest-quality Seedream model for detailed text-to-image generation and multi-image editing.",
+                    "description": "Le modèle Seedream le plus qualitatif de ByteDance : images détaillées à partir d'un texte et retouche de plusieurs images.",
                     "provider": {
                         "name": "ByteDance",
                         "icon": "/assets/icons/monochrome/bytedance.svg"
@@ -6118,7 +6118,7 @@
                     "type": "image",
                     "key": "ideogram/v4.5",
                     "name": "Ideogram 4.5",
-                    "description": "Ideogram 4.5: posters, layouts and legible text in images, three quality levels.",
+                    "description": "Ideogram 4.5 : affiches, mises en page et texte lisible dans les images, trois niveaux de qualité.",
                     "provider": {
                         "name": "Ideogram",
                         "icon": "/assets/icons/monochrome/ideogram.svg"
@@ -10490,7 +10490,7 @@
                     "type": "video",
                     "key": "blackforestlabs/flux-video-upscale",
                     "name": "FLUX Video Upscale",
-                    "description": "FLUX 3 super-resolution: takes a video of up to 20 seconds to 1080p, 2K or 4K, faithful to the source or with creative detail enhancement.",
+                    "description": "Agrandissement FLUX 3 : passe une vidéo de 20 secondes au plus en 1080p, 2K ou 4K, fidèle à l'original ou avec des détails enrichis.",
                     "multiplier": 10,
                     "fal_units_per_second": {
                         "1080p": 2.6667,
@@ -10779,7 +10779,7 @@
                     "type": "video",
                     "key": "google/gemini-omni-flash/v1.1",
                     "name": "Gemini Omni Flash 1.1",
-                    "description": "Google's Gemini Omni video model with native audio, up to 4K output and image references.",
+                    "description": "Le modèle vidéo Gemini Omni de Google : avec le son, jusqu'en 4K, et des images de référence.",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"
@@ -11169,7 +11169,7 @@
                     "type": "video",
                     "key": "fal-ai/veo3.1/lite",
                     "name": "Veo 3.1 (Lite)",
-                    "description": "The most affordable Veo 3.1 tier, with native audio and first/last frame control.",
+                    "description": "Le niveau le moins cher de Veo 3.1, avec le son et le choix de la première et de la dernière image.",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"
@@ -11307,7 +11307,7 @@
                     "type": "video",
                     "key": "blackforestlabs/flux-3",
                     "name": "FLUX 3",
-                    "description": "Black Forest Labs' first video model: up to 20-second 1080p clips with native audio, from text or an image.",
+                    "description": "Le premier modèle vidéo de Black Forest Labs : des séquences 1080p jusqu'à 20 secondes avec le son, à partir d'un texte ou d'une image.",
                     "provider": {
                         "name": "Black Forest Labs",
                         "icon": "/assets/icons/monochrome/bfl.svg"
@@ -11516,7 +11516,7 @@
                     "type": "video",
                     "key": "blackforestlabs/flux-3-max",
                     "name": "FLUX 3 Max",
-                    "description": "FLUX 3 Video tuned for closer prompt adherence and sharper images, faster: 5 to 20-second clips in 720p or 1080p with native audio, from text or start/end frames.",
+                    "description": "FLUX 3 Video réglé pour mieux suivre la consigne, avec des images plus nettes et plus vite : des séquences de 5 à 20 secondes en 720p ou 1080p avec le son, à partir d'un texte ou d'images de début et de fin.",
                     "provider": {
                         "name": "Black Forest Labs",
                         "icon": "/assets/icons/monochrome/bfl.svg"
@@ -11749,7 +11749,7 @@
                     "type": "video",
                     "key": "fal-ai/kling-video/v3/turbo/pro",
                     "name": "Kling 3.0 Turbo Pro",
-                    "description": "Faster, lower-cost Kling 3.0 generation from text or a start image, with multi-shot prompts.",
+                    "description": "Kling 3.0 plus rapide et moins cher, à partir d'un texte ou d'une image de départ, avec des consignes en plusieurs plans.",
                     "provider": {
                         "name": "Kuaishou AI Team",
                         "icon": "/assets/icons/monochrome/kling.svg"
@@ -11897,7 +11897,7 @@
                     "type": "video",
                     "key": "fal-ai/kling-video/v3/turbo/standard",
                     "name": "Kling 3.0 Turbo Standard",
-                    "description": "Faster, lower-cost Kling 3.0 generation from text or a start image, with multi-shot prompts.",
+                    "description": "Kling 3.0 plus rapide et moins cher, à partir d'un texte ou d'une image de départ, avec des consignes en plusieurs plans.",
                     "provider": {
                         "name": "Kuaishou AI Team",
                         "icon": "/assets/icons/monochrome/kling.svg"
@@ -12048,7 +12048,7 @@
                         "recommended": true
                     },
                     "name": "Kling 4.0",
-                    "description": "Kling's latest video model: 3 to 30-second clips in 720p or 1080p, multi-shot, from text, start/end frames, or up to 10 image and 5 video references.",
+                    "description": "Le dernier modèle vidéo de Kling : des séquences de 3 à 30 secondes en 720p ou 1080p, en plusieurs plans, à partir d'un texte, d'images de début et de fin, ou de références (10 images et 5 vidéos au plus).",
                     "provider": {
                         "name": "Kuaishou AI Team",
                         "icon": "/assets/icons/monochrome/kling.svg"
@@ -12351,7 +12351,7 @@
                     "type": "video",
                     "key": "kling/v4/video-to-video/edit",
                     "name": "Kling 4.0 Edit",
-                    "description": "Edits an existing 3 to 30-second video with a plain instruction, keeping its motion, with optional image references and elements.",
+                    "description": "Modifie une vidéo existante de 3 à 30 secondes à partir d'une simple consigne, en gardant son mouvement, avec au besoin des images de référence et des éléments.",
                     "provider": {
                         "name": "Kuaishou AI Team",
                         "icon": "/assets/icons/monochrome/kling.svg"
@@ -15642,7 +15642,7 @@
                     "type": "video",
                     "key": "minimax/h3-max",
                     "name": "Hailuo H3 Max",
-                    "description": "MiniMax's most capable Hailuo model for high-fidelity 1080p video from text or start/end frames.",
+                    "description": "Le modèle Hailuo le plus abouti de MiniMax : vidéo 1080p très fidèle, à partir d'un texte ou d'images de début et de fin.",
                     "use_for": "Bon pour : visages, émotions, gros plans de personnages (banc du 02/10 : 5/5). Moins bon : marche et mouvements du corps (2/5).",
                     "provider": {
                         "name": "Minimax",
@@ -15892,7 +15892,7 @@
                     "type": "video",
                     "key": "minimax/h3",
                     "name": "Hailuo H3",
-                    "description": "MiniMax's Hailuo H3 video model with up to 4K output, from text or start/end frames.",
+                    "description": "Le modèle vidéo Hailuo H3 de MiniMax : jusqu'en 4K, à partir d'un texte ou d'images de début et de fin.",
                     "provider": {
                         "name": "Minimax",
                         "icon": "/assets/icons/monochrome/minimax.svg"
@@ -16774,7 +16774,7 @@
                     "type": "video",
                     "key": "alibaba/wan-3.0-prime",
                     "name": "Wan 3.0 Prime",
-                    "description": "Alibaba's highest-quality Wan 3.0 tier for cinematic 1080p video with native audio.",
+                    "description": "Le niveau le plus qualitatif de Wan 3.0 d'Alibaba : vidéo 1080p au rendu cinéma, avec le son.",
                     "provider": {
                         "name": "Alibaba",
                         "icon": "/assets/icons/monochrome/alibaba.svg"
@@ -17092,7 +17092,7 @@
                     "type": "video",
                     "key": "alibaba/wan-3.0",
                     "name": "Wan 3.0",
-                    "description": "Alibaba's latest video model: up to 30-second 1080p clips with native audio, from text or start/end frames.",
+                    "description": "Le dernier modèle vidéo d'Alibaba : des séquences 1080p jusqu'à 30 secondes avec le son, à partir d'un texte ou d'images de début et de fin.",
                     "provider": {
                         "name": "Alibaba",
                         "icon": "/assets/icons/monochrome/alibaba.svg"
@@ -21619,7 +21619,7 @@
                     "type": "capability",
                     "key": "web_research",
                     "name": "Web research",
-                    "description": "Neutral web research capability used by web search, web reading, site mapping, controlled crawls and monitors.",
+                    "description": "Recherche sur le web : utilisée pour chercher, lire une page, parcourir un site et suivre une veille.",
                     "rates": [
                         {
                             "key": "web_research",
@@ -21632,7 +21632,7 @@
                     "type": "capability",
                     "key": "composio",
                     "name": "Composio",
-                    "description": "Neutral capability billed once per action executed through a connected Composio tool.",
+                    "description": "Action dans une application connectée : comptée une fois par action réalisée.",
                     "rates": [
                         {
                             "key": "composio",

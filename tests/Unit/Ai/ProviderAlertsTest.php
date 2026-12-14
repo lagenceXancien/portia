@@ -24,6 +24,7 @@ final class ProviderAlertsTest extends TestCase
 
         $admin = $this->createMock(UserEntity::class);
         $admin->method('getEmail')->willReturn(new Email('admin@example.test'));
+        $admin->method('getLanguage')->willReturn(new \User\Domain\ValueObjects\Language('fr-FR'));
         $admin->method('canAdmin')->willReturnCallback(fn (AdminPermission $right) => $right === AdminPermission::ALERTS_RECEIVE);
         // An admin whose role does not receive the alerts (admin roles, lot 4).
         $support = $this->createMock(UserEntity::class);
@@ -60,9 +61,16 @@ final class ProviderAlertsTest extends TestCase
         $alerts->recharged('fal');
         self::assertSame('ok', $alerts->all()['fal']['status']);
 
+        // A request served again clears an alert raised by a refusal, and changes nothing otherwise.
+        $alerts->exhausted('fal', 'User is locked. Reason: Exhausted balance.');
+        $alerts->answered('fal');
+        self::assertSame('ok', $alerts->all()['fal']['status']);
+        $alerts->answered('fal');
+        self::assertSame('ok', $alerts->all()['fal']['status']);
+
         // Unknown providers are ignored.
         $alerts->exhausted('nobody');
         self::assertArrayNotHasKey('nobody', $alerts->all());
-        self::assertCount(3, $sent);
+        self::assertCount(4, $sent);
     }
 }
