@@ -3,8 +3,8 @@
    which showed only once an Agent had run. The avatars stay inside the button, the one at work with its dot
    (Atoms' workspace, 25/09). The 5.0 « incognito » button went with 5.1: private mode replaces it. #}
 <template x-if="item">
-	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-medium rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
-		:class="panelOpen() && 'bg-intermediate text-content'"
+	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
+		:class="panelOpen() && 'bg-intermediate text-content font-medium'"
 		data-testid="chat-work-button"
 		:aria-expanded="panelOpen() ? 'true' : 'false'"
 		aria-label="{{ __('Work') }}"

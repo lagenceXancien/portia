@@ -7,7 +7,7 @@
 						<x-avatar icon="building" class="size-7 bg-button text-button-content [&_i]:text-sm"></x-avatar>
 
 						<div class="max-w-[120px] whitespace-nowrap">
-							<div class="overflow-hidden font-semibold text-ellipsis text-xs" x-text="$store.workspace.name">
+							<div class="overflow-hidden font-medium text-ellipsis text-xs" x-text="$store.workspace.name">
 								{{ workspace.name }}
 							</div>
 
@@ -29,7 +29,7 @@
 					<x-avatar class="size-7" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 
 					<div class="max-w-[156px]">
-						<div class="overflow-hidden font-semibold text-xs text-ellipsis">
+						<div class="overflow-hidden font-medium text-xs text-ellipsis">
 							{{ user.first_name }}
 							{{ user.last_name }}
 						</div>
@@ -214,7 +214,7 @@
 		<x-avatar class="bg-content text-main size-7" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 
 		<div class="max-w-[128px] whitespace-nowrap">
-			<div class="overflow-hidden text-xs font-semibold text-intermediate-content text-ellipsis">
+			<div class="overflow-hidden text-xs font-medium text-intermediate-content text-ellipsis">
 				{{ user.first_name }}
 				{{ user.last_name }}
 			</div>

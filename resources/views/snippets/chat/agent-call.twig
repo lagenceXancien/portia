@@ -14,7 +14,7 @@
 		{# Peer participant heading: bold clickable name (same grammar as user & Chat). #}
 		<div class="flex gap-2 items-center min-w-0" data-testid="agent-speaker">
 			<button type="button"
-				class="font-bold text-base truncate text-start hover:underline cursor-pointer"
+				class="font-medium text-[15px] truncate text-start hover:underline cursor-pointer"
 				@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })"
 				:aria-label="{{ __('See :name’s details')|json_encode|e('html_attr') }}.replace(':name', agentName)"
 				data-testid="agent-mention"

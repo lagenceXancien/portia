@@ -77,7 +77,7 @@
   }
 
   .menu-label {
-    @apply px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-content-super-dimmed select-none;
+    @apply px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-content-super-dimmed select-none;
   }
 
   /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */

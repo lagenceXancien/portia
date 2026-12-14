@@ -167,7 +167,7 @@
 				{% if head_config.share_label|default(false) %}
 					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
 						<button type="button"
-							class="flex gap-1.5 items-center px-2.5 h-8 text-sm font-medium rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
+							class="flex gap-1.5 items-center px-2.5 h-8 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
 							aria-label="{{ p__('label', 'Share') }}"
 							@click="share(item)">
 							<i class="text-base ti ti-share-2"></i>

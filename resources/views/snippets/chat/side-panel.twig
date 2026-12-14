@@ -33,8 +33,8 @@
 <div class="flex items-center gap-5 border-b border-line-dimmed -mx-4 px-4 shrink-0" role="tablist">
 	{% for key, label in tabs %}
 		<button type="button" role="tab"
-			class="relative inline-flex items-center gap-1.5 pb-2.5 pt-0.5 text-[13px] font-medium transition-colors cursor-pointer"
-			:class="panelTab === '{{ key }}' ? 'text-content after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-content' : 'text-content-dimmed hover:text-content'"
+			class="relative inline-flex items-center gap-1.5 pb-2.5 pt-0.5 text-[13px] transition-colors cursor-pointer"
+			:class="panelTab === '{{ key }}' ? 'font-medium text-content after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
 			:aria-selected="panelTab === '{{ key }}' ? 'true' : 'false'"
 			@click="openPanel('{{ key }}')">
 			<span>{{ label }}</span>
@@ -58,7 +58,7 @@
 			<span class="flex items-center gap-1.5 min-w-0">
 				{% if kind == 'yours' %}<span class="rounded-full size-1.5 bg-failure shrink-0" aria-hidden="true"></span>{% endif %}
 				{% if kind == 'busy' %}<span class="rounded-full size-1.5 bg-content animate-pulse shrink-0" aria-hidden="true"></span>{% endif %}
-				<span class="block text-[13px] font-medium truncate text-content" x-text="title(row)"></span>
+				<span class="block text-[13.5px] {{ kind == 'yours' ? 'font-medium' : 'font-normal' }} truncate text-content" x-text="title(row)"></span>
 			</span>
 			<span class="block text-xs truncate text-content-dimmed">
 				<span x-show="row.folder" x-text="row.folder + ' · '"></span><span x-text="state(row)"></span>{% if kind == 'ended' %}<span x-text="' · ' + when(row)"></span>{% endif %}
@@ -90,7 +90,7 @@
 				<a :href="taskHref(task)" class="flex gap-2.5 items-start py-1.5 px-2 rounded-lg transition-colors hover:bg-intermediate/80">
 					<i class="ti ti-circle mt-0.5 text-sm text-content-dimmed/70 shrink-0" aria-hidden="true"></i>
 					<span class="min-w-0 grow">
-						<span class="block text-[13px] font-medium truncate text-content" x-text="task.title"></span>
+						<span class="block text-[13.5px] font-normal truncate text-content" x-text="task.title"></span>
 						<span class="block text-xs truncate text-content-dimmed" x-text="taskMeta(task)"></span>
 					</span>
 				</a>
@@ -275,7 +275,7 @@
 				<span class="grid place-items-center mt-0.5 size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
 					<i class="ti ti-route text-xs"></i>
 				</span>
-				<span class="font-bold leading-snug break-words grow" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
+				<span class="font-medium leading-snug break-words grow" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
 			</div>
 
 			<template x-if="!run && loading">

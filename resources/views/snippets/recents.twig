@@ -37,8 +37,8 @@
 						</template>
 
 						<template x-if="renamingId !== i.id">
-							<div class="flex relative items-center p-1 text-sm rounded-lg transition group/recents-item hover:bg-intermediate lg:hover:bg-main lg:dark:hover:bg-[#040505]"
-								:class="isCurrent(i) ? 'bg-main text-content dark:bg-[#040505]' : ''">
+							<div class="flex relative items-center p-1 text-sm font-normal rounded-lg transition group/recents-item hover:bg-intermediate lg:hover:bg-main lg:dark:hover:bg-[#040505]"
+								:class="isCurrent(i) ? 'bg-main text-content font-medium dark:bg-[#040505]' : ''">
 								{# Status indicator. Fixed-size slot so swapping between a dot
 								   and the loader never shifts the row. Motion is meaningful:
 								   rotation means "working", pulsing means "needs you". #}
@@ -136,7 +136,7 @@
 					{# Chat V2 (23/11): conversations by project, then those without one; « All projects » closes the list. #}
 					<template x-for="group in recentGroups" :key="group.key">
 						<li data-testid="recents-project-group">
-							<h5 class="flex gap-1.5 items-center px-1 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed">
+							<h5 class="flex gap-1.5 items-center px-1 pt-2 pb-1 text-[11.5px] font-medium text-intermediate-content-dimmed/85">
 								<i class="ti text-sm" :class="group.name ? 'ti-folders' : 'ti-message-dots'"></i>
 								<span class="truncate" x-text="group.name || `{{ __('Without a project')|e('js') }}`"></span>
 							</h5>
