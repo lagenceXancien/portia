@@ -14,15 +14,15 @@ list("/library/artifacts",
 {% block title p__('title', 'Artifacts')|title %}
 
 {% block template %}
+<div class="flex flex-col gap-6" x-data="{
+	artifactsView: 'cards',
+	setArtifactsView(v) {
+		this.artifactsView = v;
+		try { localStorage.setItem('aw_artifacts_view', v); } catch {}
+	}
+}" x-init="try { artifactsView = localStorage.getItem('aw_artifacts_view') || 'cards'; } catch {}">
 	{# Header #}
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between" x-data="{
-		get artifactsView() { return $store.awArtifactsView?.mode || 'cards'; },
-		setArtifactsView(v) {
-			if (!Alpine.store('awArtifactsView')) Alpine.store('awArtifactsView', { mode: v });
-			else Alpine.store('awArtifactsView').mode = v;
-			try { localStorage.setItem('aw_artifacts_view', v); } catch {}
-		}
-	}" x-init="(() => { let saved = 'cards'; try { saved = localStorage.getItem('aw_artifacts_view') || 'cards'; } catch {} if (!Alpine.store('awArtifactsView')) Alpine.store('awArtifactsView', { mode: saved }); })()">
+	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="flex flex-col items-start gap-1.5">
 			<a href="app/library" class="font-medium text-xs text-content-dimmed hover:text-content flex items-center">
 				<span>{{ p__('button', 'Library') }}</span>
@@ -69,7 +69,7 @@ list("/library/artifacts",
 		</div>
 
 		{# Cards grid (default on desktop, matching Claude /artifacts) #}
-		<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 group-data-[state=empty]/list:hidden" x-show="($store.awArtifactsView?.mode || 'cards') === 'cards'">
+		<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 group-data-[state=empty]/list:hidden" x-show="artifactsView === 'cards'">
 			{% for i in range(1,6) %}
 				<li class="hidden flex-col gap-2 p-1.5 aw-card group-data-[state=initial]/list:flex">
 					<div class="aspect-[16/10] w-full rounded-xl loading"></div>
@@ -141,7 +141,7 @@ list("/library/artifacts",
 		</ul>
 
 		{# Compact list view #}
-		<div x-show="($store.awArtifactsView?.mode || 'cards') === 'list'" x-cloak>
+		<div x-show="artifactsView === 'list'" x-cloak>
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
 			<div class="col-span-11">{{ p__('label', 'Artifact') }}</div>
 			<div class="col-span-1"></div>
@@ -239,4 +239,5 @@ list("/library/artifacts",
 } %}
 
 	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the artifact?'), title: 'currentResource.title'} %}
+</div>
 {% endblock %}
