@@ -330,6 +330,73 @@ final class ComputerChatTest extends TestCase
         yield 'taken and refused' => ['taken and refused', false];
     }
 
+    /**
+     * The computer takes the change (or finishes it) after the wait's last read, before it is given up (review of
+     * 14/12): what is read once it is given up is what the model is told, never the last read.
+     *
+     * @dataProvider lastMoment
+     */
+    public function testWhatTheComputerDidAfterTheLastReadIsWhatTheModelReads(bool $finished, string $expected): void
+    {
+        $now = 0.0;
+        $raced = false;
+        $clock = function () use (&$now, &$raced, $finished): float {
+            // Read after the wait's last look at the action, once its time is up.
+            if (!$raced && $now >= OnMyComputerChange::WAIT_SECONDS) {
+                $raced = true;
+                $id = Uuid::fromBytes($this->store->claimNext($this->device)['id'])->toString();
+                if ($finished) {
+                    $this->store->finish($this->device, $id, 'done', ['exit_code' => 0], null);
+                }
+            }
+
+            return $now;
+        };
+        $change = new OnMyComputerChange($this->store, $this->device, [], $clock, function (int $us) use (&$now): void {
+            $now += $us / 1_000_000;
+        }, $this->user);
+
+        $answer = $change->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'run_command', 'command' => 'npm test', 'cwd' => 'C:\\Devis']);
+
+        $this->assertTrue($raced);
+        $this->assertStringContainsString($expected, $answer->content);
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function lastMoment(): iterable
+    {
+        yield 'taken at the last moment: it may have run' => [false, ComputerTool::MAY_HAVE_RUN];
+        yield 'finished at the last moment: its result' => [true, '"exit_code":0'];
+    }
+
+    /**
+     * The cron gives the change up right after « stop waiting » told the computer no (review of 14/12): it had been
+     * taken, so a write a rule covers may be running; the model never reads that it did not answer.
+     */
+    public function testAChangeGivenUpByTheCronWhileItIsStoppedStillMayHaveRun(): void
+    {
+        $armed = false;
+        $store = new CompanionStore($this->db, new RecordingSignal(function () use (&$armed): void {
+            if ($armed) {
+                // The cron, between « stop waiting »'s refusal and its read of where the action stands.
+                $armed = false;
+                $this->db->executeStatement("UPDATE companion_action SET status = 'expired' WHERE status = 'claimed'");
+            }
+        }), $this->presence, new NullLogger());
+        $change = new ParkedOnMyComputerChange($store, $this->device, [], null, null, $this->user);
+        [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);
+        $change->start($parked, $call, $this->workspace, $this->user);
+        // Taken with no decision: a write one of the person's rules covers runs at once.
+        $store->claimNext($this->device);
+        $armed = true;
+
+        $answer = $change->answer($parked, $call, ['declined' => true]);
+
+        $this->assertFalse($armed, 'the cron ran in between');
+        $this->assertStringContainsString('may have been done', $answer['result']);
+        $this->assertTrue($answer['may_have_run'] ?? false);
+    }
+
     public function testAParkedChangeGivenUpWhileTakenSaysItMayHaveRunAndOneNeverTakenThatItDidNotAnswer(): void
     {
         [$parked, $call] = $this->parked(['action' => 'run_command', 'command' => 'npm test', 'cwd' => 'C:\\Devis']);

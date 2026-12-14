@@ -106,14 +106,13 @@ class OnMyComputerChange extends ComputerTool
         );
 
         $outcome = $this->wait($id, self::WAIT_SECONDS);
-        $text = self::outcomeText($outcome);
-        if ($text !== null && $outcome['status'] !== 'expired') {
-            return self::say($text);
+        if (in_array($outcome['status'], ['pending', 'claimed'], true)) {
+            // Still not finished: given up, then read again, since the computer may have taken it or finished it
+            // since the last read (review of 14/12). Finished: its own result. Taken: it may have run (Sana, 14/12).
+            $this->store->abandon($id);
+            $outcome = $this->store->outcome($id);
         }
 
-        // Given up, or still not finished: what the computer had taken may have run (Sana, 14/12), the rest did not.
-        $this->store->abandon($id);
-
-        return self::say($outcome['taken'] ? self::MAY_HAVE_RUN : self::NO_ANSWER);
+        return self::say(self::outcomeText($outcome) ?? self::NO_ANSWER);
     }
 }

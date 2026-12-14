@@ -578,8 +578,10 @@ final class CompanionStore
             return self::STOP_DROPPED;
         }
         $status = $this->db->fetchOne('SELECT status FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
+        // Given up by the cron right after it was told no (review of 14/12): it was taken, so it may still have run.
+        $takenThenExpired = $refused && $status === 'expired';
 
-        return $status === 'claimed' ? self::STOP_TAKEN : self::STOP_FINISHED;
+        return $status === 'claimed' || $takenThenExpired ? self::STOP_TAKEN : self::STOP_FINISHED;
     }
 
     /**
