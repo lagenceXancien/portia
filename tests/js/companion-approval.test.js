@@ -133,4 +133,43 @@ describe('the card while Portia waits for the computer', () => {
         await vi.advanceTimersByTimeAsync(0);
         expect([card.running, card.stoppable]).toEqual([false, true]);
     });
+
+    it('parked on a page that stopped listening: tells the Chat once that the action is over, so the turn resumes', async () => {
+        let action = { id: 'a1', kind: 'write_file', status: 'claimed', decision: 'approved' };
+        get.mockImplementation(url => url.startsWith('/companion/messages/') ? Promise.resolve({ data: action }) : answers(url));
+        const told = vi.fn();
+        window.addEventListener('companion:parked-over', told);
+        try {
+            card = companionApproval({ messageId: 'm1' });
+            card.init();
+            await vi.advanceTimersByTimeAsync(0);
+            window.dispatchEvent(new Event('realtime:stopped'));
+            await vi.advanceTimersByTimeAsync(1_500);
+            expect(told).not.toHaveBeenCalled(); // still running
+
+            action = { ...action, status: 'done' };
+            await vi.advanceTimersByTimeAsync(4_500);
+            expect(told).toHaveBeenCalledTimes(1);
+            expect(told.mock.calls[0][0].detail).toEqual({ messageId: 'm1' });
+        } finally {
+            window.removeEventListener('companion:parked-over', told);
+        }
+    });
+
+    it('parked on a page that listens: tells the Chat nothing, the ring resumes it', async () => {
+        get.mockImplementation(url => url.startsWith('/companion/messages/')
+            ? Promise.resolve({ data: { id: 'a1', kind: 'write_file', status: 'done', decision: 'approved' } })
+            : answers(url));
+        const told = vi.fn();
+        window.addEventListener('companion:parked-over', told);
+        try {
+            card = companionApproval({ messageId: 'm1' });
+            card.init();
+            window.dispatchEvent(new Event('realtime:jobs'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(told).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('companion:parked-over', told);
+        }
+    });
 });

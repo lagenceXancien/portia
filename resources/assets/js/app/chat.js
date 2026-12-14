@@ -2285,6 +2285,8 @@ export function chat() {
             this._onComputerSignal = () => this.resumeComputerTurn();
             window.addEventListener('realtime:jobs', this._onComputerSignal);
             window.addEventListener('realtime:connected', this._onComputerSignal);
+            // A page that reads on its timer is rung by nobody: the computer card says when the action is over.
+            window.addEventListener('companion:parked-over', this._onComputerSignal);
             // Optional chaining: a workspace with no model at all has no adapter.
             this.$watch('adapter?.model?.key', () => this.fetchWorkspaceKnowledgeCapability());
             // La file part d'elle-même quand l'Agent et le chat ont fini.
@@ -2524,6 +2526,7 @@ ${edit.text}`;
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
             window.removeEventListener('realtime:jobs', this._onComputerSignal);
             window.removeEventListener('realtime:connected', this._onComputerSignal);
+            window.removeEventListener('companion:parked-over', this._onComputerSignal);
             this.workspaceKnowledgeDestroyed = true;
             clearTimeout(this.workspaceKnowledgeTimer);
             this.workspaceKnowledgeController?.abort();

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('alpinejs', () => ({ default: { data: vi.fn(), raw: value => value, store: vi.fn(() => ({})) } }));
@@ -143,4 +144,19 @@ it('a turn says the page listens only when it does, so only such a turn parks on
 
     expect(sent).toEqual([['/ai/conversations/c1/messages', null], ['/ai/conversations/c1/messages', '1']]);
     listens = false;
+});
+
+it('the card saying the action is over resumes the turn on a page nobody rings, until the Chat is gone', async () => {
+    const instance = parkedChat();
+    instance.$watch = vi.fn();
+    instance.$el = document.createElement('div');
+    instance.init();
+    instance.resumeComputerTurn = vi.fn();
+
+    window.dispatchEvent(new CustomEvent('companion:parked-over', { detail: { messageId: 'a1' } }));
+    expect(instance.resumeComputerTurn).toHaveBeenCalledOnce();
+
+    instance.destroy();
+    window.dispatchEvent(new CustomEvent('companion:parked-over', { detail: { messageId: 'a1' } }));
+    expect(instance.resumeComputerTurn).toHaveBeenCalledOnce();
 });

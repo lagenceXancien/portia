@@ -1,6 +1,9 @@
 import api from './api.js';
 import { listening } from './realtime.js';
 
+/** Where a parked action has ended: the Chat's turn can resume. */
+const PARKED_OVER = ['done', 'refused', 'failed', 'expired'];
+
 /**
  * The Chat's card while Portia waits for the person's computer. Every approval is given here since 24/11, writes
  * and commands alike.
@@ -13,7 +16,8 @@ import { listening } from './realtime.js';
  *
  * `messageId` names the Chat message parked on the change (lot 5b, 14/12): the card then also reads where that
  * message's action stands, to say « Running on your computer… » once the computer took it, and to offer « Stop
- * waiting » until then.
+ * waiting » until then. On a page that reads on its timer (it does not listen, or no longer), nothing rings the Chat
+ * when that action is over, so the card tells it once: `companion:parked-over` with `{ messageId }` (round 3, 14/12).
  *
  * What the design reads, per item:
  * - `summary`, `path`, `preview` (a write's content) or `command`;
@@ -35,6 +39,8 @@ export function companionApproval({ messageId = null } = {}) {
         messageId,
         /** The action the parked message waits for: `{ id, kind, status, decision }`, or null. */
         action: null,
+        /** The Chat was told the parked action is over (a page that reads on its timer only). */
+        told: false,
 
         init() {
             this.load();
@@ -103,6 +109,7 @@ export function companionApproval({ messageId = null } = {}) {
                 } catch (_) {
                     // Not sent yet, or gone: the card keeps waiting.
                 }
+                this.tellWhenOver();
             }
 
             let pending;
@@ -130,6 +137,18 @@ export function companionApproval({ messageId = null } = {}) {
             for (const item of this.items.filter(i => i.final === null && !still.has(i.id))) {
                 await this.settle(item);
             }
+        },
+
+        /**
+         * The parked action is over and this page reads on its timer: nothing will ring the Chat, so the card tells it
+         * once to resume the turn. A page that listens is rung instead (no read on a timer there, decision of 10/12).
+         */
+        tellWhenOver() {
+            if (this.told || this.poll === null || !PARKED_OVER.includes(this.action?.status)) {
+                return;
+            }
+            this.told = true;
+            window.dispatchEvent(new CustomEvent('companion:parked-over', { detail: { messageId: this.messageId } }));
         },
 
         async settle(item) {
