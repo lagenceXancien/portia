@@ -121,6 +121,15 @@ aside#sidebar[data-resizable] {
   [data-sidebar] .avata-editor-surface {
     --avata-editor-comment-rail: 2rem;
   }
+
+  /* Adaptive horizontal breathing room inside #content across 1-, 2-, and 3-pane splits.
+     Percentage padding resolves against #content's own width (not the viewport) without
+     creating a position:fixed containing block, while clamp() preserves safe clearance past
+     the left sidebar resizer + toggle pill and right panel resizer + scrollbar. */
+  html:not([data-embedded]) #content > .container {
+    padding-inline-start: clamp(2.25rem, 5%, 2.75rem);
+    padding-inline-end: clamp(1.75rem, 5%, 2.75rem);
+  }
 }
 
 .sidebar-resizer::after {

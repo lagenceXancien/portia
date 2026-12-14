@@ -122,4 +122,17 @@ describe('bounded resizable panels (menu sidebar & Work panel)', () => {
         expect(asideTpl).toContain('sidebar-resizer-end');
         expect(chatTpl).toContain('data-pane="work" data-resizable');
     });
+
+    it('keeps adaptive safe inline margins in 1-, 2-, and 3-pane splits and neutralizes -ms-8 overhang on default chat cards', () => {
+        const canvasCss = readFileSync(resolve(process.cwd(), 'resources/assets/css/canvas.css'), 'utf8');
+        const messageCss = readFileSync(resolve(process.cwd(), 'resources/assets/css/message.css'), 'utf8');
+
+        expect(canvasCss).toContain('html:not([data-embedded]) #content > .container');
+        expect(canvasCss).toContain('padding-inline-start: clamp(');
+        expect(canvasCss).toContain('padding-inline-end: clamp(');
+
+        expect(messageCss).toContain(".message:not([data-named-speaker]) [data-testid='agent-card']");
+        expect(messageCss).toContain(".message:not([data-named-speaker]) [data-testid='workflow']");
+        expect(messageCss).toContain('margin-inline-start: 0 !important;');
+    });
 });

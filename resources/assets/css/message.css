@@ -100,6 +100,13 @@
   display: none;
 }
 
+/* When the parent Chat message hides its avatar gutter, neutralize the legacy -ms-8
+   utility on inline Agent/Process cards so their icons never bleed into the sidebar margin. */
+.message:not([data-named-speaker]) [data-testid='agent-card'],
+.message:not([data-named-speaker]) [data-testid='workflow'] {
+  margin-inline-start: 0 !important;
+}
+
 .message[data-role='user']:not([data-editing]) {
   justify-content: flex-end;
 }
