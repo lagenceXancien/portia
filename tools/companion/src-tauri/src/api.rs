@@ -276,6 +276,7 @@ mod tests {
     use super::*;
     use crate::testhttp::within;
     use crate::testhttp::serve_once;
+    use crate::testhttp::serve_routes;
 
     fn request_line(request: &str) -> &str {
         request.lines().next().unwrap_or("")
@@ -312,6 +313,34 @@ mod tests {
 
             let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
             assert!(matches!(take_action(&client(), &base, "pc_tok").await, Err(ApiError::Unauthorized)));
+        })
+        .await
+    }
+
+    /// At most once (PR 8): Portia answers 409 to a result it no longer waits for (the action was given up); the app
+    /// must take that as Gone and stop, not as a failure to try again.
+    #[tokio::test]
+    async fn a_result_portia_no_longer_waits_for_is_gone_not_retried() {
+        within(async move {
+            for (status, expected) in [
+                (200u16, "ok"),
+                (401, "unauthorized"),
+                (404, "gone"),
+                (409, "gone"),
+                (410, "gone"),
+                (408, "retry"),
+                (429, "retry"),
+                (503, "retry"),
+            ] {
+                let (base, _) = serve_routes(move |_| (status, "application/json", "{}".to_string()));
+                let got = match post_result(&client(), &base, "pc_tok", "a1", &json!({ "status": "done" })).await {
+                    Ok(()) => "ok",
+                    Err(ResultError::Unauthorized) => "unauthorized",
+                    Err(ResultError::Gone) => "gone",
+                    Err(ResultError::Retry) => "retry",
+                };
+                assert_eq!(got, expected, "HTTP {status}");
+            }
         })
         .await
     }

@@ -2216,6 +2216,27 @@ mod tests {
         assert!(ui.rings.lock().unwrap().has_changed().unwrap(), "then the approvals are woken");
     }
 
+    /// At most once (PR 8): a result Portia refuses as late (409, the action was given up) is sent once and dropped;
+    /// one it could not take now (503) is tried again.
+    #[tokio::test]
+    async fn a_late_result_is_sent_once_and_a_failed_one_again() {
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, seen) = serve_routes(|_| (409, "application/json", "{}".to_string()));
+            let c = linked(&base, &dir);
+            let sent = tokio::time::timeout(Duration::from_millis(1500), deliver_to(&c, &Seen::default(), 1, "a1", &json!({ "status": "done" }))).await;
+            assert!(sent.is_ok(), "Gone ends the delivery at once");
+            assert_eq!(seen.lock().unwrap().len(), 1, "sent once");
+
+            let (base, seen) = serve_routes(|_| (503, "application/json", "{}".to_string()));
+            let c = linked(&base, &dir);
+            let sent = tokio::time::timeout(Duration::from_millis(2500), deliver_to(&c, &Seen::default(), 1, "a1", &json!({ "status": "done" }))).await;
+            assert!(sent.is_err(), "still trying");
+            assert!(seen.lock().unwrap().len() >= 2, "a failed send is tried again");
+        })
+        .await
+    }
+
     #[tokio::test]
     async fn a_result_that_cannot_be_sent_keeps_the_app_online_while_its_stream_is_open() {
         within(async move {
