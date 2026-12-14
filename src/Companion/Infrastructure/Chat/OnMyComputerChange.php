@@ -47,7 +47,8 @@ class OnMyComputerChange extends ComputerTool
             . 'one short sentence in the user\'s language that a non-technical person can judge '
             . '(what is read or changed, and where, e.g. « Lire le texte des 3 PDF de Devis, sans rien modifier »). '
             . 'The user approves on that sentence, so it must be true and complete: never hide a change in the command. '
-            . 'Prefer reading and listing with ' . OnMyComputer::LOOKUP_KEY . ' to commands.';
+            . 'Prefer reading and listing with ' . OnMyComputer::LOOKUP_KEY . ' to commands. '
+            . self::UNTRUSTED;
     }
 
     #[Override]

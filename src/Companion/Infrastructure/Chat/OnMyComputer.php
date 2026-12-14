@@ -44,7 +44,8 @@ final class OnMyComputer extends ComputerTool
             . 'The user can also manage folders on Settings › My computers. '
             . 'Use absolute Windows paths inside them. Reading and listing happen at once, without asking the user. '
             . 'To write a file, run a command or add a folder, use ' . OnMyComputerChange::LOOKUP_KEY . '. '
-            . 'Never use this tool for files that were attached to the conversation: those are already on Portia.';
+            . 'Never use this tool for files that were attached to the conversation: those are already on Portia. '
+            . self::UNTRUSTED;
     }
 
     #[Override]
