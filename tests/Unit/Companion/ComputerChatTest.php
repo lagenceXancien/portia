@@ -29,6 +29,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Log\NullLogger;
+use Realtime\Application\RequestingPage;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\CompanionDatabase;
 use Tests\Support\FakePresence;
@@ -152,6 +153,18 @@ final class ComputerChatTest extends TestCase
         $tools = $this->provider(false)->getToolsForMessage($this->question);
         $this->assertNotInstanceOf(InteractiveToolInterface::class, $tools[OnMyComputerChange::LOOKUP_KEY]);
         $this->assertNotContains($person, $this->presence->asked);
+    }
+
+    public function testAChangeHoldsTheRequestWhenTheSendingPageDoesNotListenEvenIfAnotherDoes(): void
+    {
+        // Another tab of the person listens; this turn came from an API key, an automation or a page that does not.
+        $person = 'user:' . $this->user->getId()->getValue()->toString();
+        $this->presence->present = [$person];
+
+        $tools = $this->provider(true, false)->getToolsForMessage($this->question);
+
+        $this->assertNotInstanceOf(InteractiveToolInterface::class, $tools[OnMyComputerChange::LOOKUP_KEY]);
+        $this->assertInstanceOf(DeferredToolInterface::class, $this->provider(true, true)->getToolsForMessage($this->question)[OnMyComputerChange::LOOKUP_KEY]);
     }
 
     public function testAParkedMessageIsOfferedItsParkedChangeEvenWithTheComputerGone(): void
@@ -449,9 +462,14 @@ final class ComputerChatTest extends TestCase
         return (fn (): ?array => $this->device)->call($tool);
     }
 
-    private function provider(bool $realtime): CompanionToolProvider
+    private function provider(bool $realtime, bool $pageListens = true): CompanionToolProvider
     {
-        return new CompanionToolProvider($this->store, $this->presence, $realtime);
+        $page = new RequestingPage();
+        if ($pageListens) {
+            $page->saysItListens();
+        }
+
+        return new CompanionToolProvider($this->store, $this->presence, $page, $realtime);
     }
 
     private function change(): ParkedOnMyComputerChange

@@ -47,6 +47,7 @@ use Shared\Infrastructure\Uploads\UploadValidationException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Ramsey\Uuid\Uuid;
+use Realtime\Application\RequestingPage;
 
 #[Route(path: '/[uuid:cid]/messages', method: RequestMethod::POST)]
 class MessageApi extends ConversationApi implements
@@ -65,6 +66,7 @@ class MessageApi extends ConversationApi implements
         private ?ChatFeatureGate $chat = null,
         private ?AssistantRepositoryInterface $assistants = null,
         private ?\File\Infrastructure\FileService $fileService = null,
+        private ?RequestingPage $page = null,
     ) {
     }
 
@@ -294,6 +296,11 @@ class MessageApi extends ConversationApi implements
             $studio = is_string($payload->studio) ? json_decode($payload->studio, true) : json_decode((string) json_encode($payload->studio), true);
             $cmd->studio = \Ai\Infrastructure\Services\StudioBrief::fromArray($studio)?->toArray();
         }
+        // The page says it listens on the event server: a change on the person's computer may then park this turn,
+        // since a ring will wake it (lot 5b). Read for this request only, never stored.
+        if (property_exists($payload, 'page_listens') && filter_var($payload->page_listens, FILTER_VALIDATE_BOOL)) {
+            $this->page?->saysItListens();
+        }
         $generator = $this->dispatcher->dispatch($cmd);
 
         $resp = (new Response())
@@ -427,6 +434,7 @@ class MessageApi extends ConversationApi implements
             'parent_id' => 'sometimes|uuid',
             'work_folder_id' => 'sometimes|uuid',
             'authorization_mode' => 'sometimes|string|max:20',
+            'page_listens' => 'sometimes',
             'answers' => 'sometimes',
             'files' => 'sometimes|array',
             'files.*' => 'uploaded_file',

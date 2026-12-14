@@ -24,6 +24,7 @@ import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
+import { listening } from './realtime.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -4609,6 +4610,12 @@ ${edit.text}`;
             let failed = false;
             let parked = false;
             this.setConversationState(streamedConversation, ItemState.PROCESSING);
+
+            // This page listens on the event server: a change on the person's computer may park the turn, since a
+            // ring will wake it here (lot 5b). Said only by a page that listens, so nothing else waits on a ring.
+            if (!url && data instanceof FormData && listening()) {
+                data.set('page_listens', '1');
+            }
 
             try {
                 let response = await api.post(

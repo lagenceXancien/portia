@@ -11,9 +11,12 @@ vi.mock('../../resources/assets/js/app/last-used.js', () => ({
     lastUsed: { getLastUsed: vi.fn(() => null), setLastUsed: vi.fn() },
 }));
 const get = vi.fn();
+const post = vi.fn();
 vi.mock('../../resources/assets/js/app/api.js', () => ({
-    default: { get: (...args) => get(...args), post: vi.fn(), delete: vi.fn() },
+    default: { get: (...args) => get(...args), post: (...args) => post(...args), delete: vi.fn() },
 }));
+let listens = false;
+vi.mock('../../resources/assets/js/app/realtime.js', () => ({ listening: () => listens }));
 
 import Alpine from 'alpinejs';
 import { chat } from '../../resources/assets/js/app/chat.js';
@@ -119,4 +122,25 @@ it('the resume carries its idempotency key to the request', async () => {
     await instance.submitAnswers({ messageId: 'a1', payload: {}, idempotencyKey: 'key-1' });
 
     expect(instance.startActiveRun).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: 'key-1', parentId: 'a1' }));
+});
+
+it('a turn says the page listens only when it does, so only such a turn parks on the computer', async () => {
+    const sent = [];
+    post.mockImplementation((url, data) => {
+        sent.push([url, data.get('page_listens')]);
+
+        return Promise.reject(new Error('stop here'));
+    });
+    for (const value of [false, true]) {
+        listens = value;
+        const instance = parkedChat();
+        instance.activeRun = { id: 'r1', idempotencyKey: 'k1' };
+        const data = new FormData();
+        data.append('content', 'Écris le devis');
+
+        await instance.ask(data).catch(() => null);
+    }
+
+    expect(sent).toEqual([['/ai/conversations/c1/messages', null], ['/ai/conversations/c1/messages', '1']]);
+    listens = false;
 });

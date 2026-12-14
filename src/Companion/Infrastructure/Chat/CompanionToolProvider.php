@@ -12,6 +12,7 @@ use Companion\Infrastructure\CompanionStore;
 use Easy\Container\Attributes\Inject;
 use Override;
 use Realtime\Application\PresenceInterface;
+use Realtime\Application\RequestingPage;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use User\Domain\Entities\UserEntity;
@@ -20,8 +21,8 @@ use User\Domain\Entities\UserEntity;
  * Offers « on my computer » to the Chat only while the person's computer is linked and online, so the model never
  * sees a tool it could not use: `on_my_computer` to read, `on_my_computer_change` to change.
  *
- * A change parks the turn when the person's page listens on the event server (the server is on and someone listens
- * on `user:<their id>`), and holds the request otherwise, as before 14/12. A message already parked on a change is
+ * A change parks the turn when the page that sent it listens on the event server (the server is on, the page says it
+ * listens, and someone listens on `user:<their id>`), and holds the request otherwise, as before 14/12. A message already parked on a change is
  * offered the parked form whatever happens since, computer gone included, or its answer could not resolve it.
  *
  * Only ever the computer of the person who asked for the turn (the author of the message it answers), and only when
@@ -36,6 +37,7 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
     public function __construct(
         private CompanionStore $store,
         private PresenceInterface $presence,
+        private RequestingPage $page,
         #[Inject('config.realtime.enabled')]
         private bool $realtime = false,
     ) {
@@ -93,10 +95,14 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
         return in_array($key, [OnMyComputer::LOOKUP_KEY, OnMyComputerChange::LOOKUP_KEY], true);
     }
 
-    /** Whether a page of this person listens, so something can wake a parked turn when the computer is done. */
+    /**
+     * Whether the page that sent this turn listens, so a ring can wake it when the computer is done: it says so
+     * itself, and the person is indeed listening. An API key, an automation or a page that does not listen never
+     * says so, and keeps the request held as before.
+     */
     private function listens(UserEntity $requester): bool
     {
-        return $this->realtime && $this->presence->isPresent(
+        return $this->realtime && $this->page->listens() && $this->presence->isPresent(
             new Channel(ChannelNamespace::User, $requester->getId()->getValue()->toString())
         );
     }

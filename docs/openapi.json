@@ -9666,6 +9666,7 @@
                     "parent_id": "sometimes|uuid",
                     "work_folder_id": "sometimes|uuid",
                     "authorization_mode": "sometimes|string|max:20",
+                    "page_listens": "sometimes",
                     "answers": "sometimes",
                     "files": "sometimes|array",
                     "files.*": "uploaded_file",
