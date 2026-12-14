@@ -25576,7 +25576,7 @@
         "/companion/actions/next": {
             "get": {
                 "summary": "Companion: next action",
-                "description": "The oldest action waiting for this computer, now marked as taken. Without `wait`, the request is held up to 25 seconds for one to come (long poll of the apps before 0.5). With `wait=0`, it answers at once: the computer was rung on the event server, or just connected. Either way the computer is marked as seen.",
+                "description": "The oldest action waiting for this computer, now marked as taken. Without `wait`, the request is held up to 25 seconds for one to come (long poll of the apps before 0.6). With `wait=0`, it answers at once: the computer was rung on the event server, or just connected. Either way the computer is marked as seen.",
                 "operationId": "route-cd6e3a408999e854",
                 "tags": [
                     "Route inventory"
