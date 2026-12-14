@@ -2814,7 +2814,14 @@ ${edit.text}`;
                     if (ask !== this.workFoldersAsk) {
                         return;
                     }
-                    this.workFolders = response.data.data || [];
+                    const rawFolders = response.data.data || [];
+                    const folderRank = (folder) => {
+                        if (!folder) return 4;
+                        if (folder.type === 'team') return 3;
+                        if (!folder.nested || folder.parent?.type === 'team') return 0;
+                        return Number(folder.depth || 1) <= 1 ? 1 : 2;
+                    };
+                    this.workFolders = [...rawFolders].sort((a, b) => folderRank(a) - folderRank(b));
                     this.workFoldersLoaded = true;
 
                     if (this.selectedWorkFolderId) {

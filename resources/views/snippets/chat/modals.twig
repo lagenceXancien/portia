@@ -155,7 +155,7 @@
 			<div class="min-w-0">
 				<h2 class="text-base font-medium">{{ p__('heading', 'Work context') }}</h2>
 				<template x-if="pendingProcessLaunch">
-					<p class="mt-0.5 text-xs text-content-dimmed truncate" data-testid="work-folder-pending-process"
+					<p class="mt-0.5 text-xs leading-snug text-content-dimmed line-clamp-2" data-testid="work-folder-pending-process"
 						x-text="({{ __('Choose or create a project to launch « :name »')|json_encode|e('html_attr') }}).replace(':name', pendingProcessLaunch.name || '')"></p>
 				</template>
 			</div>
