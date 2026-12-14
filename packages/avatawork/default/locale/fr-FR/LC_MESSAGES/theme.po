@@ -874,3 +874,12 @@ msgstr "Atteignez des résultats supérieurs en un fraction de temps. Enfin, un 
 msgctxt "button"
 msgid "See all features"
 msgstr "Voir toutes les fonctionnalités"
+
+msgid "Private"
+msgstr "Privé"
+
+msgid "Workspace"
+msgstr "Espace de travail"
+
+msgid "Public"
+msgstr "Public"

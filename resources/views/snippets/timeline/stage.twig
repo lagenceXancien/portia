@@ -20,7 +20,7 @@
 			<div class="flex gap-0.5 items-center p-1 min-w-0 max-w-full rounded-xl ring-1 shadow-sm bg-main ring-line-dimmed">
 				<template x-if="sel.kind === 'clip'">
 					<div class="flex gap-0.5 items-center min-w-0">
-						<div class="flex overflow-x-auto gap-0.5 items-center min-w-0 [scrollbar-width:none]">
+						<div class="flex overflow-x-auto gap-0.5 items-center min-w-0 no-scrollbar">
 						{% for b in [['take', 'ti-replace', __('Replace')], ['speed', 'ti-gauge', __('Speed')], ['frame', 'ti-crop', __('Framing')], ['color', 'ti-color-filter', __('Colour')], ['effects', 'ti-wand', __('Effects')], ['sound', 'ti-volume', __('Sound')]] %}
 							<button type="button" class="{{ icon }}" :class="paneOpen && section === 'clip:{{ b[0] }}' ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openSection('clip:{{ b[0] }}')" x-tooltip.raw="{{ b[2] }}" aria-label="{{ b[2] }}">
 								<i class="text-lg ti {{ b[1] }}"></i>

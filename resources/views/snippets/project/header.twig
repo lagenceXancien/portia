@@ -43,12 +43,15 @@
 		<div class="flex gap-2 items-center shrink-0">
 			{% if project_create %}
 				{% include "/snippets/project/create-menu.twig" %}
+				<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" x-tooltip.raw="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-header-more">
+					<i class="ti ti-dots" aria-hidden="true"></i>
+				</button>
 			{% else %}
 			<button type="button" class="button button-sm button-outline" @click="shareProject()" data-testid="project-share">
 				<i class="ti ti-user-plus"></i>
 				<span class="hidden sm:inline">{{ p__('button', 'Share') }}</span>
 			</button>
-			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
+			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" x-tooltip.raw="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
 				<i class="ti ti-dots"></i>
 			</button>
 			{% endif %}

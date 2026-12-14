@@ -4,7 +4,7 @@
    Logic in js/app/project-local-folders.js; the folder is picked with the computer's explorer, which sends
    `companion-folder-picked`. #}
 <div x-data="projectLocalFolders(folder.id)" x-show="folders.length > 0" x-cloak data-testid="project-local-folders">
-	<ul class="flex overflow-x-auto gap-2 [scrollbar-width:none] md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4">
+	<ul class="flex overflow-x-auto gap-2 no-scrollbar md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4">
 		<template x-for="local in folders" :key="local.id">
 			<li class="relative shrink-0 md:shrink group">
 				<button type="button" class="flex gap-2 items-center px-3 w-full h-9 text-sm text-start rounded-xl md:gap-3 md:h-11 box hover:border-line"
