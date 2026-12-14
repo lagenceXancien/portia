@@ -27157,6 +27157,44 @@
                     }
                 }
             }
+        },
+        "/companion/messages/{id}/action": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6f8a7ab9ddedf152",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -31704,8 +31742,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 512,
-        "generated_operation_count": 469,
+        "operation_count": 513,
+        "generated_operation_count": 468,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

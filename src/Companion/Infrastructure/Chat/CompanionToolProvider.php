@@ -5,22 +5,35 @@ declare(strict_types=1);
 namespace Companion\Infrastructure\Chat;
 
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Companion\Infrastructure\CompanionStore;
+use Easy\Container\Attributes\Inject;
 use Override;
+use Realtime\Application\PresenceInterface;
+use Realtime\Domain\Channel;
+use Realtime\Domain\ChannelNamespace;
 
 /**
  * Offers « on my computer » to the Chat only while the person's computer is linked and online, so the model never
- * sees a tool it could not use.
+ * sees a tool it could not use: `on_my_computer` to read, `on_my_computer_change` to change.
+ *
+ * A change parks the turn when the person's page listens on the event server (the server is on and someone listens
+ * on `user:<their id>`), and holds the request otherwise, as before 14/12. A message already parked on a change is
+ * offered the parked form whatever happens since, computer gone included, or its answer could not resolve it.
  */
 final class CompanionToolProvider implements DynamicToolProviderInterface
 {
     /** @var array<string,array<string,ToolInterface>> Per message. */
     private array $offered = [];
 
-    public function __construct(private CompanionStore $store)
-    {
+    public function __construct(
+        private CompanionStore $store,
+        private PresenceInterface $presence,
+        #[Inject('config.realtime.enabled')]
+        private bool $realtime = false,
+    ) {
     }
 
     #[Override]
@@ -34,9 +47,12 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
         if ($message->getConversation()->isTemporary()) {
             return $this->offered[$id] = [];
         }
+        $parked = self::parkedOnChange($message);
         $device = $this->store->onlineDeviceOf($message->getOwner());
         if ($device === null) {
-            return $this->offered[$id] = [];
+            return $this->offered[$id] = $parked
+                ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null)]
+                : [];
         }
 
         // In a project's conversation, the folders filed in that project come first (24/11).
@@ -45,10 +61,17 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
             ? $this->store->projectPaths($message->getOwner(), $project, $device)
             : [];
 
-        return $this->offered[$id] = [OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed)];
+        $change = $parked || $this->listens($message)
+            ? new ParkedOnMyComputerChange($this->store, $device, $filed)
+            : new OnMyComputerChange($this->store, $device, $filed);
+
+        return $this->offered[$id] = [
+            OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed),
+            OnMyComputerChange::LOOKUP_KEY => $change,
+        ];
     }
 
-    /** The tool is not interactive: no parked turn ever resumes on it. */
+    /** A parked turn resumes in a request that lists the parked message's tools first: no lookup without one. */
     #[Override]
     public function find(string $key): ?ToolInterface
     {
@@ -58,6 +81,26 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
     #[Override]
     public function owns(string $key): bool
     {
-        return $key === OnMyComputer::LOOKUP_KEY;
+        return in_array($key, [OnMyComputer::LOOKUP_KEY, OnMyComputerChange::LOOKUP_KEY], true);
+    }
+
+    /** Whether a page of this person listens, so something can wake a parked turn when the computer is done. */
+    private function listens(MessageEntity $message): bool
+    {
+        return $this->realtime && $this->presence->isPresent(
+            new Channel(ChannelNamespace::User, $message->getOwner()->getId()->getValue()->toString())
+        );
+    }
+
+    /** Whether this message holds a change on the computer still waiting for its result. */
+    private static function parkedOnChange(MessageEntity $message): bool
+    {
+        foreach ($message->getParts()->all() as $part) {
+            if ($part instanceof ToolPart && $part->name === OnMyComputerChange::LOOKUP_KEY && $part->state === 'call' && $part->result === null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

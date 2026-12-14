@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Companion\Infrastructure\Chat;
+
+use Ai\Infrastructure\Services\Tools\AbstractTool;
+use Ai\Infrastructure\Services\Tools\CallResponse;
+use Ai\Infrastructure\Services\Tools\ToolInterface;
+use Billing\Domain\ValueObjects\CreditCount;
+use Closure;
+use Companion\Infrastructure\CompanionStore;
+use Override;
+
+/**
+ * What the Chat's two tools on the person's computer share: the computer they reach, the folders it lets them reach,
+ * how a call's parameters become an action, how the Chat waits for it, and what the model reads of its outcome.
+ *
+ * `on_my_computer` reads and lists; `on_my_computer_change` writes, runs a command or adds a folder, which the person
+ * approves. The approval can take minutes, so a change parks the turn when the person's page listens on the event
+ * server, and holds the request as before otherwise (decisions of 14/12).
+ */
+abstract class ComputerTool extends AbstractTool implements ToolInterface
+{
+    /** Today's text when nobody answered in time: kept word for word, the model reads it in every conversation. */
+    public const NO_ANSWER = 'The computer did not answer in time. The Portia app may be closed, or nobody approved the request. Tell the user.';
+
+    /** @var Closure(): float */
+    private Closure $clock;
+
+    /** @var Closure(int): void */
+    private Closure $sleep;
+
+    /**
+     * @param null|array<string,mixed> $device the computer, null when none is online (a parked call still resolves)
+     * @param list<array{path:string,label:string}> $projectFolders the computer folders filed in the conversation's
+     *   project; when there are some, they are the folders the Chat works in
+     * @param null|Closure(): float $clock seconds, microtime(true) by default
+     * @param null|Closure(int): void $sleep microseconds, usleep() by default
+     */
+    public function __construct(
+        protected CompanionStore $store,
+        protected ?array $device,
+        protected array $projectFolders = [],
+        ?Closure $clock = null,
+        ?Closure $sleep = null,
+    ) {
+        $this->clock = $clock ?? static fn (): float => microtime(true);
+        $this->sleep = $sleep ?? static function (int $microseconds): void {
+            usleep($microseconds);
+        };
+    }
+
+    #[Override]
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    /** @return list<string> the actions this tool takes */
+    abstract protected function kinds(): array;
+
+    /** The computer's name, for the model. */
+    protected function deviceName(): string
+    {
+        return (string) ($this->device['name'] ?? 'the computer');
+    }
+
+    /** The folders the Chat may reach, one per line, for the model. */
+    protected function folderLines(): string
+    {
+        $folders = array_map(
+            fn (array $f): string => '- ' . $f['label'] . ' : ' . $f['path'],
+            $this->projectFolders !== [] ? $this->projectFolders : CompanionStore::folders($this->device ?? [])
+        );
+        if ($this->projectFolders !== []) {
+            $folders[] = '(these are the folders of this project; work in them unless the user names another authorized folder)';
+        }
+
+        return $folders === [] ? '(none yet)' : implode("\n", $folders);
+    }
+
+    /** The person's usual folders (Desktop, Documents…), one per line, for the model. */
+    protected function placeLines(): string
+    {
+        $places = array_map(
+            fn (array $f): string => '- ' . $f['label'] . ' : ' . $f['path'],
+            CompanionStore::places($this->device ?? [])
+        );
+
+        return $places === [] ? '(unknown: ask the user for the path)' : implode("\n", $places);
+    }
+
+    /**
+     * The action a call asks for, or why it cannot be asked.
+     *
+     * @param null|array<string,mixed> $params
+     * @return array{kind:string,args:array<string,mixed>}|string
+     */
+    protected function prepare(?array $params): array|string
+    {
+        $kind = (string) ($params['action'] ?? '');
+        if (!in_array($kind, $this->kinds(), true)) {
+            return 'Unknown action. Use one of: ' . implode(', ', $this->kinds()) . '.';
+        }
+
+        $args = match ($kind) {
+            'list_folder', 'read_file', 'add_folder' => ['path' => (string) ($params['path'] ?? '')],
+            'write_file' => [
+                'path' => (string) ($params['path'] ?? ''),
+                'content' => (string) ($params['content'] ?? ''),
+                'overwrite' => ($params['overwrite'] ?? false) === true,
+            ],
+            'run_command' => ['command' => (string) ($params['command'] ?? ''), 'cwd' => (string) ($params['cwd'] ?? '')],
+        };
+        if (in_array('', array_filter($args, 'is_string'), true) && !($kind === 'write_file' && $args['path'] !== '')) {
+            return 'Missing parameter for ' . $kind . '.';
+        }
+        if ($kind === 'write_file' && strlen($args['content']) > 1_000_000) {
+            return 'The content is too long to write in one call (1 MB at most).';
+        }
+
+        $summary = trim((string) ($params['summary'] ?? ''));
+        if ($summary !== '' && in_array($kind, CompanionStore::GATED, true)) {
+            $args['summary'] = mb_substr($summary, 0, 300);
+        }
+
+        return ['kind' => $kind, 'args' => $args];
+    }
+
+    /**
+     * Waits for the computer's answer, reading it every half second, at most $seconds.
+     *
+     * @return array{status:string,output:?array,error:?string}
+     */
+    protected function wait(string $actionId, int $seconds): array
+    {
+        // Never shortens a run that has no limit (a Chat turn has none): it only keeps a limited one alive.
+        if ((int) ini_get('max_execution_time') !== 0) {
+            set_time_limit($seconds + 30);
+        }
+        $until = ($this->clock)() + $seconds;
+        do {
+            ($this->sleep)(500_000);
+            $outcome = $this->store->outcome($actionId);
+        } while (in_array($outcome['status'], ['pending', 'claimed'], true) && ($this->clock)() < $until);
+
+        return $outcome;
+    }
+
+    /**
+     * What the model reads of a finished action; null when it is not finished.
+     *
+     * @param array{status:string,output:?array,error:?string} $outcome
+     */
+    public static function outcomeText(array $outcome): ?string
+    {
+        return match ($outcome['status']) {
+            'done' => (string) json_encode($outcome['output'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+            'refused' => 'Refused on the computer: ' . ($outcome['error'] ?? 'the user said no.') . ' Do not retry the same action unless the user asks.',
+            'failed' => 'Failed on the computer: ' . ($outcome['error'] ?? 'unknown error.'),
+            'pending', 'claimed' => null,
+            default => self::NO_ANSWER,
+        };
+    }
+
+    protected static function say(string $content): CallResponse
+    {
+        return new CallResponse($content, new CreditCount(0));
+    }
+}
