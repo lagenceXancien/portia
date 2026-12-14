@@ -256,13 +256,32 @@ describe('the browser listens on the event server', () => {
     it('starts only on a page that names a stream', () => {
         const named = { querySelector: () => ({ getAttribute: () => STREAM }) };
         const unnamed = { querySelector: () => null };
+        const page = { href: 'https://app.example.test/app/chat', origin: 'https://app.example.test' };
         vi.stubGlobal('fetch', fake.fetch);
 
-        expect(startRealtime(unnamed)).toBeNull();
+        expect(startRealtime(unnamed, page)).toBeNull();
         expect(fake.fetch).not.toHaveBeenCalled();
-        const realtime = startRealtime(named);
+        const realtime = startRealtime(named, page);
         expect(realtime).not.toBeNull();
         realtime.stop();
+        vi.unstubAllGlobals();
+    });
+
+    it('never opens a stream named on another origin than the page', async () => {
+        vi.stubGlobal('fetch', fake.fetch);
+        const local = { querySelector: () => ({ getAttribute: () => 'http://localhost:8000/connection/uni_sse' }) };
+        const relative = { querySelector: () => ({ getAttribute: () => '/connection/uni_sse' }) };
+
+        expect(startRealtime(local, { href: 'http://127.0.0.1:8000/app', origin: 'http://127.0.0.1:8000' })).toBeNull();
+        expect(startRealtime(local, { href: 'https://localhost:8000/app', origin: 'https://localhost:8000' })).toBeNull();
+        expect(startRealtime(local, { href: 'http://localhost/app', origin: 'http://localhost' })).toBeNull();
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(fake.fetch).not.toHaveBeenCalled();
+
+        const same = startRealtime(relative, { href: 'http://127.0.0.1:8000/app', origin: 'http://127.0.0.1:8000' });
+        expect(same).not.toBeNull();
+        same.stop();
+        expect(fake.requests[0].url).toBe('/connection/uni_sse');
         vi.unstubAllGlobals();
     });
 });

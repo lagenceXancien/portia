@@ -233,10 +233,24 @@ export function createRealtime({
     };
 }
 
-/** Starts listening when the page names a stream: only signed-in pages do, when the event server is on. */
-export function startRealtime(doc = document) {
+/**
+ * Starts listening when the page names a stream: only signed-in pages do, when the event server is on.
+ * A stream on another origin than the page (the site opened as 127.0.0.1 while the stream is named on
+ * localhost) is never opened: the server only admits the site's exact origin, and the browser would send
+ * a refused preflight after every wait, for ever.
+ */
+export function startRealtime(doc = document, page = globalThis.location) {
     const url = doc.querySelector('meta[name="avatawork-realtime-stream"]')?.getAttribute('content');
-    if (!url || typeof fetch !== 'function' || typeof AbortController !== 'function') {
+    if (!url || !page || typeof fetch !== 'function' || typeof AbortController !== 'function') {
+        return null;
+    }
+    let sameOrigin = false;
+    try {
+        sameOrigin = new URL(url, page.href).origin === page.origin;
+    } catch {
+        sameOrigin = false;
+    }
+    if (!sameOrigin) {
         return null;
     }
     const realtime = createRealtime({ url });
