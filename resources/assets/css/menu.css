@@ -143,3 +143,19 @@ aside > nav kbd,
 aside a[data-shortcut] > kbd {
   display: none;
 }
+
+/* On narrow mobile screens, anchor composer popovers to the full toolbar width so they never clip off-screen. */
+@media (max-width: 767px) {
+  .avata-composer-popover-anchor {
+    position: static;
+  }
+
+  [data-testid$='-model-menu'],
+  [data-testid$='-model-more-menu'],
+  [data-testid$='-effort-menu'],
+  [data-testid$='-plus-menu'] {
+    inset-inline: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+  }
+}

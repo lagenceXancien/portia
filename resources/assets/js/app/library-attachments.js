@@ -85,6 +85,7 @@ export const libraryAttachmentsMethods = {
                     this.libraryPicker.loaded = true;
                 }
             })
+            .catch(() => {})
             .finally(() => { this.libraryPicker.loading = false; });
     },
 

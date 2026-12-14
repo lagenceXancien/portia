@@ -40,8 +40,8 @@
 								<ul class="flex flex-col">
 									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:transition')" :disabled="sel.index === 0"><i class="ti ti-transition-right"></i>{{ __('Transition in') }}</button></li>
 									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:key')"><i class="ti ti-background"></i>{{ __('Green screen') }}</button></li>
-									<li><button type="button" class="menu-item" @click="more = false; split()"><i class="ti ti-cut"></i>{{ __('Cut at the playhead') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl B</span></button></li>
-									<li><button type="button" class="menu-item" @click="more = false; duplicateSelected()"><i class="ti ti-copy"></i>{{ __('Duplicate') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl D</span></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; split()"><i class="ti ti-cut"></i>{{ __('Cut at the playhead') }}<kbd class="ms-auto">Ctrl B</kbd></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; duplicateSelected()"><i class="ti ti-copy"></i>{{ __('Duplicate') }}<kbd class="ms-auto">Ctrl D</kbd></button></li>
 									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, -1)" :disabled="sel.index === 0"><i class="ti ti-arrow-left"></i>{{ __('Move before') }}</button></li>
 									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, 1)" :disabled="sel.index === timeline.clips.length - 1"><i class="ti ti-arrow-right"></i>{{ __('Move after') }}</button></li>
 									<li><button type="button" class="menu-item text-failure" @click="more = false; removeSelected()" :disabled="timeline.clips.length === 1"><i class="ti ti-trash"></i>{{ __('Remove') }}</button></li>

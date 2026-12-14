@@ -99,6 +99,41 @@
   .avata-chat-narrow .box {
     min-width: min(18rem, 100%);
   }
+
+  /* Inside narrow side panels (Discussion annexe, editor side chat), anchor
+     composer menus to the full toolbar width so they never clip off the left edge. */
+  .avata-editor-chat .avata-composer-popover-anchor,
+  .avata-chat-narrow .avata-composer-popover-anchor {
+    position: static;
+  }
+
+  .avata-editor-chat [data-testid$='-model-menu'],
+  .avata-chat-narrow [data-testid$='-model-menu'],
+  .avata-editor-chat [data-testid$='-model-more-menu'],
+  .avata-chat-narrow [data-testid$='-model-more-menu'],
+  .avata-editor-chat [data-testid$='-effort-menu'],
+  .avata-chat-narrow [data-testid$='-effort-menu'],
+  .avata-editor-chat [data-testid$='-plus-menu'],
+  .avata-chat-narrow [data-testid$='-plus-menu'] {
+    inset-inline: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+  }
+
+  .avata-editor-chat .avata-narrow-more-open,
+  .avata-chat-narrow .avata-narrow-more-open {
+    display: none !important;
+  }
+
+  .avata-editor-chat [data-testid$='-model-more-menu'],
+  .avata-chat-narrow [data-testid$='-model-more-menu'] {
+    z-index: 30;
+  }
+
+  .avata-editor-chat [data-testid$='-model-more-menu'] > button:first-child,
+  .avata-chat-narrow [data-testid$='-model-more-menu'] > button:first-child {
+    display: flex !important;
+  }
 }
 
 /*

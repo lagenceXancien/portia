@@ -214,11 +214,11 @@
 			   microphone and send. Everything else sits in the + menu or the model
 			   menu, and what is chosen shows as a removable chip beside the +.
 			   `panel` names the open menu: root, agent or studio (the + menu), model. #}
-			<div class="flex flex-wrap gap-1 items-center cursor-text [&>*]:cursor-auto" x-data="{ panel: null }"
+			<div class="relative flex flex-wrap gap-1 items-center cursor-text [&>*]:cursor-auto" x-data="{ panel: null }"
 				@click.self="panel = null; $refs.prompt.focus()"
 				@click.outside="panel = null"
 				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
-				<div class="relative">
+				<div class="relative avata-composer-popover-anchor">
 					{# Its height follows the room above the « + », read when it opens: the box may sit mid-page (empty Chat, 23/11);
 					   the head bar's height and a margin kept clear. #}
 					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null"
@@ -486,8 +486,8 @@
 					   from faster to smarter, the recommended stop marked. An agent works with the capability it
 					   was published with: the chat model shown here would say otherwise. #}
 					<template x-if="adapter && !attachmentsExpanded">
-						<div class="relative min-w-0" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
-							<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu menu-tr whitespace-normal overflow-visible" :class="more && 'max-md:!hidden'" :data-open="panel === 'model' ? '' : null">
+						<div class="relative min-w-0 avata-composer-popover-anchor" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
+							<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu menu-tr whitespace-normal overflow-visible" :class="more && 'max-md:!hidden avata-narrow-more-open'" :data-open="panel === 'model' ? '' : null">
 								<ul>
 									<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
 										<li>
@@ -498,7 +498,7 @@
 												</template>
 												<span class="flex gap-2 items-center ms-auto text-content-dimmed">
 													<i class="ti ti-check text-success" x-show="adapter.model.key === m.model.key"></i>
-													<span class="w-3 text-xs text-end" x-text="i + 1"></span>
+													<kbd class="w-3 text-xs text-end" x-text="i + 1"></kbd>
 												</span>
 											</button>
 										</li>
@@ -561,7 +561,7 @@
 					</template>
 
 					<template x-if="adapter && !attachmentsExpanded && effortStops(adapter.model).length > 1">
-						<div class="relative shrink-0">
+						<div class="relative shrink-0 avata-composer-popover-anchor">
 							<div data-testid="{{ composer_testid }}-effort-menu" class="w-72 menu menu-tr whitespace-normal" :data-open="panel === 'effort' ? '' : null">
 								<div class="flex flex-col gap-3 px-3 pt-2 pb-3">
 									<p class="flex gap-2 items-center">

@@ -3,10 +3,16 @@
  * - Zero native arrow buttons (*::-webkit-scrollbar-button { display: none })
  * - Floating pill thumb inset from borders via transparent border + background-clip: content-box
  * - Corner-radius matched track insets so pills never collide with rounded containers
+ *
+ * NOTE: Scope standard `scrollbar-width: thin` to Firefox only; in Chromium 121+,
+ * setting `scrollbar-width` disables all `::-webkit-scrollbar*` pseudo-elements and
+ * re-enables native Windows arrow buttons.
  */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
 }
 
 *::-webkit-scrollbar {

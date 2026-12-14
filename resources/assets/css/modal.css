@@ -158,6 +158,11 @@ modal-element::before {
   @apply bg-scrim/60;
 }
 
+/* Keep the mobile bottom navigation bar behind any open modal sheet. */
+body[data-modal] [data-testid='bottom-bar'] {
+  z-index: 10;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal {
     transition-duration: 0ms;
