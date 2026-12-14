@@ -35,7 +35,7 @@
         "enabled": true,
         "endpoint": "grpc://127.0.0.1:3702",
         "timeout": "2s",
-        "http_headers": ["Authorization", "X-Real-Ip"]
+        "http_headers": ["Authorization", "Cookie", "Origin", "X-Real-Ip"]
       },
       "refresh": {
         "enabled": true,
@@ -47,7 +47,7 @@
   "channel": {
     "namespaces": [
       { "name": "device", "presence": true },
-      { "name": "user" },
+      { "name": "user", "presence": true },
       { "name": "conversation" },
       { "name": "mission" }
     ]

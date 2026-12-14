@@ -51,13 +51,14 @@ final class DeploymentContractTest extends TestCase
 
     /**
      * A computer that listens is online for the Chat because Centrifugo counts it on its channel: without
-     * presence the server API answers "not available" (108) and every such computer looks offline.
+     * presence the server API answers "not available" (108) and every such computer looks offline. A
+     * person's channel is counted too: whether one of their browsers listens right now.
      */
-    public function testCentrifugoCountsWhoListensOnTheChannelOfAComputer(): void
+    public function testCentrifugoCountsWhoListensOnTheChannelOfAComputerAndOfAPerson(): void
     {
         $presence = array_column($this->centrifugo['channel']['namespaces'], 'presence', 'name');
 
-        self::assertSame(['device' => true], $presence);
+        self::assertSame(['device' => true, 'user' => true], $presence);
     }
 
     public function testTheApplicationIsAskedAboutEveryConnectionWithItsCredentials(): void
@@ -72,15 +73,16 @@ final class DeploymentContractTest extends TestCase
     }
 
     /**
-     * Every header passed on is something an authenticator may trust or must check: the token, and the
-     * address Nginx saw. A cookie is passed on the day a browser connects, with the check of where the
-     * page comes from (docs/infrastructure/REALTIME.md, § 9).
+     * Every header passed on is something an authenticator may trust or must check: the token of a
+     * computer, the session cookie of a browser with the origin of its page (the session authenticator
+     * refuses a cookie without the site's own origin), and the address Nginx saw
+     * (docs/infrastructure/REALTIME.md, § 9).
      */
-    public function testTheApplicationIsShownTheTokenAndTheAddressAndNothingElse(): void
+    public function testTheApplicationIsShownTheCredentialsTheOriginAndTheAddressAndNothingElse(): void
     {
         $proxy = $this->centrifugo['client']['proxy'];
 
-        self::assertSame(['Authorization', 'X-Real-Ip'], $proxy['connect']['http_headers']);
+        self::assertSame(['Authorization', 'Cookie', 'Origin', 'X-Real-Ip'], $proxy['connect']['http_headers']);
         self::assertArrayNotHasKey('http_headers', $proxy['refresh']);
     }
 
@@ -170,6 +172,37 @@ final class DeploymentContractTest extends TestCase
         self::assertSame('127.0.0.1', $server['internal_address']);
         self::assertNotSame((string) $server['port'], (string) $server['internal_port']);
         self::assertNotSame('', (string) $server['internal_port']);
+    }
+
+    /**
+     * A page of another site must not open the stream with someone's session cookie: Nginx refuses an Origin
+     * that is not the site's own before Centrifugo, in Docker and on a VPS, and lets a request without one
+     * through (Portia Desktop). The rule needs its map, declared where Nginx reads the http context.
+     *
+     * @dataProvider nginxDoors
+     */
+    public function testNginxTurnsAwayAPageOfAnotherSiteBeforeTheStream(string $mapFile, string $locationFile): void
+    {
+        $root = dirname(__DIR__, 3);
+        $map = (string) file_get_contents($root . '/' . $mapFile);
+        $location = (string) file_get_contents($root . '/' . $locationFile);
+
+        self::assertMatchesRegularExpression(
+            '/location = \/connection\/uni_sse \{[^}]*limit_except POST \{ deny all; \}[^}]*'
+            . 'if \(\$realtime_foreign_origin\) \{ return 403; \}[^}]*proxy_pass/s',
+            $location,
+        );
+        self::assertStringContainsString('map "$http_origin|$http_host" $realtime_foreign_origin {', $map);
+        self::assertStringContainsString('    default 1;', $map, 'Anything not recognised is foreign.');
+        self::assertStringContainsString('    "~^\|" 0;', $map, 'No Origin: Portia Desktop.');
+        self::assertStringContainsString('    "~*^https?://([^/|]+)\|\1$" 0;', $map, 'The Host the browser sent.');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function nginxDoors(): iterable
+    {
+        yield 'docker' => ['docker/nginx.conf', 'docker/nginx.conf'];
+        yield 'vps' => ['deploy/realtime/nginx-http.conf', 'deploy/realtime/nginx-location.conf'];
     }
 
     public function testTheFileHoldsNoSecret(): void
