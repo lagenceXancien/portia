@@ -426,11 +426,6 @@ chat(
 
 			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
 
-			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
-			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
-				<p class="mt-2 text-xs text-center text-content-dimmed" data-testid="chat-project-line" x-text="`{{ __('Everything this conversation makes is filed in « :name ».')|e('js') }}`.replace(':name', workFolder.name)"></p>
-			</template>
-
 			{# Empty Chat: max 3 discrete process chips + « All processes… » opening the ⌘K-style search modal (UX PR 5). #}
 			<div class="flex flex-wrap gap-1.5 justify-center items-center mt-3"
 				x-show="!conversation && !assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"

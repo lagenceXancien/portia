@@ -500,10 +500,22 @@
 			</div>
 		</div>
 
-		{# Claude-style footer strip beneath the bar: calm disclaimer on left, Model + Effort selectors on right. #}
+		{# Claude-style footer strip beneath the bar: compact folder indicator (or calm disclaimer) on left, Model + Effort on right. #}
 		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
+			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
+				<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`"
+					data-prefetch
+					data-testid="chat-project-line"
+					class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150"
+					x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', $data.workFolder?.name || '')">
+					<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+					<span class="truncate" x-text="$data.workFolder.name"></span>
+				</a>
+			</template>
+
 			{% if show_disclaimer|default(false) %}
-				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed">
+				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed"
+					x-show="!($data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active)">
 					{{ __('AI can make mistakes. Check important information.') }}
 				</p>
 			{% endif %}
