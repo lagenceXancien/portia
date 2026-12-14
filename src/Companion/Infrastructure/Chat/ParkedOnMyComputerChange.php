@@ -147,13 +147,15 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
         if (in_array($action['status'], ['pending', 'claimed'], true)) {
             $stopped = $this->store->stopWaiting($action['id']);
             if (isset($said[$stopped])) {
-                return ['status' => 'stopped', 'declined' => true, 'result' => $said[$stopped]];
+                return ['status' => 'stopped', 'declined' => true, 'result' => $said[$stopped]]
+                    + ($stopped === CompanionStore::STOP_TAKEN ? ['may_have_run' => true] : []);
             }
             // Finished meanwhile: the real outcome.
             $action = $this->actionOf($parked, $call) ?? $action;
         }
 
-        return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)];
+        return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)]
+            + (in_array($action['status'], ['done', 'failed'], true) ? ['may_have_run' => true] : []);
     }
 
     /**

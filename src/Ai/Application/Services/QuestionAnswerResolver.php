@@ -30,6 +30,13 @@ final class QuestionAnswerResolver
     /** The earlier answers to one message looked at when it is answered again. */
     public const MAX_SIBLINGS = 20;
 
+    /** startDeferred(): the turn waits for its work, or there was nothing to start; nothing to save. */
+    public const START_WAITING = 'waiting';
+    /** startDeferred(): the work could not go out, the call has its result: the turn is over. */
+    public const START_RESOLVED = 'resolved';
+    /** startDeferred(): a dismiss answered the call meanwhile, and its result was replaced by the release's. */
+    public const START_REWRITTEN = 'rewritten';
+
     public function __construct(
         private ToolCollection $tools,
     ) {}
@@ -112,33 +119,35 @@ final class QuestionAnswerResolver
      *
      * $reload reads the message again as stored. A dismiss can answer the call between the parked message's save and
      * this start (review of 14/12): read before, nothing starts for a call already answered; read after, work that
-     * went out for a call answered meanwhile is released at once.
+     * went out for a call answered meanwhile is released at once. When that release says the work may have run
+     * (`may_have_run`: the computer had already taken it), its word replaces the dismiss's « not done » on the call;
+     * otherwise the dismiss's result stays.
      *
      * @param null|callable(): void $reload refreshes $message from storage
-     * @return bool whether the call was resolved now (the work could not go out): the turn is then over, not parked
+     * @return string one of the START_* constants: what the caller saves, and whether the turn is over
      */
-    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?callable $reload = null): bool
+    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?callable $reload = null): string
     {
         if ($message->getRole() !== MessageRole::ASSISTANT) {
-            return false;
+            return self::START_WAITING;
         }
 
         $parts = $message->getParts();
         $pending = $this->findPending($parts);
         if (count($pending) !== 1) {
-            return false;
+            return self::START_WAITING;
         }
 
         $call = $pending[0];
         $tool = $this->tools->find($call->name);
         if (!$tool instanceof DeferredToolInterface) {
-            return false;
+            return self::START_WAITING;
         }
 
         if ($reload !== null) {
             $reload();
             if (!self::stillWaiting($message, $call)) {
-                return false;
+                return self::START_WAITING;
             }
         }
 
@@ -147,11 +156,19 @@ final class QuestionAnswerResolver
             if ($reload !== null) {
                 $reload();
                 if (!self::stillWaiting($message, $call)) {
-                    $tool->release($message, $call);
+                    $outcome = $tool->release($message, $call);
+                    if (($outcome['may_have_run'] ?? false) === true) {
+                        $message->setParts($message->getParts()->replaceToolById(
+                            $call->id,
+                            new ToolPart($call->id, $call->name, $call->params, 'result', json_encode($outcome))
+                        ));
+
+                        return self::START_REWRITTEN;
+                    }
                 }
             }
 
-            return false;
+            return self::START_WAITING;
         }
 
         $message->setParts($parts->replaceToolById(
@@ -159,7 +176,7 @@ final class QuestionAnswerResolver
             new ToolPart($call->id, $call->name, $call->params, 'result', json_encode($result))
         ));
 
-        return true;
+        return self::START_RESOLVED;
     }
 
     /**

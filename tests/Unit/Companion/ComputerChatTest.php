@@ -440,6 +440,7 @@ final class ComputerChatTest extends TestCase
         $part = $parked->getParts()->all()[0];
         $this->assertSame('result', $part->state);
         $this->assertStringContainsString('not done', json_decode($part->result, true)['result']);
+        $this->assertArrayNotHasKey('may_have_run', json_decode($part->result, true), 'never taken: nothing ran');
         $this->assertFalse($resolver->releaseDeferred($parked), 'once');
     }
 
@@ -452,9 +453,12 @@ final class ComputerChatTest extends TestCase
         $released = $this->change()->release($parked, $call);
 
         $this->assertStringContainsString('may have been done', $released['result']);
+        $this->assertTrue($released['may_have_run'], 'taken: its word outweighs a dismiss\'s « not done »');
         $this->assertSame('claimed', $this->store->outcome($id)['status']);
         $this->store->finish($this->device, $id, 'done', ['written' => true], null);
-        $this->assertSame(['written' => true], self::fromComputer($this->change()->release($parked, $call)['result'])['output'], 'finished: what it did');
+        $finished = $this->change()->release($parked, $call);
+        $this->assertSame(['written' => true], self::fromComputer($finished['result'])['output'], 'finished: what it did');
+        $this->assertTrue($finished['may_have_run']);
     }
 
     public function testWhatTheComputerSaysIsFencedAsDataNeverAsInstructions(): void

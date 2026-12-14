@@ -54,6 +54,9 @@ final class DeferredToolTurnTest extends TestCase
     /** @var list<string> the calls release() was asked for */
     public array $released = [];
 
+    /** What the fake tool's release() returns. */
+    public array $releaseOutcome = ['status' => 'released'];
+
     public function testTheWorkStartsOnlyOnceTheParkedTurnIsStored(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -125,6 +128,43 @@ final class DeferredToolTurnTest extends TestCase
 
         $this->assertCount(1, $this->started);
         $this->assertSame(['call-1'], $this->released, 'what went out for a call answered meanwhile is stopped');
+    }
+
+    /** @return array{0: string, 1: int} the parked call's stored result, and the flushes after the start */
+    private function dismissedDuringTheStart(): array
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $reads = 0;
+
+        $stream = $this->turn($conversation, $workspace, $user, $this->parkingStream(), null, null, function (MessageEntity $message) use (&$reads): void {
+            if (++$reads === 2) {
+                self::dismissed($message);
+            }
+        });
+        $messages = array_values(array_filter(iterator_to_array($stream, false), static fn ($item) => $item instanceof MessageEntity));
+        $part = $messages[array_key_last($messages)]->getParts()->all()[0];
+
+        return [$part->result, $this->flushes - $this->started[0]['flushes']];
+    }
+
+    public function testADismissDuringTheStartGivesWayToAReleaseThatSaysTheWorkMayHaveRun(): void
+    {
+        $this->releaseOutcome = ['status' => 'stopped', 'declined' => true, 'result' => 'taken', 'may_have_run' => true];
+
+        [$result, $flushes] = $this->dismissedDuringTheStart();
+
+        $this->assertSame($this->releaseOutcome, json_decode($result, true), 'the computer had it: « not done » would be wrong');
+        $this->assertGreaterThan(0, $flushes, 'and it is saved');
+    }
+
+    public function testADismissDuringTheStartKeepsItsWordWhenNothingRan(): void
+    {
+        $this->releaseOutcome = ['status' => 'stopped', 'declined' => true, 'result' => 'dropped'];
+
+        [$result] = $this->dismissedDuringTheStart();
+
+        $this->assertSame('{"declined":true}', $result);
     }
 
     public function testANewTurnUnderAParkedAnswerReleasesItsWork(): void
@@ -334,7 +374,7 @@ final class DeferredToolTurnTest extends TestCase
             {
                 $this->test->released[] = $call->id;
 
-                return ['status' => 'released'];
+                return $this->test->releaseOutcome;
             }
 
             public function start(MessageEntity $parked, ToolPart $call, WorkspaceEntity $workspace, UserEntity $user): ?array

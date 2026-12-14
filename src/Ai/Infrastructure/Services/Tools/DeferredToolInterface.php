@@ -37,6 +37,8 @@ interface DeferredToolInterface extends InteractiveToolInterface
 
     /**
      * The parked call's result when the conversation moved on without it; its work is stopped if it has not begun.
+     * `may_have_run: true` in it says the work had begun, or ended, before it could be stopped: that result then
+     * replaces a dismiss's « not done » stored meanwhile (QuestionAnswerResolver::startDeferred()).
      *
      * @return array<string,mixed>
      */

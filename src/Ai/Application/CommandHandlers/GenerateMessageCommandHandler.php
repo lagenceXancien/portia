@@ -1269,8 +1269,12 @@ class GenerateMessageCommandHandler
             $reload = function () use ($entity): void {
                 $this->em->refresh($entity);
             };
-            if ($this->resolver?->startDeferred($entity, $ws, $user, $reload) === true) {
+            $started = $this->resolver?->startDeferred($entity, $ws, $user, $reload);
+            if ($started === QuestionAnswerResolver::START_RESOLVED) {
                 $entity->getConversation()->markCompleted();
+            }
+            if ($started === QuestionAnswerResolver::START_RESOLVED || $started === QuestionAnswerResolver::START_REWRITTEN) {
+                // Its result, or what a release found once a dismiss had answered the call meanwhile.
                 $this->em->flush();
             }
         } catch (Throwable $th) {
