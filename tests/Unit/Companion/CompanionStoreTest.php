@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionStore;
+use Companion\Infrastructure\Listeners\ExpireComputerActions;
+use Cron\Domain\Events\CronEvent;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DatabaseException;
@@ -595,6 +597,124 @@ final class CompanionStoreTest extends TestCase
 
         $this->assertSame(0, $this->store->expireStale(), 'a second pass finds nothing');
         $this->assertCount(2, $this->signal->calls);
+    }
+
+    /**
+     * At most once (PR 8): two claims at once for one computer (its stream drain and an older app's long poll, or two
+     * copies of the app on one token) find the same waiting action; exactly one of them takes it.
+     */
+    public function testTwoClaimsAtOnceNeverBothTakeOneAction(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'companion');
+        try {
+            $this->companionDatabase($path)->close();
+            $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path, 'wrapperClass' => RacingConnection::class]);
+            $this->insertPerson($db, $this->yves);
+            $db->insert('workspace', ['id' => $this->workspace->getId()->getValue()->getBytes()], ['id' => ParameterType::BINARY]);
+            $signal = new RecordingSignal();
+            $store = new CompanionStore($db, $signal, new FakePresence(), new NullLogger());
+            $pairing = $store->createPairing('PC', 'windows', '0.6.0');
+            $store->decidePairing($pairing['code'], $this->yves, true);
+            $device = $store->deviceByToken($store->claimPairing($pairing['id'], $pairing['secret'])['token']);
+            $id = $store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir', 'cwd' => 'C:\\']);
+            $signal->calls = [];
+
+            // The second claim runs whole between the first one's read and its write.
+            assert($db instanceof RacingConnection);
+            $second = null;
+            $db->before = "SET status = 'claimed'";
+            $db->race = function () use ($store, $device, &$second): void {
+                $second = $store->claimNext($device);
+            };
+            $first = $store->claimNext($device);
+
+            $winners = array_values(array_filter([$first, $second]));
+            $this->assertCount(1, $winners, 'exactly one claim takes it');
+            $this->assertSame($id, Uuid::fromBytes($winners[0]['id'])->toString());
+            $person = 'user:' . $this->yves->getId()->getValue()->toString();
+            $this->assertCount(1, array_filter($signal->calls, fn (array $call): bool => $call[1] === $person), 'its card rung once');
+            $db->close();
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * At most once (PR 8): an action the computer took is never handed out again, also once the app restarted (a new
+     * hello, then a new claim); only its result can still land.
+     */
+    public function testATakenActionIsNeverHandedOutAgainEvenAfterTheAppRestarts(): void
+    {
+        $device = $this->link();
+        $taken = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir', 'cwd' => 'C:\\']);
+        $this->assertSame($taken, Uuid::fromBytes($this->store->claimNext($device)['id'])->toString());
+
+        // The app restarts: it says hello, then asks for work.
+        $this->store->hello($device, 'PC', '0.6.0', []);
+        $this->assertNull($this->store->claimNext($device), 'what it took before is not handed out again');
+        $next = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\']);
+        $this->assertSame($next, Uuid::fromBytes($this->store->claimNext($device)['id'])->toString(), 'new work still comes');
+        $this->assertNull($this->store->claimNext($device));
+
+        $this->assertSame('claimed', $this->store->outcome($taken)['status']);
+        $this->assertTrue($this->store->finish($device, $taken, 'done', ['exit_code' => 0], null), 'its result still lands, once');
+    }
+
+    /**
+     * At most once (PR 8): the cron gives up what nobody collected after PENDING_SECONDS and what the computer took
+     * and never finished after CLAIMED_SECONDS, whether a Chat turn waits for it or it came from « My computers ».
+     */
+    public function testTheCronGivesUpEachActionAfterItsOwnDelayChatOrMyComputers(): void
+    {
+        $device = $this->link();
+        $chat = fn (string $message): string => $this->store->enqueue(
+            $device,
+            $this->workspace,
+            $this->yves,
+            'Chat',
+            'run_command',
+            ['command' => 'dir', 'cwd' => 'C:\\'],
+            'c',
+            $message,
+            'call-1'
+        );
+        $page = fn (): string => (string) $this->store->request($device, $this->workspace, $this->yves, 'list_folder', ['path' => 'C:\\']);
+        $cases = [
+            'chat pending, just in time' => [$chat('m-1'), CompanionStore::PENDING_SECONDS - 20, null, 'pending'],
+            'chat pending, too late' => [$chat('m-2'), CompanionStore::PENDING_SECONDS + 20, null, 'expired'],
+            'chat taken, just in time' => [$chat('m-3'), 900, CompanionStore::CLAIMED_SECONDS - 20, 'claimed'],
+            'chat taken, too late' => [$chat('m-4'), 900, CompanionStore::CLAIMED_SECONDS + 20, 'expired'],
+            'page pending, just in time' => [$page(), CompanionStore::PENDING_SECONDS - 20, null, 'pending'],
+            'page pending, too late' => [$page(), CompanionStore::PENDING_SECONDS + 20, null, 'expired'],
+            'page taken, just in time' => [$page(), 900, CompanionStore::CLAIMED_SECONDS - 20, 'claimed'],
+            'page taken, too late' => [$page(), 900, CompanionStore::CLAIMED_SECONDS + 20, 'expired'],
+        ];
+        foreach ($cases as [$id, $created, $claimed]) {
+            if ($claimed !== null) {
+                $this->db->executeStatement("UPDATE companion_action SET status = 'claimed' WHERE id = ?", [Uuid::fromString($id)->getBytes()], [ParameterType::BINARY]);
+            }
+            $this->age($id, created: $created, claimed: $claimed);
+        }
+
+        (new ExpireComputerActions($this->store, new NullLogger()))(new CronEvent());
+
+        foreach ($cases as $case => [$id, , , $status]) {
+            $this->assertSame($status, $this->store->outcome($id)['status'], $case);
+        }
+    }
+
+    /** At most once (PR 8): a result that comes back after its action was given up is refused, and rings nobody. */
+    public function testAResultAfterTheExpiryIsRefusedAndRingsNobody(): void
+    {
+        $device = $this->link();
+        $id = $this->parkedWrite($this->store, $device);
+        $this->age($id, created: 900, claimed: CompanionStore::CLAIMED_SECONDS + 20);
+        $this->assertSame(1, $this->store->expireStale());
+        $this->signal->calls = [];
+
+        $this->assertFalse($this->store->finish($device, $id, 'done', ['written' => true], null));
+        $this->assertSame('expired', $this->store->outcome($id)['status']);
+        $this->assertSame([], $this->signal->calls);
     }
 
     public function testAnExpiryPassIsBounded(): void

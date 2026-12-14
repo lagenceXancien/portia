@@ -114,6 +114,30 @@ final class CompanionDeviceRequestHandlerTest extends TestCase
         $this->assertSame($id, $this->json($response)['id']);
     }
 
+    /** At most once (PR 8): a result for an action given up meanwhile is answered 409, which the app takes as Gone. */
+    public function testALateResultIsAnsweredConflictAndRingsNobody(): void
+    {
+        $signal = new RecordingSignal();
+        $store = new CompanionStore($this->db, $signal, new FakePresence(), new NullLogger());
+        $workspace = new WorkspaceEntity($this->yves, new Name('Agence'));
+        $this->db->insert('workspace', ['id' => $workspace->getId()->getValue()->getBytes()], ['id' => ParameterType::BINARY]);
+        $id = $store->enqueue($this->device, $workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir', 'cwd' => 'C:\\'], 'c', 'm-1', 'call-1');
+        $store->claimNext($this->device);
+        $this->db->executeStatement("UPDATE companion_action SET created_at = '2020-01-01 00:00:00', claimed_at = '2020-01-01 00:00:00'");
+        $store->expireStale();
+        $signal->calls = [];
+        $handler = new CompanionDeviceRequestHandler($store, true, self::STREAM);
+        $post = fn (): ResponseInterface => $handler->handle((new ServerRequest())
+            ->withMethod('POST')
+            ->withUri(new Uri('https://app.example.test/api/companion/actions/' . $id . '/result'))
+            ->withAttribute('id', $id)
+            ->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->withBody((new StreamFactory())->createStream('{"status":"done","output":{"exit_code":0}}')));
+
+        $this->assertSame(409, $post()->getStatusCode());
+        $this->assertSame([], $signal->calls);
+    }
+
     public function testAnUnlinkedComputerIsTurnedAway(): void
     {
         $this->token = 'pc_' . str_repeat('0', 64);
