@@ -151,9 +151,35 @@
 				</div>
 			</template>
 
-			{# Active context chips & staged attachments: only occupy vertical space when something is attached or active. #}
+			{# Claude-style staged file & library attachment cards strip (top of composer, only visible when files are attached). #}
+			<div class="flex flex-wrap gap-2 items-center pt-1 pb-0.5"
+				x-show="!recording && ((adapter && adapter.file_types.length > 0 && files.length > 0) || ($data.libraryAttachments || []).length > 0)"
+				x-cloak>
+				{% include "snippets/chat/attachment-stack.twig" %}
+
+				<template x-for="item in ($data.libraryAttachments || [])" :key="item.id">
+					<div class="relative group/lib shrink-0">
+						<span class="flex size-14 rounded-xl border border-line-dimmed hover:border-line overflow-hidden bg-intermediate/50 items-center justify-center" x-tooltip.placement.bottom="item.kind === 'image' ? item.title : `${item.title} — {{ __('for the Agent')|e('js') }}`">
+							<template x-if="!item.kind || item.kind === 'image'">
+								<img :src="item.url" alt="" class="object-cover size-full">
+							</template>
+							<template x-if="item.kind === 'video'">
+								<video :src="item.url" muted preload="metadata" playsinline class="object-cover size-full"></video>
+							</template>
+							<template x-if="item.kind === 'audio'">
+								<span class="flex flex-col items-center justify-center gap-0.5 px-1 text-content-dimmed"><i class="ti ti-music text-base"></i><span class="text-[9px] uppercase font-semibold">AUDIO</span></span>
+							</template>
+						</span>
+						<button type="button" class="flex size-5 items-center justify-center rounded-full bg-main border border-line text-content-dimmed hover:text-content shadow-xs absolute -top-1.5 -end-1.5 opacity-0 group-hover/lib:opacity-100 focus:opacity-100 max-sm:opacity-100 transition-opacity cursor-pointer" @click="removeLibraryAttachment(item.id)" aria-label="{{ __('Unlink') }}">
+							<i class="ti ti-x text-xs" aria-hidden="true"></i>
+						</button>
+					</div>
+				</template>
+			</div>
+
+			{# Active context chips (assistant, agent, folder, studio): only occupy vertical space when active. #}
 			<div class="flex flex-wrap gap-1.5 items-center"
-				x-show="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)) || (adapter && adapter.file_types.length > 0 && files.length > 0) || ($data.libraryAttachments || []).length > 0 || (!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && !conversation) || (!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (!attachmentsExpanded && studioMode && typeof $data.setStudioMode === 'function'))"
+				x-show="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)) || (!$store.privateMode?.active && selectedWorkFolderId && !conversation) || (!$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (studioMode && typeof $data.setStudioMode === 'function'))"
 				x-cloak>
 				<template x-if="assistant">
 					<span class="flex items-center h-7 rounded-lg bg-line-dimmed text-xs font-medium min-w-0 max-w-60" data-testid="{{ composer_testid }}-assistant-chip">
@@ -193,26 +219,7 @@
 					</div>
 				</template>
 
-				{% include "snippets/chat/attachment-stack.twig" %}
-
-				<template x-for="item in ($data.libraryAttachments || [])" :key="item.id">
-					<span class="relative size-8 shrink-0 rounded-[0.625rem] border border-line overflow-hidden group" x-tooltip.placement.bottom="item.kind === 'image' ? item.title : `${item.title} — {{ __('for the Agent')|e('js') }}`">
-						<template x-if="!item.kind || item.kind === 'image'">
-							<img :src="item.url" alt="" class="object-cover size-full">
-						</template>
-						<template x-if="item.kind === 'video'">
-							<video :src="item.url" muted preload="metadata" playsinline class="object-cover size-full"></video>
-						</template>
-						<template x-if="item.kind === 'audio'">
-							<span class="flex justify-center items-center size-full bg-line-dimmed text-content-dimmed"><i class="ti ti-music"></i></span>
-						</template>
-						<button type="button" class="hidden absolute inset-0 justify-center items-center group-hover:flex bg-main/70 text-content" @click="removeLibraryAttachment(item.id)" aria-label="{{ __('Unlink') }}">
-							<i class="ti ti-x"></i>
-						</button>
-					</span>
-				</template>
-
-				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && !conversation">
+				<template x-if="!$store.privateMode?.active && selectedWorkFolderId && !conversation">
 					<span class="flex items-center h-7 rounded-lg border border-line-dimmed bg-intermediate text-xs font-medium min-w-0 max-w-52" data-testid="{{ composer_testid }}-work-folder-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
 							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'"></i>
@@ -222,9 +229,9 @@
 					</span>
 				</template>
 
-				{% include "/snippets/studio-style-chip.twig" with {shown: '!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
+				{% include "/snippets/studio-style-chip.twig" with {shown: '!$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
 
-				<template x-if="!attachmentsExpanded && studioMode && typeof $data.setStudioMode === 'function'">
+				<template x-if="studioMode && typeof $data.setStudioMode === 'function'">
 					<span class="flex items-center h-7 rounded-lg border border-line-dimmed bg-intermediate text-xs font-medium" data-testid="{{ composer_testid }}-studio-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 h-full" @click="panel = 'studio'">
 							<i class="ti" :class="studioLoading ? 'ti-loader-2 animate-spin' : (studioMode === 'video' ? 'ti-movie' : 'ti-photo')"></i>

@@ -185,22 +185,22 @@
 							{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
 						</div>
 					</template>
-					<div class="grid gap-2 sm:grid-cols-2">
+					<div class="flex flex-wrap gap-2">
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
-							<div class="flex gap-3 items-center p-2 box" data-density="compact"
+							<div class="flex gap-2.5 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main hover:border-line hover:bg-intermediate/40 transition-colors grow basis-72 max-w-[26rem] group/deliv"
 								x-data="{ get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }">
-								<button type="button" class="flex gap-3 items-center min-w-0 text-start grow" @click="openDeliverable(file)">
-									<span class="grid overflow-hidden place-items-center rounded-lg size-9 shrink-0 bg-line-dimmed">
+								<button type="button" class="flex gap-3 items-center min-w-0 text-start grow cursor-pointer" @click="openDeliverable(file)">
+									<span class="grid overflow-hidden place-items-center rounded-lg size-9 shrink-0 bg-intermediate/90 text-content-dimmed group-hover/deliv:text-content transition-colors">
 										<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="object-cover size-full"></template>
-										<template x-if="file.object != 'image_file'"><i class="text-lg ti text-content-dimmed" :class="deliverableType(file).icon" aria-hidden="true"></i></template>
+										<template x-if="file.object != 'image_file'"><i class="text-lg ti" :class="deliverableType(file).icon" aria-hidden="true"></i></template>
 									</span>
 									<span class="min-w-0">
-										<span class="block font-medium truncate" x-text="file.name"></span>
-										<span class="block text-xs text-content-dimmed" x-text="[deliverableType(file).label, file.version ? {{ __('Version :number')|json_encode|e('html_attr') }}.replace(':number', file.version) : null].filter(Boolean).join(' · ')"></span>
+										<span class="block text-[13.5px] font-medium truncate text-content" x-text="file.name"></span>
+										<span class="block text-xs text-content-dimmed truncate" x-text="[deliverableType(file).label, file.version ? {{ __('Version :number')|json_encode|e('html_attr') }}.replace(':number', file.version) : null].filter(Boolean).join(' · ')"></span>
 									</span>
 								</button>
 								<div class="relative shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
-									<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="ti ti-dots-vertical" aria-hidden="true"></i></button>
+									<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-intermediate hover:text-content transition-colors cursor-pointer" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
 									<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 										<ul>
 											<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
