@@ -55193,3 +55193,12 @@ msgstr "En cours sur votre ordinateur…"
 msgctxt "button"
 msgid "Stop waiting"
 msgstr "Arrêter d’attendre"
+
+msgid "Your computer is not connected, so nothing was done on it."
+msgstr "Votre ordinateur n’est pas connecté : rien n’y a été fait."
+
+msgid "The request could not reach your computer, so nothing was done on it."
+msgstr "La demande n’a pas pu atteindre votre ordinateur : rien n’y a été fait."
+
+msgid "This request could not be sent to your computer, so nothing was done on it."
+msgstr "Cette demande n’a pas pu être envoyée à votre ordinateur : rien n’y a été fait."

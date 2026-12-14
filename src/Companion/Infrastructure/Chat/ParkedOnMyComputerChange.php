@@ -56,7 +56,7 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
         // Asked again now: the computer may have gone while the model wrote its call.
         $device = $this->store->onlineDeviceOf($requester);
         if ($device === null) {
-            return ['status' => 'offline', 'result' => 'The computer is not connected right now, so nothing was done. Tell the user.'];
+            return ['status' => 'offline', 'result' => 'The computer is not connected right now, so nothing was done.'];
         }
 
         $conversation = $parked->getConversation();
@@ -73,7 +73,7 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
                 $call->id,
             );
         } catch (Throwable) {
-            return ['status' => 'failed', 'result' => 'The request could not be sent to the computer, so nothing was done. Tell the user.'];
+            return ['status' => 'failed', 'result' => 'The request could not be sent to the computer, so nothing was done.'];
         }
 
         return null;

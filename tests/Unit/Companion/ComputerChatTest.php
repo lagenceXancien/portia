@@ -201,6 +201,8 @@ final class ComputerChatTest extends TestCase
         $result = $this->change()->start($parked, $call, $this->workspace, $this->user);
 
         $this->assertSame('offline', $result['status'] ?? null);
+        // The turn ends on it without the model replying: the card says why, the text asks nobody to « tell the user ».
+        $this->assertStringNotContainsString('Tell the user', $result['result']);
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'), 'nothing waits for a computer that is gone');
         $bad = $this->change()->start($parked, new ToolPart('call-2', OnMyComputerChange::LOOKUP_KEY, ['action' => 'read_file'], 'call'), $this->workspace, $this->user);
         $this->assertSame('invalid', $bad['status'] ?? null);
