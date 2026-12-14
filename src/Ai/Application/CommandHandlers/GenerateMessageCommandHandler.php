@@ -1245,8 +1245,34 @@ class GenerateMessageCommandHandler
             throw $streamError;
         }
 
+        if ($suspended) {
+            $this->startDeferredWork($entity, $ws, $user, $runId);
+        }
+
         yield $entity;
         return $entity;
+    }
+
+    /**
+     * The turn parked on a call whose work is done elsewhere (DeferredToolInterface, the person's computer): that work
+     * starts only now, with the parked message and AWAITING_INPUT stored, so it can never answer a turn not yet saved.
+     * When it cannot go out, its result is written at once and the turn ends on it instead of waiting.
+     */
+    private function startDeferredWork(MessageEntity $entity, WorkspaceEntity $ws, UserEntity $user, string $runId): void
+    {
+        try {
+            if ($this->resolver?->startDeferred($entity, $ws, $user) === true) {
+                $entity->getConversation()->markCompleted();
+                $this->em->flush();
+            }
+        } catch (Throwable $th) {
+            // The turn stays parked: the person can still stop waiting from its card.
+            $this->logger?->warning('A parked call could not start its work.', [
+                'run_id' => $runId,
+                'conversation_id' => (string) $entity->getConversation()->getId(),
+                'exception' => $th,
+            ]);
+        }
     }
 
     private function persistPartialFailure(

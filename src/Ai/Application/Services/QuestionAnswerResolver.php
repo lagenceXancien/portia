@@ -9,10 +9,13 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\MessageRole;
 use Ai\Domain\ValueObjects\Parts\PartCollection;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
+use Ai\Infrastructure\Services\Tools\DeferredToolInterface;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
 use InvalidArgumentException;
 use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * Writes a user's answers into the interactive tool call a turn is parked on.
@@ -99,6 +102,44 @@ final class QuestionAnswerResolver
         ));
 
         return $message;
+    }
+
+    /**
+     * Start the work a turn just parked on, when its tool does that work elsewhere ({@see DeferredToolInterface}).
+     * Called once the parked message is saved, never before: the work could otherwise answer a turn that is not
+     * stored yet.
+     *
+     * @return bool whether the call was resolved now (the work could not go out): the turn is then over, not parked
+     */
+    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        if ($message->getRole() !== MessageRole::ASSISTANT) {
+            return false;
+        }
+
+        $parts = $message->getParts();
+        $pending = $this->findPending($parts);
+        if (count($pending) !== 1) {
+            return false;
+        }
+
+        $call = $pending[0];
+        $tool = $this->tools->find($call->name);
+        if (!$tool instanceof DeferredToolInterface) {
+            return false;
+        }
+
+        $result = $tool->start($message, $call, $workspace, $user);
+        if ($result === null) {
+            return false;
+        }
+
+        $message->setParts($parts->replaceToolById(
+            $call->id,
+            new ToolPart($call->id, $call->name, $call->params, 'result', json_encode($result))
+        ));
+
+        return true;
     }
 
     /**
