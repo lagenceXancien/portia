@@ -64,7 +64,7 @@
 			</span>
 		</div>
 
-		<div class="flex flex-col gap-2 min-w-0 grow">
+		<div class="flex flex-col gap-1.5 min-w-0 grow">
             {# Execution transport only. All output uses the ordinary message renderer. #}
             <template x-if="{{ ref }}.agent">
                 <span hidden x-data="agentThread()" x-effect="attach({{ ref }}, conversation?.id)"></span>
@@ -1105,7 +1105,7 @@
 			{# A preset seed turn is excluded: the user did not write it, so
 			   there is nothing to copy or edit. #}
 			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
-				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 focus-within:opacity-100 group-last/turn:opacity-100">
+				<div class="avata-message-footer flex gap-3 items-center min-h-5 text-xs text-content-dimmed opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 focus-within:opacity-100 group-last/turn:opacity-100">
 					<template x-if="{{ ref }}.silent">
 						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
 							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
@@ -1119,24 +1119,24 @@
 						<div class="flex flex-wrap gap-2 items-center">
 							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
 							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
-								<i class="text-xl ti ti-copy"></i>
+								<i class="text-[17px] leading-none ti ti-copy"></i>
 							</button>
 
 							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
 								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
-									<i class="text-xl ti ti-refresh"></i>
+									<i class="text-[17px] leading-none ti ti-refresh"></i>
 								</button>
 							</template>
 
 							<template x-if="{{ ref }}.role == 'user' && (!{{ ref }}.files || {{ ref }}.files.length === 0)">
 								<button type="button" @click="editing=true" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Edit') }}" x-tooltip.raw="{{ __('Edit') }}">
-									<i class="text-xl ti ti-pencil"></i>
+									<i class="text-[17px] leading-none ti ti-pencil"></i>
 								</button>
 							</template>
 
 							<template x-if="{{ ref }}.role == 'assistant'">
 								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Change model') }}" x-tooltip.raw="{{ __('Change model') }}">
-									<i class="text-xl ti ti-sparkles"></i>
+									<i class="text-[17px] leading-none ti ti-sparkles"></i>
 								</button>
 							</template>
 
@@ -1144,19 +1144,19 @@
 							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
 								<span class="contents">
 									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Open in editor') }}" x-tooltip.raw="{{ __('Open in editor') }}">
-										<i class="text-xl ti ti-file-text-spark"></i>
+										<i class="text-[17px] leading-none ti ti-file-text-spark"></i>
 									</button>
 
 									<template x-if="selectedWorkFolderId">
 										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
-											<i class="text-xl ti ti-database-plus"></i>
+											<i class="text-[17px] leading-none ti ti-database-plus"></i>
 										</button>
 									</template>
 
 									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
 									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
 										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
-											<i class="text-xl ti ti-folder-plus"></i>
+											<i class="text-[17px] leading-none ti ti-folder-plus"></i>
 										</button>
 									</template>
 
@@ -1165,20 +1165,20 @@
 									   chat inserts into, or replaces, the document selection. #}
 									<template x-if="brainstorm">
 										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="flex gap-1 items-center transition-all hover:text-content" :class="applyText ? 'button button-xs button-outline' : ''" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'" x-tooltip="applyText ? '' : '{{ __('Use this text')|e('js') }}'">
-											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-xl ti-arrow-bar-to-down'"></i>
+											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-[17px] leading-none ti-arrow-bar-to-down'"></i>
 											<span x-show="applyText" x-text="applyText"></span>
 										</button>
 									</template>
 
 									<template x-if="embedded && !brainstorm">
 										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-insert-assistant', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantInsertLabel()">
-											<i class="text-xl ti ti-table-plus"></i>
+											<i class="text-[17px] leading-none ti ti-table-plus"></i>
 										</button>
 									</template>
 
 									<template x-if="embedded && !brainstorm">
 										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-replace-selection', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantReplaceLabel()">
-											<i class="text-xl ti ti-replace"></i>
+											<i class="text-[17px] leading-none ti ti-replace"></i>
 										</button>
 									</template>
 								</span>

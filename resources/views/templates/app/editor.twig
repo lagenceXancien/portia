@@ -737,7 +737,7 @@ conversation,
 						} %}
 
 						<div id="editor-chat-content" x-ref="messages" class="avata-editor-chat-scroll relative min-h-0 grow overflow-y-auto px-5 py-5">
-							<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
+							<div class="avata-editor-chat-thread flex flex-col gap-3 pb-3">
 								<template x-for="node in tree" :key="node.children[node.index]?.id">
 									<div>
 										{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
