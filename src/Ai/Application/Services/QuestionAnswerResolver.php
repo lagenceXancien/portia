@@ -123,10 +123,10 @@ final class QuestionAnswerResolver
      * (`may_have_run`: the computer had already taken it), its word replaces the dismiss's « not done » on the call;
      * otherwise the dismiss's result stays.
      *
-     * @param null|callable(): void $reload refreshes $message from storage
+     * @param callable(): void $reload refreshes $message from storage
      * @return string one of the START_* constants: what the caller saves, and whether the turn is over
      */
-    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?callable $reload = null): string
+    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, callable $reload): string
     {
         if ($message->getRole() !== MessageRole::ASSISTANT) {
             return self::START_WAITING;
@@ -144,31 +144,14 @@ final class QuestionAnswerResolver
             return self::START_WAITING;
         }
 
-        if ($reload !== null) {
-            $reload();
-            if (!self::stillWaiting($message, $call)) {
-                return self::START_WAITING;
-            }
+        $reload();
+        if (!$this->stillWaiting($message, $call)) {
+            return self::START_WAITING;
         }
 
         $result = $tool->start($message, $call, $workspace, $user);
         if ($result === null) {
-            if ($reload !== null) {
-                $reload();
-                if (!self::stillWaiting($message, $call)) {
-                    $outcome = $tool->release($message, $call);
-                    if (($outcome['may_have_run'] ?? false) === true) {
-                        $message->setParts($message->getParts()->replaceToolById(
-                            $call->id,
-                            new ToolPart($call->id, $call->name, $call->params, 'result', json_encode($outcome))
-                        ));
-
-                        return self::START_REWRITTEN;
-                    }
-                }
-            }
-
-            return self::START_WAITING;
+            return $this->releaseIfAnsweredMeanwhile($message, $call, $tool, $reload);
         }
 
         $message->setParts($parts->replaceToolById(
@@ -226,19 +209,44 @@ final class QuestionAnswerResolver
      */
     public function releaseDeferredAnswersTo(MessageEntity $question): int
     {
-        $answers = [];
-        foreach ($question->getConversation()->getMessages() as $message) {
-            if ($message->getRole() === MessageRole::ASSISTANT && $message->getParent()?->getId()->equals($question->getId())) {
-                $answers[] = $message;
-            }
+        $answers = array_filter(
+            iterator_to_array($question->getConversation()->getMessages(), false),
+            static fn (MessageEntity $message): bool => $message->getRole() === MessageRole::ASSISTANT
+                && $message->getParent()?->getId()->equals($question->getId()) === true
+        );
+        $newest = array_slice(array_reverse($answers), 0, self::MAX_SIBLINGS);
+
+        return count(array_filter($newest, fn (MessageEntity $answer): bool => $this->releaseDeferred($answer)));
+    }
+
+    /**
+     * After start(): a dismiss stored meanwhile answered the call, so the work that just went out is released. Its
+     * result replaces the dismiss's when the work may have run (`may_have_run`).
+     *
+     * @param callable(): void $reload
+     * @return string START_REWRITTEN when the call's result was replaced, START_WAITING otherwise
+     */
+    private function releaseIfAnsweredMeanwhile(
+        MessageEntity $message,
+        ToolPart $call,
+        DeferredToolInterface $tool,
+        callable $reload
+    ): string {
+        $reload();
+        if ($this->stillWaiting($message, $call)) {
+            return self::START_WAITING;
         }
 
-        $released = 0;
-        foreach (array_slice(array_reverse($answers), 0, self::MAX_SIBLINGS) as $answer) {
-            $released += $this->releaseDeferred($answer) ? 1 : 0;
+        $outcome = $tool->release($message, $call);
+        if (($outcome['may_have_run'] ?? false) !== true) {
+            return self::START_WAITING;
         }
+        $message->setParts($message->getParts()->replaceToolById(
+            $call->id,
+            new ToolPart($call->id, $call->name, $call->params, 'result', json_encode($outcome))
+        ));
 
-        return $released;
+        return self::START_REWRITTEN;
     }
 
     /**
@@ -246,15 +254,11 @@ final class QuestionAnswerResolver
      *
      * @phpstan-impure
      */
-    private static function stillWaiting(MessageEntity $message, ToolPart $call): bool
+    private function stillWaiting(MessageEntity $message, ToolPart $call): bool
     {
-        foreach ($message->getParts()->all() as $part) {
-            if ($part instanceof ToolPart && $part->id === $call->id && $part->name === $call->name) {
-                return $part->state === 'call' && $part->result === null;
-            }
-        }
+        $same = static fn (ToolPart $part): bool => $part->id === $call->id && $part->name === $call->name;
 
-        return false;
+        return array_filter($this->findPending($message->getParts()), $same) !== [];
     }
 
     /**

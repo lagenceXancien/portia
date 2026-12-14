@@ -26,8 +26,9 @@ use Realtime\Domain\ChannelNamespace;
  *
  * Only ever the computer of the person who asked for the turn (the author of the message it answers), only when that
  * person sends this very request (RequestingPage, set by the Chat's request handler: nobody in a worker or the cron),
- * and only when the Chat calls tools as that person: a turn resumed from a parked answer is generated as the conversation's owner,
- * who in a shared conversation is someone else (review of 14/12). Such a turn is offered no computer at all.
+ * and only when the Chat calls tools as that person: a turn resumed from a parked answer is generated as the
+ * conversation's owner, who in a shared conversation is someone else (review of 14/12). Such a turn is offered no
+ * computer at all.
  */
 final class CompanionToolProvider implements DynamicToolProviderInterface
 {
@@ -50,22 +51,31 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
         return $this->offered[(string) $message->getId()] ??= $message->getConversation()->isTemporary() ? [] : $this->toolsFor($message);
     }
 
+    /**
+     * Whether one person is all three: who asked for the turn ($requesterId), who sends this request (an editor
+     * regenerating or answering the owner's turn is not), and whom the Chat calls tools as (the message's owner).
+     */
+    private function askedBy(MessageEntity $message, ?string $requesterId): bool
+    {
+        return $requesterId !== null && $requesterId === $this->page->senderId()
+            && $requesterId === $message->getOwner()->getId()->getValue()->toString();
+    }
+
     /** @return array<string,ToolInterface> */
     private function toolsFor(MessageEntity $message): array
     {
         $parked = self::parkedOnChange($message);
-        // One person must be all three: who asked for the turn, who sends this request (an editor regenerating or
-        // answering the owner's turn is not), and whom the Chat calls tools as (the message's owner).
         $requester = ComputerTool::requesterOf($message);
-        $requesterId = $requester?->getId()->getValue()->toString();
-        $asked = $requesterId !== null && $requesterId === $this->page->senderId()
-            && $requesterId === $message->getOwner()->getId()->getValue()->toString();
-        $device = $asked ? $this->store->onlineDeviceOf($requester) : null;
-        if ($device === null || $requester === null) {
-            return $parked
-                ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null, [], null, null, $asked ? $requester : null)]
-                : [];
+        if (!$this->askedBy($message, $requester?->getId()->getValue()->toString())) {
+            $requester = null; // no computer
         }
+        $device = $requester === null ? null : $this->store->onlineDeviceOf($requester);
+        if ($device === null || $requester === null) {
+            $change = new ParkedOnMyComputerChange($this->store, null, [], null, null, $requester);
+
+            return $parked ? [OnMyComputerChange::LOOKUP_KEY => $change] : [];
+        }
+        $requesterId = $requester->getId()->getValue()->toString();
 
         // In a project's conversation, the folders filed in that project come first (24/11). Anything but a project's
         // id finds none.

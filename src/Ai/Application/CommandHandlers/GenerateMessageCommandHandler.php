@@ -1273,7 +1273,8 @@ class GenerateMessageCommandHandler
             if ($started === QuestionAnswerResolver::START_RESOLVED) {
                 $entity->getConversation()->markCompleted();
             }
-            if ($started === QuestionAnswerResolver::START_RESOLVED || $started === QuestionAnswerResolver::START_REWRITTEN) {
+            $toSave = [QuestionAnswerResolver::START_RESOLVED, QuestionAnswerResolver::START_REWRITTEN];
+            if (in_array($started, $toSave, true)) {
                 // Its result, or what a release found once a dismiss had answered the call meanwhile.
                 $this->em->flush();
             }

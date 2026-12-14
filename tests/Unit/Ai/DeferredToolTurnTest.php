@@ -69,6 +69,7 @@ final class DeferredToolTurnTest extends TestCase
         $this->assertSame($this->flushes, $this->started[0]['flushes'], 'everything was flushed before, nothing after');
         $this->assertSame(['call'], array_column($this->started[0]['parts'], 'state'), 'the call it starts is the one parked');
         $this->assertSame(State::AWAITING_INPUT, $conversation->getState());
+        $this->assertSame([], $this->released, 'still waited for: nothing is released');
     }
 
     public function testATurnThatDidNotParkStartsNothing(): void
