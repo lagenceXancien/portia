@@ -325,12 +325,16 @@ final class CompanionStoreTest extends TestCase
 
         $this->assertTrue($store->decide($this->yves, $write, 'always_folder'));
         $this->assertSame(
-            [['ring', 'device:' . Uuid::fromBytes($device['id'])->toString(), 'jobs', 'always_folder']],
+            [
+                ['ring', 'device:' . Uuid::fromBytes($device['id'])->toString(), 'jobs', 'always_folder'],
+                // Then its person: their other screens fold the card, a parked turn shows the action running.
+                ['ring', 'user:' . $this->yves->getId()->getValue()->toString(), 'jobs', false],
+            ],
             $signal->calls,
             'its own computer, once, and the answer is already there to be read'
         );
         $this->assertFalse($store->decide($this->yves, $write, 'refused'));
-        $this->assertCount(1, $signal->calls, 'an answer already given rings nobody');
+        $this->assertCount(2, $signal->calls, 'an answer already given rings nobody');
         $this->assertNotSame($device['id'], $other['id']);
     }
 
@@ -370,13 +374,19 @@ final class CompanionStoreTest extends TestCase
             ['command' => 'dir'],
         );
         $this->assertSame([$warning], $this->logger->records);
-        $this->assertCount(3, $this->signal->calls, 'the computer is still rung');
+        // The write rang its computer, then its person when taken, then both when answered; the command its computer.
+        $this->assertCount(5, $this->signal->calls, 'the computer is still rung');
         $this->store->claimNext($device);
         $this->assertTrue($this->store->decide($this->yves, $command, 'approved'));
         $this->db->commit();
 
-        $this->assertSame([$warning, $warning], $this->logger->records);
-        $this->assertCount(4, $this->signal->calls);
+        $person = [
+            'level' => 'warning',
+            'message' => 'Computers: a person is rung inside a transaction, before what they read is committed.',
+            'context' => [],
+        ];
+        $this->assertSame([$warning, $person, $warning, $person], $this->logger->records);
+        $this->assertCount(8, $this->signal->calls);
     }
     public function testARequestThePageRefusesRingsNobody(): void
     {
@@ -511,6 +521,167 @@ final class CompanionStoreTest extends TestCase
         $this->assertFalse($again['created']);
         $this->assertTrue($again['folder']['online'], 'the folder already filed reads the same computer');
         $this->assertSame([$channel, $channel], $this->presence->asked);
+    }
+
+    public function testAResultRingsItsPersonOnceItIsStored(): void
+    {
+        $device = $this->link();
+        // What the database holds for the parked action at the moment anyone is rung.
+        $signal = new RecordingSignal(fn (): mixed => $this->db->fetchOne("SELECT status FROM companion_action WHERE message_id = 'm-1'"));
+        $store = new CompanionStore($this->db, $signal, $this->presence, $this->logger);
+        $id = $this->parkedWrite($store, $device);
+        $person = 'user:' . $this->yves->getId()->getValue()->toString();
+        $signal->calls = [];
+
+        $this->assertTrue($store->finish($device, $id, 'done', ['written' => true], null));
+        $this->assertSame([['ring', $person, 'jobs', 'done']], $signal->calls, 'its person, once, and the result is already there');
+
+        $this->assertFalse($store->finish($device, $id, 'done', ['written' => false], null));
+        $this->assertFalse($store->finish($device, $id, 'failed', null, 'late'));
+        $this->assertCount(1, $signal->calls, 'a result already written rings nobody');
+    }
+
+    public function testAResultTheDatabaseRefusedRingsNobody(): void
+    {
+        $device = $this->link();
+        $id = $this->parkedWrite($this->store, $device);
+        $this->signal->calls = [];
+
+        $this->assertFalse($this->store->finish($this->link(), $id, 'done', [], null), 'another computer');
+        $this->assertFalse($this->store->finish($device, $id, 'maybe', [], null), 'not a result');
+        $this->store->abandon($id);
+        $this->assertFalse($this->store->finish($device, $id, 'done', [], null), 'given up meanwhile');
+        $this->assertSame([], $this->signal->calls);
+    }
+
+    public function testTakingAWriteRingsItsPersonAndTakingAReadDoesNot(): void
+    {
+        $device = $this->link();
+        $person = 'user:' . $this->yves->getId()->getValue()->toString();
+        $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'read_file', ['path' => 'C:\\a.txt']);
+        $this->store->claimNext($device);
+        $this->assertNotContains($person, array_column($this->signal->calls, 1), 'a read waits for no card');
+
+        $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir']);
+        $this->signal->calls = [];
+        $this->store->claimNext($device);
+        $this->assertSame([['ring', $person, 'jobs', ['actions' => 0, 'linked' => 0]]], $this->signal->calls, 'the card appears');
+        $this->assertNotNull($this->db->fetchOne("SELECT claimed_at FROM companion_action WHERE kind = 'run_command'"));
+    }
+
+    public function testWhatNobodyFinishedIsGivenUpOnceAndWakesItsTurn(): void
+    {
+        $device = $this->link();
+        $old = $this->parkedWrite($this->store, $device, 'm-old');
+        $running = $this->parkedWrite($this->store, $device, 'm-running');
+        $pending = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\\b.txt'], 'c', 'm-pending', 'call-2');
+        $read = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'read_file', ['path' => 'C:\\c.txt']);
+        $fresh = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'read_file', ['path' => 'C:\\d.txt']);
+        $this->age($old, created: 600, claimed: 480);
+        // Taken a minute ago, though asked ten minutes ago (it queued behind a long command): still running.
+        $this->age($running, created: 600, claimed: 60);
+        $this->age($pending, created: 360);
+        $this->age($read, created: 400);
+        $this->signal->calls = [];
+
+        $this->assertSame(3, $this->store->expireStale());
+        $status = fn (string $id): string => $this->store->outcome($id)['status'];
+        $this->assertSame(['expired', 'expired', 'claimed', 'expired', 'pending'], array_map($status, [$old, $pending, $running, $read, $fresh]));
+        $person = 'user:' . $this->yves->getId()->getValue()->toString();
+        $this->assertSame([$person, $person], array_column($this->signal->calls, 1), 'each parked turn once; the read nobody parked on rings nobody');
+
+        $this->assertSame(0, $this->store->expireStale(), 'a second pass finds nothing');
+        $this->assertCount(2, $this->signal->calls);
+    }
+
+    public function testAnExpiryPassIsBounded(): void
+    {
+        $device = $this->link();
+        for ($i = 0; $i < CompanionStore::EXPIRE_BATCH + 3; $i++) {
+            $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'read_file', ['path' => 'C:\\' . $i]);
+        }
+        $this->db->executeStatement("UPDATE companion_action SET created_at = '2020-01-01 00:00:00'");
+
+        $this->assertSame(CompanionStore::EXPIRE_BATCH, $this->store->expireStale());
+        $this->assertSame(3, $this->store->expireStale());
+    }
+
+    public function testAParkedActionIsReadOnlyByItsPersonInItsWorkspace(): void
+    {
+        $device = $this->link();
+        $message = Uuid::uuid4()->toString();
+        $id = $this->parkedWrite($this->store, $device, $message);
+        $someone = new UserEntity(new Email('other@example.test'), new FirstName('Other'), new LastName('Person'));
+        $elsewhere = new WorkspaceEntity($this->yves, new Name('Ailleurs'));
+
+        $this->assertSame(['id' => $id, 'kind' => 'write_file', 'status' => 'claimed', 'decision' => null], $this->store->actionOfMessage($this->yves, $this->workspace, $message));
+        $this->assertNull($this->store->actionOfMessage($someone, $this->workspace, $message));
+        $this->assertNull($this->store->actionOfMessage($this->yves, $elsewhere, $message));
+        $this->assertNull($this->store->actionOfMessage($this->yves, $this->workspace, Uuid::uuid4()->toString()));
+    }
+
+    public function testReadingAParkedActionGivesItUpWhenNobodyFinishedIt(): void
+    {
+        $device = $this->link();
+        $message = Uuid::uuid4()->toString();
+        $id = $this->parkedWrite($this->store, $device, $message);
+        $this->age($id, created: 600, claimed: 500);
+
+        $this->assertSame('expired', $this->store->actionOfMessage($this->yves, $this->workspace, $message)['status']);
+    }
+
+    public function testStoppingWaitingRefusesWhatTheComputerStillAsksAbout(): void
+    {
+        $device = $this->link();
+        $id = $this->parkedWrite($this->store, $device);
+        $this->signal->calls = [];
+
+        $this->assertTrue($this->store->stopWaiting($id));
+        $this->assertSame(['expired', 'refused'], [$this->store->outcome($id)['status'], $this->store->decisionFor($device, $id)]);
+        $this->assertSame(['device:' . Uuid::fromBytes($device['id'])->toString()], array_column($this->signal->calls, 1), 'the computer reads the refusal');
+
+        $done = $this->parkedWrite($this->store, $device, 'm-2');
+        $this->store->decide($this->yves, $done, 'approved');
+        $this->store->finish($device, $done, 'done', ['written' => true], null);
+        $this->signal->calls = [];
+        $this->assertFalse($this->store->stopWaiting($done), 'finished: nothing to stop');
+        $this->assertSame(['done', 'approved'], [$this->store->outcome($done)['status'], $this->store->decisionFor($device, $done)]);
+        $this->assertSame([], $this->signal->calls);
+    }
+
+    public function testAComputerBusyWithAnOlderActionIsBusyNotGone(): void
+    {
+        $device = $this->link();
+        $command = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir']);
+        $this->store->claimNext($device);
+        $read = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'read_file', ['path' => 'C:\\a.txt']);
+
+        $this->assertTrue($this->store->busyWithAnother($device, $read));
+        $this->assertFalse($this->store->busyWithAnother($device, $command), 'not busy with itself');
+        $this->assertFalse($this->store->busyWithAnother($this->link(), $read), 'another computer is not busy with it');
+        $this->store->finish($device, $command, 'done', [], null);
+        $this->assertFalse($this->store->busyWithAnother($device, $read));
+    }
+
+    /** A write the Chat's message `$message` is parked on, taken by the computer; returns its id. */
+    private function parkedWrite(CompanionStore $store, array $device, string $message = 'm-1'): string
+    {
+        $conversation = Uuid::uuid4()->toString();
+        $id = $store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\\a.txt'], $conversation, $message, 'call-1');
+        $store->claimNext($device);
+
+        return $id;
+    }
+
+    /** Moves an action back in time: asked $created seconds ago, taken $claimed seconds ago. */
+    private function age(string $id, int $created, ?int $claimed = null): void
+    {
+        $at = fn (int $seconds): string => (new \DateTimeImmutable())->modify('-' . $seconds . ' seconds')->format('Y-m-d H:i:s');
+        $this->db->executeStatement(
+            'UPDATE companion_action SET created_at = ?, claimed_at = ? WHERE id = ?',
+            [$at($created), $claimed === null ? null : $at($claimed), Uuid::fromString($id)->getBytes()],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+        );
     }
 
     /** A write the computer took and that now waits for an answer in Portia; returns its id. */
