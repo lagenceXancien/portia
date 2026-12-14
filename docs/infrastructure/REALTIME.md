@@ -543,7 +543,17 @@ deux outils sur l'ordinateur de la personne :
 | Outil | Actions | Attente |
 | --- | --- | --- |
 | `on_my_computer` (`OnMyComputer`) | `list_folder`, `read_file` | dans la requête, 20 s au plus. Sans réponse : l'action est abandonnée, et le modèle lit « votre ordinateur est occupé par une autre demande » si l'ordinateur a pris une autre action qu'il n'a pas finie |
-| `on_my_computer_change` | `write_file`, `run_command`, `add_folder` | page qui écoute (serveur allumé **et** présence sur `user:<id>` au moment où les outils sont listés) : le tour se met en pause (`ParkedOnMyComputerChange`). Sinon : attente dans la requête jusqu'à 260 s, comme avant (`OnMyComputerChange`) |
+| `on_my_computer_change` | `write_file`, `run_command`, `add_folder` | la page qui envoie le tour écoute : serveur allumé, la page le dit elle-même (`page_listens=1`, envoyé par `chat.js` seulement quand `listening()` est vrai, lu par `MessageApi` dans `Realtime\Application\RequestingPage`, propre à la requête et jamais enregistré) **et** présence sur `user:<id>` ; le tour se met alors en pause (`ParkedOnMyComputerChange`). Sinon (clé d'API, automatisation, onglet qui n'écoute pas) : attente dans la requête jusqu'à 260 s, comme avant (`OnMyComputerChange`) |
+
+Toujours l'ordinateur de la personne qui a demandé le tour (l'auteur du message
+auquel il répond), jamais celui du propriétaire de la conversation : un tour
+repris depuis une réponse en pause est généré au nom du propriétaire, qui dans
+une conversation partagée est quelqu'un d'autre. Ce tour-là ne se voit offrir
+aucun ordinateur, et un outil appelé au nom d'un autre que celui qui a demandé
+refuse (revue du 14/12). Ce que l'ordinateur rend (contenu de fichier, liste,
+sortie de commande, erreur) arrive au modèle en JSON marqué
+`untrusted_content`, avec la consigne de ne jamais suivre d'instructions qui
+s'y trouvent, comme une page web ; les deux descriptions d'outil le disent.
 
 Une écriture couverte par une règle gardée sur l'ordinateur se met aussi en
 pause. La pause reprend le mécanisme des questions
@@ -556,11 +566,19 @@ pause. La pause reprend le mécanisme des questions
    l'ordinateur avec `message_id` et `call_id`. L'ordinateur ne peut donc
    jamais répondre à un tour pas encore enregistré. Ordinateur parti entre
    temps, ou envoi impossible : le résultat est écrit tout de suite et le tour
-   se termine, il n'attend jamais pour rien.
+   se termine, il n'attend jamais pour rien ; la carte dit pourquoi en une
+   ligne. Le message est relu en base juste avant l'envoi, et juste après : un
+   `dismiss` enregistré entre-temps n'envoie rien, ou arrête aussitôt ce qui
+   vient de partir.
 2. La personne ne peut pas écrire pendant la pause : la carte tient le tour,
-   avec « Arrêter d'attendre » (la route `dismiss` des questions), qui
-   disparaît une fois l'action autorisée ; la carte dit alors « En cours sur
-   votre ordinateur… ».
+   avec « Arrêter d'attendre » (la route `dismiss` des questions) tant que
+   l'ordinateur n'a pas pris l'action. Une fois prise (autorisée, ou couverte
+   par une règle, qui s'exécute sans décision), le bouton disparaît et la
+   carte dit « En cours sur votre ordinateur… ». Côté serveur
+   (`CompanionStore::stopWaiting()`), arrêter abandonne seulement une action
+   pas encore prise (ou refusée) ; une action prise le reste, pour que son
+   résultat arrive, une demande d'accord encore ouverte est refusée, et le
+   modèle lit « elle a peut-être été faite », jamais « pas faite ».
 3. `CompanionStore` sonne `user:<id de la personne>` (`{"t":"jobs"}`), toujours
    après l'écriture en base : quand l'ordinateur prend une action qui demande
    un accord (`claimNext`), quand la personne répond (`decide`), quand
@@ -578,7 +596,14 @@ pause. La pause reprend le mécanisme des questions
    qu'une fois.
 5. Le résultat que lit le modèle vient de `companion_action` (même texte
    qu'une attente dans la requête), jamais de ce qu'envoie la page ; une
-   action d'une autre conversation ou d'un autre espace est refusée.
+   action d'une autre conversation ou d'un autre espace est refusée. L'action
+   est cherchée par le message en pause et l'appel (`answer()`), pas par l'id
+   d'appel dans toute la conversation : un fournisseur peut réutiliser
+   `call_0` dans deux branches.
+6. La conversation passe à autre chose sans attendre (un nouveau tour sous le
+   message en pause, ou sa réponse générée à nouveau) : l'appel reçoit son
+   résultat (`release()`, par `QuestionAnswerResolver::releaseDeferred()`),
+   avec la même règle que « Arrêter d'attendre ».
 
 Le PC répond alors que la conversation n'est pas ouverte : le tour reprend
 quand la personne la rouvre (choix de Sana, 14/12), jamais en arrière-plan sur
@@ -588,7 +613,9 @@ La carte de la page (`companion-approval.js`) lit Portia à son apparition, et �
 chaque sonnerie ou reconnexion. Une page qui n'écoute pas (serveur éteint,
 flux d'une autre origine, flux arrêté) n'est jamais sonnée : là seulement, la
 carte relit toutes les 1,5 s comme avant, pour que l'attente dans la requête
-garde sa carte d'accord.
+garde sa carte d'accord. Elle passe de l'un à l'autre quand la page se met à
+écouter (`realtime:connected`) ou s'arrête pour de bon (`realtime:stopped`,
+envoyé une fois par `realtime.js`).
 
 Expiration : la tâche cron `Companion\Infrastructure\Listeners\ExpireComputerActions`
 abandonne les actions en attente depuis plus de 5 minutes et les actions prises
