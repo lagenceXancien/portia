@@ -1657,6 +1657,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testhttp::within;
 
     #[test]
     fn decisions_map_per_kind() {
@@ -1817,35 +1818,41 @@ mod tests {
 
     #[tokio::test]
     async fn hello_sets_the_app_online_only_when_it_does_not_listen() {
-        let dir = tempfile::tempdir().unwrap();
-        let (base, _) = serve_once_with(hello_naming_a_stream);
-        let c = linked(&base, &dir);
-        c.inner.lock().unwrap().online = false;
-        let ui = Seen::default();
-        assert!(send_hello_to(&c, &ui).await.is_ok());
-        let stream = format!("{base}/connection/uni_sse");
-        assert_eq!(c.inner.lock().unwrap().stream_url.as_deref(), Some(stream.as_str()), "the session listens there");
-        assert!(!c.inner.lock().unwrap().online, "online once its stream admits it, not because hello answered");
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, _) = serve_once_with(hello_naming_a_stream);
+            let c = linked(&base, &dir);
+            c.inner.lock().unwrap().online = false;
+            let ui = Seen::default();
+            assert!(send_hello_to(&c, &ui).await.is_ok());
+            let stream = format!("{base}/connection/uni_sse");
+            assert_eq!(c.inner.lock().unwrap().stream_url.as_deref(), Some(stream.as_str()), "the session listens there");
+            assert!(!c.inner.lock().unwrap().online, "online once its stream admits it, not because hello answered");
 
-        let (base, _) = serve_once_with(|_| json_reply("{}"));
-        c.inner.lock().unwrap().config.server_url = base;
-        assert!(send_hello_to(&c, &ui).await.is_ok());
-        assert_eq!(c.inner.lock().unwrap().stream_url, None);
-        assert!(c.inner.lock().unwrap().online, "the long poll: hello answered, the app is online");
+            let (base, _) = serve_once_with(|_| json_reply("{}"));
+            c.inner.lock().unwrap().config.server_url = base;
+            assert!(send_hello_to(&c, &ui).await.is_ok());
+            assert_eq!(c.inner.lock().unwrap().stream_url, None);
+            assert!(c.inner.lock().unwrap().online, "the long poll: hello answered, the app is online");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn the_stream_hello_names_reaches_the_listener() {
-        let dir = tempfile::tempdir().unwrap();
-        let (base, _) = serve_once_with(hello_naming_a_stream);
-        let c = linked(&base, &dir);
-        let ui = Seen::default();
-        let named = line(&c, &ui, 1).hello().await;
-        assert_eq!(named, Hello::Names(Some(format!("{base}/connection/uni_sse"))));
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, _) = serve_once_with(hello_naming_a_stream);
+            let c = linked(&base, &dir);
+            let ui = Seen::default();
+            let named = line(&c, &ui, 1).hello().await;
+            assert_eq!(named, Hello::Names(Some(format!("{base}/connection/uni_sse"))));
 
-        let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
-        c.inner.lock().unwrap().config.server_url = base;
-        assert_eq!(line(&c, &ui, 1).hello().await, Hello::Revoked);
+            let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+            c.inner.lock().unwrap().config.server_url = base;
+            assert_eq!(line(&c, &ui, 1).hello().await, Hello::Revoked);
+        })
+        .await
     }
 
     #[test]
@@ -1952,52 +1959,61 @@ mod tests {
 
     #[tokio::test]
     async fn an_approval_reads_on_the_rings_while_the_session_listens() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = linked("http://127.0.0.1:9", &dir);
-        c.inner.lock().unwrap().listening = true;
-        let (answer, when) = deciding(&c, vec![], 400, 300).await;
-        assert_eq!(answer, None);
-        assert_eq!(when.len(), 1, "once at the start, then only when rung");
-        assert!(when[0] < Duration::from_millis(100), "at once, not after a poll: {when:?}");
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let c = linked("http://127.0.0.1:9", &dir);
+            c.inner.lock().unwrap().listening = true;
+            let (answer, when) = deciding(&c, vec![], 400, 300).await;
+            assert_eq!(answer, None);
+            assert_eq!(when.len(), 1, "once at the start, then only when rung");
+            assert!(when[0] < Duration::from_millis(100), "at once, not after a poll: {when:?}");
 
-        c.inner.lock().unwrap().listening = false;
-        let (_, when) = deciding(&c, vec![], 400, 300).await;
-        assert_eq!(when.len(), 1);
-        assert!(when[0] >= Duration::from_millis(400), "the long poll waits first: {when:?}");
+            c.inner.lock().unwrap().listening = false;
+            let (_, when) = deciding(&c, vec![], 400, 300).await;
+            assert_eq!(when.len(), 1);
+            assert!(when[0] >= Duration::from_millis(400), "the long poll waits first: {when:?}");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_failed_decision_read_drops_the_connection_only_while_listening() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = linked("http://127.0.0.1:9", &dir);
-        c.inner.lock().unwrap().listening = true;
-        let mut cuts = c.cuts.subscribe();
-        let (answer, _) = deciding(&c, vec![Read::Failed], 400, 100).await;
-        assert_eq!(answer, None);
-        assert!(cuts.has_changed().unwrap(), "the reconnection will ring, and the approval reads again");
-        cuts.borrow_and_update();
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let c = linked("http://127.0.0.1:9", &dir);
+            c.inner.lock().unwrap().listening = true;
+            let mut cuts = c.cuts.subscribe();
+            let (answer, _) = deciding(&c, vec![Read::Failed], 400, 100).await;
+            assert_eq!(answer, None);
+            assert!(cuts.has_changed().unwrap(), "the reconnection will ring, and the approval reads again");
+            cuts.borrow_and_update();
 
-        c.inner.lock().unwrap().listening = false;
-        let (answer, _) = deciding(&c, vec![Read::Failed, Read::Answer("approved")], 20, 1000).await;
-        assert_eq!(answer, Some("approved"));
-        assert!(!cuts.has_changed().unwrap(), "no stream to drop");
+            c.inner.lock().unwrap().listening = false;
+            let (answer, _) = deciding(&c, vec![Read::Failed, Read::Answer("approved")], 20, 1000).await;
+            assert_eq!(answer, Some("approved"));
+            assert!(!cuts.has_changed().unwrap(), "no stream to drop");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_decision_portia_cannot_give_now_is_a_failed_read() {
-        let dir = tempfile::tempdir().unwrap();
-        let (base, _) = serve_once("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
-        let c = linked(&base, &dir);
-        assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::Failed);
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, _) = serve_once("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
+            let c = linked(&base, &dir);
+            assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::Failed);
 
-        let (base, _) = serve_once_with(|_| json_reply("{\"decision\":null}"));
-        c.inner.lock().unwrap().config.server_url = base;
-        assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::NotYet);
+            let (base, _) = serve_once_with(|_| json_reply("{\"decision\":null}"));
+            c.inner.lock().unwrap().config.server_url = base;
+            assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::NotYet);
 
-        let (base, _) = serve_once_with(|_| json_reply("{\"decision\":\"approved\"}"));
-        c.inner.lock().unwrap().config.server_url = base;
-        assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::Answer(Ok(Choice::Approve)));
-        assert_eq!(read_decision(&c, 2, "a1", "write_file", false).await, Read::Answer(Err(MSG_REFUSED.into())));
+            let (base, _) = serve_once_with(|_| json_reply("{\"decision\":\"approved\"}"));
+            c.inner.lock().unwrap().config.server_url = base;
+            assert_eq!(read_decision(&c, 1, "a1", "write_file", false).await, Read::Answer(Ok(Choice::Approve)));
+            assert_eq!(read_decision(&c, 2, "a1", "write_file", false).await, Read::Answer(Err(MSG_REFUSED.into())));
+        })
+        .await
     }
 
     /// Listens on a test server whose stream admits the app then closes;
@@ -2018,57 +2034,66 @@ mod tests {
 
     #[tokio::test]
     async fn a_listening_session_tells_approvals_to_read_on_rings_until_it_ends() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = linked("http://127.0.0.1:9", &dir);
-        let mut seen = None;
-        let ended = listening_once(&c, || {
-            seen = Some((c.listening(), *c.rings.borrow()));
-            Drained::Stopped
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let c = linked("http://127.0.0.1:9", &dir);
+            let mut seen = None;
+            let ended = listening_once(&c, || {
+                seen = Some((c.listening(), *c.rings.borrow()));
+                Drained::Stopped
+            })
+            .await;
+            assert_eq!(ended, Listened::Stopped);
+            let (listening, rung) = seen.expect("the connect reply rang a drain");
+            assert!(listening, "while it listens, an approval reads on the rings");
+            assert!(!c.listening(), "once it is over, on its own again");
+            assert!(*c.rings.borrow() > rung, "and woken to see it");
         })
-        .await;
-        assert_eq!(ended, Listened::Stopped);
-        let (listening, rung) = seen.expect("the connect reply rang a drain");
-        assert!(listening, "while it listens, an approval reads on the rings");
-        assert!(!c.listening(), "once it is over, on its own again");
-        assert!(*c.rings.borrow() > rung, "and woken to see it");
+        .await
     }
 
     #[tokio::test]
     async fn a_failed_drain_drops_the_connection() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = linked("http://127.0.0.1:9", &dir);
-        let mut drains = 0;
-        let ended = listening_once(&c, || {
-            drains += 1;
-            if drains > 1 {
-                return Drained::Empty; // the ring of the end of listening
-            }
-            // The session is replaced meanwhile: the stream task stops at its next turn.
-            c.bump();
-            Drained::Failed("502".into())
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let c = linked("http://127.0.0.1:9", &dir);
+            let mut drains = 0;
+            let ended = listening_once(&c, || {
+                drains += 1;
+                if drains > 1 {
+                    return Drained::Empty; // the ring of the end of listening
+                }
+                // The session is replaced meanwhile: the stream task stops at its next turn.
+                c.bump();
+                Drained::Failed("502".into())
+            })
+            .await;
+            assert_eq!(ended, Listened::Stopped);
+            assert_eq!(*c.cuts.borrow(), 1, "one failed drain, one connection dropped");
+            assert!(c.listening(), "a session no longer current leaves the flag to the next one");
         })
-        .await;
-        assert_eq!(ended, Listened::Stopped);
-        assert_eq!(*c.cuts.borrow(), 1, "one failed drain, one connection dropped");
-        assert!(c.listening(), "a session no longer current leaves the flag to the next one");
+        .await
     }
 
     #[tokio::test]
     async fn a_result_that_cannot_be_sent_keeps_the_app_online_while_its_stream_is_open() {
-        for stream_up in [true, false] {
-            let dir = tempfile::tempdir().unwrap();
-            let (base, served) = serve_once("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
-            let c = linked(&base, &dir);
-            c.inner.lock().unwrap().stream_up = stream_up;
-            let ui = Seen::default();
-            let task = tokio::spawn({
-                let (c, ui) = (c.clone(), ui.clone());
-                async move { deliver_to(&c, &ui, 1, "a1", &json!({ "status": "done" })).await }
-            });
-            tokio::task::spawn_blocking(move || served.recv().unwrap()).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(200)).await;
-            task.abort();
-            assert_eq!(c.inner.lock().unwrap().online, stream_up, "stream up: {stream_up}");
-        }
+        within(async move {
+            for stream_up in [true, false] {
+                let dir = tempfile::tempdir().unwrap();
+                let (base, served) = serve_once("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
+                let c = linked(&base, &dir);
+                c.inner.lock().unwrap().stream_up = stream_up;
+                let ui = Seen::default();
+                let task = tokio::spawn({
+                    let (c, ui) = (c.clone(), ui.clone());
+                    async move { deliver_to(&c, &ui, 1, "a1", &json!({ "status": "done" })).await }
+                });
+                tokio::task::spawn_blocking(move || served.recv().unwrap()).await.unwrap();
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                task.abort();
+                assert_eq!(c.inner.lock().unwrap().online, stream_up, "stream up: {stream_up}");
+            }
+        })
+        .await
     }
 }

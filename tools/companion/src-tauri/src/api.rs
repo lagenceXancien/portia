@@ -274,6 +274,7 @@ pub async fn delete_device(http: &reqwest::Client, base: &str, token: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testhttp::within;
     use crate::testhttp::serve_once;
 
     fn request_line(request: &str) -> &str {
@@ -286,27 +287,33 @@ mod tests {
 
     #[tokio::test]
     async fn rung_the_app_reads_at_once_and_never_long_polls() {
-        let (base, seen) = serve_once("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
-        let taken = take_action(&client(), &base, "pc_tok").await;
-        assert!(matches!(taken, Ok(None)), "204: nothing waits");
-        let request = seen.recv().unwrap();
-        assert_eq!(request_line(&request), "GET /api/companion/actions/next?wait=0 HTTP/1.1");
-        assert!(has_header(&request, "authorization: Bearer pc_tok"));
+        within(async move {
+            let (base, seen) = serve_once("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
+            let taken = take_action(&client(), &base, "pc_tok").await;
+            assert!(matches!(taken, Ok(None)), "204: nothing waits");
+            let request = seen.recv().unwrap();
+            assert_eq!(request_line(&request), "GET /api/companion/actions/next?wait=0 HTTP/1.1");
+            assert!(has_header(&request, "authorization: Bearer pc_tok"));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn an_action_waiting_is_read_and_a_revoked_token_is_told() {
-        let body = r#"{"id":"a1","kind":"list_folder","params":{"path":"C:\\"}}"#;
-        let reply: &'static str =
-            Box::leak(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_boxed_str());
-        let (base, _) = serve_once(reply);
-        match take_action(&client(), &base, "pc_tok").await {
-            Ok(Some(action)) => assert_eq!((action.id.as_str(), action.kind.as_str()), ("a1", "list_folder")),
-            _ => panic!("the waiting action is read"),
-        }
+        within(async move {
+            let body = r#"{"id":"a1","kind":"list_folder","params":{"path":"C:\\"}}"#;
+            let reply: &'static str =
+                Box::leak(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_boxed_str());
+            let (base, _) = serve_once(reply);
+            match take_action(&client(), &base, "pc_tok").await {
+                Ok(Some(action)) => assert_eq!((action.id.as_str(), action.kind.as_str()), ("a1", "list_folder")),
+                _ => panic!("the waiting action is read"),
+            }
 
-        let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
-        assert!(matches!(take_action(&client(), &base, "pc_tok").await, Err(ApiError::Unauthorized)));
+            let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+            assert!(matches!(take_action(&client(), &base, "pc_tok").await, Err(ApiError::Unauthorized)));
+        })
+        .await
     }
 
     #[test]
@@ -320,32 +327,41 @@ mod tests {
 
     #[tokio::test]
     async fn the_stream_is_opened_with_the_token() {
-        let (base, seen) = serve_once("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 0\r\n\r\n");
-        let url = format!("{base}/connection/uni_sse");
-        assert!(open_stream(&stream_client(&base), &url, "pc_tok").await.is_ok());
-        let request = seen.recv().unwrap();
-        assert_eq!(request_line(&request), "POST /connection/uni_sse HTTP/1.1");
-        assert!(has_header(&request, "authorization: Bearer pc_tok"));
-        assert!(request.ends_with("\r\n\r\n{}"), "an empty connect command");
+        within(async move {
+            let (base, seen) = serve_once("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert!(open_stream(&stream_client(&base), &url, "pc_tok").await.is_ok());
+            let request = seen.recv().unwrap();
+            assert_eq!(request_line(&request), "POST /connection/uni_sse HTTP/1.1");
+            assert!(has_header(&request, "authorization: Bearer pc_tok"));
+            assert!(request.ends_with("\r\n\r\n{}"), "an empty connect command");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn the_stream_follows_no_redirect_and_says_what_answered_instead() {
-        let (base, _) = serve_once("HTTP/1.1 302 Found\r\nLocation: https://evil.example.net/steal\r\nContent-Length: 0\r\n\r\n");
-        let url = format!("{base}/connection/uni_sse");
-        assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(302)));
+        within(async move {
+            let (base, _) = serve_once("HTTP/1.1 302 Found\r\nLocation: https://evil.example.net/steal\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(302)));
 
-        let (base, _) = serve_once("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
-        let url = format!("{base}/connection/uni_sse");
-        assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(404)));
+            let (base, _) = serve_once("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(404)));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn for_a_portia_reached_over_https_the_stream_speaks_nothing_else() {
-        let (base, _) = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
-        let url = format!("{base}/connection/uni_sse");
-        let opened = open_stream(&stream_client("https://app.example.com"), &url, "pc_tok").await;
-        assert!(matches!(opened, Err(StreamError::Net(_))), "plain HTTP refused before anything is sent");
+        within(async move {
+            let (base, _) = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            let opened = open_stream(&stream_client("https://app.example.com"), &url, "pc_tok").await;
+            assert!(matches!(opened, Err(StreamError::Net(_))), "plain HTTP refused before anything is sent");
+        })
+        .await
     }
 
     #[test]

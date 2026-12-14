@@ -520,6 +520,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testhttp::within;
     use std::collections::VecDeque;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
@@ -852,198 +853,231 @@ mod tests {
 
     #[tokio::test]
     async fn the_connect_reply_and_each_signal_ring_and_nothing_else() {
-        let mut line = fake(vec![]);
-        let waits = Mutex::new(Backoff::default());
-        let mut stream = script(&["\r\n", CONNECT, PING, SIGNAL, ": comment\n\n", SIGNAL]);
-        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("flux fermé".into()));
-        assert_eq!(line.seen, vec!["admitted", "rung", "rung", "rung"]);
-        assert!(waits.lock().unwrap().up_since.is_some(), "the connection counts as up from its connect reply");
+        within(async move {
+            let mut line = fake(vec![]);
+            let waits = Mutex::new(Backoff::default());
+            let mut stream = script(&["\r\n", CONNECT, PING, SIGNAL, ": comment\n\n", SIGNAL]);
+            assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("flux fermé".into()));
+            assert_eq!(line.seen, vec!["admitted", "rung", "rung", "rung"]);
+            assert!(waits.lock().unwrap().up_since.is_some(), "the connection counts as up from its connect reply");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_refusal_ends_the_connection_as_refused_and_another_code_as_lost() {
-        let mut line = fake(vec![]);
-        let waits = Mutex::new(Backoff::default());
-        let mut stream = script(&[CONNECT, REFUSED, SIGNAL]);
-        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Refused);
-        assert_eq!(line.seen, vec!["admitted", "rung"], "nothing is read after the refusal");
+        within(async move {
+            let mut line = fake(vec![]);
+            let waits = Mutex::new(Backoff::default());
+            let mut stream = script(&[CONNECT, REFUSED, SIGNAL]);
+            assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Refused);
+            assert_eq!(line.seen, vec!["admitted", "rung"], "nothing is read after the refusal");
 
-        let mut stream = script(&["data: {\"disconnect\":{\"code\":3001}}\n\n"]);
-        assert!(matches!(read_all(&mut line, &mut stream, &waits).await, End::Lost(_)));
+            let mut stream = script(&["data: {\"disconnect\":{\"code\":3001}}\n\n"]);
+            assert!(matches!(read_all(&mut line, &mut stream, &waits).await, End::Lost(_)));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_silent_broken_or_endless_stream_is_a_lost_connection() {
-        let mut line = fake(vec![]);
-        let waits = Mutex::new(Backoff::default());
-        let mut quiet = silent(&[]);
-        let started = Instant::now();
-        assert!(matches!(read_all(&mut line, &mut quiet, &waits).await, End::Lost(_)));
-        assert!(started.elapsed() >= Duration::from_millis(200));
+        within(async move {
+            let mut line = fake(vec![]);
+            let waits = Mutex::new(Backoff::default());
+            let mut quiet = silent(&[]);
+            let started = Instant::now();
+            assert!(matches!(read_all(&mut line, &mut quiet, &waits).await, End::Lost(_)));
+            assert!(started.elapsed() >= Duration::from_millis(200));
 
-        let mut broken = Script { chunks: vec![Err("reset".to_string())].into(), then_close: true };
-        assert_eq!(read_all(&mut line, &mut broken, &waits).await, End::Lost("reset".into()));
+            let mut broken = Script { chunks: vec![Err("reset".to_string())].into(), then_close: true };
+            assert_eq!(read_all(&mut line, &mut broken, &waits).await, End::Lost("reset".into()));
 
-        let endless = format!("data: {}", "x".repeat(MAX_EVENT));
-        let mut stream = script(&[&endless, SIGNAL]);
-        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("événement trop long".into()));
-        assert!(line.seen.is_empty());
+            let endless = format!("data: {}", "x".repeat(MAX_EVENT));
+            let mut stream = script(&[&endless, SIGNAL]);
+            assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Lost("événement trop long".into()));
+            assert!(line.seen.is_empty());
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_session_replaced_meanwhile_stops_reading() {
-        let mut line = fake(vec![]);
-        line.current = false;
-        let waits = Mutex::new(Backoff::default());
-        let mut stream = script(&[CONNECT]);
-        assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Stopped);
-        assert!(line.seen.is_empty());
+        within(async move {
+            let mut line = fake(vec![]);
+            line.current = false;
+            let waits = Mutex::new(Backoff::default());
+            let mut stream = script(&[CONNECT]);
+            assert_eq!(read_all(&mut line, &mut stream, &waits).await, End::Stopped);
+            assert!(line.seen.is_empty());
+        })
+        .await
     }
 
     #[tokio::test]
     async fn after_each_lost_connection_it_waits_longer_then_comes_back() {
-        let mut line = fake(vec![Err(End::Lost("refused".into())), Ok(script(&[CONNECT])), Ok(script(&[CONNECT]))]);
-        line.stop_after_pauses = 3;
-        let waits = Mutex::new(Backoff::default());
-        assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
-        assert_eq!(
-            line.pauses,
-            vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)],
-            "a connection cut right after its connect reply does not start the waits over"
-        );
-        assert_eq!(
-            line.seen,
-            vec![
-                "open u1", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung",
-                "down", "pause", "stopped Stopped",
-            ]
-        );
+        within(async move {
+            let mut line = fake(vec![Err(End::Lost("refused".into())), Ok(script(&[CONNECT])), Ok(script(&[CONNECT]))]);
+            line.stop_after_pauses = 3;
+            let waits = Mutex::new(Backoff::default());
+            assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
+            assert_eq!(
+                line.pauses,
+                vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)],
+                "a connection cut right after its connect reply does not start the waits over"
+            );
+            assert_eq!(
+                line.seen,
+                vec![
+                    "open u1", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung",
+                    "down", "pause", "stopped Stopped",
+                ]
+            );
+        })
+        .await
     }
 
     #[tokio::test]
     async fn refused_it_asks_hello_and_goes_back_to_the_long_poll() {
-        for (hello, then) in [
-            (Hello::Names(Some("u1".into())), Listened::NoStream),
-            (Hello::Names(None), Listened::NoStream),
-            (Hello::Failed, Listened::NoStream),
-            (Hello::Revoked, Listened::Revoked),
-        ] {
-            let mut line = fake(vec![Ok(script(&[REFUSED])), Ok(script(&[CONNECT]))]);
-            line.hellos.push_back(hello);
-            let waits = Mutex::new(Backoff::default());
-            assert_eq!(listening(&mut line, &waits).await, then);
-            let stopped = format!("stopped {then:?}");
-            assert_eq!(line.seen, vec!["open u1", "down", "hello", stopped.as_str()], "never the same token again");
-        }
+        within(async move {
+            for (hello, then) in [
+                (Hello::Names(Some("u1".into())), Listened::NoStream),
+                (Hello::Names(None), Listened::NoStream),
+                (Hello::Failed, Listened::NoStream),
+                (Hello::Revoked, Listened::Revoked),
+            ] {
+                let mut line = fake(vec![Ok(script(&[REFUSED])), Ok(script(&[CONNECT]))]);
+                line.hellos.push_back(hello);
+                let waits = Mutex::new(Backoff::default());
+                assert_eq!(listening(&mut line, &waits).await, then);
+                let stopped = format!("stopped {then:?}");
+                assert_eq!(line.seen, vec!["open u1", "down", "hello", stopped.as_str()], "never the same token again");
+            }
+        })
+        .await
     }
 
     #[tokio::test]
     async fn an_http_status_instead_of_a_stream_asks_hello_once_per_reconnection() {
-        // 404, Portia still names a stream (another one): it waits, then goes there.
-        let mut line = fake(vec![Err(End::Rejected(404)), Err(End::Rejected(502))]);
-        line.hellos = vec![Hello::Names(Some("u2".into())), Hello::Failed].into();
-        line.stop_after_pauses = 2;
-        let waits = Mutex::new(Backoff::default());
-        assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
-        assert_eq!(
-            line.seen,
-            vec!["open u1", "down", "hello", "pause", "open u2", "down", "hello", "pause", "stopped Stopped"]
-        );
-        assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)]);
+        within(async move {
+            // 404, Portia still names a stream (another one): it waits, then goes there.
+            let mut line = fake(vec![Err(End::Rejected(404)), Err(End::Rejected(502))]);
+            line.hellos = vec![Hello::Names(Some("u2".into())), Hello::Failed].into();
+            line.stop_after_pauses = 2;
+            let waits = Mutex::new(Backoff::default());
+            assert_eq!(listening(&mut line, &waits).await, Listened::Stopped);
+            assert_eq!(
+                line.seen,
+                vec!["open u1", "down", "hello", "pause", "open u2", "down", "hello", "pause", "stopped Stopped"]
+            );
+            assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)]);
 
-        // Portia no longer names a stream: the long poll.
-        let mut line = fake(vec![Err(End::Rejected(404))]);
-        line.hellos.push_back(Hello::Names(None));
-        let waits = Mutex::new(Backoff::default());
-        assert_eq!(listening(&mut line, &waits).await, Listened::NoStream);
-        assert_eq!(line.seen.last().map(String::as_str), Some("stopped NoStream"));
+            // Portia no longer names a stream: the long poll.
+            let mut line = fake(vec![Err(End::Rejected(404))]);
+            line.hellos.push_back(Hello::Names(None));
+            let waits = Mutex::new(Backoff::default());
+            assert_eq!(listening(&mut line, &waits).await, Listened::NoStream);
+            assert_eq!(line.seen.last().map(String::as_str), Some("stopped NoStream"));
 
-        let mut line = fake(vec![Err(End::Rejected(404))]);
-        line.hellos.push_back(Hello::Revoked);
-        let waits = Mutex::new(Backoff::default());
-        assert_eq!(listening(&mut line, &waits).await, Listened::Revoked);
-        assert_eq!(line.seen.last().map(String::as_str), Some("stopped Revoked"));
+            let mut line = fake(vec![Err(End::Rejected(404))]);
+            line.hellos.push_back(Hello::Revoked);
+            let waits = Mutex::new(Backoff::default());
+            assert_eq!(listening(&mut line, &waits).await, Listened::Revoked);
+            assert_eq!(line.seen.last().map(String::as_str), Some("stopped Revoked"));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_lost_connection_never_asks_hello() {
-        let mut line = fake(vec![Err(End::Lost("x".into())), Ok(script(&[]))]);
-        line.stop_after_pauses = 2;
-        let waits = Mutex::new(Backoff::default());
-        listening(&mut line, &waits).await;
-        assert_eq!(line.seen, vec!["open u1", "down", "pause", "open u1", "down", "pause", "stopped Stopped"]);
+        within(async move {
+            let mut line = fake(vec![Err(End::Lost("x".into())), Ok(script(&[]))]);
+            line.stop_after_pauses = 2;
+            let waits = Mutex::new(Backoff::default());
+            listening(&mut line, &waits).await;
+            assert_eq!(line.seen, vec!["open u1", "down", "pause", "open u1", "down", "pause", "stopped Stopped"]);
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_cut_drops_the_connection_and_it_comes_back_after_its_wait() {
-        let (cut, mut cuts) = watch::channel(0u64);
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            ring(&cut);
-            tokio::time::sleep(Duration::from_secs(5)).await;
-        });
-        let mut line = fake(vec![Ok(silent(&[CONNECT])), Ok(script(&[CONNECT]))]);
-        line.stop_after_pauses = 2;
-        let waits = Mutex::new(Backoff::default());
-        let started = Instant::now();
-        let ended = keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut cuts).await;
-        assert_eq!(ended, Listened::Stopped);
-        assert!(started.elapsed() < Duration::from_secs(2), "dropped when asked, not at the silence");
-        assert_eq!(
-            line.seen,
-            vec!["open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "stopped Stopped"]
-        );
-        assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)], "the wait keeps growing");
+        within(async move {
+            let (cut, mut cuts) = watch::channel(0u64);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                ring(&cut);
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            });
+            let mut line = fake(vec![Ok(silent(&[CONNECT])), Ok(script(&[CONNECT]))]);
+            line.stop_after_pauses = 2;
+            let waits = Mutex::new(Backoff::default());
+            let started = Instant::now();
+            let ended = keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut cuts).await;
+            assert_eq!(ended, Listened::Stopped);
+            assert!(started.elapsed() < Duration::from_secs(2), "dropped when asked, not at the silence");
+            assert_eq!(
+                line.seen,
+                vec!["open u1", "admitted", "rung", "down", "pause", "open u1", "admitted", "rung", "down", "pause", "stopped Stopped"]
+            );
+            assert_eq!(line.pauses, vec![Duration::from_millis(500), Duration::from_millis(1000)], "the wait keeps growing");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_cut_asked_between_two_connections_spares_the_next_one() {
-        let (cut, mut cuts) = watch::channel(0u64);
-        ring(&cut);
-        let mut line = fake(vec![Ok(silent(&[CONNECT]))]);
-        line.stop_after_pauses = 1;
-        let waits = Mutex::new(Backoff::default());
-        let started = Instant::now();
-        keep_listening(&mut line, "u1".into(), &waits, Duration::from_millis(200), &mut cuts).await;
-        assert!(started.elapsed() >= Duration::from_millis(200), "the new connection lived until its silence");
-        drop(cut);
+        within(async move {
+            let (cut, mut cuts) = watch::channel(0u64);
+            ring(&cut);
+            let mut line = fake(vec![Ok(silent(&[CONNECT]))]);
+            line.stop_after_pauses = 1;
+            let waits = Mutex::new(Backoff::default());
+            let started = Instant::now();
+            keep_listening(&mut line, "u1".into(), &waits, Duration::from_millis(200), &mut cuts).await;
+            assert!(started.elapsed() >= Duration::from_millis(200), "the new connection lived until its silence");
+            drop(cut);
+        })
+        .await
     }
 
     // ----------------------------------------------- draining, with closures
 
     #[tokio::test]
     async fn a_drain_reads_until_nothing_is_left() {
-        let mut queue: VecDeque<u32> = vec![1, 2, 3].into();
-        let mut handled = Vec::new();
-        let taken = drain_all(
-            || {
-                let next = queue.pop_front();
-                async move { Ok::<_, ()>(next) }
-            },
-            |a| {
-                handled.push(a);
-                async {}
-            },
-        )
-        .await;
-        assert_eq!(taken, Ok(()));
-        assert_eq!(handled, vec![1, 2, 3]);
+        within(async move {
+            let mut queue: VecDeque<u32> = vec![1, 2, 3].into();
+            let mut handled = Vec::new();
+            let taken = drain_all(
+                || {
+                    let next = queue.pop_front();
+                    async move { Ok::<_, ()>(next) }
+                },
+                |a| {
+                    handled.push(a);
+                    async {}
+                },
+            )
+            .await;
+            assert_eq!(taken, Ok(()));
+            assert_eq!(handled, vec![1, 2, 3]);
 
-        let mut answers: VecDeque<Result<Option<u32>, &str>> = vec![Ok(Some(1)), Err("502"), Ok(Some(2))].into();
-        let mut handled = Vec::new();
-        let taken = drain_all(
-            || {
-                let next = answers.pop_front().unwrap();
-                async move { next }
-            },
-            |a| {
-                handled.push(a);
-                async {}
-            },
-        )
-        .await;
-        assert_eq!(taken, Err("502"));
-        assert_eq!(handled, vec![1]);
+            let mut answers: VecDeque<Result<Option<u32>, &str>> = vec![Ok(Some(1)), Err("502"), Ok(Some(2))].into();
+            let mut handled = Vec::new();
+            let taken = drain_all(
+                || {
+                    let next = answers.pop_front().unwrap();
+                    async move { next }
+                },
+                |a| {
+                    handled.push(a);
+                    async {}
+                },
+            )
+            .await;
+            assert_eq!(taken, Err("502"));
+            assert_eq!(handled, vec![1]);
+        })
+        .await
     }
 
     struct Served {
@@ -1085,100 +1119,118 @@ mod tests {
 
     #[tokio::test]
     async fn rings_heard_before_a_drain_make_one_drain() {
-        let served = serving(vec![], |bell, end, _| {
-            tokio::spawn(async move {
-                ring(&bell);
-                ring(&bell);
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(150)).await;
-                let _ = end.send(Listened::NoStream);
-            });
+        within(async move {
+            let served = serving(vec![], |bell, end, _| {
+                tokio::spawn(async move {
+                    ring(&bell);
+                    ring(&bell);
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(150)).await;
+                    let _ = end.send(Listened::NoStream);
+                });
+            })
+            .await;
+            assert_eq!(served.listened, Listened::NoStream);
+            assert_eq!(served.drains, 1);
         })
-        .await;
-        assert_eq!(served.listened, Listened::NoStream);
-        assert_eq!(served.drains, 1);
+        .await
     }
 
     #[tokio::test]
     async fn a_ring_during_a_drain_makes_one_more() {
-        let served = serving(vec![], |bell, end, drains| {
-            tokio::spawn(async move {
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(10)).await;
-                if *drains.lock().unwrap() != 1 {
-                    return; // the end is dropped: the test sees too few drains
-                }
-                ring(&bell);
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(200)).await;
-                let _ = end.send(Listened::Stopped);
-            });
+        within(async move {
+            let served = serving(vec![], |bell, end, drains| {
+                tokio::spawn(async move {
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                    if *drains.lock().unwrap() != 1 {
+                        return; // the end is dropped: the test sees too few drains
+                    }
+                    ring(&bell);
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    let _ = end.send(Listened::Stopped);
+                });
+            })
+            .await;
+            assert_eq!(served.drains, 2);
         })
-        .await;
-        assert_eq!(served.drains, 2);
+        .await
     }
 
     #[tokio::test]
     async fn nothing_rung_nothing_read() {
-        let served = serving(vec![], |_bell, end, _| {
-            tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                let _ = end.send(Listened::Revoked);
-            });
+        within(async move {
+            let served = serving(vec![], |_bell, end, _| {
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    let _ = end.send(Listened::Revoked);
+                });
+            })
+            .await;
+            assert_eq!((served.listened, served.drains, served.cuts), (Listened::Revoked, 0, 0));
         })
-        .await;
-        assert_eq!((served.listened, served.drains, served.cuts), (Listened::Revoked, 0, 0));
+        .await
     }
 
     #[tokio::test]
     async fn a_failed_drain_drops_the_connection_and_no_timer_reads_again() {
-        let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
-            tokio::spawn(async move {
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(300)).await;
-                let _ = end.send(Listened::Stopped);
-            });
-        })
-        .await;
-        assert_eq!((served.drains, served.cuts), (1, 1), "read again only when the reconnection rings");
+        within(async move {
+            let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
+                tokio::spawn(async move {
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    let _ = end.send(Listened::Stopped);
+                });
+            })
+            .await;
+            assert_eq!((served.drains, served.cuts), (1, 1), "read again only when the reconnection rings");
 
-        let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
-            tokio::spawn(async move {
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                ring(&bell); // the reconnection's connect reply
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                let _ = end.send(Listened::Stopped);
-            });
+            let served = serving(vec![Drained::Failed("502".into())], |bell, end, _| {
+                tokio::spawn(async move {
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    ring(&bell); // the reconnection's connect reply
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    let _ = end.send(Listened::Stopped);
+                });
+            })
+            .await;
+            assert_eq!((served.drains, served.cuts), (2, 1));
         })
-        .await;
-        assert_eq!((served.drains, served.cuts), (2, 1));
+        .await
     }
 
     #[tokio::test]
     async fn a_drain_to_the_end_drops_nothing() {
-        let served = serving(vec![Drained::Empty], |bell, end, _| {
-            tokio::spawn(async move {
-                ring(&bell);
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                let _ = end.send(Listened::Stopped);
-            });
+        within(async move {
+            let served = serving(vec![Drained::Empty], |bell, end, _| {
+                tokio::spawn(async move {
+                    ring(&bell);
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    let _ = end.send(Listened::Stopped);
+                });
+            })
+            .await;
+            assert_eq!((served.drains, served.cuts), (1, 0));
         })
-        .await;
-        assert_eq!((served.drains, served.cuts), (1, 0));
+        .await
     }
 
     #[tokio::test]
     async fn a_drain_that_meets_an_unlinked_computer_stops_listening() {
-        for (outcome, then) in [(Drained::Revoked, Listened::Revoked), (Drained::Stopped, Listened::Stopped)] {
-            let served = serving(vec![outcome], |bell, end, _| {
-                ring(&bell);
-                // The listener never ends by itself here.
-                std::mem::forget(end);
-            })
-            .await;
-            assert_eq!((served.listened, served.drains), (then, 1));
-        }
+        within(async move {
+            for (outcome, then) in [(Drained::Revoked, Listened::Revoked), (Drained::Stopped, Listened::Stopped)] {
+                let served = serving(vec![outcome], |bell, end, _| {
+                    ring(&bell);
+                    // The listener never ends by itself here.
+                    std::mem::forget(end);
+                })
+                .await;
+                assert_eq!((served.listened, served.drains), (then, 1));
+            }
+        })
+        .await
     }
 
     // ------------------------------------------------- waiting for an answer
@@ -1232,74 +1284,89 @@ mod tests {
 
     #[tokio::test]
     async fn listening_it_reads_the_answer_at_once_then_only_when_rung() {
-        let started = Instant::now();
-        let (answer, reads) = waiting(true, usize::MAX, &[], Duration::from_millis(300)).await;
-        assert_eq!(answer, None);
-        assert!(started.elapsed() < Duration::from_secs(2), "given up at the deadline");
-        assert_eq!(reads.len(), 1, "once at the start, then the deadline is a local timer");
-        assert!(reads[0] < Duration::from_millis(30));
+        within(async move {
+            let started = Instant::now();
+            let (answer, reads) = waiting(true, usize::MAX, &[], Duration::from_millis(300)).await;
+            assert_eq!(answer, None);
+            assert!(started.elapsed() < Duration::from_secs(2), "given up at the deadline");
+            assert_eq!(reads.len(), 1, "once at the start, then the deadline is a local timer");
+            assert!(reads[0] < Duration::from_millis(30));
 
-        let (answer, reads) = waiting(true, 3, &[50, 50], Duration::from_secs(3)).await;
-        assert_eq!(answer, Some("approved"));
-        assert_eq!(reads.len(), 3, "at the start, then at each ring");
-        assert!(reads[2] < Duration::from_millis(500), "answered when rung, not at the deadline");
+            let (answer, reads) = waiting(true, 3, &[50, 50], Duration::from_secs(3)).await;
+            assert_eq!(answer, Some("approved"));
+            assert_eq!(reads.len(), 3, "at the start, then at each ring");
+            assert!(reads[2] < Duration::from_millis(500), "answered when rung, not at the deadline");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn without_an_event_server_it_asks_on_its_own_as_before() {
-        let (answer, reads) = waiting(false, usize::MAX, &[], Duration::from_millis(300)).await;
-        assert_eq!(answer, None);
-        assert!(reads.len() >= 4, "every 40 ms: {reads:?}");
-        assert!(reads[0] >= Duration::from_millis(40), "the first read comes after one wait, as before");
+        within(async move {
+            let (answer, reads) = waiting(false, usize::MAX, &[], Duration::from_millis(300)).await;
+            assert_eq!(answer, None);
+            assert!(reads.len() >= 4, "every 40 ms: {reads:?}");
+            assert!(reads[0] >= Duration::from_millis(40), "the first read comes after one wait, as before");
 
-        let (answer, reads) = waiting(false, 2, &[], Duration::from_secs(3)).await;
-        assert_eq!((answer, reads.len()), (Some("approved"), 2));
+            let (answer, reads) = waiting(false, 2, &[], Duration::from_secs(3)).await;
+            assert_eq!((answer, reads.len()), (Some("approved"), 2));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_read_that_fails_while_listening_drops_the_connection_and_the_reconnection_reads_again() {
-        let waited = waiting_with(true, vec![Read::Failed, Read::Answer("approved")], &[80], Duration::from_secs(3)).await;
-        assert_eq!(waited.answer, Some("approved"));
-        assert_eq!(waited.cuts, 1);
-        assert_eq!(waited.reads.len(), 2);
-        assert!(waited.reads[1] >= Duration::from_millis(80), "read again at the reconnection, not on a timer");
+        within(async move {
+            let waited = waiting_with(true, vec![Read::Failed, Read::Answer("approved")], &[80], Duration::from_secs(3)).await;
+            assert_eq!(waited.answer, Some("approved"));
+            assert_eq!(waited.cuts, 1);
+            assert_eq!(waited.reads.len(), 2);
+            assert!(waited.reads[1] >= Duration::from_millis(80), "read again at the reconnection, not on a timer");
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_read_that_fails_without_a_stream_is_simply_asked_again() {
-        let waited = waiting_with(false, vec![Read::Failed, Read::Answer("approved")], &[], Duration::from_secs(3)).await;
-        assert_eq!((waited.answer, waited.cuts, waited.reads.len()), (Some("approved"), 0, 2));
+        within(async move {
+            let waited = waiting_with(false, vec![Read::Failed, Read::Answer("approved")], &[], Duration::from_secs(3)).await;
+            assert_eq!((waited.answer, waited.cuts, waited.reads.len()), (Some("approved"), 0, 2));
+        })
+        .await
     }
 
     #[tokio::test]
     async fn a_ring_during_the_approvals_read_makes_one_more_read() {
-        let (bell, mut rings) = watch::channel(0u64);
-        let bell = Arc::new(bell);
-        let mut reads = 0u32;
-        let started = Instant::now();
-        let answer = await_answer(
-            &mut rings,
-            || true,
-            tokio::time::Instant::now() + Duration::from_millis(800),
-            Duration::from_millis(40),
-            || {
-                reads += 1;
-                let (bell, n) = (bell.clone(), reads);
-                async move {
-                    if n == 1 {
-                        tokio::time::sleep(Duration::from_millis(30)).await;
-                        ring(&bell); // decided and rung while this read was answered "not yet"
-                        tokio::time::sleep(Duration::from_millis(30)).await;
-                        return Read::NotYet;
+        within(async move {
+            let (bell, mut rings) = watch::channel(0u64);
+            let bell = Arc::new(bell);
+            let mut reads = 0u32;
+            let started = Instant::now();
+            let answer = await_answer(
+                &mut rings,
+                || true,
+                tokio::time::Instant::now() + Duration::from_millis(800),
+                Duration::from_millis(40),
+                || {
+                    reads += 1;
+                    let (bell, n) = (bell.clone(), reads);
+                    async move {
+                        if n == 1 {
+                            tokio::time::sleep(Duration::from_millis(30)).await;
+                            ring(&bell); // decided and rung while this read was answered "not yet"
+                            tokio::time::sleep(Duration::from_millis(30)).await;
+                            return Read::NotYet;
+                        }
+                        Read::Answer("approved")
                     }
-                    Read::Answer("approved")
-                }
-            },
-            || {},
-        )
-        .await;
-        assert_eq!(answer, Some("approved"));
-        assert!(started.elapsed() < Duration::from_millis(400), "read again at once, not at the deadline");
+                },
+                || {},
+            )
+            .await;
+            assert_eq!(answer, Some("approved"));
+            assert!(started.elapsed() < Duration::from_millis(400), "read again at once, not at the deadline");
+        })
+        .await
     }
 
     // ------------------------------------------- composed: the app's pieces together
@@ -1311,65 +1378,68 @@ mod tests {
     /// 100 ms later. The approval must still get it, well before its deadline.
     #[tokio::test]
     async fn an_approval_waiting_when_the_stream_task_ends_still_hears_its_answer() {
-        let bell = Arc::new(watch::channel(0u64).0);
-        let mut rings = bell.subscribe();
-        let flag = Arc::new(AtomicBool::new(true));
-        let reads = Arc::new(AtomicUsize::new(0));
-        let answer: Arc<Mutex<Option<Option<&'static str>>>> = Arc::new(Mutex::new(None));
-        let started = Instant::now();
-        let mut line = fake(vec![Ok(script(&[REFUSED]))]);
-        line.on_stop = Some(Box::new({
-            let (bell, flag) = (bell.clone(), flag.clone());
-            move || {
-                flag.store(false, Ordering::SeqCst);
-                ring(&bell);
-            }
-        }));
-        let task = tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            let waits = Mutex::new(Backoff::default());
-            keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
-        });
-        let mut first = true;
-        let served = serve(
-            &mut rings,
-            async { task.await.unwrap_or(Listened::Stopped) },
-            || {
-                let (bell, flag, reads, answer) = (bell.clone(), flag.clone(), reads.clone(), answer.clone());
-                let approval = std::mem::replace(&mut first, false);
-                async move {
-                    if approval {
-                        let mut mine = bell.subscribe();
-                        let got = await_answer(
-                            &mut mine,
-                            || flag.load(Ordering::SeqCst),
-                            tokio::time::Instant::now() + Duration::from_millis(600),
-                            Duration::from_millis(40),
-                            || {
-                                reads.fetch_add(1, Ordering::SeqCst);
-                                let decided = started.elapsed() > Duration::from_millis(100);
-                                async move { if decided { Read::Answer("approved") } else { Read::NotYet } }
-                            },
-                            || {},
-                        )
-                        .await;
-                        *answer.lock().unwrap() = Some(got);
-                    }
-                    Drained::Empty
+        within(async move {
+            let bell = Arc::new(watch::channel(0u64).0);
+            let mut rings = bell.subscribe();
+            let flag = Arc::new(AtomicBool::new(true));
+            let reads = Arc::new(AtomicUsize::new(0));
+            let answer: Arc<Mutex<Option<Option<&'static str>>>> = Arc::new(Mutex::new(None));
+            let started = Instant::now();
+            let mut line = fake(vec![Ok(script(&[REFUSED]))]);
+            line.on_stop = Some(Box::new({
+                let (bell, flag) = (bell.clone(), flag.clone());
+                move || {
+                    flag.store(false, Ordering::SeqCst);
+                    ring(&bell);
                 }
-            },
-            || {},
-        );
-        ring(&bell); // the connect reply: the drain starts and meets the approval
-        assert_eq!(served.await, Listened::NoStream);
-        assert_eq!(
-            *answer.lock().unwrap(),
-            Some(Some("approved")),
-            "approved in Portia after the stream task ended: read {} time(s), gave up after {:?}",
-            reads.load(Ordering::SeqCst),
-            started.elapsed()
-        );
-        assert!(started.elapsed() < Duration::from_millis(400), "heard at once, not at the deadline");
+            }));
+            let task = tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                let waits = Mutex::new(Backoff::default());
+                keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
+            });
+            let mut first = true;
+            let served = serve(
+                &mut rings,
+                async { task.await.unwrap_or(Listened::Stopped) },
+                || {
+                    let (bell, flag, reads, answer) = (bell.clone(), flag.clone(), reads.clone(), answer.clone());
+                    let approval = std::mem::replace(&mut first, false);
+                    async move {
+                        if approval {
+                            let mut mine = bell.subscribe();
+                            let got = await_answer(
+                                &mut mine,
+                                || flag.load(Ordering::SeqCst),
+                                tokio::time::Instant::now() + Duration::from_millis(600),
+                                Duration::from_millis(40),
+                                || {
+                                    reads.fetch_add(1, Ordering::SeqCst);
+                                    let decided = started.elapsed() > Duration::from_millis(100);
+                                    async move { if decided { Read::Answer("approved") } else { Read::NotYet } }
+                                },
+                                || {},
+                            )
+                            .await;
+                            *answer.lock().unwrap() = Some(got);
+                        }
+                        Drained::Empty
+                    }
+                },
+                || {},
+            );
+            ring(&bell); // the connect reply: the drain starts and meets the approval
+            assert_eq!(served.await, Listened::NoStream);
+            assert_eq!(
+                *answer.lock().unwrap(),
+                Some(Some("approved")),
+                "approved in Portia after the stream task ended: read {} time(s), gave up after {:?}",
+                reads.load(Ordering::SeqCst),
+                started.elapsed()
+            );
+            assert!(started.elapsed() < Duration::from_millis(400), "heard at once, not at the deadline");
+        })
+        .await
     }
 
     /// A stream that is admitted, then closed by the server 50 ms later, with
@@ -1377,75 +1447,78 @@ mod tests {
     /// still grow (the stream does not hold), they do not start over each time.
     #[tokio::test]
     async fn a_stream_closed_shortly_after_each_connect_backs_off() {
-        struct Brief {
-            sent: bool,
-        }
-        impl Chunks for Brief {
-            fn next_chunk(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, String>> + Send {
-                let first = !std::mem::replace(&mut self.sent, true);
-                async move {
-                    if first {
-                        Ok(Some(CONNECT.as_bytes().to_vec()))
-                    } else {
-                        tokio::time::sleep(Duration::from_millis(50)).await;
-                        Ok(None)
+        within(async move {
+            struct Brief {
+                sent: bool,
+            }
+            impl Chunks for Brief {
+                fn next_chunk(&mut self) -> impl Future<Output = Result<Option<Vec<u8>>, String>> + Send {
+                    let first = !std::mem::replace(&mut self.sent, true);
+                    async move {
+                        if first {
+                            Ok(Some(CONNECT.as_bytes().to_vec()))
+                        } else {
+                            tokio::time::sleep(Duration::from_millis(50)).await;
+                            Ok(None)
+                        }
                     }
                 }
             }
-        }
-        struct Ringing {
-            bell: Arc<watch::Sender<u64>>,
-            pauses: Arc<Mutex<Vec<Duration>>>,
-        }
-        impl Line for Ringing {
-            type Stream = Brief;
-            fn current(&self) -> bool {
-                self.pauses.lock().unwrap().len() < 4
+            struct Ringing {
+                bell: Arc<watch::Sender<u64>>,
+                pauses: Arc<Mutex<Vec<Duration>>>,
             }
-            async fn open(&mut self, _: &str) -> Result<Brief, End> {
-                Ok(Brief { sent: false })
+            impl Line for Ringing {
+                type Stream = Brief;
+                fn current(&self) -> bool {
+                    self.pauses.lock().unwrap().len() < 4
+                }
+                async fn open(&mut self, _: &str) -> Result<Brief, End> {
+                    Ok(Brief { sent: false })
+                }
+                fn admitted(&mut self) {}
+                fn rung(&mut self) {
+                    ring(&self.bell);
+                }
+                fn down(&mut self) {}
+                async fn hello(&mut self) -> Hello {
+                    Hello::Failed
+                }
+                fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send {
+                    self.pauses.lock().unwrap().push(wait);
+                    async {}
+                }
+                fn fraction(&mut self) -> f64 {
+                    0.5
+                }
+                fn stopped(&mut self, _: &Listened) {}
+                fn log(&self, _: &str) {}
             }
-            fn admitted(&mut self) {}
-            fn rung(&mut self) {
-                ring(&self.bell);
-            }
-            fn down(&mut self) {}
-            async fn hello(&mut self) -> Hello {
-                Hello::Failed
-            }
-            fn pause(&mut self, wait: Duration) -> impl Future<Output = ()> + Send {
-                self.pauses.lock().unwrap().push(wait);
-                async {}
-            }
-            fn fraction(&mut self) -> f64 {
-                0.5
-            }
-            fn stopped(&mut self, _: &Listened) {}
-            fn log(&self, _: &str) {}
-        }
-        let bell = Arc::new(watch::channel(0u64).0);
-        let mut rings = bell.subscribe();
-        let pauses = Arc::new(Mutex::new(Vec::new()));
-        let mut line = Ringing { bell: bell.clone(), pauses: pauses.clone() };
-        let task = tokio::spawn(async move {
-            let waits = Mutex::new(Backoff::default());
-            keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
-        });
-        serve(
-            &mut rings,
-            async { task.await.unwrap_or(Listened::Stopped) },
-            || async {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-                Drained::Empty
-            },
-            || {},
-        )
-        .await;
-        let pauses = pauses.lock().unwrap().clone();
-        assert_eq!(
-            pauses,
-            vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000), Duration::from_millis(4000)],
-            "a stream that never holds more than 50 ms"
-        );
+            let bell = Arc::new(watch::channel(0u64).0);
+            let mut rings = bell.subscribe();
+            let pauses = Arc::new(Mutex::new(Vec::new()));
+            let mut line = Ringing { bell: bell.clone(), pauses: pauses.clone() };
+            let task = tokio::spawn(async move {
+                let waits = Mutex::new(Backoff::default());
+                keep_listening(&mut line, "u1".into(), &waits, Duration::from_secs(5), &mut no_cuts()).await
+            });
+            serve(
+                &mut rings,
+                async { task.await.unwrap_or(Listened::Stopped) },
+                || async {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                    Drained::Empty
+                },
+                || {},
+            )
+            .await;
+            let pauses = pauses.lock().unwrap().clone();
+            assert_eq!(
+                pauses,
+                vec![Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000), Duration::from_millis(4000)],
+                "a stream that never holds more than 50 ms"
+            );
+        })
+        .await
     }
 }

@@ -1,4 +1,4 @@
-//! A one-request HTTP server on 127.0.0.1, for the tests.
+//! Test support: a one-request HTTP server on 127.0.0.1, and a time limit for async tests.
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -42,4 +42,38 @@ pub fn serve_once_with(reply: impl FnOnce(&str) -> String + Send + 'static) -> (
         let _ = tx.send(String::from_utf8_lossy(&seen).to_string());
     });
     (base, rx)
+}
+
+/// How long one async test may take before it fails as hung.
+pub const TEST_LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Runs one async test's body with a time limit: a body that keeps waiting
+/// fails with "hung" instead of running forever. A body that never yields
+/// cannot be timed out from its own task: a watchdog thread then stops the
+/// whole run (exit code 101) after twice the limit, so it never hangs.
+pub async fn within<F: std::future::Future>(body: F) -> F::Output {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    let done = Arc::new(AtomicBool::new(false));
+    let watched = done.clone();
+    std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < TEST_LIMIT * 2 {
+            if watched.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        eprintln!("a test hung without ever yielding: the run is stopped");
+        std::process::exit(101);
+    });
+    // Finished, failed or timed out: the watchdog stands down.
+    struct StandDown(Arc<AtomicBool>);
+    impl Drop for StandDown {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+    let _stand_down = StandDown(done);
+    tokio::time::timeout(TEST_LIMIT, body).await.expect("hung: the test did not finish in time")
 }
