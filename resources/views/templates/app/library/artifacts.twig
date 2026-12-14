@@ -16,11 +16,14 @@ list("/library/artifacts",
 {% block template %}
 <div class="flex flex-col gap-6" x-data="{
 	artifactsView: 'cards',
+	init() {
+		try { this.artifactsView = localStorage.getItem('aw_artifacts_view') || 'cards'; } catch {}
+	},
 	setArtifactsView(v) {
 		this.artifactsView = v;
 		try { localStorage.setItem('aw_artifacts_view', v); } catch {}
 	}
-}" x-init="try { artifactsView = localStorage.getItem('aw_artifacts_view') || 'cards'; } catch {}">
+}">
 	{# Header #}
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="flex flex-col items-start gap-1.5">
