@@ -1,7 +1,7 @@
 # Serveur d'événements
 
 Le serveur d'événements prévient un abonné (un ordinateur qui fait tourner
-Portia Desktop, plus tard un navigateur) qu'il a quelque chose à lire, sans
+Portia Desktop, une page de Portia ouverte dans un navigateur) qu'il a quelque chose à lire, sans
 qu'il ait à redemander toutes les quelques secondes. C'est une sonnette : la
 base reste la seule vérité, un signal ne transporte aucune donnée.
 
@@ -9,10 +9,11 @@ base reste la seule vérité, un signal ne transporte aucune donnée.
 l'application n'envoie rien et n'admet personne. Deux choses changent quand
 même pour tout le monde dans l'image Docker : le Nginx du conteneur accepte
 4 096 connexions par processus au lieu de 768 (`docker/nginx-main.conf`), et
-l'image contient RoadRunner, qui reste endormi. Allumé, le serveur n'admet
-qu'un type d'abonné : un ordinateur appairé, avec son jeton, à partir de
-Portia Desktop 0.6 (§ 2 bis, au 11/12/2026). Rien n'est installé sur un
-serveur réel.
+l'image contient RoadRunner, qui reste endormi. Allumé, le serveur admet
+deux types d'abonnés : un ordinateur appairé, avec son jeton, à partir de
+Portia Desktop 0.6 (§ 2 bis, au 11/12/2026), et une page de Portia ouverte
+par une personne connectée, avec son cookie de session, depuis le site
+lui-même (§ 9, au 14/12/2026). Rien n'est installé sur un serveur réel.
 
 ## 1. Les pièces
 
@@ -30,7 +31,7 @@ application (requête, cron, worker) ──POST :3701/api + clé──► Centri
 | Centrifugo 6.10.4 | tient les connexions ouvertes et distribue les signaux ; ne connaît ni la base ni le code | `127.0.0.1:3700` (abonnés, derrière Nginx), `127.0.0.1:3701` (API, santé, métriques : jamais routé) |
 | RoadRunner 2025.1.15 | garde des workers PHP déjà démarrés pour répondre à Centrifugo | `127.0.0.1:3702` (gRPC) sur le VPS ; `0.0.0.0:3702` dans le conteneur `app` (voir § 4) |
 | Worker PHP | l'application elle-même : dit qui peut ouvrir une connexion, sur quels canaux, et qui peut la garder | — |
-| Nginx | seule porte publique : `POST /connection/uni_sse`, rien d'autre | 443 |
+| Nginx | seule porte publique : `POST /connection/uni_sse`, rien d'autre ; refuse une page d'un autre site (§ 9) | 443 |
 
 Un seul transport : le flux d'événements envoyé par le serveur (SSE), ouvert
 par un `POST`. Le WebSocket est désactivé. L'abonné ne fait qu'écouter : il ne
@@ -83,8 +84,8 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 
 | Famille | Désigne | Utilisée par |
 | --- | --- | --- |
-| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.6 (§ 2 bis) ; seule famille où Centrifugo compte qui écoute (`presence`) |
-| `user` | une personne, sur tous ses écrans | réservée |
+| `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.6 (§ 2 bis) ; Centrifugo compte qui écoute (`presence`) |
+| `user` | une personne, sur tous ses écrans | les pages de Portia ouvertes par cette personne (§ 9) ; Centrifugo compte qui écoute (`presence`). Rien ne la sonne encore |
 | `conversation` | une conversation du Chat | réservée |
 | `mission` | une mission d'un Agent | réservée |
 
@@ -276,7 +277,7 @@ Le script rappelle l'étape 2 en fin de course.
 | Copie la configuration | `/etc/avatawork/centrifugo.json` : une copie, pour qu'un déploiement ne change jamais la configuration d'un Centrifugo qui tourne |
 | Donne la clé à Centrifugo | `/etc/avatawork/centrifugo.env` (lisible par root seul), recopiée de `REALTIME_API_KEY` du `.env`. Le dossier et le fichier sont rendus à root avant que la clé soit écrite, même s'ils existaient déjà sous un autre propriétaire ; le script le contrôle et s'arrête sans écrire la clé si ce n'est pas le cas |
 | Installe deux services | `avatawork-centrifugo.service` et `avatawork-realtime.service` (RoadRunner, utilisateur `www-data`) |
-| Règle Nginx | `POST` seulement, 4 Ko au plus, 10 ouvertures par seconde et par adresse avec une réserve de 200 (au-delà : 429), 4 096 connexions par processus |
+| Règle Nginx | `POST` seulement, 4 Ko au plus, 10 ouvertures par seconde et par adresse avec une réserve de 200 (au-delà : 429), 4 096 connexions par processus ; un `Origin` présent qui ne nomme pas l'hôte de la requête reçoit 403 (§ 9) |
 
 Sur un site déjà passé par Certbot, le script n'écrit pas dans le fichier du
 site : il affiche la ligne à ajouter à la main dans le bloc `server` en 443,
@@ -327,10 +328,11 @@ cela casserait le flux.
 
 ## 7. Ce que tout abonné doit respecter
 
-À reprendre tel quel dans Portia Desktop, puis dans le navigateur.
+Repris tel quel dans Portia Desktop et dans le navigateur (§ 9).
 
 1. Ouvrir par `POST` sur `REALTIME_STREAM_URL`, corps `{}`, en-tête
-   `Authorization: Bearer <jeton>`.
+   `Authorization: Bearer <jeton>` ; le navigateur, lui, envoie son cookie de
+   session depuis une page du site, sans `Authorization`.
 2. À chaque signal, lire l'API. Ne rien déduire du signal lui-même.
 3. Lire l'API une fois à chaque connexion rétablie : ce qui est arrivé pendant
    la coupure n'est pas rejoué.
@@ -443,28 +445,60 @@ pour Nginx, plus 300 Mo fixes pour RoadRunner et ses 4 workers.
 Non mesuré : au-delà de 3 000 connexions, une authentification qui lit la
 base, un vrai réseau (latence, relais, coupures mobiles), le VPS lui-même.
 
-## 9. Le navigateur, plus tard
+## 9. Le navigateur
 
-Prévu, pas branché. Il faudra : une classe `ConnectionAuthenticatorInterface`
-pour la session ; dans `centrifugo.json`, les en-têtes `Cookie` et `Origin`
-parmi ceux transmis au worker (`client.proxy.connect.http_headers`) ; un
-redémarrage choisi de Centrifugo.
+Branché le 14/12/2026 (lot 5a de Portia Desktop PR 8) : une page de Portia
+ouverte par une personne connectée écoute son canal, `user:<id de la
+personne>`, avec son cookie de session. Rien ne le sonne encore : les lots
+suivants diront qui sonne ce canal, et ce que la page lit alors.
+
+| Pièce | Où | Ce qu'elle fait |
+| --- | --- | --- |
+| Entrée | `User\Infrastructure\Realtime\SessionAuthenticator`, inscrite sous `session` par `UserModuleBootstrapper` (le module qui possède la session et sa révocation) | admis sur `user:<son id>`, rien d'autre, si : `Origin` est **exactement** l'origine de `REALTIME_STREAM_URL` (schéma, nom, port ; voir plus bas), le cookie de session est valable pour le même code qu'une requête web (`UserJwt` : signature, expiration, version de session, garde Microsoft), la personne est active et n'a pas été effacée, et le serveur d'événements est allumé. Sinon : refusé (4501). Un `Origin` absent, `null` ou d'un autre site est refusé sans rien lire en base ; un cookie mal formé ou mal signé aussi |
+| Nom de l'abonné | `session:<id>_<version de session>_<fin du cookie>` | la question des 15 minutes ne porte que ce nom : elle y relit que la fin du cookie n'est pas passée, que la personne est toujours active et que la version de session n'a pas bougé (déconnexion, mot de passe changé, accès Microsoft retiré). Sinon la connexion est fermée (3005), la page revient une fois, avec le cookie qu'elle a alors, et reçoit 4501 s'il n'est plus valable |
+| Page | `resources/assets/js/app/realtime.js`, lancé par l'entrée Vite `app` | ne démarre que si la page porte `<meta name="avatawork-realtime-stream">`, que `layouts/base.twig` n'écrit que serveur allumé, personne connectée, page non intégrée dans une autre (le Canvas) |
+| Origine dans Nginx | `docker/nginx.conf`, `deploy/realtime/nginx-http.conf` et `nginx-location.conf` | refuse (403) un `POST /connection/uni_sse` dont `Origin` est présent et ne nomme pas l'hôte de la requête (`Host`) ; sans `Origin` (Portia Desktop), la requête passe |
+
+Ce que fait la page, selon le § 7 :
+
+1. `POST` sur l'adresse nommée, corps `{}`, `credentials: 'same-origin'` : le
+   navigateur joint le cookie de session (`SameSite=Lax`, même site), et
+   aucun en-tête `Authorization`.
+2. À chaque connexion (la première comprise), elle envoie l'événement
+   `realtime:connected` sur `window` ; à chaque signal `{"t":"jobs"}`,
+   l'événement `realtime:jobs`. C'est à qui les écoute de lire l'API.
+3. Flux coupé, silencieux 60 secondes ou événement de plus de 64 Ko : elle
+   revient après une attente tirée au hasard sous un plafond qui double (1 s,
+   2 s… 30 s). Seule une connexion restée ouverte 60 secondes remet l'attente
+   à zéro.
+4. Déconnexion 4500 à 4999, 3500 ou 3504, ou réponse HTTP autre que 429 et
+   5xx (403 de Nginx, 404…) : elle s'arrête pour de bon, jusqu'au prochain
+   chargement de page.
+5. Elle ne demande jamais rien à intervalle régulier, ni connectée, ni flux
+   coupé.
+
+**L'origine du site.** Portia n'écrit nulle part son adresse publique sous une
+forme que le worker et Nginx lisent tous deux :
+
+| Qui | Compare `Origin` à | Pourquoi |
+| --- | --- | --- |
+| `SessionAuthenticator` | l'origine de `REALTIME_STREAM_URL` (schéma et nom en minuscules, port seulement s'il n'est pas celui du schéma) | c'est l'adresse que la page ouvre, déjà contrôlée au démarrage (`RealtimeConfigurationGuard`) ; une page servie sous un autre nom (`127.0.0.1` au lieu de `localhost`, `www.`) est refusée |
+| Nginx | l'en-tête `Host` de la même requête, sans le schéma | Nginx ne connaît pas le nom public (Docker : `server_name _`) ; un navigateur ne laisse aucune page choisir `Host` ni `Origin`, ce qui suffit contre une page d'un autre site. Le contrôle exact, schéma compris, est celui de l'application |
+
+Un relais placé devant Nginx qui réécrirait `Host` ferait refuser (403) tous
+les navigateurs : `Host` doit arriver tel que le navigateur l'a envoyé.
 
 Mesuré le 04/12 : Centrifugo sert le flux quel que soit l'en-tête `Origin` de
 la requête ; avec `client.allowed_origins` vide, il se contente de ne renvoyer
 aucun en-tête CORS, donc une page d'un autre site ne peut pas **lire** le flux.
-Elle peut en revanche l'**ouvrir** : un `POST` simple part sans pré-requête
-`OPTIONS`, et le refus d'`OPTIONS` par Nginx ne protège donc de rien. Chaque
-ouverture coûte une question à un worker et une des 8 connexions de la
-personne.
+Elle pouvait en revanche l'**ouvrir** (un `POST` simple part sans pré-requête
+`OPTIONS`) : c'est ce que les deux contrôles d'`Origin` ferment. Une page du
+même domaine n'a pas besoin de CORS : la liste `allowed_origins` ne sert que si
+le flux est un jour ouvert depuis un autre domaine.
 
-À faire avant de brancher le navigateur :
-
-| Protection | Où |
+| Limite connue | Conséquence |
 | --- | --- |
-| Refuser toute requête dont `Origin` n'est pas exactement celle du site | dans Nginx, avant Centrifugo, et de nouveau dans la classe d'authentification |
-| Le cookie de session ne part pas depuis un autre site | il est aujourd'hui `SameSite=Lax` (`UserCookie`), ce qui exclut déjà les `POST` venus d'ailleurs : à garder, et à vérifier si le réglage change |
-| Limite d'ouvertures par adresse | celle du VPS suffit pour des ordinateurs ; à revoir pour des bureaux entiers derrière une seule adresse |
-
-Une page du même domaine n'a pas besoin de CORS : la liste `allowed_origins`
-ne sert que si le flux est un jour ouvert depuis un autre domaine.
+| Une connexion par onglet | 8 connexions au plus par nom d'abonné (`user_connection_limit`) ; le nom change avec le cookie, donc la limite vaut par cookie, pas par personne. Un 9ᵉ onglet du même cookie reçoit 3504 et n'écoute pas |
+| Le cookie de session reste `SameSite=Lax` (`UserCookie`) | un `POST` venu d'un autre site ne le porte pas : à garder, et à revérifier si le réglage change |
+| La limite d'ouvertures par adresse (§ 5) | pensée pour des ordinateurs ; à revoir pour des bureaux entiers derrière une seule adresse |
+| `centrifugo.json` d'avant ce lot sur le serveur | le cookie et l'origine n'arrivent pas au worker : tout navigateur est refusé (4501) et s'arrête ; la présence sur `user` répond 108. Relancer `provision-vps.sh --realtime` puis redémarrer Centrifugo à une heure choisie (§ 6) |
