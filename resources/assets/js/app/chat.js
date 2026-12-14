@@ -322,7 +322,7 @@ export function chat() {
         async loadAgents() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
-            this.startAgentHints();
+            // Calm Claude-style static placeholder on empty Chat (no auto-typing @Agent hint).
             this.resumeFolderAgent();
         },
 
@@ -3913,13 +3913,13 @@ ${edit.text}`;
             this.sharing = null;
         },
 
-        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line. */
+        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line.
+         *  Workspace knowledge status lives calmly inside the `+` menu (like Claude's connectors) instead of
+         *  cluttering the empty Chat landing with a permanent warning strip. */
         composerNotice() {
             if (this.conversation && !this.canContinueConversation) return 'readonly';
             if (this.resumingMessageId) return 'resume';
             if (typeof this.budgetBlocked !== 'undefined' && this.budgetBlocked && !this.queue.length) return 'budget';
-            if (this.workspaceKnowledge?.enabled && !Alpine.store('privateMode')?.active && this.workspaceKnowledge.label && !this.queue.length
-                && this.assistant?.reads_workspace_knowledge !== false) return 'knowledge';
             return null;
         },
 

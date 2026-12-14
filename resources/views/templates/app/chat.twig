@@ -426,28 +426,28 @@ chat(
 
 			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
 
-			{# Empty Chat: max 3 discrete process chips + « All processes… » opening the ⌘K-style search modal (UX PR 5). #}
+			{# Empty Chat: max 3 discrete action chips + calm « View all » opening the ⌘K-style search modal (UX PR 5). #}
 			<div class="flex flex-wrap gap-1.5 justify-center items-center mt-3"
 				x-show="!conversation && !assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"
 				x-cloak
 				data-testid="chat-process-chips">
 				<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
 					<button type="button"
-						class="inline-flex gap-1.5 items-center px-3 h-8 max-w-64 text-xs font-medium rounded-full border transition-colors cursor-pointer bg-main border-line-dimmed text-content-dimmed hover:text-content hover:border-line hover:bg-intermediate"
+						class="inline-flex gap-1.5 items-center px-3 h-8 max-w-64 text-xs font-normal rounded-full border transition-colors cursor-pointer bg-main border-line-dimmed text-content-dimmed hover:text-content hover:border-line hover:bg-intermediate"
 						:disabled="isProcessing"
 						@click="launchProcessInChat(proc)"
 						data-testid="chat-process-chip">
-						<i class="text-sm ti ti-route shrink-0" aria-hidden="true"></i>
+						<i class="text-sm ti ti-route shrink-0 opacity-75" aria-hidden="true"></i>
 						<span class="truncate" x-tooltip="proc.name" x-text="proc.name"></span>
 					</button>
 				</template>
 				<button type="button"
-					class="inline-flex gap-1 items-center px-2.5 h-8 text-xs font-medium rounded-full transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate"
+					class="inline-flex gap-1 items-center px-2.5 h-8 text-xs font-normal rounded-full transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate"
 					x-show="launchableProcessesTotal > 3" x-cloak
 					@click="openProcessLauncher()"
 					data-testid="chat-process-all">
-					<span>{{ __('All processes…') }}</span>
-					<i class="text-xs ti ti-search" aria-hidden="true"></i>
+					<span>{{ __('View all') }}</span>
+					<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
 				</button>
 			</div>
 

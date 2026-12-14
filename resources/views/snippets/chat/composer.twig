@@ -283,6 +283,26 @@
 								<li role="separator" class="my-1 border-t border-line-dimmed"></li>
 							</template>
 
+							<template x-if="!$store.privateMode?.active && $data.workspaceKnowledge?.enabled && $data.assistant?.reads_workspace_knowledge !== false">
+								<li>
+									<a :href="($data.workspaceKnowledge.action === 'link_microsoft' || $data.workspaceKnowledge.action === 'reconnect_microsoft') ? knowledgeLinkHref() : '/app/sources#knowledge'"
+										class="menu-item"
+										data-testid="{{ composer_testid }}-knowledge-item"
+										x-tooltip="$data.workspaceKnowledge.label || ''"
+										@click="panel = null">
+										<i class="ti ti-database-search" :class="$data.workspaceKnowledge.status === 'ready' ? 'text-success' : ''" aria-hidden="true"></i>
+										<span>{{ __('Sources') }}</span>
+										<template x-if="$data.workspaceKnowledge.status === 'ready'">
+											<i class="ti ti-check ms-auto text-success" aria-hidden="true"></i>
+										</template>
+										<template x-if="$data.workspaceKnowledge.status !== 'ready'">
+											<span class="ms-auto px-1.5 py-0.5 rounded-md text-[11px] bg-intermediate text-content-dimmed"
+												x-text="$data.workspaceKnowledge.actionLabel || {{ __('Configure')|json_encode|e('html_attr') }}"></span>
+										</template>
+									</a>
+								</li>
+							</template>
+
 							<template x-if="!$store.privateMode?.active">
 								<li>
 									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
@@ -447,7 +467,7 @@
 							@input="prompt = $event.target.value; mentionIndex = 0"
 							@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
 							@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
-							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`)))))"
+							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`))))"
 							:disabled="isRecording || !canContinueConversation"
 							@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 							@paste="paste"></x-composer-input>
@@ -500,22 +520,47 @@
 			</div>
 		</div>
 
-		{# Claude-style footer strip beneath the bar: compact folder indicator (or calm disclaimer) on left, Model + Effort on right. #}
+		{# Claude-style footer strip beneath the bar: compact Project selector / folder badge (or calm disclaimer in active thread) on left, Model + Effort on right. #}
 		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
 			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
-				<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`"
-					data-prefetch
-					data-testid="chat-project-line"
-					class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150"
-					x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', $data.workFolder?.name || '')">
+				<div class="min-w-0">
+					<template x-if="!conversation && typeof $data.openWorkFolderPicker === 'function'">
+						<button type="button"
+							data-testid="chat-project-line"
+							class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150 cursor-pointer"
+							@click="openWorkFolderPicker()">
+							<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+							<span class="truncate" x-text="$data.workFolder.name"></span>
+							<i class="ti ti-chevron-down text-xs opacity-70 shrink-0" aria-hidden="true"></i>
+						</button>
+					</template>
+					<template x-if="conversation || typeof $data.openWorkFolderPicker !== 'function'">
+						<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`"
+							data-prefetch
+							data-testid="chat-project-line"
+							class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150"
+							x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', $data.workFolder?.name || '')">
+							<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+							<span class="truncate" x-text="$data.workFolder.name"></span>
+						</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="!conversation && !$data.selectedWorkFolderId && !$store.privateMode?.active && typeof $data.openWorkFolderPicker === 'function'">
+				<button type="button"
+					data-testid="chat-project-picker"
+					class="inline-flex items-center gap-1.5 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150 cursor-pointer"
+					@click="openWorkFolderPicker()">
 					<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
-					<span class="truncate" x-text="$data.workFolder.name"></span>
-				</a>
+					<span>{{ __('Project') }}</span>
+					<i class="ti ti-chevron-down text-xs opacity-70 shrink-0" aria-hidden="true"></i>
+				</button>
 			</template>
 
 			{% if show_disclaimer|default(false) %}
 				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed"
-					x-show="!($data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active)">
+					x-show="conversation && !($data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active)">
 					{{ __('AI can make mistakes. Check important information.') }}
 				</p>
 			{% endif %}
