@@ -55195,3 +55195,6 @@ msgstr "Choisissez ou créez un projet pour lancer « :name »"
 
 msgid "Unable to create this project."
 msgstr "Impossible de créer ce projet."
+
+msgid "Your answer..."
+msgstr "Votre réponse…"

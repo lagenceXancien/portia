@@ -15,6 +15,10 @@ final class AnnouncedHandover
     // A launch in the first person only: « le Studio vidéo s'en occupe toujours » answers about a work already running.
     private const ANNOUNCE = '/\bje\s+(?:\S+\s+){0,3}?(confie|transmets|lance|passe\s+la\s+main)\b|\bI(?:[’\']m|\s+am|[’\']ll|\s+will)\s+(?:now\s+)?(hand|handing|pass|passing)\b/iu';
 
+    // Launching a workspace process (« Je lance le processus « Introduction d'un nouveau prospect » »)
+    // is handled by the workflow tool, not an uncalled Agent handover whose name happens to appear in the title.
+    private const PROCESS_LAUNCH = '/\b(?:le|ce|un)\s+processus\b|\b(?:the|this|a)\s+process\b/iu';
+
     /**
      * @param list<array{id:string,name:string}> $agents the Agents the chat could hand work to
      * @return string|null the announced Agent's id, or null when no sentence hands the work to one
@@ -23,7 +27,7 @@ final class AnnouncedHandover
     {
         foreach (preg_split('/(?<=[.!?…])\s+/u', trim($text)) ?: [] as $sentence) {
             // « Voulez-vous que je le confie au Studio vidéo ? » is an offer, not a launch.
-            if (str_ends_with(rtrim($sentence), '?') || !preg_match(self::ANNOUNCE, $sentence)) { continue; }
+            if (str_ends_with(rtrim($sentence), '?') || !preg_match(self::ANNOUNCE, $sentence) || preg_match(self::PROCESS_LAUNCH, $sentence)) { continue; }
             $named = array_values(array_filter($agents, fn ($a) => trim($a['name']) !== '' && mb_stripos($sentence, $a['name']) !== false));
             // The longest name wins when one contains another (« Studio » and « Studio vidéo »).
             usort($named, fn ($a, $b) => mb_strlen($b['name']) <=> mb_strlen($a['name']));

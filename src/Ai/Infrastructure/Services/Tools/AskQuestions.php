@@ -182,7 +182,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
 
         Write a short sentence before the call — say what you are about to do
         and that you need a detail or two first. Do not list the questions
-        there; the user sees them in their own panel.
+        there; the user sees them in their own panel. Never call call_agent in
+        the same turn as ask_questions: either ask the user first, or hand off
+        to the Agent.
 
         For each question:
 

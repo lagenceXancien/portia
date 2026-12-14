@@ -115,7 +115,7 @@
 
 					<input type="text" x-ref="freeTextInput" x-model="other" @input="onOtherInput($event.target.value)"
 						class="block p-0 w-full min-w-0 text-sm bg-transparent border-none grow focus:ring-0 placeholder:text-content-dimmed"
-						:placeholder="isFreeTextOnly ? {{ __('Write your answer...')|json_encode|e('html_attr') }} : {{ __('Something else...')|json_encode|e('html_attr') }}">
+						:placeholder="isFreeTextOnly ? {{ __('Your answer...')|json_encode|e('html_attr') }} : {{ __('Something else...')|json_encode|e('html_attr') }}">
 				</label>
 			</template>
 		</div>

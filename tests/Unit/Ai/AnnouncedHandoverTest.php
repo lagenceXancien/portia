@@ -25,5 +25,9 @@ final class AnnouncedHandoverTest extends TestCase
         self::assertNull(AnnouncedHandover::agentFor('Le Studio vidéo s\'en occupe toujours : il en est au montage.', self::AGENTS));
         self::assertNull(AnnouncedHandover::agentFor('Je lance une recherche sur le web pour te répondre.', self::AGENTS));
         self::assertNull(AnnouncedHandover::agentFor('C’est fait : Studio vidéo a terminé.', self::AGENTS));
+        self::assertNull(AnnouncedHandover::agentFor(
+            'Je lance le processus « Introduction d\'un nouveau prospect » dans le dossier Atelier Lumière. Il me faut quelques informations sur le prospect avant de démarrer.',
+            [...self::AGENTS, ['id' => 'np', 'name' => 'Nouveau prospect']],
+        ));
     }
 }
