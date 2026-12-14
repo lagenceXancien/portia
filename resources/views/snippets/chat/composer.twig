@@ -81,7 +81,7 @@
 		</x-dropzone>
 	</template>
 
-	<div class="bg-main relative p-4 rounded-3xl border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-(--shadow-float) min-h-[7.625rem] transition-all duration-300" data-testid="{{ composer_testid }}-composer" x-init="$el.style.setProperty('--color-main', getComputedStyle(window.document.documentElement).getPropertyValue('--color-main'))">
+	<div class="bg-main relative p-4 rounded-3xl border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/5 flex flex-col gap-4 shadow-(--shadow-float) min-h-[7.625rem] transition-all duration-300" data-testid="{{ composer_testid }}-composer" x-init="$el.style.setProperty('--color-main', getComputedStyle(window.document.documentElement).getPropertyValue('--color-main'))">
 		<template x-if="quote">
 			<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-4 -mx-4 p-4 text-sm rounded-t-3xl bg-line-super-dimmed text-content-dimmed">
 				<i class="w-6 text-base text-center ti ti-corner-down-right mt-0.5"></i>
@@ -595,8 +595,8 @@
 													:class="i <= effortIndex() ? 'bg-content/50' : 'bg-content/20'"
 													:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (i / (effortStops(adapter.model).length - 1)) + ')'"></span>
 											</template>
-											<span class="absolute top-1 size-6 rounded-full bg-white shadow-md ring-1 ring-black/5 transition-[inset-inline-start,transform,box-shadow] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
-												:class="dragging && 'scale-110 shadow-lg'"
+											<span class="absolute top-1 size-6 rounded-full bg-white shadow-xs ring-1 ring-black/5 transition-[inset-inline-start,transform,box-shadow] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+												:class="dragging && 'scale-110 shadow-sm'"
 												:style="'inset-inline-start: calc(4px + (100% - 32px) * ' + effortRatio() + ')'"></span>
 										</div>
 										<div class="relative h-4">
