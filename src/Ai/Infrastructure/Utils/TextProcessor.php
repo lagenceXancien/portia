@@ -44,15 +44,10 @@ class TextProcessor
         // Remove email addresses
         $text = preg_replace('/[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,4}/', '', $text);
 
-        // Split into words using Unicode word boundaries
-        $words = preg_split('/\b/u', $text, -1, PREG_SPLIT_NO_EMPTY);
-
-        // Trim first, and keep the trimmed value. Splitting on \b yields the
-        // separators between words as tokens of their own; they have to be
-        // dropped here rather than merely tested, or they survive into the
-        // output as extra spaces and, worse, count against $maxWords -- which
-        // silently halved the content every caller thought it was sending.
-        $words = array_map('trim', $words);
+        // Split into words while keeping internal apostrophes (e.g. "d'un", "l’accueil", "don't")
+        // and hyphens (e.g. "sous-traitant") intact so contractions are preserved for title generation.
+        preg_match_all("/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/u", $text, $matches);
+        $words = $matches[0] ?? [];
 
         // Filter out meaningless words
         $words = array_filter($words, function ($word) {
@@ -65,18 +60,12 @@ class TextProcessor
                 return false;
             }
 
-            // Drop single characters that are not letters -- those are the
-            // fragments \b splitting leaves behind ("don't" -> "don", "'",
-            // "t"). A single *letter* is kept, because it is a real word in
-            // plenty of languages: Russian "в"/"и", Italian "e"/"o", French
-            // "a"/"y". The rule used to allow only English "a" and "i", and
-            // only ever spared other alphabets because strlen counts bytes.
+            // Keep single letters ("в"/"и", "e"/"o", "a"/"y") and multi-character words.
             if (mb_strlen($word) === 1 && !preg_match('/^\p{L}$/u', $word)) {
                 return false;
             }
 
-            // Remove if it's just punctuation
-            return !preg_match('/^[\p{P}\s]+$/u', $word);
+            return true;
         });
 
         // Take only the specified number of words
@@ -119,7 +108,7 @@ Requirements for the title:
 - Length: 30-64 characters
 - Style: Natural language, not a list
 - Format: Blog post/news article style
-- No quotes, special characters, or emojis
+- No surrounding quotation marks, emojis, or decorative symbols (keep standard grammar such as apostrophes and hyphens)
 - Proper capitalization for the language you identified
 - Single title only, no variations
 

@@ -55189,3 +55189,9 @@ msgstr "Tout"
 
 msgid "Ask or create in this project…"
 msgstr "Demander ou créer dans ce projet…"
+
+msgid "Choose or create a project to launch « :name »"
+msgstr "Choisissez ou créez un projet pour lancer « :name »"
+
+msgid "Unable to create this project."
+msgstr "Impossible de créer ce projet."

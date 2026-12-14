@@ -150,36 +150,85 @@
 
 {# Avatawork: the work folder a conversation reads from. #}
 <modal-element :name="modalName('work-folder-context')">
-	<div class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]">
-		<div class="flex justify-between items-center px-5 py-4 border-b border-line-dimmed shrink-0">
-			<h2 class="text-base font-medium">{{ p__('heading', 'Work context') }}</h2>
+	<div class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]" data-testid="work-folder-context-modal">
+		<div class="flex justify-between items-start gap-3 px-5 py-4 border-b border-line-dimmed shrink-0">
+			<div class="min-w-0">
+				<h2 class="text-base font-medium">{{ p__('heading', 'Work context') }}</h2>
+				<template x-if="pendingProcessLaunch">
+					<p class="mt-0.5 text-xs text-content-dimmed truncate" data-testid="work-folder-pending-process"
+						x-text="({{ __('Choose or create a project to launch « :name »')|json_encode|e('html_attr') }}).replace(':name', pendingProcessLaunch.name || '')"></p>
+				</template>
+			</div>
 
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
-		<div class="px-5 pt-3.5 pb-2 shrink-0">
+		<div class="px-5 pt-3.5 pb-2 shrink-0 flex flex-col gap-2">
 			<div class="relative">
 				<i class="absolute start-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
 				<input type="search" class="w-full h-9 ps-9 pe-3 text-sm rounded-xl bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="workFolderQuery">
 			</div>
+
+			<template x-if="!workFolderCreateOpen">
+				<button type="button"
+					data-testid="work-folder-quick-create-toggle"
+					class="flex gap-2.5 items-center py-2 px-2.5 w-full rounded-xl text-start text-sm font-medium text-content hover:bg-intermediate/80 transition-colors cursor-pointer"
+					@click="toggleWorkFolderQuickCreate()">
+					<span class="flex justify-center items-center rounded-lg size-7 shrink-0 bg-intermediate text-content-dimmed">
+						<i class="text-sm ti ti-plus" aria-hidden="true"></i>
+					</span>
+					<span>{{ p__('button', 'New project') }}</span>
+				</button>
+			</template>
+
+			<template x-if="workFolderCreateOpen">
+				<div class="flex flex-col gap-1.5" data-testid="work-folder-quick-create-form">
+					<div class="flex items-center gap-2">
+						<input type="text"
+							x-ref="workFolderQuickCreateInput"
+							x-model="workFolderCreateName"
+							placeholder="{{ __('Project name') }}"
+							class="grow min-w-0 h-9 px-3 text-sm rounded-xl bg-main border border-line focus:border-content/40 outline-none transition-colors placeholder:text-content-dimmed"
+							@keydown.enter.prevent="createAndChooseWorkFolder()"
+							@keydown.escape.prevent.stop="workFolderCreateOpen = false; workFolderCreateError = ''">
+						<button type="button"
+							data-testid="work-folder-quick-create-submit"
+							class="h-9 px-3.5 rounded-xl text-xs font-medium bg-content text-main hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0 cursor-pointer"
+							:disabled="!workFolderCreateName.trim() || workFolderCreating"
+							@click="createAndChooseWorkFolder()">
+							<span x-show="!workFolderCreating">{{ p__('button', 'Create') }}</span>
+							<i x-show="workFolderCreating" class="ti ti-loader-2 animate-spin text-sm" aria-hidden="true"></i>
+						</button>
+						<button type="button"
+							class="flex justify-center items-center size-9 rounded-xl text-content-dimmed hover:text-content hover:bg-intermediate shrink-0 cursor-pointer"
+							aria-label="{{ p__('button', 'Cancel') }}"
+							@click="workFolderCreateOpen = false; workFolderCreateError = ''">
+							<i class="ti ti-x text-sm" aria-hidden="true"></i>
+						</button>
+					</div>
+					<p class="text-xs text-failure px-1" x-show="workFolderCreateError" x-text="workFolderCreateError"></p>
+				</div>
+			</template>
 		</div>
 
 		<div class="px-3 pb-4 min-h-0 overflow-y-auto overscroll-contain scrollbar max-h-[24rem]">
 			<div class="flex flex-col gap-0.5">
-				<button type="button" class="flex gap-3 items-center py-2.5 px-2.5 w-full rounded-xl text-start transition-colors hover:bg-intermediate/80 cursor-pointer" :class="!selectedWorkFolderId ? 'bg-intermediate/70' : null" @click="clearWorkFolder()">
-					<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
-						<i class="text-base ti ti-folder-off"></i>
-					</span>
+				<template x-if="!pendingProcessLaunch">
+					<button type="button" class="flex gap-3 items-center py-2.5 px-2.5 w-full rounded-xl text-start transition-colors hover:bg-intermediate/80 cursor-pointer" :class="!selectedWorkFolderId ? 'bg-intermediate/70' : null" @click="clearWorkFolder()">
+						<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
+							<i class="text-base ti ti-folder-off"></i>
+						</span>
 
-					<div class="min-w-0 grow">
-						<h3 class="text-sm font-medium">{{ __('No folder') }}</h3>
-						<div class="text-xs text-content-dimmed truncate">{{ __('Use the conversation without folder context.') }}</div>
-					</div>
+						<div class="min-w-0 grow">
+							<h3 class="text-sm font-medium">{{ __('No folder') }}</h3>
+							<div class="text-xs text-content-dimmed truncate">{{ __('Use the conversation without folder context.') }}</div>
+						</div>
 
-					<template x-if="!selectedWorkFolderId">
-						<i class="text-base ti ti-check text-content shrink-0"></i>
-					</template>
-				</button>
+						<template x-if="!selectedWorkFolderId">
+							<i class="text-base ti ti-check text-content shrink-0"></i>
+						</template>
+					</button>
+				</template>
 
 				<template x-if="workFoldersLoading && workFolders.length === 0">
 					<div class="flex flex-col gap-1.5 px-1 py-1">

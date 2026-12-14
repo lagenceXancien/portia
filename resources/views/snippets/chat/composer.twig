@@ -547,7 +547,7 @@
 				</div>
 			</template>
 
-			<template x-if="!conversation && !$data.selectedWorkFolderId && !$store.privateMode?.active && typeof $data.openWorkFolderPicker === 'function'">
+			<template x-if="!$data.selectedWorkFolderId && !$store.privateMode?.active && typeof $data.openWorkFolderPicker === 'function'">
 				<button type="button"
 					data-testid="chat-project-picker"
 					class="inline-flex items-center gap-1.5 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150 cursor-pointer"
@@ -560,7 +560,7 @@
 
 			{% if show_disclaimer|default(false) %}
 				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed"
-					x-show="conversation && !($data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active)">
+					x-show="conversation && ($store.privateMode?.active || typeof $data.openWorkFolderPicker !== 'function')">
 					{{ __('AI can make mistakes. Check important information.') }}
 				</p>
 			{% endif %}

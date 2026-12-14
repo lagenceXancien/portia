@@ -755,6 +755,10 @@ export function chat() {
         // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
         workFoldersAsk: 0,
         workFolderQuery: '',
+        workFolderCreateOpen: false,
+        workFolderCreateName: '',
+        workFolderCreating: false,
+        workFolderCreateError: '',
         // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
         folderMove: null,
         folderSettled: null,
@@ -2828,9 +2832,52 @@ ${edit.text}`;
                 });
         },
 
-        openWorkFolderPicker() {
+        openWorkFolderPicker(opts = {}) {
+            if (!opts || !opts.keepPending) {
+                this.pendingProcessLaunch = null;
+            }
+            this.workFolderCreateOpen = false;
+            this.workFolderCreateName = '';
+            this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
+        },
+
+        toggleWorkFolderQuickCreate() {
+            this.workFolderCreateOpen = !this.workFolderCreateOpen;
+            this.workFolderCreateError = '';
+            if (this.workFolderCreateOpen) {
+                if (!this.workFolderCreateName && this.workFolderQuery.trim()) {
+                    this.workFolderCreateName = this.workFolderQuery.trim();
+                }
+                this.$nextTick(() => this.$refs.workFolderQuickCreateInput?.focus());
+            }
+        },
+
+        async createAndChooseWorkFolder() {
+            const name = (this.workFolderCreateName || '').trim();
+            if (!name || this.workFolderCreating) return;
+            this.workFolderCreating = true;
+            this.workFolderCreateError = '';
+            try {
+                const response = await api.post('/work-folders', {
+                    type: 'project',
+                    name,
+                    summary: '',
+                    parent_id: '',
+                }, { errorHandler: false });
+                const created = response.data;
+                if (created && created.id) {
+                    this.workFolderCreateName = '';
+                    this.workFolderCreateOpen = false;
+                    this.workFolders = [created, ...this.workFolders.filter((f) => f.id !== created.id)];
+                    await this.chooseWorkFolder(created);
+                }
+            } catch (error) {
+                this.workFolderCreateError = error?.response?.data?.message || __('Unable to create this project.');
+            } finally {
+                this.workFolderCreating = false;
+            }
         },
 
         /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
@@ -2914,9 +2961,16 @@ ${edit.text}`;
             }
 
             window.modal.close();
+
+            const pending = this.pendingProcessLaunch;
+            if (pending) {
+                this.pendingProcessLaunch = null;
+                this.$nextTick(() => this.launchProcessInChat(pending));
+            }
         },
 
         clearWorkFolder() {
+            this.pendingProcessLaunch = null;
             this.workFolder = null;
             this.workFolderId = null;
 

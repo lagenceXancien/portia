@@ -115,5 +115,40 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     expect(modalsTpl).toContain("if ($event.target === $el) window.modal?.close()");
     expect(modalsTpl).toContain('data-testid="process-launch-load-more"');
     expect(modalsTpl).toContain('role="listbox"');
+
+    // Step 2 UX: Project picker stays visible in composer whenever no project is linked,
+    // and work-folder-context modal supports contextual pending process + inline quick-create.
+    expect(composerTpl).toContain('data-testid="chat-project-picker"');
+    expect(composerTpl).not.toContain('x-if="!conversation && !$data.selectedWorkFolderId');
+    expect(modalsTpl).toContain('data-testid="work-folder-pending-process"');
+    expect(modalsTpl).toContain('data-testid="work-folder-quick-create-toggle"');
+    expect(modalsTpl).toContain('data-testid="work-folder-quick-create-form"');
+  });
+
+  it('intercepts process launch without a linked project, opens the project picker, and resumes once linked', async () => {
+    const mod = await import('../../resources/assets/js/app/chat-process-launch.js');
+    const proc = { id: 'p-1', name: 'Introduction d’un nouveau prospect' };
+    const host = {
+      prompt: '',
+      isProcessing: false,
+      selectedWorkFolderId: null,
+      openWorkFolderPicker: vi.fn(),
+      $nextTick: (cb) => cb(),
+      submit: vi.fn(),
+      ...mod.processLaunchMixin(),
+    };
+
+    // Without a project: stores pendingProcessLaunch, opens work-folder picker, does NOT submit prematurely.
+    host.launchProcessInChat(proc);
+    expect(host.pendingProcessLaunch).toEqual(proc);
+    expect(host.openWorkFolderPicker).toHaveBeenCalledWith({ keepPending: true });
+    expect(host.submit).not.toHaveBeenCalled();
+
+    // Once a project is linked, re-invoking launches immediately.
+    host.selectedWorkFolderId = 'wf-123';
+    host.launchProcessInChat(proc);
+    expect(host.pendingProcessLaunch).toBeNull();
+    expect(host.prompt).toBe('Launch the process « Introduction d’un nouveau prospect »');
+    expect(host.submit).toHaveBeenCalledTimes(1);
   });
 });
