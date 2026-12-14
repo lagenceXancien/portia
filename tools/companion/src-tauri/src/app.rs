@@ -2110,11 +2110,14 @@ mod tests {
     async fn a_hello_that_fails_ends_the_drain_before_any_action_is_read() {
         within(async move {
             let dir = tempfile::tempdir().unwrap();
-            let (base, requests) = serve_routes(|line| {
+            let taken = std::sync::atomic::AtomicBool::new(false);
+            let (base, requests) = serve_routes(move |line| {
                 if line.starts_with("POST /api/companion/hello ") {
                     (503, "text/plain", String::new())
-                } else {
+                } else if !taken.swap(true, Ordering::SeqCst) {
                     (200, "application/json", ACTION.to_string())
+                } else {
+                    (204, "text/plain", String::new())
                 }
             });
             let c = linked(&base, &dir);
@@ -2141,14 +2144,26 @@ mod tests {
         c.generation.store(3, Ordering::SeqCst);
         app.manage(c.clone());
         let ui = AppUi(app.handle().clone());
+        // The test's own vault entry, emptied at the end even if an assertion fails.
+        struct Emptied;
+        impl Drop for Emptied {
+            fn drop(&mut self) {
+                store::delete_token();
+            }
+        }
+        store::save_token("pc_tok").expect("the test's vault entry");
+        // Set only once the entry was written: a guard that stops the test before the vault never fires twice.
+        let _emptied = Emptied;
 
         ui.revoked(2); // met by a session already over
         assert_eq!(c.generation.load(Ordering::SeqCst), 3);
         assert!(c.inner.lock().unwrap().token.is_some(), "the current session keeps its link");
+        assert_eq!(store::load_token().as_deref(), Some("pc_tok"), "and the vault keeps it");
         assert!(c.inner.lock().unwrap().screen == Screen::Linked);
 
         ui.revoked(3);
         assert_eq!(c.generation.load(Ordering::SeqCst), 4, "the session that met it is over");
+        assert_eq!(store::load_token(), None, "the link is gone from the vault too");
         let i = c.inner.lock().unwrap();
         assert!(i.token.is_none());
         assert!(i.screen == Screen::NotLinked);
