@@ -87,10 +87,11 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
         $message = self::messageHolding($conversation, $call);
         $action = $message === null ? null : $this->store->actionForCall($message, $call->id);
 
-        if ($action !== null && (
+        $elsewhere = $action !== null && (
             $action['workspace_id'] !== $conversation->getWorkspace()->getId()->getValue()->toString()
             || $action['conversation_id'] !== $conversation->getId()->getValue()->toString()
-        )) {
+        );
+        if ($elsewhere) {
             throw new InvalidArgumentException('This action belongs to another conversation.');
         }
 

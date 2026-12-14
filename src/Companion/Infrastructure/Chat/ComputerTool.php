@@ -112,6 +112,7 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
                 'overwrite' => ($params['overwrite'] ?? false) === true,
             ],
             'run_command' => ['command' => (string) ($params['command'] ?? ''), 'cwd' => (string) ($params['cwd'] ?? '')],
+            default => [],
         };
         if (in_array('', array_filter($args, 'is_string'), true) && !($kind === 'write_file' && $args['path'] !== '')) {
             return 'Missing parameter for ' . $kind . '.';

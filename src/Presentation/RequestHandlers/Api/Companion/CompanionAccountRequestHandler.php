@@ -48,14 +48,8 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         $id = (string) $request->getAttribute('id');
         $noStore = ['Cache-Control' => 'no-store'];
 
-        // The Chat: where the action a parked turn waits for stands. Only the person's own, in this workspace.
         if (str_ends_with($path, '/action') && str_contains($path, '/messages/')) {
-            $workspace = $request->getAttribute(WorkspaceEntity::class);
-            $action = $workspace instanceof WorkspaceEntity ? $this->store->actionOfMessage($user, $workspace, $id) : null;
-
-            return $action === null
-                ? new JsonResponse(['message' => 'Action not found.'], StatusCode::NOT_FOUND, $noStore)
-                : new JsonResponse($action, StatusCode::OK, $noStore);
+            return $this->parkedAction($request, $user, $id);
         }
 
         // The Chat's card: what waits for this person's approval on their computer.
@@ -143,5 +137,17 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         return $decided
             ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
             : new JsonResponse(['message' => __('This code is unknown or has expired. Start again from the Portia app on your computer.')], StatusCode::NOT_FOUND);
+    }
+
+    /** The Chat: where the action a parked turn waits for stands. Only the person's own, in the request's workspace. */
+    private function parkedAction(ServerRequestInterface $request, UserEntity $user, string $messageId): ResponseInterface
+    {
+        $noStore = ['Cache-Control' => 'no-store'];
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $action = $workspace instanceof WorkspaceEntity ? $this->store->actionOfMessage($user, $workspace, $messageId) : null;
+
+        return $action === null
+            ? new JsonResponse(['message' => 'Action not found.'], StatusCode::NOT_FOUND, $noStore)
+            : new JsonResponse($action, StatusCode::OK, $noStore);
     }
 }
