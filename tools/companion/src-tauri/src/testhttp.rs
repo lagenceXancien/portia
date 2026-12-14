@@ -1,8 +1,8 @@
-//! Test support: a one-request HTTP server on 127.0.0.1, and a time limit for async tests.
+//! Test support: HTTP servers on 127.0.0.1, and a time limit for async tests.
 
 use std::io::{Read, Write};
-use std::net::TcpListener;
-use std::sync::mpsc;
+use std::net::{TcpListener, TcpStream};
+use std::sync::{mpsc, Arc, Mutex};
 
 /// Answers `reply` (status line, headers and body) to one request and hands
 /// back the request it received.
@@ -19,29 +19,63 @@ pub fn serve_once_with(reply: impl FnOnce(&str) -> String + Send + 'static) -> (
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let (mut socket, _) = listener.accept().unwrap();
-        let mut seen = Vec::new();
-        let mut buf = [0u8; 4096];
-        loop {
-            let n = socket.read(&mut buf).unwrap();
-            seen.extend_from_slice(&buf[..n]);
-            let text = String::from_utf8_lossy(&seen).to_string();
-            if let Some(end) = text.find("\r\n\r\n") {
-                let length = text[..end]
-                    .lines()
-                    .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
-                    .unwrap_or(0);
-                if seen.len() >= end + 4 + length || n == 0 {
-                    break;
-                }
-            }
-            if n == 0 {
+        let seen = read_request(&mut socket);
+        socket.write_all(reply.as_bytes()).unwrap();
+        let _ = tx.send(seen);
+    });
+    (base, rx)
+}
+
+/// A server on 127.0.0.1 that answers every request, one per connection, with
+/// `reply(request line)`: a status, a content type and a body. Hands back its
+/// address and the request lines it received, in order.
+pub fn serve_routes(
+    reply: impl Fn(&str) -> (u16, &'static str, String) + Send + 'static,
+) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let lines = seen.clone();
+    std::thread::spawn(move || {
+        for socket in listener.incoming() {
+            let Ok(mut socket) = socket else { continue };
+            let request = read_request(&mut socket);
+            let line = request.lines().next().unwrap_or("").to_string();
+            lines.lock().unwrap().push(line.clone());
+            let (status, kind, body) = reply(&line);
+            let head = format!(
+                "HTTP/1.1 {status} X\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = socket.write_all(head.as_bytes());
+            let _ = socket.write_all(body.as_bytes());
+        }
+    });
+    (base, seen)
+}
+
+/// One request, headers and body.
+fn read_request(socket: &mut TcpStream) -> String {
+    let mut seen = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        let n = socket.read(&mut buf).unwrap_or(0);
+        seen.extend_from_slice(&buf[..n]);
+        let text = String::from_utf8_lossy(&seen).to_string();
+        if let Some(end) = text.find("\r\n\r\n") {
+            let length = text[..end]
+                .lines()
+                .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                .unwrap_or(0);
+            if seen.len() >= end + 4 + length {
                 break;
             }
         }
-        socket.write_all(reply.as_bytes()).unwrap();
-        let _ = tx.send(String::from_utf8_lossy(&seen).to_string());
-    });
-    (base, rx)
+        if n == 0 {
+            break;
+        }
+    }
+    String::from_utf8_lossy(&seen).to_string()
 }
 
 /// How long one async test may take before it fails as hung.

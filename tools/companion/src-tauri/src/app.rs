@@ -766,13 +766,14 @@ impl<U: Ui + Clone> stream::Line for AppLine<U> {
 
     /// Said from the task that listened, at once: an approval waiting inside
     /// a drain hears it now (the flag goes down, a ring wakes it), not at its
-    /// deadline; a 401 met here unlinks now.
+    /// deadline; a 401 met here unlinks now, before the ring, so that no
+    /// drain runs again with the removed link.
     fn stopped(&mut self, how: &Listened) {
         self.core.stop_listening(self.generation);
-        ring(&self.core);
         if *how == Listened::Revoked {
             self.ui.revoked(self.generation);
         }
+        ring(&self.core);
     }
 
     fn log(&self, what: &str) {
@@ -786,18 +787,19 @@ impl<U: Ui + Clone> stream::Line for AppLine<U> {
 /// until there is none left (`stream::serve`), while an approval that
 /// waits reads its answer on the same rings (`wait_for_decision`).
 async fn listen(app: &AppHandle, generation: u64, url: String) -> Listened {
-    listen_with(&core(app), AppUi(app.clone()), generation, url, || {
+    let handle = |action| {
         let app = app.clone();
-        async move { drain(&app, generation).await }
-    })
-    .await
+        async move { handle_action(&app, generation, action).await }
+    };
+    listen_with(&core(app), AppUi(app.clone()), generation, url, &handle).await
 }
 
-async fn listen_with<U, D, DF>(c: &Shared, ui: U, generation: u64, url: String, drain: D) -> Listened
+/// `listen`, with what handles each action given (`handle`).
+async fn listen_with<U, H, HF>(c: &Shared, ui: U, generation: u64, url: String, handle: &H) -> Listened
 where
     U: Ui + Clone,
-    D: FnMut() -> DF,
-    DF: Future<Output = Drained>,
+    H: Fn(api::Action) -> HF,
+    HF: Future<Output = ()>,
 {
     log("écoute du serveur d'événements");
     let mut rings = c.rings.subscribe();
@@ -807,13 +809,20 @@ where
         i.listening = true;
         i.config.server_url.clone()
     };
+    let drains = ui.clone();
     let mut line = AppLine { core: c.clone(), ui, generation, http: api::stream_client(&server) };
     let mut listener = tauri::async_runtime::spawn(async move {
         let waits = Mutex::new(stream::Backoff::default());
         stream::keep_listening(&mut line, url, &waits, stream::SILENCE, &mut cuts).await
     });
     // A drain that fails drops the connection: the reconnection reads again. No timer.
-    let ended = stream::serve(&mut rings, async { (&mut listener).await.unwrap_or(Listened::Stopped) }, drain, || c.cut()).await;
+    let ended = stream::serve(
+        &mut rings,
+        async { (&mut listener).await.unwrap_or(Listened::Stopped) },
+        || drain(c, &drains, generation, handle),
+        || c.cut(),
+    )
+    .await;
     listener.abort();
     c.stop_listening(generation);
     // An approval still waiting goes back to asking on its own.
@@ -823,19 +832,12 @@ where
 
 /// Reads and handles the waiting actions one at a time, until Portia says
 /// there is none left.
-async fn drain(app: &AppHandle, generation: u64) -> Drained {
-    let taken = stream::drain_all(
-        || {
-            let app = app.clone();
-            async move { take_one(&app, generation).await }
-        },
-        |action| {
-            let app = app.clone();
-            async move { handle_action(&app, generation, action).await }
-        },
-    )
-    .await;
-    match taken {
+async fn drain<H, HF>(c: &Core, ui: &impl Ui, generation: u64, handle: &H) -> Drained
+where
+    H: Fn(api::Action) -> HF,
+    HF: Future<Output = ()>,
+{
+    match stream::drain_all(|| take_one(c, ui, generation), handle).await {
         Ok(()) => Drained::Empty,
         Err(Drained::Failed(why)) => {
             log(&format!("lecture des actions impossible : {why}"));
@@ -847,19 +849,18 @@ async fn drain(app: &AppHandle, generation: u64) -> Drained {
 
 /// The oldest action waiting, read at once; hello first when Portia must
 /// hear of a change.
-async fn take_one(app: &AppHandle, generation: u64) -> Result<Option<api::Action>, Drained> {
-    let c = core(app);
+async fn take_one(c: &Core, ui: &impl Ui, generation: u64) -> Result<Option<api::Action>, Drained> {
     if !c.current(generation) {
         return Err(Drained::Stopped);
     }
     if c.inner.lock().unwrap().hello_needed {
-        match send_hello(app).await {
+        match send_hello_to(c, ui).await {
             Ok(()) => {}
             Err(ApiError::Unauthorized) => return Err(Drained::Revoked),
             Err(ApiError::Retry(why)) => return Err(Drained::Failed(why)),
         }
     }
-    let Some((base, token)) = token_of(&c) else {
+    let Some((base, token)) = token_of(c) else {
         return Err(Drained::Stopped);
     };
     match api::take_action(&c.http, &base, &token).await {
@@ -1761,7 +1762,7 @@ mod tests {
     // ----------------------------------------- the link, without a window
 
     use crate::stream::Line;
-    use crate::testhttp::{serve_once, serve_once_with};
+    use crate::testhttp::{serve_once, serve_once_with, serve_routes};
     use tokio::sync::watch;
 
     /// The window, as the link sees it: what it was told, in order.
@@ -2016,35 +2017,54 @@ mod tests {
         .await
     }
 
-    /// Listens on a test server whose stream admits the app then closes;
-    /// `drain` sees the app as each drain starts. Never rung, it would
-    /// listen forever: it fails after 10 s instead.
-    async fn listening_once(c: &Shared, mut drain: impl FnMut() -> Drained) -> Listened {
-        let (base, _) = serve_once_with(|_| {
-            let body = "data: {\"connect\":{\"client\":\"c1\"}}\n\n";
-            format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\n\r\n{body}", body.len())
-        });
-        c.inner.lock().unwrap().config.server_url = base.clone();
-        let listening = listen_with(c, Seen::default(), 1, format!("{base}/connection/uni_sse"), || {
-            let outcome = drain();
-            async move { outcome }
-        });
-        tokio::time::timeout(Duration::from_secs(10), listening).await.expect("the connect reply never rang a drain")
+    const ACTION: &str = "{\"id\":\"a1\",\"kind\":\"list_folder\",\"params\":{}}";
+
+    /// Portia on 127.0.0.1: its stream admits the app then closes; hello
+    /// answers `{}`; the n-th read of the actions (from 0) answers `take(n)`.
+    fn portia(take: impl Fn(usize) -> (u16, &'static str, String) + Send + 'static) -> (String, Arc<Mutex<Vec<String>>>) {
+        let takes = std::sync::atomic::AtomicUsize::new(0);
+        serve_routes(move |line| {
+            if line.starts_with("POST /connection/uni_sse ") {
+                (200, "text/event-stream", "data: {\"connect\":{\"client\":\"c1\"}}\n\n".into())
+            } else if line.starts_with("GET /api/companion/actions/next?wait=0 ") {
+                take(takes.fetch_add(1, Ordering::SeqCst))
+            } else if line.starts_with("POST /api/companion/hello ") {
+                (200, "application/json", "{}".into())
+            } else {
+                (404, "text/plain", String::new())
+            }
+        })
     }
 
+    fn action() -> (u16, &'static str, String) {
+        (200, "application/json", ACTION.into())
+    }
+
+    fn status(code: u16) -> (u16, &'static str, String) {
+        (code, "text/plain", String::new())
+    }
+
+    /// What `handle` saw: each action id, and whether the session listened then.
+    #[derive(Clone, Default)]
+    struct Handled(Arc<Mutex<Vec<(String, bool, u64)>>>);
+
     #[tokio::test]
-    async fn a_listening_session_tells_approvals_to_read_on_rings_until_it_ends() {
+    async fn a_listening_session_reads_and_handles_each_action_it_is_rung_for() {
         within(async move {
             let dir = tempfile::tempdir().unwrap();
-            let c = linked("http://127.0.0.1:9", &dir);
-            let mut seen = None;
-            let ended = listening_once(&c, || {
-                seen = Some((c.listening(), *c.rings.borrow()));
-                Drained::Stopped
-            })
-            .await;
-            assert_eq!(ended, Listened::Stopped);
-            let (listening, rung) = seen.expect("the connect reply rang a drain");
+            let (base, _) = portia(|n| if n == 0 { action() } else { status(401) });
+            let c = linked(&base, &dir);
+            let handled = Handled::default();
+            let handle = |a: api::Action| {
+                handled.0.lock().unwrap().push((a.id, c.listening(), *c.rings.borrow()));
+                async {}
+            };
+            let ended = listen_with(&c, Seen::default(), 1, format!("{base}/connection/uni_sse"), &handle).await;
+            assert_eq!(ended, Listened::Revoked, "the second read met a 401");
+            let seen = handled.0.lock().unwrap().clone();
+            assert_eq!(seen.len(), 1, "the connect reply rang a drain, which read the action: {seen:?}");
+            let (id, listening, rung) = seen[0].clone();
+            assert_eq!(id, "a1");
             assert!(listening, "while it listens, an approval reads on the rings");
             assert!(!c.listening(), "once it is over, on its own again");
             assert!(*c.rings.borrow() > rung, "and woken to see it");
@@ -2053,26 +2073,78 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_failed_drain_drops_the_connection() {
+    async fn a_failed_read_of_the_actions_drops_the_connection() {
         within(async move {
             let dir = tempfile::tempdir().unwrap();
-            let c = linked("http://127.0.0.1:9", &dir);
-            let mut drains = 0;
-            let ended = listening_once(&c, || {
-                drains += 1;
-                if drains > 1 {
-                    return Drained::Empty; // the ring of the end of listening
-                }
-                // The session is replaced meanwhile: the stream task stops at its next turn.
-                c.bump();
-                Drained::Failed("502".into())
-            })
-            .await;
-            assert_eq!(ended, Listened::Stopped);
-            assert_eq!(*c.cuts.borrow(), 1, "one failed drain, one connection dropped");
-            assert!(c.listening(), "a session no longer current leaves the flag to the next one");
+            let (base, _) = portia(|n| if n == 0 { status(503) } else { status(401) });
+            let c = linked(&base, &dir);
+            let handle = |_: api::Action| async {};
+            let ended = listen_with(&c, Seen::default(), 1, format!("{base}/connection/uni_sse"), &handle).await;
+            assert_eq!(ended, Listened::Revoked, "the reconnection rang, and the read again met a 401");
+            assert_eq!(*c.cuts.borrow(), 1, "one failed read, one connection dropped");
         })
         .await
+    }
+
+    #[tokio::test]
+    async fn a_read_portia_cannot_answer_now_is_a_failed_drain() {
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, _) = portia(|_| status(503));
+            let c = linked(&base, &dir);
+            let ui = Seen::default();
+            assert_eq!(take_one(&c, &ui, 1).await.err(), Some(Drained::Failed("HTTP 503".into())));
+            let handle = |_: api::Action| async {};
+            assert_eq!(drain(&c, &ui, 1, &handle).await, Drained::Failed("HTTP 503".into()));
+            assert_eq!(drain(&c, &ui, 2, &handle).await, Drained::Stopped, "a session no longer current reads nothing");
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_actions_are_read_after_the_hello_portia_must_hear() {
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, requests) = portia(|_| status(204));
+            let c = linked(&base, &dir);
+            c.inner.lock().unwrap().hello_needed = true;
+            let taken = take_one(&c, &Seen::default(), 1).await;
+            assert!(matches!(taken, Ok(None)), "204: nothing waits");
+            let requests = requests.lock().unwrap().clone();
+            assert_eq!(
+                requests,
+                vec!["POST /api/companion/hello HTTP/1.1", "GET /api/companion/actions/next?wait=0 HTTP/1.1"],
+                "Portia hears of the new folders before it hands out the next action"
+            );
+            assert!(!c.inner.lock().unwrap().hello_needed);
+        })
+        .await
+    }
+
+    /// A window that notes, when told of a 401, whether the drain was already rung.
+    #[derive(Clone)]
+    struct RungBeforeUnlink {
+        rings: Arc<Mutex<watch::Receiver<u64>>>,
+        rung: Arc<Mutex<Vec<bool>>>,
+    }
+
+    impl Ui for RungBeforeUnlink {
+        fn emit(&self) {}
+        fn revoked(&self, _: u64) {
+            let rung = self.rings.lock().unwrap().has_changed().unwrap();
+            self.rung.lock().unwrap().push(rung);
+        }
+    }
+
+    #[test]
+    fn a_401_met_by_the_stream_unlinks_before_the_drain_is_rung() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = linked("http://127.0.0.1:9", &dir);
+        let ui = RungBeforeUnlink { rings: Arc::new(Mutex::new(c.rings.subscribe())), rung: Arc::default() };
+        let mut line = AppLine { core: c.clone(), ui: ui.clone(), generation: 1, http: api::client() };
+        line.stopped(&Listened::Revoked);
+        assert_eq!(*ui.rung.lock().unwrap(), vec![false], "no drain may run again with the removed link");
+        assert!(ui.rings.lock().unwrap().has_changed().unwrap(), "then the approvals are woken");
     }
 
     #[tokio::test]
