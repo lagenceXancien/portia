@@ -123,6 +123,36 @@ final class ExceptionMiddlewareTest extends TestCase
         self::assertSame(3, $payload['remaining']);
     }
 
+    public function testAProviderRefusalKeepsItsReasonForSupportNotForThePerson(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            'AI provider request rejected',
+            self::callback(static fn (array $context): bool => $context['reason'] === 'Model flux-3 is disabled'),
+        );
+        $handler = new class implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                throw new \Presentation\Exceptions\AiProviderException(new \RuntimeException('Model flux-3 is disabled'));
+            }
+        };
+
+        $response = (new ExceptionMiddleware(new UriFactory(), $logger, false))->process(
+            new ServerRequest(uri: '/api/ai/images', method: 'POST'),
+            $handler
+        );
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertStringNotContainsString('flux-3', (string) $response->getBody());
+    }
+
+    public function testAnEmptyPlatformAccountIsToldWithItsOwnSentence(): void
+    {
+        $error = new \Presentation\Exceptions\AiProviderException(new \Ai\Domain\Exceptions\ProviderQuotaExhaustedException());
+
+        self::assertSame(\Ai\Domain\Exceptions\ProviderQuotaExhaustedException::MESSAGE, $error->getMessage());
+    }
+
     public function testUnexpectedExceptionIsLoggedWithoutChangingHtmlResponseContract(): void
     {
         $logger = $this->createMock(LoggerInterface::class);

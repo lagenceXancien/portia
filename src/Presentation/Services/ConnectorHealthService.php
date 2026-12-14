@@ -70,12 +70,13 @@ final class ConnectorHealthService
             $recipients[] = $ownerId;
         }
 
-        [$title, $summary] = $this->inLocale($locale, static function () use ($name, $needsAuth): array {
+        // The button's word is written in the reader's language too, like the title (11/12).
+        [$title, $summary, $action] = $this->inLocale($locale, static function () use ($name, $needsAuth): array {
             $t = self::tr(':name: reconnection required', [':name' => $name]);
             $s = $needsAuth
                 ? self::tr('Sign in again to :name so your Agents and processes can keep using it.', [':name' => $name])
                 : self::tr(':name stopped responding after several checks. Open its settings to reconnect or verify it.', [':name' => $name]);
-            return [$t, $s];
+            return [$t, $s, self::tr('Reconnect')];
         });
 
         $this->alerts->raise(
@@ -87,7 +88,7 @@ final class ConnectorHealthService
                 'title' => $title,
                 'summary' => $summary,
                 'href' => '/app/settings/connections/' . $connectionId,
-                'action_label' => 'Reconnect',
+                'action_label' => $action,
                 'meta' => [
                     'kind' => 'mcp',
                     'connection_id' => $connectionId,
@@ -243,7 +244,7 @@ final class ConnectorHealthService
             $recipients[] = $ownerId;
         }
 
-        [$title, $summary] = $this->inLocale($locale, static function () use ($label, $impacted): array {
+        [$title, $summary, $action] = $this->inLocale($locale, static function () use ($label, $impacted): array {
             $t = self::tr(':name: reconnection required', [':name' => $label]);
             $s = $impacted !== []
                 ? self::tr('Your :name connection expired. Affected processes: :processes.', [
@@ -253,7 +254,7 @@ final class ConnectorHealthService
                 : self::tr('Your :name connection expired. Reconnect it so your Agents and automations can keep using it.', [
                     ':name' => $label,
                 ]);
-            return [$t, $s];
+            return [$t, $s, self::tr('Reconnect')];
         });
 
         $this->alerts->raise(
@@ -265,7 +266,7 @@ final class ConnectorHealthService
                 'title' => $title,
                 'summary' => $summary,
                 'href' => '/app/settings/connections',
-                'action_label' => 'Reconnect',
+                'action_label' => $action,
                 'meta' => [
                     'kind' => 'composio',
                     'connection_id' => $connectionId,

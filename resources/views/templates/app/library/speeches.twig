@@ -24,6 +24,8 @@ list("/library/speeches",
 		<h1>{{ p__('heading', 'Voice-overs') }}</h1>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/speeches', label: p__('heading', 'Voice-overs')} %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
   search_placeholder: p__('placeholder', 'Search a voice-over'),
@@ -79,7 +81,9 @@ list("/library/speeches",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					{% if not trash|default(false) %}
 					<a :href="`app/voiceover/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title"></x-avatar>
@@ -117,6 +121,8 @@ list("/library/speeches",
   heading: p__('heading', 'Delete speech'),
   message: __('Do you really want to delete the speech?'),
   title: 'currentResource.title',
-  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the speech?'), title: 'currentResource.title'} %}
 {% endblock %}

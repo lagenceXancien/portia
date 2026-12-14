@@ -187,4 +187,37 @@ test.describe.serial('parcours mobile authentifié', () => {
     await page.screenshot({ path: 'test-results/mobile-vues/projet-details.png' });
     expect(await overflow(page)).toBeLessThanOrEqual(1);
   });
+
+  // Every screen a person can open from the menus (12/12): none may scroll sideways on a
+  // phone, none may throw. One list of what fails, not the first failure only.
+  test('chaque écran tient dans un écran de téléphone, sans erreur', async ({ page }) => {
+    test.setTimeout(900_000);
+    // The narrowest phone the product promises to fit.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const screens = [
+      '/app/work-folders', '/app/chat', '/app/library', '/app/library/documents', '/app/library/images',
+      '/app/library/videos', '/app/library/transcriptions', '/app/library/speeches', '/app/library/conversations',
+      '/app/library/isolated-voices', '/app/library/classifications', '/app/library/compositions',
+      '/app/library/artifacts', '/app/tasks', '/app/routines', '/app/processes', '/app/assistants',
+      '/app/assistants/new', '/app/sources', '/app/imagine', '/app/video', '/app/visual-studio', '/app/voiceover',
+      '/app/voice-isolator', '/app/transcriber', '/app/composer', '/app/writer/library', '/app/presets',
+      '/app/presets/new', '/app/presets/prompting-guide', '/app/logs/usage', '/app/models', '/app/billing',
+      '/app/billing/orders', '/app/billing/packs', '/app/billing/plans', '/app/affiliates', '/app/payouts',
+      '/app/settings', '/app/settings/account', '/app/settings/security', '/app/settings/security/email',
+      '/app/settings/security/password', '/app/settings/capabilities', '/app/settings/api-keys',
+      '/app/settings/memories', '/app/settings/shortcuts', '/app/settings/computers', '/app/settings/connectors',
+      '/app/workspace', '/app/account/connections',
+    ];
+    const problems: string[] = [];
+    let current = '';
+    page.on('pageerror', error => problems.push(`${current}: ${error.message}`));
+    for (const screen of screens) {
+      current = screen;
+      await page.goto(screen);
+      await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined);
+      const beyond = await overflow(page);
+      if (beyond > 1) problems.push(`${screen}: déborde de ${beyond}px`);
+    }
+    expect(problems).toEqual([]);
+  });
 });

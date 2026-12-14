@@ -201,18 +201,21 @@
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
 					<template x-if="agentPendingApproval()">
 						<div class="flex flex-col gap-2.5">
-							<p class="text-sm font-medium break-words" x-text="agentPendingApproval().context?.what || agentPendingApproval().label || agentPendingApproval().name"></p>
-							<ul class="flex flex-col gap-1 text-xs text-content-dimmed" x-show="agentApprovalDetails(agentPendingApproval()).length">
-								<template x-for="(line, index) in agentApprovalDetails(agentPendingApproval())" :key="index">
-									<li class="break-words whitespace-pre-line" x-text="line"></li>
-								</template>
-							</ul>
+							<p class="text-sm font-medium break-words" x-text="agentPendingApproval().context?.what || (agentPendingApproval().label || '').replace(/ · [A-Z0-9_]+$/, '') || agentPendingApproval().name"></p>
+							<dl class="flex flex-col gap-2 text-sm">
+							<template x-for="field in agentApprovalDetails(agentPendingApproval())" :key="field.id">
+								<div>
+									<dt class="text-xs text-content-dimmed" x-text="field.key"></dt>
+									<dd class="break-words" :class="field.long && 'whitespace-pre-line'" x-text="field.value"></dd>
+								</div>
+							</template>
+							</dl>
 							<label class="sr-only" for="task-pane-mission-approval-reason">{{ p__('label', 'Reason') }}</label>
 							<textarea id="task-pane-mission-approval-reason" rows="2" class="input input-sm bg-main" maxlength="1000"
 								placeholder="{{ __('Reason if refused, or what to do instead (optional)') }}" x-model="reason"></textarea>
 							<div class="flex flex-wrap gap-2">
 								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="decideAgentApproval(false)">{{ p__('button', 'Refuse') }}</button>
-								<button type="button" class="button button-sm" :disabled="busy" @click.stop="decideAgentApproval(true)"><i class="ti ti-check"></i>{{ p__('button', 'Approve') }}</button>
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="decideAgentApproval(true)"><i class="ti ti-check"></i>{{ p__('button', 'Allow') }}</button>
 							</div>
 						</div>
 					</template>
@@ -345,10 +348,10 @@
 							<input id="task-pane-reason" type="text" class="input input-sm bg-main" maxlength="1000"
 								placeholder="{{ __('Reason (required to refuse)') }}" x-model="reason">
 							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')" x-text="mail ? '{{ p__('button', 'Don’t send')|e('js') }}' : '{{ p__('button', 'Refuse')|e('js') }}'"></button>
 								<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('approve')" data-testid="task-pane-approve">
 									<i class="ti" :class="mail ? 'ti-send' : 'ti-check'"></i><span x-text="mail ? '{{ p__('button', 'Send')|e('js') }}' : '{{ p__('button', 'Approve')|e('js') }}'"></span>
 								</button>
-								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')" x-text="mail ? '{{ p__('button', 'Don’t send')|e('js') }}' : '{{ p__('button', 'Refuse')|e('js') }}'"></button>
 							</div>
 						</div>
 					</template>
@@ -390,7 +393,7 @@
 
 					<template x-if="kind() === 'access'">
 						<div class="flex flex-col gap-3" data-testid="task-pane-access">
-							<p class="text-sm" x-text="`{{ __(':names cannot see this project. Share the project or reassign the step.')|e('js') }}`.replace(':names', missingAccessNames())"></p>
+							<p class="text-sm" x-text="`{{ __(':names cannot see this project. Sharing it settles the next steps too; or reassign this step.')|e('js') }}`.replace(':names', missingAccessNames())"></p>
 							<div class="flex flex-wrap gap-2">
 								<button type="button" class="button button-sm" :disabled="busy" @click.stop="grantTaskAccess()" data-testid="task-pane-grant-access">
 									<i class="ti ti-share"></i>{{ p__('button', 'Share project') }}
@@ -411,6 +414,13 @@
 						</div>
 					</template>
 				</div>
+			</template>
+
+			{# What the Agent step just before found (recette 11/12): one click from the task that goes on from it. #}
+			<template x-if="task.metadata?.process_report_id && task.status !== 'done' && task.status !== 'cancelled'">
+				<a class="self-start button button-sm button-outline" :href="`/app/editor/${task.metadata.process_report_id}`" data-testid="task-pane-agent-report">
+					<i class="ti ti-file-text"></i>{{ p__('button', 'Read the Agent’s report') }}
+				</a>
 			</template>
 
 			{# Other process waits (08/12): event, document, meeting — always clear and actionable from My tasks. #}
@@ -539,7 +549,7 @@
 						placeholder="{{ __('Reason if refused, or what to do instead (optional)') }}" x-model="reason"></textarea>
 					<div class="flex flex-wrap gap-2">
 						<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="sendDecision(false)" data-testid="task-pane-approval-refuse">{{ p__('button', 'Refuse') }}</button>
-						<button type="button" class="button button-sm" :disabled="busy" @click.stop="sendDecision(true)" data-testid="task-pane-approval-approve"><i class="ti ti-check"></i>{{ p__('button', 'Approve') }}</button>
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="sendDecision(true)" data-testid="task-pane-approval-approve"><i class="ti ti-check"></i>{{ p__('button', 'Allow') }}</button>
 					</div>
 				</div>
 			</template>

@@ -42,7 +42,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 
 | Paquet | Version | Écosystème | Périmètre | Licence | Examen |
 | --- | --- | --- | --- | --- | --- |
-| avatawork/ax-brain | 0.1.15 | composer | production | proprietary | paquet interne du dépôt (packages/) |
+| avatawork/ax-brain | 0.1.16 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/composer | 1.2.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/default | 2.1.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/loops | 1.0.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
@@ -80,7 +80,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | Paquet | Version | Périmètre | Licence |
 | --- | --- | --- | --- |
 | adbario/php-dot-notation | 3.3.0 | production | MIT |
-| avatawork/ax-brain | 0.1.15 | production | proprietary |
+| avatawork/ax-brain | 0.1.16 | production | proprietary |
 | avatawork/composer | 1.2.0 | production | proprietary |
 | avatawork/default | 2.1.0 | production | proprietary |
 | avatawork/loops | 1.0.0 | production | proprietary |

@@ -38,6 +38,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
         private ?\Presentation\Services\ProcessRuns $processes = null,
         private ?\AgentWork\Application\MissionWaits $waits = null,
+        private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $documents = null,
     ) {
     }
 
@@ -81,6 +82,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
 
         $this->guardAgentApproval($task, $payload);
+        $this->guardWrittenDocument($task, $payload);
 
         $wasDone = $task->getStatus() === WorkFolderTaskStatus::DONE;
         if (property_exists($payload, 'status') && $payload->status) {
@@ -187,6 +189,24 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
         if (property_exists($payload, 'metadata')) {
             throw new ValidationException(__('Only the person asked answers this approval.'), 'metadata');
+        }
+    }
+
+    /** A « document » step made from a model (11/12) is not done while its page says nothing. */
+    private function guardWrittenDocument(\WorkFolder\Domain\Entities\WorkFolderTaskEntity $task, object $payload): void
+    {
+        $metadata = $task->getMetadata() ?? [];
+        if ($this->documents === null || ($payload->status ?? '') !== 'done' || $task->getStatus() === WorkFolderTaskStatus::DONE
+            || ($metadata['process_kind'] ?? '') !== 'document' || !is_string($metadata['process_document_id'] ?? null)) {
+            return;
+        }
+        try {
+            $document = $this->documents->ofId(new \Shared\Domain\ValueObjects\Id($metadata['process_document_id']));
+        } catch (Throwable) {
+            return;
+        }
+        if (!\Presentation\Services\ProcessSteps::hasText($document)) {
+            throw new ValidationException(__('Write the document before marking this step done.'), 'status');
         }
     }
 }

@@ -31,6 +31,7 @@ list("library/videos",
 			</template>
 		</div>
 
+		{% if not trash|default(false) %}
 		{# t27: the films rendered from a montage, a filter of this page rather than a page of their own. #}
 		<div class="tabs tabs-sm mt-2" role="tablist">
 			<button type="button" role="tab" :class="!params.montages ? 'active' : null" :aria-selected="!params.montages ? 'true' : 'false'" @click="$dispatch('lc.filtered', {})">
@@ -39,8 +40,17 @@ list("library/videos",
 			<button type="button" role="tab" :class="params.montages ? 'active' : null" :aria-selected="params.montages ? 'true' : 'false'" @click="$dispatch('lc.filtered', {montages: 1})">
 				{{ p__('tab', 'Montages') }}
 			</button>
+			{% if trash_enabled|default(false) %}
+				<a href="app/library/videos?trash=1">{{ __('Trash') }}</a>
+			{% endif %}
 		</div>
+		{% endif %}
 	</div>
+
+	{# One row of tabs: outside the trash, its link sits with « All / Montages » above. #}
+	{% if trash|default(false) %}
+		{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/videos', label: __('Videos')} %}
+	{% endif %}
 
 	{# List #}
 	<div class="group/list flex flex-col gap-10" data-state="initial" :data-state="state">
@@ -70,7 +80,7 @@ list("library/videos",
 					<template x-for="video in column.items" :key="video.id">
 						<li x-data>
 							<div class="relative group bg-line-dimmed">
-								<a :href="`app/video/${video.id}`" class="relative" @click="if ($store.montagePick.ids.length && video.output_file) { $event.preventDefault(); $store.montagePick.toggle(video.id) }" @mouseenter="$refs.video?.play()" @mouseleave="$refs.video?.pause()">
+								<a {% if not trash|default(false) %}:href="`app/video/${video.id}`" @click="if ($store.montagePick.ids.length && video.output_file) { $event.preventDefault(); $store.montagePick.toggle(video.id) }"{% endif %} class="relative" @mouseenter="$refs.video?.play()?.catch(() => {})" @mouseleave="$refs.video?.pause()">
 									<template x-if="video.cover_image?.blur_hash">
 										<canvas is="x-blurhash" class="absolute top-0 left-0 w-full h-full" width="56" height="56" :hash="video.cover_image.blur_hash" type="color"></canvas>
 									</template>
@@ -102,7 +112,9 @@ list("library/videos",
 									<div class="absolute top-0 left-0 w-full h-full z-10 bg-linear-to-bl from-[rgba(63,66,70,1)] to-[rgba(63,66,70,0)] invisible group-hover:visible"></div>
 								</a>
 
+								{% if not trash|default(false) %}
 								{% include "snippets/montage-pick.twig" with {id: "video.id", ready: "$itemState.success(video.state) && video.output_file"} %}
+								{% endif %}
 
 								<div class="absolute top-2 end-2 z-20">
 								    {% include 'snippets/context-menu-trigger.twig' with {
@@ -140,6 +152,8 @@ list("library/videos",
   heading: p__('heading', 'Delete video'),
   message: __('Do you really want to delete the video?'),
   title: '',
-  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the video?'), title: ''} %}
 {% endblock %}

@@ -24,6 +24,8 @@ list("/library/isolated-voices",
 		<h1>{{ p__('heading', 'Isolated voices') }}</h1>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/isolated-voices', label: p__('heading', 'Isolated voices')} %}
+
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
   search_placeholder: p__('placeholder', 'Search a voice'),
@@ -79,7 +81,9 @@ list("/library/isolated-voices",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
+					{% if not trash|default(false) %}
 					<a :href="`app/voice-isolator/${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
+					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
 						<x-avatar :title="doc.title"></x-avatar>
@@ -117,6 +121,8 @@ list("/library/isolated-voices",
   heading: p__('heading', 'Delete isolated voice'),
   message: __('Do you really want to delete the isolated voice?'),
   title: 'currentResource.title',
-  details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+  details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 } %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Do you really want to delete the isolated voice?'), title: 'currentResource.title'} %}
 {% endblock %}

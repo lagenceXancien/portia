@@ -453,6 +453,14 @@ class ProcessRuns
                 throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
             }
 
+            // Seen on the recette (11/12): a project deleted for good left its run failing each minute, for ever.
+            // A run whose project is gone has nothing left to move: it stops, as when someone stops it.
+            try {
+                $this->folders->ofId(new Id($run['payload']['folder_id']));
+            } catch (\WorkFolder\Domain\Exceptions\WorkFolderNotFoundException) {
+                return $this->cancel($run);
+            }
+
             return $this->move($run);
         } finally {
             $this->store->release($run['id'], $lease);
@@ -493,6 +501,7 @@ class ProcessRuns
                 $run = $this->leave($run, $nodeId, $port, $folder, $taskFolder, $launcher);
             }
         }
+        $run = $this->stepsLeftAlone($run, $launcher);
         $run = $this->followUps($run, $taskFolder, $launcher);
         // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
         try {
@@ -529,11 +538,13 @@ class ProcessRuns
     {
         $given = [];
         foreach ($answers as $label => $value) {
-            $given[mb_strtolower(trim((string) $label))] = trim((string) $value);
+            $given[self::labelKey((string) $label)] = trim((string) $value);
         }
         $kept = [];
         foreach ($questions as $question) {
-            $value = mb_substr($given[mb_strtolower($question['label'])] ?? '', 0, 500);
+            // « Non », « oui », a choice in other case: read as the address reads them (recette 11/12).
+            $value = WebhookAnswerMapper::normalizeForQuestion($question, $given[self::labelKey((string) $question['label'])] ?? '');
+            $value = mb_substr($value, 0, 500);
             $wrong = match ($question['type']) {
                 'yesno' => !in_array($value, ['yes', 'no'], true),
                 // One of its choices (11/11), as written.
@@ -552,6 +563,17 @@ class ProcessRuns
         }
 
         return $kept;
+    }
+
+    /**
+     * A question's label as the key of its answer. From the Chat (recette 11/12), a model wraps a label of several
+     * words in backticks and writes either apostrophe: « `Secteur d’activité` » answers « Secteur d'activité ».
+     */
+    private static function labelKey(string $label): string
+    {
+        $bare = strtr(trim($label, " \t\n\r`\""), ['’' => "'"]);
+
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $bare)));
     }
 
     /** Whether this person may launch the process: anyone, or only the positions and members it names. */
@@ -951,14 +973,19 @@ class ProcessRuns
             throw new ValidationException(__('This step can no longer be updated.'), 'node');
         }
         $missing = (array) ($step['missing_access'] ?? []);
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        // One click settles the run: the holders of the steps still to come get the project too,
+        // so the launcher is not interrupted once per person and per step (recette 11/12).
         $ids = array_values(array_unique(array_filter(
-            $userIds !== [] ? $userIds : array_column($missing, 'id'),
+            [
+                ...($userIds !== [] ? $userIds : array_column($missing, 'id')),
+                ...array_column($this->missingAhead($run, $taskFolder, $launcher), 'id'),
+            ],
             static fn (mixed $id): bool => is_string($id) && trim($id) !== '',
         )));
         if ($ids === []) {
             throw new ValidationException(__('Nobody needs project access for this step.'), 'node');
         }
-        [$folder, $taskFolder, $launcher] = $this->context($run);
         $granted = [];
         foreach ($ids as $memberId) {
             try {
@@ -1508,6 +1535,52 @@ class ProcessRuns
         $this->missionEvents?->folderCreated($project);
 
         return $project;
+    }
+
+    /**
+     * Seen on the recette (13/12): the account that held a step was deleted; its task stayed with nobody and the
+     * run went on naming that person, for ever. A step whose open tasks are held by erased accounts only goes
+     * back to the launcher, who finds it in « My tasks ».
+     */
+    private function stepsLeftAlone(array $run, UserEntity $launcher): array
+    {
+        foreach ($run['payload']['steps'] as $nodeId => $step) {
+            if ($step['status'] !== 'active' || empty($step['assignee'])) {
+                continue;
+            }
+            $open = [];
+            foreach ((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])) as $taskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id((string) $taskId));
+                } catch (Throwable) {
+                    continue;
+                }
+                if (in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                    continue;
+                }
+                foreach ($task->getAssignees() as $person) {
+                    if ($person->getErasedAt() === null) {
+                        continue 3;
+                    }
+                }
+                $open[] = $task;
+            }
+            if ($open === []) {
+                continue;
+            }
+            foreach ($open as $task) {
+                $task->setAssignees([$launcher]);
+            }
+            $this->tasks->flush();
+            $run['payload']['steps'][$nodeId]['assignee'] = (string) $launcher->getId();
+            $run['payload']['steps'][$nodeId]['assignees'] = [(string) $launcher->getId()];
+            $run['payload']['steps'][$nodeId]['assignee_name'] = self::nameOf($launcher);
+            $run['payload']['history'][] = [
+                'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($launcher), 'at' => time(),
+            ];
+        }
+
+        return $run;
     }
 
     /** Reminders and lateness of the steps still waiting (06/11): their trouble never stops the run. */
@@ -2106,6 +2179,36 @@ class ProcessRuns
     }
 
     /**
+     * The holders of the steps not yet done who cannot see the run's project.
+     * A role named by a « Designate » step still to come is unknown here and matches nobody.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function missingAhead(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
+    {
+        $whos = [];
+        foreach ((array) ($run['payload']['nodes'] ?? []) as $id => $node) {
+            if (in_array($run['payload']['steps'][$id]['status'] ?? '', ['done', 'skipped', 'not_asked'], true)) {
+                continue;
+            }
+            $config = (array) ($node['config'] ?? []);
+            foreach ([
+                $config['who'] ?? null,
+                ...(($node['type'] ?? '') === 'approval' ? [] : (array) ($config['others'] ?? [])),
+                ...(array) ($config['among'] ?? []),
+            ] as $who) {
+                if (is_array($who) && isset($who['type'], $who['id']) || (is_array($who) && ($who['type'] ?? '') === 'launcher')) {
+                    $whos[] = $who;
+                }
+            }
+        }
+
+        return $whos === []
+            ? []
+            : $this->steps->missingAccess($whos, $taskFolder, $launcher, (array) ($run['payload']['roles'] ?? []));
+    }
+
+    /**
      * Alerts the launcher via an actionable task in « My tasks » (and bell/email) when a holder lacks project access.
      *
      * @param list<array{id: string, name: string}> $missing
@@ -2119,7 +2222,13 @@ class ProcessRuns
     ): array {
         $node = $run['payload']['nodes'][$nodeId] ?? ['id' => $nodeId, 'label' => ''];
         try {
-            $task = $this->steps->accessAlertTask($run, $node, $folder, $launcher, $missing);
+            // The alert names everyone the rest of the run needs: sharing once settles them all.
+            $everyone = array_values(array_column(
+                [...$this->missingAhead($run, $folder, $launcher), ...$missing],
+                null,
+                'id',
+            ));
+            $task = $this->steps->accessAlertTask($run, $node, $folder, $launcher, $everyone);
             $run['payload']['steps'][$nodeId]['access_task_id'] = (string) $task->getId();
         } catch (Throwable $error) {
             error_log('process access alert: ' . $error->getMessage());

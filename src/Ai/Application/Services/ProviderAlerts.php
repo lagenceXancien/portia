@@ -60,6 +60,12 @@ final class ProviderAlerts
         $this->set($provider, ['status' => 'ok', 'detail' => '']);
     }
 
+    /** The provider served a paid request again: an account its refusal called empty is back, the bar goes (13/12). */
+    public function answered(string $provider): void
+    {
+        if (($this->all()[$provider]['status'] ?? 'ok') === 'exhausted') { $this->recharged($provider); }
+    }
+
     /** @return array<string,array<string,mixed>> */
     public function all(): array
     {
@@ -99,7 +105,7 @@ final class ProviderAlerts
             foreach ($this->users->filterByRole(Role::ADMIN) as $admin) {
                 // Only the admins whose role receives the alerts (admin roles, lot 4).
                 $address = $admin->canAdmin(AdminPermission::ALERTS_RECEIVE) ? $admin->getEmail()?->value : null;
-                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data); }
+                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data + ['locale' => $admin->getLanguage()->value]); }
             }
         } catch (\Throwable $error) {
             // Warning the admins must never break the generation that noticed the problem.

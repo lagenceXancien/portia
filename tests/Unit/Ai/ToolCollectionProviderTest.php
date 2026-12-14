@@ -116,11 +116,12 @@ final class ToolCollectionProviderTest extends TestCase
         }
 
         $this->assertSame(['acme__do'], $keys);
-        // Only the rule every model with tools gets (16/11): the broken provider adds nothing.
-        $this->assertSame(
-            [\Ai\Infrastructure\Services\Tools\ToolCollection::LIMITS],
-            $collection->getSystemInstructionsForMessage($this->message()),
-        );
+        // Only the rules every model with tools gets (16/11), and outside a project the one
+        // saying no project can be read from here (12/12): the broken provider adds nothing.
+        $instructions = $collection->getSystemInstructionsForMessage($this->message());
+        $this->assertCount(2, $instructions);
+        $this->assertSame(\Ai\Infrastructure\Services\Tools\ToolCollection::LIMITS, $instructions[0]);
+        $this->assertStringStartsWith('PROJECTS: no project is attached', $instructions[1]);
     }
 
     /**

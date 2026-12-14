@@ -1,6 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { operationFields } from './agent-operations.js';
 
 /**
  * The card the user answers when the model wants to use a connector tool
@@ -28,17 +29,18 @@ export function connectorApproval() {
             this.$nextTick(() => this.$refs.card?.focus());
         },
 
-        get hasArguments() {
-            const params = this.part.params;
-            return !!params && typeof params === 'object' && Object.keys(params).length > 0;
+        /** What the call would send, as label/value rows: never JSON. */
+        get fields() {
+            return operationFields({ arguments: this.part.params || {} });
         },
 
-        get argumentsText() {
-            try {
-                return JSON.stringify(this.part.params, null, 2);
-            } catch (e) {
-                return '';
-            }
+        /**
+         * A Composio action is only named by its English key ("Send email"):
+         * the app's name alone, the rows say the rest.
+         */
+        get subtitle() {
+            const name = this.getConnectorToolName(this.part);
+            return String(this.part.name).startsWith('composio__') ? name.split(' : ')[0] : name;
         },
 
         /** "allow_once", "always" or "deny". */

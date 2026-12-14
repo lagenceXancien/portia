@@ -42,6 +42,10 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
             return new JsonResponse(['code' => 'authentication_required'], StatusCode::UNAUTHORIZED);
         }
         if (!$workspace->isShared() || !$workspace->getOwner()->getId()->equals($user->getId())) {
+            // Asked by every Chat home: for someone who makes no process there is no offer, which is not an error (13/12).
+            if ($request->getMethod() === 'GET') {
+                return new JsonResponse(['offer' => null]);
+            }
             return new JsonResponse(['code' => 'forbidden'], StatusCode::FORBIDDEN);
         }
         // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered as a process once.

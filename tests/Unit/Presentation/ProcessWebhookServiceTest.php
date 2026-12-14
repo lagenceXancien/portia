@@ -172,6 +172,16 @@ final class ProcessWebhookServiceTest extends TestCase
         $mapper = new WebhookAnswerMapper();
         $encrypter = new OpenSslEncrypter(new KeyProvider('base64:' . base64_encode(random_bytes(32))));
 
+        // What refuses a call is written within the owner's language: the refusal is tagged with it here (11/12).
+        $locales = $this->createMock(\Shared\Infrastructure\I18n\LocaleTranslator::class);
+        $locales->method('within')->willReturnCallback(static function (?string $locale, callable $callback) {
+            try {
+                return $callback();
+            } catch (ValidationException $e) {
+                throw new ValidationException("[{$locale}] " . $e->getMessage(), 'answers');
+            }
+        });
+
         $webhooks = new ProcessWebhookService(
             $store,
             $templates,
@@ -183,6 +193,7 @@ final class ProcessWebhookServiceTest extends TestCase
             $users,
             $workspaces,
             $encrypter,
+            $locales,
         );
 
         $process = $templates->save($wsId, $ownerId, [
@@ -324,6 +335,7 @@ final class ProcessWebhookServiceTest extends TestCase
         self::assertCount(1, $openAlerts);
         self::assertSame($pid, $openAlerts[0]['subject_id']);
         self::assertSame(3, $openAlerts[0]['meta']['failed_count']);
+        self::assertStringStartsWith('[' . $owner->getLanguage()->value . ']', $openAlerts[0]['summary']);
         self::assertStringNotContainsString('webhook', strtolower($openAlerts[0]['title']));
         self::assertCount($bellBeforeFailures + 1, $notifications->latest($ownerId, $wsId, 50), '3 failures must produce strictly 1 bell notice');
 

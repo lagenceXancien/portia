@@ -47,6 +47,7 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         ?EditorDocumentFormatter $formatter = null,
         private ?WorkFolderRepositoryInterface $folders = null,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\Presentation\Services\EditorFileImport $import = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -68,7 +69,13 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        $content = (string) ($payload->content ?? '');
+        // A file given with the page (dropped on a project) is its text from the start: whoever waits for this
+        // document, a process step or an Agent, never meets an empty page (recette 11/12).
+        // ponytail: a file over 200,000 characters is cut without a word here; say it when one is met.
+        $file = $request->getUploadedFiles()['file'] ?? null;
+        $content = $file !== null && $this->import !== null
+            ? $this->import->read($file)['markdown']
+            : (string) ($payload->content ?? '');
         $editorValue = property_exists($payload, 'editor_value')
             ? $this->formatter->normalizeEditorValue($payload->editor_value)
             : $this->formatter->markdownToEditorValue($content);

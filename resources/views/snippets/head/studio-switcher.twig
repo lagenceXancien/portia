@@ -24,8 +24,12 @@
 		aria-haspopup="menu"
 		@click="studioMenu = !studioMenu">
 		<i class="text-base ti {{ current.icon }}"></i>
-		<span>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio'), voice: p__('heading', 'Voice studio')}[current.key]|default(current.label) }}</span>
-		<i class="text-xs ti ti-chevron-down"></i>
+		{# On a phone the tab strip (tool-tabs.twig), centred over the bar, has no
+		   room left for the name: while the strip shows there, the icon alone
+		   stands for the studio and the name stays for screen readers. #}
+		{% set beside_strip = head_config.tabs|default(null) ? '!item && showTabs() && (tabs().templates || tabs().community)' : null %}
+		<span{% if beside_strip %} :class="{ 'max-md:sr-only': {{ beside_strip }} }"{% endif %}>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio'), voice: p__('heading', 'Voice studio')}[current.key]|default(current.label) }}</span>
+		<i class="text-xs ti ti-chevron-down"{% if beside_strip %} :class="{ 'max-md:hidden': {{ beside_strip }} }"{% endif %}></i>
 	</button>
 
 	<div class="menu menu-bl" role="menu" :data-open="studioMenu ? '' : null">

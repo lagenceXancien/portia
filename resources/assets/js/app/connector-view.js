@@ -1,7 +1,8 @@
 'use strict';
 
 import api from './api.js';
-import { __ } from '../base/translate.js';
+import { __, p__ } from '../base/translate.js';
+import { operationFields } from './agent-operations.js';
 
 /**
  * <x-connector-view data-view="{id}"> — a connector's own interface (an MCP
@@ -666,8 +667,18 @@ export class ConnectorViewElement extends HTMLElement {
                 .replace(':connector', this.data.connector.name)
                 .replace(':tool', title);
 
-            const pre = document.createElement('pre');
-            pre.textContent = JSON.stringify(args, null, 2);
+            // Label/value rows, as the chat's cards (agent-operations.js): never JSON.
+            const list = document.createElement('dl');
+            list.className = 'flex overflow-auto flex-col gap-2 max-h-48';
+            operationFields({ arguments: args || {} }).forEach((field) => {
+                const label = document.createElement('dt');
+                label.className = 'text-xs text-content-dimmed';
+                label.textContent = field.key;
+                const value = document.createElement('dd');
+                value.className = 'break-words whitespace-pre-line';
+                value.textContent = field.value;
+                list.append(label, value);
+            });
 
             const actions = document.createElement('div');
             actions.className = 'connector-view-confirm-actions';
@@ -680,17 +691,17 @@ export class ConnectorViewElement extends HTMLElement {
             const deny = document.createElement('button');
             deny.type = 'button';
             deny.className = 'button button-outline button-sm';
-            deny.textContent = __('Deny');
+            deny.textContent = p__('button', 'Refuse');
             deny.addEventListener('click', () => done(false));
 
             const allow = document.createElement('button');
             allow.type = 'button';
             allow.className = 'button button-sm';
-            allow.textContent = __('Allow');
+            allow.textContent = p__('button', 'Allow');
             allow.addEventListener('click', () => done(true));
 
             actions.append(deny, allow);
-            box.append(heading, pre, actions);
+            box.append(heading, list, actions);
             overlay.appendChild(box);
             this.appendChild(overlay);
             allow.focus();

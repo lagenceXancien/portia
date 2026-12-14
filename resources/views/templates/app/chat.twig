@@ -254,7 +254,7 @@ chat(
 							   le défilement jusqu'en bas chassait les messages
 							   précédents hors de vue. Elle ne dure plus que le temps de
 							   la génération. #}
-							<div class="has-[[data-editing]]:[&_[data-branch-nav]]:hidden"
+							<div class="group/turn has-[[data-editing]]:[&_[data-branch-nav]]:hidden"
 								:class="hasActiveGeneration ? 'last:min-h-[calc(100dvh-18rem)] lg:last:min-h-[calc(100dvh-15.5rem)]' : ''">
 								{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
@@ -336,7 +336,7 @@ chat(
 		resource: 'conversation',
 		action: 'remove(conversation)',
 		message: __('Do you really want to delete the conversation?'),
-		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
+		details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
 {% endblock %}
 
@@ -405,7 +405,7 @@ chat(
 				</div>
 			</template>
 
-			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities} %}
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true} %}
 
 			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
 			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
@@ -424,7 +424,7 @@ chat(
 						@click="launchProcessInChat(proc)"
 						data-testid="chat-process-chip">
 						<i class="text-sm ti ti-route shrink-0" aria-hidden="true"></i>
-						<span class="truncate" :title="proc.name" x-text="proc.name"></span>
+						<span class="truncate" x-tooltip="proc.name" x-text="proc.name"></span>
 					</button>
 				</template>
 				<button type="button"
@@ -439,7 +439,9 @@ chat(
 
 			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
-			{% include "/sections/footer.twig" %}
+			<p class="py-2.5 text-[11px] text-center text-content-super-dimmed bg-main">
+				{{ __('AI can make mistakes. Check important information.') }}
+			</p>
 		</div>
 	</div>
 	<div class="hidden min-h-0 md:block grow basis-0 max-h-[30vh]" x-show="!conversation" aria-hidden="true"></div>
