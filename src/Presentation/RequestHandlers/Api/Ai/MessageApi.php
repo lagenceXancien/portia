@@ -296,6 +296,8 @@ class MessageApi extends ConversationApi implements
             $studio = is_string($payload->studio) ? json_decode($payload->studio, true) : json_decode((string) json_encode($payload->studio), true);
             $cmd->studio = \Ai\Infrastructure\Services\StudioBrief::fromArray($studio)?->toArray();
         }
+        // Whose request this is: only that person's own computer can be reached for it (lot 5b).
+        $this->page?->sentBy($user);
         // The page says it listens on the event server: a change on the person's computer may then park this turn,
         // since a ring will wake it (lot 5b). Read for this request only, never stored.
         if (property_exists($payload, 'page_listens') && filter_var($payload->page_listens, FILTER_VALIDATE_BOOL)) {

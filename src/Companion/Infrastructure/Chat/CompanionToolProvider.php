@@ -24,8 +24,9 @@ use Realtime\Domain\ChannelNamespace;
  * listens, and someone listens on `user:<their id>`), and holds the request otherwise, as before 14/12. A message already parked on a change is
  * offered the parked form whatever happens since, computer gone included, or its answer could not resolve it.
  *
- * Only ever the computer of the person who asked for the turn (the author of the message it answers), and only when
- * the Chat calls tools as that person: a turn resumed from a parked answer is generated as the conversation's owner,
+ * Only ever the computer of the person who asked for the turn (the author of the message it answers), only when that
+ * person sends this very request (RequestingPage, set by the Chat's request handler: nobody in a worker or the cron),
+ * and only when the Chat calls tools as that person: a turn resumed from a parked answer is generated as the conversation's owner,
  * who in a shared conversation is someone else (review of 14/12). Such a turn is offered no computer at all.
  */
 final class CompanionToolProvider implements DynamicToolProviderInterface
@@ -53,12 +54,17 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
     private function toolsFor(MessageEntity $message): array
     {
         $parked = self::parkedOnChange($message);
-        // The tools are called as the message's owner (its author, or the conversation's owner on a resumed turn).
+        // One person must be all three: who asked for the turn, who sends this request (an editor regenerating or
+        // answering the owner's turn is not), and whom the Chat calls tools as (the message's owner).
         $requester = ComputerTool::requesterOf($message);
-        $asked = $requester !== null && $requester->getId()->equals($message->getOwner()->getId());
+        $requesterId = $requester?->getId()->getValue()->toString();
+        $asked = $requesterId !== null && $requesterId === $this->page->senderId()
+            && $requesterId === $message->getOwner()->getId()->getValue()->toString();
         $device = $asked ? $this->store->onlineDeviceOf($requester) : null;
         if ($device === null || $requester === null) {
-            return $parked ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null)] : [];
+            return $parked
+                ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null, [], null, null, $asked ? $requester : null)]
+                : [];
         }
 
         // In a project's conversation, the folders filed in that project come first (24/11). Anything but a project's
@@ -66,7 +72,7 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
         $project = $message->getConversation()->getMeta('work_folder_id');
         $filed = is_string($project) ? $this->store->projectPaths($requester, $project, $device) : [];
 
-        $change = $parked || $this->listens($requester->getId()->getValue()->toString())
+        $change = $parked || $this->listens($requesterId)
             ? new ParkedOnMyComputerChange($this->store, $device, $filed, null, null, $requester)
             : new OnMyComputerChange($this->store, $device, $filed, null, null, $requester);
 

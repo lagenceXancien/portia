@@ -89,10 +89,13 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
         return null;
     }
 
-    /** Whether a call is made for someone else than the person whose computer this is. */
+    /**
+     * Whether a call is made for someone else than the person whose computer this is. A tool that knows nobody
+     * (offered for a turn nobody sent, or for someone else's) refuses every call.
+     */
     protected function forSomeoneElse(UserEntity $user): bool
     {
-        return $this->requester !== null && !$this->requester->getId()->equals($user->getId());
+        return $this->requester === null || !$this->requester->getId()->equals($user->getId());
     }
 
     /** @return list<string> the actions this tool takes */

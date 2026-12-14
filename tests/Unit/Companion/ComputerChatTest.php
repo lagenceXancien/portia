@@ -80,7 +80,7 @@ final class ComputerChatTest extends TestCase
         $read = new OnMyComputer($this->store, $this->device, [], function () use (&$now): float { return $now; }, function (int $us) use (&$now, &$slept): void {
             $slept += $us;
             $now += $us / 1_000_000;
-        });
+        }, $this->user);
 
         $answer = $read->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'read_file', 'path' => 'C:\\Devis\\a.txt']);
 
@@ -96,7 +96,7 @@ final class ComputerChatTest extends TestCase
         $now = 0.0;
         $read = new OnMyComputer($this->store, $this->device, [], function () use (&$now): float { return $now; }, function (int $us) use (&$now): void {
             $now += $us / 1_000_000;
-        });
+        }, $this->user);
 
         $answer = $read->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'list_folder', 'path' => 'C:\\Devis']);
 
@@ -110,7 +110,7 @@ final class ComputerChatTest extends TestCase
             if ($action !== null) {
                 $this->store->finish($this->device, Uuid::fromBytes($action['id'])->toString(), 'done', ['entries' => ['a.txt']], null);
             }
-        });
+        }, $this->user);
 
         $answer = $read->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'list_folder', 'path' => 'C:\\Devis']);
 
@@ -119,7 +119,7 @@ final class ComputerChatTest extends TestCase
 
     public function testTheReadToolOnlyReads(): void
     {
-        $read = new OnMyComputer($this->store, $this->device);
+        $read = new OnMyComputer($this->store, $this->device, [], null, null, $this->user);
 
         $this->assertSame(['list_folder', 'read_file'], $read->getDefinitions()['properties']['action']['enum']);
         $answer = $read->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'write_file', 'path' => 'C:\\a.txt', 'content' => 'x']);
@@ -329,12 +329,12 @@ final class ComputerChatTest extends TestCase
         $message->setParts(new PartCollection([new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, ['action' => 'write_file', 'path' => 'C:\Devis\a.txt', 'content' => 'x'], 'call')]));
 
         // Her turn is answered from her own computer.
-        $asked = $this->provider(false)->getToolsForMessage($question);
+        $asked = $this->provider(false, true, $awa)->getToolsForMessage($question);
         $this->assertSame('PC-AWA', $this->deviceOf($asked[OnMyComputer::LOOKUP_KEY])['name'] ?? null);
 
         // Resumed: generated from the parked answer, which the Chat calls tools for as the conversation's owner.
         $message->setParts(new PartCollection([new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, [], 'result', '{}')]));
-        $this->assertSame([], $this->provider(false)->getToolsForMessage($message), 'no computer for a turn generated as someone else');
+        $this->assertSame([], $this->provider(false, true, $awa)->getToolsForMessage($message), 'no computer for a turn generated as someone else');
 
         // Even a tool built for her refuses a call made as Yves, and nothing reaches either computer.
         $read = new OnMyComputer($this->store, $awaDevice, [], null, null, $awa);
@@ -356,8 +356,47 @@ final class ComputerChatTest extends TestCase
         $this->assertSame(['status' => 'invalid', 'result' => ComputerTool::NOT_THEIRS], $this->change()->start($message, $call, $this->workspace, $this->user));
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'), 'nothing for Yves started Awa\'s turn');
 
-        $this->assertNull($this->change()->start($message, $call, $this->workspace, $awa));
+        $this->assertNull((new ParkedOnMyComputerChange($this->store, $awaDevice, [], null, null, $awa))->start($message, $call, $this->workspace, $awa));
         $this->assertSame([$awaDevice['id'], $awa->getId()->getValue()->getBytes()], array_values($this->db->fetchAssociative('SELECT device_id, user_id FROM companion_action')), 'her computer, as her');
+    }
+
+    public function testAnEditorRegeneratingOrAnsweringTheOwnersTurnIsNeverOfferedTheOwnersComputer(): void
+    {
+        // Awa edits Yves's conversation; Yves's computer is online and his page listens.
+        $awa = $this->editor();
+        $this->presence->present = ['user:' . $this->user->getId()->getValue()->toString()];
+
+        // She generates his turn again: the turn is his, the tools would be called as him, but the request is hers.
+        $this->assertSame([], $this->provider(true, true, $awa)->getToolsForMessage($this->question));
+
+        // She answers the question his turn parked on: the continuation is his, the request hers.
+        $answered = Fixtures::assistantMessage($this->conversation, $this->question);
+        $answered->setParts(new PartCollection([new ToolPart('call-1', 'ask_questions', [], 'result', '{}')]));
+        $this->assertSame([], $this->provider(true, true, $awa)->getToolsForMessage($answered));
+
+        // His change still parked: she gets only what resolves it, and it starts nothing.
+        [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);
+        $tools = $this->provider(true, true, $awa)->getToolsForMessage($parked);
+        $this->assertSame([OnMyComputerChange::LOOKUP_KEY], array_keys($tools));
+        $this->assertSame('invalid', $tools[OnMyComputerChange::LOOKUP_KEY]->start($parked, $call, $this->workspace, $this->user)['status']);
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'), 'nothing on his computer');
+
+        // Yves's own regenerate and answer still reach his computer.
+        $this->assertSame([OnMyComputer::LOOKUP_KEY, OnMyComputerChange::LOOKUP_KEY], array_keys($this->provider(true)->getToolsForMessage($this->question)));
+        $this->assertSame([OnMyComputer::LOOKUP_KEY, OnMyComputerChange::LOOKUP_KEY], array_keys($this->provider(true)->getToolsForMessage($answered)));
+    }
+
+    public function testATurnNobodySentReachesNoComputer(): void
+    {
+        // A worker, the cron or the console: no request, so nobody whose computer it could be.
+        $this->assertSame([], $this->provider(true, true, null, false)->getToolsForMessage($this->question));
+
+        $orphan = new OnMyComputer($this->store, $this->device);
+        $this->assertSame(ComputerTool::NOT_THEIRS, $orphan->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'read_file', 'path' => 'C:\\Devis\\a.txt'])->content);
+        $orphanChange = new ParkedOnMyComputerChange($this->store, $this->device);
+        [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);
+        $this->assertSame('invalid', $orphanChange->start($parked, $call, $this->workspace, $this->user)['status']);
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
     }
 
     public function testTheOwnersOwnResumedTurnStillReachesTheirComputer(): void
@@ -464,11 +503,15 @@ final class ComputerChatTest extends TestCase
         return (fn (): ?array => $this->device)->call($tool);
     }
 
-    private function provider(bool $realtime, bool $pageListens = true): CompanionToolProvider
+    /** @param null|UserEntity $sender who sends the request; the conversation's owner by default */
+    private function provider(bool $realtime, bool $pageListens = true, ?UserEntity $sender = null, bool $sent = true): CompanionToolProvider
     {
         $page = new RequestingPage();
         if ($pageListens) {
             $page->saysItListens();
+        }
+        if ($sent) {
+            $page->sentBy($sender ?? $this->user);
         }
 
         return new CompanionToolProvider($this->store, $this->presence, $page, $realtime);
@@ -476,7 +519,7 @@ final class ComputerChatTest extends TestCase
 
     private function change(): ParkedOnMyComputerChange
     {
-        return new ParkedOnMyComputerChange($this->store, $this->device);
+        return new ParkedOnMyComputerChange($this->store, $this->device, [], null, null, $this->user);
     }
 
     /**

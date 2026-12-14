@@ -287,6 +287,7 @@ final class MessageApiContractTest extends TestCase
                 ->withParsedBody((object) (['model' => 'test-chat-model', 'content' => 'Écris le devis'] + $field)));
 
             self::assertSame($listens, $page->listens(), json_encode($field));
+            self::assertSame($user->getId()->getValue()->toString(), $page->senderId(), 'the request is the signed-in person\'s');
         }
     }
 
