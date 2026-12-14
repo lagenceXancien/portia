@@ -31,14 +31,14 @@ kbd {
 }
 
 .box {
-  @apply p-4 border border-line-dimmed rounded-2xl;
+  @apply p-4 border border-line-dimmed rounded-2xl bg-main transition-colors duration-150;
 
   &[data-density='comfortable'] {
-    @apply p-8 sm:px-16 sm:py-12;
+    @apply p-6 sm:px-10 sm:py-8;
   }
 
   &.box-selected {
-    @apply bg-linear-to-tl from-transparent to-line-super-dimmed;
+    @apply bg-linear-to-tl from-transparent to-line-super-dimmed border-line;
   }
 }
 
@@ -77,41 +77,41 @@ ul.info {
 }
 
 .scrollbar {
-  /* Scrollbar always exists but transparent by default */
-  &::-webkit-scrollbar {
-    @apply size-1;
-  }
-
-  &::-webkit-scrollbar-track {
-    @apply bg-line-dimmed/0;
-  }
+  scrollbar-color: transparent transparent;
 
   &::-webkit-scrollbar-thumb {
-    @apply bg-transparent rounded-xl transition-colors;
+    background-color: transparent;
+    transition: background-color 150ms ease;
   }
 
-  /* Arrows only show with the thumb, on hover */
-  &:not(:hover)::-webkit-scrollbar-button {
-    background-image: none;
+  &:hover {
+    scrollbar-color: var(--color-line) transparent;
   }
 
-  /* Show scrollbar on hover */
   &:hover::-webkit-scrollbar-thumb {
-    @apply bg-line;
+    background-color: var(--color-line);
 
     &:hover {
-      @apply bg-content-dimmed;
+      background-color: var(--color-content-dimmed);
     }
   }
 }
 
 .scrollbar-hairline {
   &::-webkit-scrollbar {
-    @apply size-0.5;
+    width: 8px;
+    height: 8px;
   }
 
-  /* Two pixels leave no room for an arrow. */
-  &::-webkit-scrollbar-button {
+  &::-webkit-scrollbar-thumb {
+    border-width: 2.5px;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
     display: none;
   }
 }

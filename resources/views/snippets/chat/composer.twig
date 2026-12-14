@@ -14,7 +14,7 @@
 {% set composer_testid = composer_testid|default('chat') %}
 {% set chat_enabled = workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 {% set dictation = option.features.chat.dictation.is_enabled|default(false) %}
-{% set composer_strip = 'flex items-center justify-between gap-4 mx-6 px-4 py-3 text-sm rounded-t-3xl border border-line border-b-0 bg-line-dimmed' %}
+{% set composer_strip = 'flex items-center justify-between gap-3 mx-5 px-4 py-2 text-xs text-content-dimmed rounded-t-2xl border border-line-dimmed border-b-0 bg-intermediate/80' %}
 {% set composer_icon_button = 'flex shrink-0 justify-center items-center size-8 rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line' %}
 
 {# Hosts wrap this in a `relative` box: the scroll button sits above it. #}
@@ -81,12 +81,12 @@
 		</x-dropzone>
 	</template>
 
-	<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300" data-testid="{{ composer_testid }}-composer" x-init="$el.style.setProperty('--color-main', getComputedStyle(window.document.documentElement).getPropertyValue('--color-main'))">
+	<div class="bg-main relative p-4 rounded-3xl border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-(--shadow-float) min-h-[7.625rem] transition-all duration-300" data-testid="{{ composer_testid }}-composer" x-init="$el.style.setProperty('--color-main', getComputedStyle(window.document.documentElement).getPropertyValue('--color-main'))">
 		<template x-if="quote">
 			<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-4 -mx-4 p-4 text-sm rounded-t-3xl bg-line-super-dimmed text-content-dimmed">
 				<i class="w-6 text-base text-center ti ti-corner-down-right mt-0.5"></i>
 
-				<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" :title="quote"></div>
+				<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" x-tooltip="quote"></div>
 
 				<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center w-8 hover:text-content mt-0.5" aria-label="{{ __('Remove quote') }}">
 					<i class="text-base ti ti-x"></i>
@@ -550,11 +550,12 @@
 								</button>
 							</div>
 
-							<button type="button" data-testid="{{ composer_testid }}-model-picker-open" class="flex items-center text-sm h-8 rounded-xl hover:bg-line-dimmed justify-center px-2 border border-transparent hover:border-line min-w-0"
-								:class="panel === 'model' && 'bg-line-dimmed border-line'"
+							<button type="button" data-testid="{{ composer_testid }}-model-picker-open" class="flex items-center gap-1 text-sm h-8 rounded-xl hover:bg-intermediate justify-center px-2.5 border border-transparent hover:border-line-dimmed min-w-0 transition-colors duration-150"
+								:class="panel === 'model' && 'bg-intermediate border-line-dimmed'"
 								:aria-expanded="(panel === 'model').toString()"
 								@click="panel = panel === 'model' ? null : 'model'">
 								<span class="truncate" x-text="adapter.model.name"></span>
+								<i class="ti ti-chevron-down text-sm text-content-dimmed shrink-0 transition-transform duration-150" :class="panel === 'model' && 'rotate-180'" aria-hidden="true"></i>
 							</button>
 						</div>
 					</template>
@@ -610,11 +611,13 @@
 								</div>
 							</div>
 
-							<button type="button" data-testid="{{ composer_testid }}-effort-toggle" class="flex items-center text-sm h-8 rounded-xl hover:bg-line-dimmed justify-center px-2 border border-transparent hover:border-line text-content-dimmed hover:text-content"
-								:class="panel === 'effort' && 'bg-line-dimmed border-line text-content'"
+							<button type="button" data-testid="{{ composer_testid }}-effort-toggle" class="flex items-center gap-1 text-sm h-8 rounded-xl hover:bg-intermediate justify-center px-2.5 border border-transparent hover:border-line-dimmed text-content-dimmed hover:text-content transition-colors duration-150"
+								:class="panel === 'effort' && 'bg-intermediate border-line-dimmed text-content'"
 								:aria-expanded="(panel === 'effort').toString()"
-								@click="panel = panel === 'effort' ? null : 'effort'"
-								x-text="formatEffortLabel(reasoning)"></button>
+								@click="panel = panel === 'effort' ? null : 'effort'">
+								<span x-text="formatEffortLabel(reasoning)"></span>
+								<i class="ti ti-chevron-down text-sm shrink-0 transition-transform duration-150" :class="panel === 'effort' && 'rotate-180'" aria-hidden="true"></i>
+							</button>
 						</div>
 					</template>
 
@@ -639,9 +642,9 @@
 						</template>
 					{% endif %}
 
-					{# Send, or stop while a generation runs. #}
-					<template x-if="adapter && (composerShowsStop || canSend || {{ dictation ? 'false' : 'true' }})">
-						<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-xl" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
+					{# Send, or stop while a generation runs (always visible at rest like Claude, dimmed until text is entered). #}
+					<template x-if="adapter">
+						<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-full" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
 							{% include "/snippets/spinner.twig" %}
 
 							<template x-if="!isStoppingGeneration && !isStoppingAgent">

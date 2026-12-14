@@ -1105,7 +1105,7 @@
 			{# A preset seed turn is excluded: the user did not write it, so
 			   there is nothing to copy or edit. #}
 			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
-				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed">
+				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 focus-within:opacity-100 group-last/turn:opacity-100">
 					<template x-if="{{ ref }}.silent">
 						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
 							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
@@ -1135,7 +1135,7 @@
 							</template>
 
 							<template x-if="{{ ref }}.role == 'assistant'">
-								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Change model') }}">
+								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Change model') }}" x-tooltip.raw="{{ __('Change model') }}">
 									<i class="text-xl ti ti-sparkles"></i>
 								</button>
 							</template>
@@ -1143,7 +1143,7 @@
 							{# Avatawork's actions on an answer, in the same shape. #}
 							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
 								<span class="contents">
-									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Open in editor') }}">
+									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Open in editor') }}" x-tooltip.raw="{{ __('Open in editor') }}">
 										<i class="text-xl ti ti-file-text-spark"></i>
 									</button>
 

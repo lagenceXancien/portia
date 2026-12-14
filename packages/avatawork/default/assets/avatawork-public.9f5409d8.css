@@ -12,18 +12,21 @@
   --aw-paper: #ffffff;
   --aw-surface: #f6f7f9;
   --aw-surface-strong: #eceff3;
+  --aw-cta: #111827;
+  --aw-cta-hover: #1f2937;
+  --aw-cta-text: #ffffff;
   --aw-success: #166534;
   --aw-success-soft: #ecfdf3;
   --aw-warning: #854d0e;
   --aw-warning-soft: #fffbeb;
   --aw-info: #1e3a8a;
   --aw-info-soft: #eff6ff;
-  --aw-shadow-sm: 0 1px 2px rgb(17 24 39 / 6%);
-  --aw-shadow-md: 0 18px 45px rgb(17 24 39 / 10%);
-  --aw-shadow-lg: 0 32px 80px rgb(17 24 39 / 16%);
-  --aw-radius-sm: 0.65rem;
-  --aw-radius: 1rem;
-  --aw-radius-lg: 1.5rem;
+  --aw-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --aw-shadow-md: 0 6px 20px -4px rgba(0, 0, 0, 0.06);
+  --aw-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.09);
+  --aw-radius-sm: 0.5rem;
+  --aw-radius: 0.75rem;
+  --aw-radius-lg: 1.25rem;
   --aw-shell: 76rem;
   --aw-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -42,15 +45,40 @@
   --aw-paper: #0b1020;
   --aw-surface: #121a2b;
   --aw-surface-strong: #1a2437;
+  --aw-cta: #f8fafc;
+  --aw-cta-hover: #e5e7eb;
+  --aw-cta-text: #0b1020;
   --aw-success: #86efac;
   --aw-success-soft: #123523;
   --aw-warning: #fde68a;
   --aw-warning-soft: #3a2c10;
   --aw-info: #bfdbfe;
   --aw-info-soft: #172b50;
-  --aw-shadow-sm: 0 1px 2px rgb(0 0 0 / 20%);
-  --aw-shadow-md: 0 18px 45px rgb(0 0 0 / 28%);
-  --aw-shadow-lg: 0 32px 80px rgb(0 0 0 / 40%);
+  --aw-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.20);
+  --aw-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.30);
+  --aw-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.42);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--aw-line);
+  border: 2.5px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
 }
 
 *,
@@ -124,17 +152,17 @@ h1,
 h2,
 h3 {
   color: var(--aw-ink);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 h1 {
-  font-size: clamp(2.7rem, 6vw, 5.75rem);
+  font-size: clamp(2.15rem, 3.8vw, 3.5rem);
 }
 
 h2 {
-  font-size: clamp(2rem, 4vw, 3.65rem);
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
 }
 
 h3 {
@@ -242,12 +270,12 @@ h3 {
 }
 
 .aw-button--primary {
-  background: var(--aw-red);
-  color: #fff;
+  background: var(--aw-cta);
+  color: var(--aw-cta-text);
 }
 
 .aw-button--primary:hover {
-  background: var(--aw-red-dark);
+  background: var(--aw-cta-hover);
 }
 
 .aw-button--secondary {
@@ -437,7 +465,7 @@ h3 {
 
 .aw-hero {
   position: relative;
-  padding: clamp(4.5rem, 9vw, 8.5rem) 0 clamp(4rem, 8vw, 7.5rem);
+  padding: clamp(2.5rem, 5vw, 4.25rem) 0 clamp(3rem, 6vw, 5rem);
   overflow: hidden;
 }
 
@@ -464,8 +492,8 @@ h3 {
 }
 
 .aw-hero__copy h1 {
-  max-width: 12ch;
-  margin-bottom: 1.5rem;
+  max-width: 18ch;
+  margin-bottom: 1.25rem;
 }
 
 .aw-hero__lead {
@@ -515,9 +543,8 @@ h3 {
   border: 1px solid var(--aw-line);
   border-radius: var(--aw-radius-lg);
   background: var(--aw-paper);
-  box-shadow: var(--aw-shadow-lg);
+  box-shadow: var(--aw-shadow-md);
   color: var(--aw-ink);
-  transform: rotate(1deg);
 }
 
 .aw-product-frame__bar {

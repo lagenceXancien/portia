@@ -96,7 +96,7 @@
 							<div class="relative mt-2" x-data="{color: null}">
 								<span class="absolute w-6 h-6 -translate-y-1/2 rounded-full bg-accent start-3 top-1/2" :style="{ backgroundColor:color }"></span>
 
-								<input type="text" id="color_scheme[accent]" name="color_scheme[accent]" pattern="^#([A-Fa-f0-9]{6})$" class="ps-12 input" autocomplete="off" placeholder="#d3f36b" minlength="7" maxlength="7" x-mask="#******" value="{{ option.color_scheme.accent.hex ?? '' }}" x-model.fill="color"/>
+								<input type="text" id="color_scheme[accent]" name="color_scheme[accent]" pattern="^#([A-Fa-f0-9]{6})$" class="ps-12 input" autocomplete="off" placeholder="#ca061a" minlength="7" maxlength="7" x-mask="#******" value="{{ option.color_scheme.accent.hex ?? '' }}" x-model.fill="color"/>
 							</div>
 						</div>
 
@@ -106,7 +106,7 @@
 							<div class="relative mt-2" x-data="{color: null}">
 								<span class="absolute w-6 h-6 -translate-y-1/2 rounded-full bg-accent-content start-3 top-1/2" :style="{ backgroundColor:color }"></span>
 
-								<input type="text" id="color_scheme[accent_content]" name="color_scheme[accent_content]" class="ps-12 input" autocomplete="off" pattern="^#([A-Fa-f0-9]{6})$" placeholder="#3f4246" minlength="7" maxlength="7" x-mask="#******" value="{{ option.color_scheme.accent_content.hex ?? '' }}" x-model.fill="color"/>
+								<input type="text" id="color_scheme[accent_content]" name="color_scheme[accent_content]" class="ps-12 input" autocomplete="off" pattern="^#([A-Fa-f0-9]{6})$" placeholder="#ffffff" minlength="7" maxlength="7" x-mask="#******" value="{{ option.color_scheme.accent_content.hex ?? '' }}" x-model.fill="color"/>
 							</div>
 
 						</div>

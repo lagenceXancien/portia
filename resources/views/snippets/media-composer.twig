@@ -100,7 +100,7 @@
 			   must be allowed to shrink for its own row to wrap (#439: with three pickers, « More options » was cut
 			   at the edge of the box at 1280 px). #}
 			<div class="flex gap-1 items-center cursor-text max-sm:flex-nowrap flex-wrap [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
-				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
+				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:[&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
 				{% if attachments|default(false) %}
 					{% include "/snippets/composer-attachments.twig" %}
 				{% endif %}

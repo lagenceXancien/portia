@@ -1,3 +1,14 @@
+@keyframes claude-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* Dropdown context menu */
 .menu {
   @apply absolute 
@@ -9,6 +20,8 @@
     
     hidden
     
+    border
+    border-line-dimmed
     rounded-tile
 
     bg-main 
@@ -24,21 +37,29 @@
     text-sm
     /* min-w-32 */
 
-    p-1;
+    p-1.5;
 
   /* Design system V2 (lot 7): every floating thing wears the same shadow. */
   box-shadow: var(--shadow-float);
+  transform-origin: top right;
+
+  &[data-open] {
+    animation: claude-menu-in 150ms cubic-bezier(0, 0, 0.2, 1);
+  }
 
   &.menu-bl {
     @apply start-0 end-auto;
+    transform-origin: top left;
   }
 
   &.menu-b {
     @apply start-1/2 end-auto -translate-x-1/2;
+    transform-origin: top center;
   }
 
   &.menu-tr {
     @apply end-0 start-auto bottom-full top-auto mt-0 mb-1;
+    transform-origin: bottom right;
   }
 
   /* Set by base/index.js when the menu would run past the bottom of the screen. */
@@ -48,15 +69,20 @@
 
   &.menu-tl {
     @apply start-0 end-auto bottom-full top-auto mt-0 mb-1;
+    transform-origin: bottom left;
   }
 
   & li {
     @apply rounded-lg overflow-hidden;
   }
 
+  .menu-label {
+    @apply px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-content-super-dimmed select-none;
+  }
+
   /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */
   .menu-item {
-    @apply flex gap-2 items-center px-2.5 min-h-8 py-1.5 text-[13px] hover:bg-intermediate rounded-lg overflow-hidden text-start w-full;
+    @apply flex gap-2 items-center px-2.5 min-h-8 py-1.5 text-[13px] hover:bg-intermediate focus-visible:bg-intermediate focus-visible:outline-hidden rounded-lg overflow-hidden text-start w-full transition-colors duration-150;
 
     & > i:first-child {
       @apply text-[15px] text-content-dimmed;
@@ -65,6 +91,10 @@
     &.text-failure > i:first-child {
       @apply text-failure;
     }
+  }
+
+  .menu-item-desc {
+    @apply block text-xs text-content-dimmed font-normal whitespace-normal leading-snug;
   }
 
   /* A destructive action (red) stands apart: a hairline above the first one.
