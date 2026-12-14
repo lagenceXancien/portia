@@ -223,7 +223,9 @@ describe('the browser listens on the event server', () => {
 
         expect(realtime.stopped).toBe(true);
         expect(fake.fetch).toHaveBeenCalledTimes(1);
-        expect(events).toEqual([]);
+        expect(events).toEqual(['realtime:stopped']); // once: what waits for a ring reads for itself again
+        realtime.stop();
+        expect(events).toEqual(['realtime:stopped']);
     });
 
     it('comes back after a disconnection that means later', async () => {
@@ -252,6 +254,7 @@ describe('the browser listens on the event server', () => {
 
         expect(fake.fetch).toHaveBeenCalledTimes(3);
         expect(realtime.stopped).toBe(true);
+        expect(events).toEqual(['realtime:stopped']);
     });
 
     it('starts only on a page that names a stream', () => {

@@ -62,6 +62,28 @@ describe('the card while Portia waits for the computer', () => {
         expect(get).toHaveBeenCalledTimes(3);
     });
 
+    it('switches to reading on rings once the page listens, and back to the timer once it stops for good', async () => {
+        listens = false;
+        card = companionApproval();
+        card.init();
+        await vi.advanceTimersByTimeAsync(0);
+
+        window.dispatchEvent(new Event('realtime:connected'));
+        await vi.advanceTimersByTimeAsync(0);
+        get.mockClear();
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(get).not.toHaveBeenCalled();
+
+        window.dispatchEvent(new Event('realtime:stopped'));
+        await vi.advanceTimersByTimeAsync(4_500);
+        expect(get).toHaveBeenCalledTimes(3);
+
+        window.dispatchEvent(new Event('realtime:stopped'));
+        get.mockClear();
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(get).toHaveBeenCalledTimes(1); // one timer, not two
+    });
+
     it('stops listening once gone', async () => {
         card = companionApproval();
         card.init();

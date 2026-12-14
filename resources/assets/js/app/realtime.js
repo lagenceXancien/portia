@@ -5,7 +5,8 @@
  *
  * A signed-in page keeps one stream open on its person's channel (« user:<id> »), with its session
  * cookie. The server only rings: on every connection, and on every signal, the page is told by a window
- * event (`realtime:connected`, `realtime:jobs`) and whoever listens reads the API. Nothing is ever asked
+ * event (`realtime:connected`, `realtime:jobs`) and whoever listens reads the API; `realtime:stopped` says the page
+ * stopped listening for good, so what waits for a ring has to read for itself again. Nothing is ever asked
  * on a timer: a lost connection comes back after a growing wait, and the waits start over only once a
  * connection held for a minute.
  */
@@ -111,7 +112,7 @@ export class Events {
 export function createRealtime({
     url,
     fetch = globalThis.fetch?.bind(globalThis),
-    dispatch = name => window.dispatchEvent(new CustomEvent(name)),
+    dispatch = name => globalThis.dispatchEvent?.(new CustomEvent(name)),
     now = () => Date.now(),
     random = Math.random,
     setTimeout: later = globalThis.setTimeout.bind(globalThis),
@@ -124,10 +125,14 @@ export function createRealtime({
     let retry = null;
 
     function stop() {
+        const was = stopped;
         stopped = true;
         cancel(retry);
         retry = null;
         controller?.abort();
+        if (!was) {
+            dispatch('realtime:stopped');
+        }
     }
 
     function lost() {

@@ -8,7 +8,8 @@ import { listening } from './realtime.js';
  * It reads Portia when it appears, and again each time the page is rung (`realtime:jobs`) or reconnects
  * (`realtime:connected`): never on a timer (decision of 10/12). A page that does not listen on the event server is
  * never rung, so there, and only there, it keeps reading every 1.5 s as before 14/12: the turn then holds the request
- * while the computer works, and nothing else would show the approval.
+ * while the computer works, and nothing else would show the approval. It switches when the page starts listening
+ * (`realtime:connected`) or stops for good (`realtime:stopped`).
  *
  * `messageId` names the Chat message parked on the change (lot 5b, 14/12): the card then also reads where that
  * message's action stands, to say « Running on your computer… » once the computer took it, and to offer « Stop
@@ -40,18 +41,36 @@ export function companionApproval({ messageId = null } = {}) {
             // The countdown is this browser's own clock: it asks Portia nothing.
             this.timer = setInterval(() => { this.now = Date.now(); }, 1000);
             if (!listening()) {
-                this.poll = setInterval(() => this.load(), 1500);
+                this.readEvery();
             }
             this._onSignal = () => this.load();
+            // Connected: rung from now on, so the timer stops. Stopped for good: nothing will ring, so it reads again.
+            this._onConnected = () => { this.readOnRing(); this.load(); };
+            this._onStopped = () => this.readEvery();
             window.addEventListener('realtime:jobs', this._onSignal);
-            window.addEventListener('realtime:connected', this._onSignal);
+            window.addEventListener('realtime:connected', this._onConnected);
+            window.addEventListener('realtime:stopped', this._onStopped);
         },
 
         destroy() {
             clearInterval(this.timer);
-            clearInterval(this.poll);
+            this.readOnRing();
             window.removeEventListener('realtime:jobs', this._onSignal);
-            window.removeEventListener('realtime:connected', this._onSignal);
+            window.removeEventListener('realtime:connected', this._onConnected);
+            window.removeEventListener('realtime:stopped', this._onStopped);
+        },
+
+        /** The page does not listen (or no longer): read Portia every 1.5 s, as before 14/12. */
+        readEvery() {
+            if (this.poll === null) {
+                this.poll = setInterval(() => this.load(), 1500);
+            }
+        },
+
+        /** The page listens: read Portia only when rung. */
+        readOnRing() {
+            clearInterval(this.poll);
+            this.poll = null;
         },
 
         /** Items still waiting for an answer, in the order they came. */
