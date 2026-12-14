@@ -58,6 +58,9 @@
 	buttons: '/snippets/head/chat.twig',
 	actions: '/snippets/head/chat-actions.twig',
 	before: '/snippets/head/chat-project.twig',
+	share_label: true,
+	menu_new_tab: false,
+	menu_read: false,
 } %}
 {% set xdata %}
 chat(
@@ -405,7 +408,7 @@ chat(
 				</div>
 			</template>
 
-			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true} %}
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
 
 			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
 			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
@@ -438,10 +441,6 @@ chat(
 			</div>
 
 			{% include "/snippets/library/work-folder-link-modal.twig" %}
-
-			<p class="py-2.5 text-[11px] text-center text-content-super-dimmed bg-main">
-				{{ __('AI can make mistakes. Check important information.') }}
-			</p>
 		</div>
 	</div>
 	<div class="hidden min-h-0 md:block grow basis-0 max-h-[30vh]" x-show="!conversation" aria-hidden="true"></div>

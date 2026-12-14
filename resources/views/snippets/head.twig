@@ -64,7 +64,7 @@
 	@keydown.window="menuKeydown($event)"
 	@open-item-menu.window="item && toggleMenu(item, { currentTarget: $event.detail.anchor }, 'end')">
 
-	<div class="sticky top-0 z-20 h-head shrink-0 bg-main/90 backdrop-blur-md border-b border-line-dimmed has-[[data-open]]:z-50">
+	<div class="sticky top-0 z-20 h-head shrink-0 bg-main/90 backdrop-blur-md border-b border-line-dimmed/70 has-[[data-open]]:z-50">
 		<div class="flex relative gap-2 items-center px-4 h-head">
 			{# With a strip centred over the bar, what sits left of it has to
 			   stop short of it: the strip is absolutely positioned there, so
@@ -149,6 +149,19 @@
 					</span>
 				</template>
 
+				{# Claude-style labeled Share first when head.share_label is enabled (Chat top bar). #}
+				{% if head_config.share_label|default(false) %}
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+						<button type="button"
+							class="flex gap-1.5 items-center px-2.5 h-8 text-sm font-medium rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
+							aria-label="{{ p__('label', 'Share') }}"
+							@click="share(item)">
+							<i class="text-base ti ti-share-2"></i>
+							<span class="hidden sm:inline">{{ p__('label', 'Share') }}</span>
+						</button>
+					</template>
+				{% endif %}
+
 				{% if head_config.buttons|default(null) %}
 					{% include head_config.buttons %}
 				{% endif %}
@@ -161,15 +174,17 @@
 
 				{# A private item cannot be shared — it expires, and is reachable
 				   only from its own session — so Share gives way to Save. #}
-				<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
-					<button type="button"
-						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-						aria-label="{{ p__('label', 'Share') }}"
-						x-tooltip.raw="{{ __('Share') }}"
-						@click="share(item)">
-						<i class="text-xl ti ti-share-2"></i>
-					</button>
-				</template>
+				{% if not head_config.share_label|default(false) %}
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+						<button type="button"
+							class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+							aria-label="{{ p__('label', 'Share') }}"
+							x-tooltip.raw="{{ __('Share') }}"
+							@click="share(item)">
+							<i class="text-xl ti ti-share-2"></i>
+						</button>
+					</template>
+				{% endif %}
 
 				<template x-if="{{ library_item ? shown_item ~ ' && item.is_temporary' : 'false' }}">
 					<button type="button"
@@ -246,7 +261,10 @@
 
 				{# Read state, new tab, delete (head/item-tail.twig); a page with sub-menus carries them itself (menu_tail: false). #}
 				{% if library_item and (head_config.menu_tail is not defined or head_config.menu_tail is not same as(false)) %}
-					{% include "/snippets/head/item-tail.twig" with { with_new_tab: head_config.menu_new_tab is not defined or head_config.menu_new_tab is not same as(false) } %}
+					{% include "/snippets/head/item-tail.twig" with {
+						with_new_tab: head_config.menu_new_tab is not defined or head_config.menu_new_tab is not same as(false),
+						with_read: head_config.menu_read is not defined or head_config.menu_read is not same as(false)
+					} %}
 				{% endif %}
 			</ul>
 		</div>

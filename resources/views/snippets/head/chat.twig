@@ -3,12 +3,15 @@
    which showed only once an Agent had run. The avatars stay inside the button, the one at work with its dot
    (Atoms' workspace, 25/09). The 5.0 « incognito » button went with 5.1: private mode replaces it. #}
 <template x-if="item">
-	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors bg-intermediate hover:bg-line-dimmed"
+	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-medium rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
+		:class="panelOpen() && 'bg-intermediate text-content'"
 		data-testid="chat-work-button"
 		:aria-expanded="panelOpen() ? 'true' : 'false'"
+		aria-label="{{ __('Work') }}"
+		x-tooltip.raw="{{ __('Work') }}"
 		@click="panelOpen() ? closePanel() : openPanel('agents')">
 		<i class="text-base ti ti-layout-sidebar-right"></i>
-		<span>{{ __('Work') }}</span>
+		<span class="hidden sm:inline">{{ __('Work') }}</span>
 		<template x-if="typeof agentStack !== 'undefined' && agentStack.length">
 			<span class="hidden gap-0.5 items-center sm:flex">
 				<template x-for="agent in agentStack" :key="agent.id">
@@ -16,7 +19,7 @@
 				</template>
 			</span>
 		</template>
-		<span class="px-1 rounded-md min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content"
+		<span class="px-1 rounded-full min-w-[18px] text-center text-[10.5px] font-semibold leading-[18px] bg-accent text-accent-content"
 			x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>
 	</button>
 </template>
