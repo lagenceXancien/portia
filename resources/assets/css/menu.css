@@ -91,6 +91,11 @@
     &.text-failure > i:first-child {
       @apply text-failure;
     }
+
+    /* Hide visual shortcut badges inside menus; keyboard handlers remain active in JS. */
+    & kbd {
+      display: none;
+    }
   }
 
   .menu-item-desc {
@@ -131,4 +136,10 @@
    centred on the button. */
 .menu.create-menu.create-menu-up {
   @apply top-auto bottom-full mt-0 mb-2 start-1/2 -translate-x-1/2 w-[min(380px,calc(100vw-1rem))];
+}
+
+/* Hide visual shortcut chips in the sidebar navigation menu; keyboard handlers remain active. */
+aside > nav kbd,
+aside a[data-shortcut] > kbd {
+  display: none;
 }

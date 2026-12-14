@@ -444,6 +444,10 @@
   }
 
   .avata-editor-menu-shortcut {
+    display: none;
+  }
+
+  .avata-editor-menu-chevron {
     color: var(--color-content-dimmed);
     font-size: 0.75rem;
   }
