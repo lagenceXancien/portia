@@ -30,6 +30,11 @@
   <meta name="description" content="{{ site_description }}">
   <meta name="theme-color" content="#111827">
   <meta name="avatawork-csrf-cookie" content="{{ config.security.csrf_cookie_name|default('csrf')|e('html_attr') }}">
+  {# The event server (docs/infrastructure/REALTIME.md, § 9): a signed-in page listens on its person's
+     channel. Named only when it is on, for a signed-in page that is not embedded in another one. #}
+  {% if config.realtime.enabled|default(false) and config.realtime.stream_url|default('') and user is defined and user and not embedded|default(false) %}
+  <meta name="avatawork-realtime-stream" content="{{ config.realtime.stream_url|e('html_attr') }}">
+  {% endif %}
 
   <style>[x-cloak]{display:none!important}</style>
 
