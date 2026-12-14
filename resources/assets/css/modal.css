@@ -81,12 +81,12 @@ modal-element {
     }
 
     &::-webkit-scrollbar-thumb {
-      @apply bg-line/0;
+      background-color: transparent;
     }
 
     &:hover {
       &::-webkit-scrollbar-thumb {
-        @apply bg-line;
+        background-color: color-mix(in srgb, var(--color-content) 18%, transparent);
       }
     }
   }

@@ -83,8 +83,13 @@ ul.info {
     scrollbar-color: transparent transparent;
 
     &:hover {
-      scrollbar-color: var(--color-line) transparent;
+      scrollbar-color: color-mix(in srgb, var(--color-content) 18%, transparent) transparent;
     }
+  }
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
   }
 
   &::-webkit-scrollbar-button {
@@ -99,22 +104,22 @@ ul.info {
   }
 
   &:hover::-webkit-scrollbar-thumb {
-    background-color: var(--color-line);
+    background-color: color-mix(in srgb, var(--color-content) 18%, transparent);
 
     &:hover {
-      background-color: var(--color-content-dimmed);
+      background-color: color-mix(in srgb, var(--color-content) 32%, transparent);
     }
   }
 }
 
 .scrollbar-hairline {
   &::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 5px;
+    height: 5px;
   }
 
   &::-webkit-scrollbar-thumb {
-    border-width: 2.5px;
+    border-width: 1px;
   }
 }
 
