@@ -89,8 +89,10 @@
 			{% endif %}
 
 			{# Title. Reads as plain text until hovered, becomes a field on
-			   click — the rename is the same commitRename() the sidebar uses. #}
-			<div class="min-w-0 flex-1" data-head-title>
+			   click — the rename is the same commitRename() the sidebar uses.
+			   When `head.inline_menu` is true (Claude split-view pattern), the
+			   compact "…" button sits right beside the title instead of the far right. #}
+			<div class="min-w-0 {{ head_config.inline_menu|default(false) ? 'flex items-center gap-0.5 max-w-full' : 'flex-1' }}" data-head-title>
 				{# Plain text, too, for an item its reader may not rename. #}
 				<template x-if="{{ library_item ? shown_item ~ ' && !canRename(item)' : shown_item }}">
 					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
@@ -122,6 +124,18 @@
 							@blur="commitRename(item)">
 					</span>
 				</template>
+
+				{% if head_config.inline_menu|default(false) %}
+					<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item ~ ' && !isRenaming' : 'false' }}">
+						<button type="button"
+							class="flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
+							:class="menuOpen ? 'bg-intermediate text-content' : ''"
+							aria-label="{{ p__('label', 'Options') }}"
+							@click.stop="toggleMenu(item, $event, 'start')">
+							<i class="text-base ti ti-dots"></i>
+						</button>
+					</template>
+				{% endif %}
 			</div>
 			</div>
 
@@ -198,6 +212,7 @@
 					</button>
 				</template>
 
+				{% if not head_config.inline_menu|default(false) %}
 				<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item : 'false' }}">
 					<button type="button"
 						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
@@ -207,6 +222,7 @@
 						<i class="text-xl ti ti-dots"></i>
 					</button>
 				</template>
+				{% endif %}
 			</div>
 		</div>
 	</div>

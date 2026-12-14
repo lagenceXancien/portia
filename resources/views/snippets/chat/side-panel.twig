@@ -8,108 +8,126 @@
 	deliverables: __('Deliverables'),
 	sources: __('Sources'),
 } %}
-<div class="flex flex-col gap-4 px-4 min-h-0 grow">
-<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
-	<h2>{{ __('Work') }}</h2>
-	<div class="flex gap-2 items-center ms-auto">
+<div class="flex flex-col gap-3 px-4 min-h-0 grow">
+<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed -mx-4 px-4">
+	<h2 class="text-sm font-medium text-content">{{ __('Work') }}</h2>
+	<div class="flex gap-1.5 items-center ms-auto">
 		<template x-if="agentStack.length">
 			<div class="flex gap-1 items-center">
 				<template x-for="agent in agentStack" :key="agent.id">
-					<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
+					<x-avatar class="avatar-xs opacity-85" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
 						x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name"></x-avatar>
 				</template>
 			</div>
 		</template>
+		<button type="button"
+			class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
+			aria-label="{{ p__('label', 'Close') }}"
+			@click="closePanel()">
+			<i class="text-base ti ti-x"></i>
+		</button>
 	</div>
-	<button type="button"
-		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-		aria-label="{{ p__('label', 'Close') }}"
-		@click="closePanel()">
-		<i class="text-xl ti ti-x"></i>
-	</button>
 </div>
 
-<div class="tabs tabs-sm shrink-0 [&>button]:flex-1">
+{# Calm Claude-style underline tabs (no loud solid red counter pill). #}
+<div class="flex items-center gap-5 border-b border-line-dimmed -mx-4 px-4 shrink-0" role="tablist">
 	{% for key, label in tabs %}
-		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}')">{{ label }}{% if key == 'work' %}<span class="inline-block px-1 rounded-md ms-1 min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content" x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>{% endif %}</button>
+		<button type="button" role="tab"
+			class="relative inline-flex items-center gap-1.5 pb-2.5 pt-0.5 text-[13px] font-medium transition-colors cursor-pointer"
+			:class="panelTab === '{{ key }}' ? 'text-content after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-content' : 'text-content-dimmed hover:text-content'"
+			:aria-selected="panelTab === '{{ key }}' ? 'true' : 'false'"
+			@click="openPanel('{{ key }}')">
+			<span>{{ label }}</span>
+			{% if key == 'work' %}
+				<span class="inline-flex items-center gap-1 text-[11px] font-medium text-content-dimmed" x-show="$store.waiting?.agents?.length > 0" x-cloak>
+					<span class="rounded-full size-1.5 bg-failure shrink-0" aria-hidden="true"></span>
+					<span x-text="$store.waiting?.agents?.length"></span>
+				</span>
+			{% endif %}
+		</button>
 	{% endfor %}
 </div>
 
 {# La barre de défilement va au bord du panneau, pas contre l'aperçu (27/09). #}
-<div class="flex flex-col min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
-{# Agents au travail (A.1.3, 22/11, maquette « agents-au-travail ») : mes Agents de tous les projets,
-   ceux qui m'attendent d'abord. Une ligne ouvre la conversation où se lit la carte. Logique : js/app/agents-waiting.js. #}
+<div class="flex flex-col min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4 pt-1">
+{# Agents au travail (Claude serene flat rows: no pink slabs, no thick red sidebars, no stacked credit walls). #}
 {% macro agentRow(kind) %}
-	<a :href="href(row)" class="flex gap-2.5 items-center py-2 px-2.5 rounded-xl hover:bg-intermediate"
-		{% if kind == 'yours' %}style="box-shadow: inset 3px 0 0 var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-main))"{% endif %}>
-		<span class="grid place-items-center rounded-lg size-[30px] shrink-0 bg-intermediate text-[11.5px] font-semibold" x-text="initials(row)"></span>
+	<a :href="href(row)" class="flex gap-2.5 items-center py-2 {{ kind == 'yours' ? 'px-2.5 bg-intermediate/65 hover:bg-intermediate' : 'px-2 hover:bg-intermediate/80' }} rounded-xl transition-colors">
+		<span class="grid place-items-center rounded-md size-6 shrink-0 text-[11px] font-medium text-content-dimmed {{ kind == 'yours' ? 'bg-main' : 'bg-intermediate/90' }}" x-text="initials(row)"></span>
 		<span class="min-w-0 grow">
-			<span class="block text-sm font-semibold truncate" x-text="title(row)"></span>
-			<span class="block text-xs truncate text-content-dimmed">
-				<span x-show="row.folder" x-text="row.folder + ' · '"></span>{% if kind == 'yours' %}<span class="inline-block rounded-full size-[7px] bg-accent me-1 align-[1px]"></span>{% endif %}<span x-text="state(row)"></span>{% if kind == 'ended' %}<span x-text="' · ' + when(row)"></span>{% endif %}
+			<span class="flex items-center gap-1.5 min-w-0">
+				{% if kind == 'yours' %}<span class="rounded-full size-1.5 bg-failure shrink-0" aria-hidden="true"></span>{% endif %}
+				{% if kind == 'busy' %}<span class="rounded-full size-1.5 bg-content animate-pulse shrink-0" aria-hidden="true"></span>{% endif %}
+				<span class="block text-[13px] font-medium truncate text-content" x-text="title(row)"></span>
 			</span>
-		</span>
-		<span class="text-end shrink-0 tabular-nums">
-			<span class="block text-[11.5px] font-semibold" x-text="cap(row) ? credits(row) + ' / ' + cap(row) : credits(row)"></span>
-			<span class="block text-[11.5px] text-content-dimmed" x-show="!cap(row) || {{ kind == 'busy' ? 'false' : 'true' }}">{{ __('credits') }}</span>
+			<span class="block text-xs truncate text-content-dimmed">
+				<span x-show="row.folder" x-text="row.folder + ' · '"></span><span x-text="state(row)"></span>{% if kind == 'ended' %}<span x-text="' · ' + when(row)"></span>{% endif %}
+			</span>
 			{% if kind == 'busy' %}
-				<span class="block overflow-hidden mt-1 rounded w-14 h-1 bg-line-dimmed ms-auto" x-show="cap(row)"><span class="block h-full bg-content" :style="`width: ${share(row)}%`"></span></span>
+				<span class="block overflow-hidden mt-1.5 rounded-full w-full h-0.5 bg-line-dimmed" x-show="cap(row)"><span class="block h-full bg-content" :style="`width: ${share(row)}%`"></span></span>
 			{% endif %}
 		</span>
+		<span class="text-[11px] text-content-dimmed/80 shrink-0 tabular-nums"
+			x-show="credits(row) > 0 || cap(row)"
+			:title="`${cap(row) ? credits(row) + ' / ' + cap(row) : credits(row)} {{ __('credits')|e('html_attr') }}`"
+			x-text="cap(row) ? credits(row) + '/' + cap(row) : credits(row)"></span>
 	</a>
 {% endmacro %}
 {% import _self as agentsUi %}
 <div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak
 	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" data-testid="agents-at-work">
 	<template x-if="yours().length">
-		<section>
-			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Your turn') }} · <span x-text="yours().length"></span></h3>
+		<section class="flex flex-col gap-1">
+			<h3 class="px-2 pb-0.5 text-xs font-medium text-content-dimmed">{{ __('Your turn') }} <span class="opacity-70" x-text="yours().length"></span></h3>
 			<template x-for="row in yours()" :key="row.id">{{ agentsUi.agentRow('yours') }}</template>
 		</section>
 	</template>
-	{# À faire (Chat V2) : les tâches confiées à une personne, distinctes des Agents par leur icône. #}
+	{# À faire : flat Claude list rows (simple quiet icon, no repetitive bordered avatar boxes). #}
 	<template x-if="todo.length">
-		<section data-testid="work-todo">
-			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('To do') }} · <span x-text="todo.length"></span></h3>
+		<section class="flex flex-col gap-0.5" :class="yours().length && 'pt-3.5 border-t border-line-dimmed/70'" data-testid="work-todo">
+			<h3 class="px-2 pb-1 text-xs font-medium text-content-dimmed">{{ __('To do') }} <span class="opacity-70" x-text="todo.length"></span></h3>
 			<template x-for="task in todo.slice(0, 5)" :key="task.id">
-				<a :href="taskHref(task)" class="flex gap-2.5 items-center py-2 px-2.5 rounded-xl hover:bg-intermediate">
-					<span class="grid place-items-center rounded-lg border size-[30px] shrink-0 border-line"><i class="ti ti-user text-content-dimmed" aria-hidden="true"></i></span>
+				<a :href="taskHref(task)" class="flex gap-2.5 items-start py-1.5 px-2 rounded-lg transition-colors hover:bg-intermediate/80">
+					<i class="ti ti-circle mt-0.5 text-sm text-content-dimmed/70 shrink-0" aria-hidden="true"></i>
 					<span class="min-w-0 grow">
-						<span class="block text-sm font-semibold truncate" x-text="task.title"></span>
+						<span class="block text-[13px] font-medium truncate text-content" x-text="task.title"></span>
 						<span class="block text-xs truncate text-content-dimmed" x-text="taskMeta(task)"></span>
 					</span>
 				</a>
 			</template>
-			<a href="app/tasks" class="px-2.5 text-xs text-content-dimmed hover:text-content" x-show="todo.length > 5"
-				x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', todo.length - 5)"></a>
+			<a href="app/tasks" class="inline-flex items-center gap-1 px-2 pt-1.5 text-xs text-content-dimmed hover:text-content transition-colors" x-show="todo.length > 5">
+				<span x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', todo.length - 5)"></span>
+				<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
+			</a>
 		</section>
 	</template>
 	<template x-if="busy().length">
-		<section>
-			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('In progress') }} · <span x-text="busy().length"></span></h3>
+		<section class="flex flex-col gap-0.5" :class="(yours().length || todo.length) && 'pt-3.5 border-t border-line-dimmed/70'">
+			<h3 class="px-2 pb-1 text-xs font-medium text-content-dimmed">{{ __('In progress') }} <span class="opacity-70" x-text="busy().length"></span></h3>
 			<template x-for="row in busy()" :key="row.id">{{ agentsUi.agentRow('busy') }}</template>
 		</section>
 	</template>
 	<template x-if="ended().length">
-		<section>
-			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Ended · 7 days') }}</h3>
+		<section class="flex flex-col gap-0.5" :class="(yours().length || todo.length || busy().length) && 'pt-3.5 border-t border-line-dimmed/70'">
+			<h3 class="px-2 pb-1 text-xs font-medium text-content-dimmed">{{ __('Ended · 7 days') }}</h3>
 			<template x-for="row in (showAll ? ended() : ended().slice(0, 5))" :key="row.id">{{ agentsUi.agentRow('ended') }}</template>
-			<button type="button" class="px-2.5 text-xs text-content-dimmed hover:text-content" x-show="!showAll && ended().length > 5" @click="showAll = true"
-				x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', ended().length - 5)"></button>
+			<button type="button" class="inline-flex items-center gap-1 px-2 pt-1.5 text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer" x-show="!showAll && ended().length > 5" @click="showAll = true">
+				<span x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', ended().length - 5)"></span>
+				<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
+			</button>
 		</section>
 	</template>
 	<template x-if="loaded && !rows.length && !todo.length">
-		<p class="text-sm text-content-dimmed">{{ __('When you hand work to an Agent, you follow it here, whatever the project.') }}</p>
+		<p class="px-2 py-4 text-xs text-content-dimmed">{{ __('When you hand work to an Agent, you follow it here, whatever the project.') }}</p>
 	</template>
 </div>
 
-{# Dedicated plain-language view of the clicked Agent (opened on demand via @AgentName,
-   participant heading, or calm live line; hides the global list until « ← Retour »). #}
+{# Dedicated plain-language view of the clicked Agent (flat Claude Progress timeline, no nested .box cards). #}
 <div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && isAgentFocused" x-cloak data-testid="work-live">
 	<template x-if="followView()">
-		<div class="flex flex-col gap-3" x-data="{ get view() { return followView(); } }">
+		<div class="flex flex-col gap-3.5" x-data="{ get view() { return followView(); } }">
 			<div class="flex gap-2 items-center text-sm">
-				<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content" @click="clearAgentFocus()">
+				<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content cursor-pointer" @click="clearAgentFocus()">
 					<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
 					<span>{{ __('Back') }}</span>
 				</button>
@@ -117,20 +135,20 @@
 
 			<div class="flex gap-2.5 items-center text-sm">
 				<x-avatar class="avatar-sm shrink-0" :title="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || ''" :src="agentOf(view?.thread)?.avatar || view?.meta?.avatar"></x-avatar>
-				<span class="font-bold truncate" x-text="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}'"></span>
+				<span class="font-medium truncate" x-text="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}'"></span>
 			</div>
 
 			{# Focused single step clicked from an expanded steps disclosure. #}
 			<template x-if="view?.step">
-				<div class="flex flex-col gap-2 box">
-					<div class="flex gap-2 items-center text-sm">
-						<i class="ti ti-point text-content-dimmed" aria-hidden="true"></i>
-						<span class="font-semibold truncate" :class="view?.step?.result === null && 'shimmer'" x-text="view?.step?.label"></span>
+				<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed">
+					<div class="flex gap-2 items-center text-[13px]">
+						<span class="rounded-full size-1.5 bg-content-dimmed shrink-0" aria-hidden="true"></span>
+						<span class="font-medium truncate" :class="view?.step?.result === null && 'shimmer'" x-text="view?.step?.label"></span>
 					</div>
 					<template x-if="view?.step?.command || (typeof view?.step?.output === 'string' && view?.step?.output)">
 						<details class="text-xs text-content-dimmed">
 							<summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary>
-							<pre class="overflow-auto p-3 mt-2 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-lg border max-h-[50vh] bg-line-dimmed border-line text-content"
+							<pre class="overflow-auto p-3 mt-2 m-0 font-mono text-xs whitespace-pre-wrap break-all rounded-xl max-h-[50vh] bg-intermediate/80 text-content"
 								x-effect="view?.step?.output; $nextTick(() => $el.scrollTop = $el.scrollHeight)"
 								x-text="[view?.step?.command, typeof view?.step?.output === 'string' ? view?.step?.output : ''].filter(Boolean).join('\n\n')"></pre>
 						</details>
@@ -138,11 +156,11 @@
 				</div>
 			</template>
 
-			{# Plain-language Agent detail view (no internal prompt leak, no repeated Détails rows). #}
+			{# Plain-language Agent detail view (Claude Progress vertical rail, no nested .box frame). #}
 			<template x-if="!view?.step">
-				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
+				<div class="flex flex-col gap-3.5 text-sm" role="status" aria-live="polite">
 					<template x-if="view?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus())">
-						<div class="flex flex-wrap gap-2 items-start min-w-0">
+						<div class="flex flex-wrap gap-2.5 items-start min-w-0 px-3 py-2.5 rounded-xl bg-intermediate/60">
 							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0">
 								<template x-if="!view?.thread?.isStopping()">
 									<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
@@ -152,18 +170,18 @@
 								</template>
 							</span>
 							<div class="min-w-0 grow">
-								<p class="font-medium" :class="!view?.thread?.isStopping() && 'shimmer'" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
+								<p class="text-[13px] font-medium" :class="!view?.thread?.isStopping() && 'shimmer'" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
 								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="(view?.thread?.elapsed || 0) > 0 && (view?.thread?.elapsed || 0) < 86400" x-text="view?.thread?.elapsedLabel()"></p>
 							</div>
 							<template x-if="view?.thread?.canSteer()">
-								<button type="button" class="button button-xs button-outline shrink-0" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="confirmStop(view?.thread)" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
+								<button type="button" class="button button-xs button-ghost text-content-dimmed hover:text-content shrink-0" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="confirmStop(view?.thread)" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
 							</template>
 						</div>
 					</template>
 
 					<template x-if="view?.thread?.mission && (!view?.thread?.isRunning() || ['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()))">
-						<div class="flex flex-col gap-1">
-							<p class="font-medium" x-text="view?.thread?.label(view?.thread?.executionStatus())"></p>
+						<div class="flex flex-col gap-0.5">
+							<p class="text-[13px] font-medium" x-text="view?.thread?.label(view?.thread?.executionStatus())"></p>
 							<p class="text-xs text-content-dimmed" x-show="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()" x-text="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()"></p>
 						</div>
 					</template>
@@ -173,19 +191,20 @@
 							<div class="flex justify-between items-center text-xs text-content-dimmed">
 								<span class="tabular-nums" x-text="agentBudgetOf(view?.thread)?.text"></span>
 							</div>
-							<span class="block overflow-hidden h-1.5 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${agentBudgetOf(view?.thread)?.percent || 0}%`"></span></span>
+							<span class="block overflow-hidden h-1 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${agentBudgetOf(view?.thread)?.percent || 0}%`"></span></span>
 						</div>
 					</template>
 
 					<template x-if="(view?.thread?.mission?.plan || []).length > 0">
-						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed" data-testid="agent-plan">
-							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ p__('agent', 'Plan') }}</p>
-							<ul class="flex flex-col gap-1 m-0 p-0 list-none">
+						<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed" data-testid="agent-plan">
+							<p class="text-xs font-medium text-content-dimmed">{{ p__('agent', 'Plan') }}</p>
+							<ul class="relative flex flex-col gap-2.5 m-0 p-0 ps-4 list-none border-s border-line-dimmed ms-1.5">
 								<template x-for="(step, idx) in (view?.thread?.mission?.plan || [])" :key="idx">
-									<li class="flex gap-2 items-center text-xs"
-										:class="{ 'font-semibold text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
-										<i class="ti shrink-0" :class="{ done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle'" aria-hidden="true"></i>
-										<span class="min-w-0 truncate" x-text="step.label" :title="step.note || step.label"></span>
+									<li class="relative text-[13px] leading-snug"
+										:class="{ 'font-medium text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+										<span class="absolute -start-[20px] top-1.5 rounded-full size-2" aria-hidden="true"
+											:class="['doing', 'waiting'].includes(step.status) ? 'bg-content ring-2 ring-main' : (['done', 'skipped'].includes(step.status) ? 'bg-content-dimmed/60 ring-2 ring-main' : 'bg-line ring-2 ring-main')"></span>
+										<span class="block break-words" x-text="step.label" :title="step.note || step.label"></span>
 									</li>
 								</template>
 							</ul>
@@ -193,26 +212,24 @@
 					</template>
 
 					<template x-if="agentStepsOf(view?.thread).length > 0">
-						<div class="flex flex-col gap-1.5 pt-2 border-t border-line-dimmed">
-							<p class="text-xs font-semibold uppercase tracking-wider text-content-dimmed">{{ __('Steps') }}</p>
-							<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed">
+							<p class="text-xs font-medium text-content-dimmed">{{ __('Steps') }}</p>
+							<div class="flex flex-col gap-1.5 ps-4 border-s border-line-dimmed ms-1.5">
 								<template x-for="row in agentStepsOf(view?.thread)" :key="row.id">
-									<div class="min-w-0 text-xs" x-data="{ open: false }">
+									<div class="relative min-w-0 text-xs" x-data="{ open: false }">
+										<span class="absolute -start-[19px] top-1.5 rounded-full size-1.5" aria-hidden="true"
+											:class="row.running ? 'bg-content' : 'bg-line'"></span>
 										<template x-if="row.detail">
 											<div>
-												<button type="button" class="flex gap-2 items-start py-0.5 w-full min-w-0 text-start hover:text-content" @click="open = !open" :aria-expanded="open.toString()">
-													<i class="ti ti-point mt-0.5 shrink-0 text-content-dimmed" aria-hidden="true"></i>
-													<span class="min-w-0 grow break-words" :class="row.running ? 'shimmer text-content' : 'text-content-dimmed'" x-text="row.text"></span>
+												<button type="button" class="flex gap-2 items-start py-0.5 w-full min-w-0 text-start hover:text-content cursor-pointer" @click="open = !open" :aria-expanded="open.toString()">
+													<span class="min-w-0 grow break-words" :class="row.running ? 'shimmer text-content font-medium' : 'text-content-dimmed'" x-text="row.text"></span>
 													<i class="ti ti-chevron-right mt-0.5 shrink-0 text-content-dimmed transition-transform duration-150" :class="open && 'rotate-90'" aria-hidden="true"></i>
 												</button>
-												<pre x-show="open" x-cloak class="overflow-auto p-2 mt-1 ms-5 m-0 max-h-40 font-mono text-[11px] whitespace-pre-wrap break-all rounded-lg bg-line-dimmed text-content" x-text="row.detail"></pre>
+												<pre x-show="open" x-cloak class="overflow-auto p-2.5 mt-1 m-0 max-h-40 font-mono text-[11px] whitespace-pre-wrap break-all rounded-lg bg-intermediate/80 text-content" x-text="row.detail"></pre>
 											</div>
 										</template>
 										<template x-if="!row.detail">
-											<div class="flex gap-2 items-start py-0.5 min-w-0">
-												<i class="ti ti-point mt-0.5 shrink-0 text-content-dimmed" aria-hidden="true"></i>
-												<p class="min-w-0 grow break-words" :class="row.running ? 'shimmer text-content' : (row.kind === 'you' ? 'text-content font-medium' : 'text-content-dimmed')" x-text="row.text"></p>
-											</div>
+											<p class="py-0.5 min-w-0 break-words" :class="row.running ? 'shimmer text-content font-medium' : (row.kind === 'you' ? 'text-content font-medium' : 'text-content-dimmed')" x-text="row.text"></p>
 										</template>
 									</div>
 								</template>
@@ -224,11 +241,11 @@
 
 			{# Ce qu'il vient de livrer, en grand. #}
 			<template x-for="file in (view?.thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
-				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line">
+				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line transition-colors">
 					<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="w-full"></template>
 					<template x-if="file.media == 'video'"><video :src="file.url" controls playsinline preload="metadata" class="w-full"></video></template>
 					<template x-if="file.object != 'image_file' && file.media != 'video'">
-						<span class="flex gap-2 items-center p-3 text-sm"><i class="ti ti-file-text text-content-dimmed" aria-hidden="true"></i><span class="truncate" x-text="file.name"></span></span>
+						<span class="flex gap-2.5 items-center p-2.5 text-[13px]"><i class="ti ti-file-text text-content-dimmed" aria-hidden="true"></i><span class="truncate font-medium" x-text="file.name"></span></span>
 					</template>
 				</a>
 			</template>
@@ -403,97 +420,105 @@
 	</template>
 </div>
 
-{# Livrables #}
-<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'deliverables'" x-cloak>
+{# Livrables (Claude Outputs pattern: clean borderless list rows with soft icon badges, zero .box cards). #}
+<div class="flex flex-col gap-0.5 pb-4" x-show="panelTab === 'deliverables'" x-cloak>
 	<template x-for="artifact in panelDeliverables" :key="artifact.id">
-		<article class="grid gap-2 box">
-			<p class="text-sm text-content-dimmed" x-show="artifact.review_required">{{ __('This deliverable is restricted or no longer accessible.') }}</p>
-			<a x-show="!artifact.review_required" class="flex min-w-0 items-center gap-3" :href="artifact.url || '/app/library'" @click="markOpened(artifact)">
-				<i class="ti ti-file-text text-2xl shrink-0" aria-hidden="true"></i>
-				<span class="min-w-0 grid">
-					<span class="truncate text-sm" x-text="artifact.path?.split('/').pop() || '{{ __('Open deliverable')|e('js') }}'"></span>
-					<span class="truncate text-xs text-content-dimmed" x-text="`${(artifact.format || artifact.path?.split('.').pop() || '').toUpperCase()}${artifact.version ? ' · {{ __('Version')|e('js') }} ' + artifact.version : ''}`"></span>
-					<span class="truncate text-xs text-content-dimmed" x-text="artifact.prompt"></span>
+		<article class="flex flex-col gap-1.5 py-2 px-2 rounded-xl transition-colors hover:bg-intermediate/80 group">
+			<p class="text-xs text-content-dimmed" x-show="artifact.review_required">{{ __('This deliverable is restricted or no longer accessible.') }}</p>
+			<a x-show="!artifact.review_required" class="flex min-w-0 items-center gap-2.5" :href="artifact.url || '/app/library'" @click="markOpened(artifact)">
+				<span class="grid place-items-center rounded-lg size-7 shrink-0 bg-intermediate text-content-dimmed">
+					<i class="ti text-sm" :class="artifact.kind === 'image' ? 'ti-photo' : (artifact.kind === 'video' ? 'ti-movie' : 'ti-file-text')" aria-hidden="true"></i>
 				</span>
-				<i class="ti ti-arrow-up-right ms-auto shrink-0" aria-hidden="true"></i>
+				<span class="min-w-0 grow">
+					<span class="block truncate text-[13px] font-medium text-content" x-text="artifact.path?.split('/').pop() || '{{ __('Open deliverable')|e('js') }}'"></span>
+					<span class="block truncate text-xs text-content-dimmed" x-text="[((artifact.format || artifact.path?.split('.').pop() || '').toUpperCase()), artifact.version ? ('v' + artifact.version) : '', artifact.prompt].filter(Boolean).join(' · ')"></span>
+				</span>
+				<i class="ti ti-arrow-up-right text-sm text-content-dimmed opacity-0 group-hover:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
 			</a>
-			<template x-if="['md', 'txt'].includes((artifact.format || artifact.path?.split('.').pop() || '').toLowerCase()) && $store.canvas?.isAvailable && !artifact.review_required">
-				<button type="button" class="text-xs text-content-dimmed hover:text-content text-start" @click="markOpened(artifact); openAgentCanvas(artifact)">{{ __('Open in the Canvas') }}</button>
-			</template>
-			<template x-if="artifact.document_id && artifact.operations?.includes('edit') && (!artifact.canvas_artifact_id || !$store.canvas?.isAvailable) && !artifact.review_required">
-				<a class="text-xs text-content-dimmed hover:text-content" :href="`/app/editor/${artifact.document_id}`" @click="markOpened(artifact)">{{ __('Edit in the editor') }}</a>
-			</template>
-			<template x-if="artifact.previous_artifact_id && panelDeliverables.some(previous => previous.id === artifact.previous_artifact_id && previous.url && !previous.review_required)">
-				<a class="text-xs text-content-dimmed hover:text-content" :href="panelDeliverables.find(previous => previous.id === artifact.previous_artifact_id).url" target="_blank">{{ p__('label', 'Previous version') }}</a>
-			</template>
-			<template x-if="['image', 'video'].includes(artifact.kind) && artifact.url && !artifact.review_required">
-				<div class="flex gap-3 text-xs text-content-dimmed">
-					<button type="button" class="hover:text-content" x-show="$store.canvas?.isAvailable" @click="markOpened(artifact); openAgentMedia({ kind: artifact.kind, url: artifact.url, name: artifact.path?.split('/').pop() })">{{ __('Open in the Canvas') }}</button>
-					<a class="hover:text-content" x-show="artifact.library_item_id && artifact.operations?.includes(artifact.kind === 'video' ? 'video_studio' : 'image_studio')" :href="`/app/${artifact.kind === 'video' ? 'video' : 'imagine'}/${encodeURIComponent(artifact.library_item_id)}?return=${encodeURIComponent(conversation?.id || '')}`" x-text="artifact.kind === 'video' ? {{ __('Video Studio')|json_encode|e('html_attr') }} : {{ __('Image Studio')|json_encode|e('html_attr') }}"></a>
-				</div>
-			</template>
+			<div class="flex flex-wrap gap-3 ps-9 text-xs text-content-dimmed"
+				x-show="!artifact.review_required && ((['md', 'txt'].includes((artifact.format || artifact.path?.split('.').pop() || '').toLowerCase()) && $store.canvas?.isAvailable) || (artifact.document_id && artifact.operations?.includes('edit') && (!artifact.canvas_artifact_id || !$store.canvas?.isAvailable)) || (artifact.previous_artifact_id && panelDeliverables.some(previous => previous.id === artifact.previous_artifact_id && previous.url && !previous.review_required)) || (['image', 'video'].includes(artifact.kind) && artifact.url))">
+				<template x-if="['md', 'txt'].includes((artifact.format || artifact.path?.split('.').pop() || '').toLowerCase()) && $store.canvas?.isAvailable && !artifact.review_required">
+					<button type="button" class="hover:text-content transition-colors cursor-pointer" @click="markOpened(artifact); openAgentCanvas(artifact)">{{ __('Open in the Canvas') }}</button>
+				</template>
+				<template x-if="artifact.document_id && artifact.operations?.includes('edit') && (!artifact.canvas_artifact_id || !$store.canvas?.isAvailable) && !artifact.review_required">
+					<a class="hover:text-content transition-colors" :href="`/app/editor/${artifact.document_id}`" @click="markOpened(artifact)">{{ __('Edit in the editor') }}</a>
+				</template>
+				<template x-if="artifact.previous_artifact_id && panelDeliverables.some(previous => previous.id === artifact.previous_artifact_id && previous.url && !previous.review_required)">
+					<a class="hover:text-content transition-colors" :href="panelDeliverables.find(previous => previous.id === artifact.previous_artifact_id).url" target="_blank">{{ p__('label', 'Previous version') }}</a>
+				</template>
+				<template x-if="['image', 'video'].includes(artifact.kind) && artifact.url && !artifact.review_required">
+					<button type="button" class="hover:text-content transition-colors cursor-pointer" x-show="$store.canvas?.isAvailable" @click="markOpened(artifact); openAgentMedia({ kind: artifact.kind, url: artifact.url, name: artifact.path?.split('/').pop() })">{{ __('Open in the Canvas') }}</button>
+				</template>
+				<template x-if="['image', 'video'].includes(artifact.kind) && artifact.url && !artifact.review_required && artifact.library_item_id && artifact.operations?.includes(artifact.kind === 'video' ? 'video_studio' : 'image_studio')">
+					<a class="hover:text-content transition-colors" :href="`/app/${artifact.kind === 'video' ? 'video' : 'imagine'}/${encodeURIComponent(artifact.library_item_id)}?return=${encodeURIComponent(conversation?.id || '')}`" x-text="artifact.kind === 'video' ? {{ __('Video Studio')|json_encode|e('html_attr') }} : {{ __('Image Studio')|json_encode|e('html_attr') }}"></a>
+				</template>
+			</div>
 		</article>
 	</template>
-	<div class="flex flex-col gap-3 items-center py-10 text-center" x-show="!panelDeliverables.length">
-		<i class="ti ti-files text-3xl text-content-dimmed self-center" aria-hidden="true"></i>
-		<p class="text-sm text-content-dimmed">{{ __('Documents the assistant produces in this conversation will appear here.') }}</p>
-		<a href="app/library" class="button button-xs button-outline self-center">
-			<i class="ti ti-books" aria-hidden="true"></i>
-			{{ __('Open Library') }}
+	<div class="flex flex-col gap-2.5 items-center py-10 px-2 text-center" x-show="!panelDeliverables.length">
+		<i class="ti ti-files text-2xl text-content-dimmed/70 self-center" aria-hidden="true"></i>
+		<p class="text-xs text-content-dimmed leading-relaxed">{{ __('Documents the assistant produces in this conversation will appear here.') }}</p>
+		<a href="app/library" class="inline-flex items-center gap-1.5 text-xs font-medium text-content-dimmed hover:text-content transition-colors">
+			<i class="ti ti-books text-sm" aria-hidden="true"></i>
+			<span>{{ __('Open Library') }}</span>
 		</a>
 	</div>
 </div>
 
-{# Sources #}
-<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'sources'" x-cloak>
-	<article class="grid gap-3 box">
-		<p class="flex items-center gap-2 text-xs text-content-dimmed">
-			<i class="ti ti-folder" aria-hidden="true"></i>
-			<span>{{ __('Work folder') }}</span>
-		</p>
-		<p class="text-sm font-medium" x-text="workFolderDisplayName()"></p>
-		<div class="flex flex-wrap gap-2">
-			<button type="button" class="button button-xs button-outline" @click="openWorkFolderPicker()" x-text="selectedWorkFolderId ? '{{ __('Change')|e('js') }}' : '{{ __('Select a folder')|e('js') }}'"></button>
-			<a class="button button-xs button-outline" x-show="workFolder?.href" :href="workFolder?.href">{{ __('Open folder') }}</a>
+{# Sources (Claude "Used in this session" flat hairline rows — zero .box cards). #}
+<div class="flex flex-col divide-y divide-line-dimmed/70 pb-4" x-show="panelTab === 'sources'" x-cloak>
+	<article class="flex flex-col gap-2 py-3 first:pt-1">
+		<div class="flex items-center gap-2.5 min-w-0">
+			<i class="ti ti-folder text-base text-content-dimmed shrink-0" aria-hidden="true"></i>
+			<span class="text-xs text-content-dimmed shrink-0">{{ __('Work folder') }}</span>
+			<span class="ms-auto text-[13px] font-medium truncate text-content" x-text="workFolderDisplayName()"></span>
+		</div>
+		<div class="flex flex-wrap gap-3 ps-6 text-xs text-content-dimmed">
+			<button type="button" class="hover:text-content transition-colors cursor-pointer" @click="openWorkFolderPicker()" x-text="selectedWorkFolderId ? '{{ __('Change')|e('js') }}' : '{{ __('Select a folder')|e('js') }}'"></button>
+			<a class="hover:text-content transition-colors inline-flex items-center gap-1" x-show="workFolder?.href" :href="workFolder?.href">{{ __('Open folder') }}<i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i></a>
 		</div>
 	</article>
-	<p class="text-xs text-content-dimmed">{{ __('Documents attached to a request can be read below that request, in the thread.') }}</p>
-	{# The workspace's knowledge: where it stands and the next step; the
-	   details live on the Sources page. #}
-	<article class="grid gap-3 box" x-show="workspaceKnowledge.enabled">
-		<p class="flex items-center gap-2 text-sm font-medium"><i class="ti ti-database-search" :class="workspaceKnowledge.status === 'ready' ? 'text-success' : 'text-content-dimmed'" aria-hidden="true"></i>{{ __('Knowledge') }}</p>
-		<p class="text-sm" x-text="workspaceKnowledge.label"></p>
-		<p x-show="workspaceKnowledge.status !== 'ready' && workspaceKnowledge.details?.message && workspaceKnowledge.details?.message !== workspaceKnowledge.label" class="text-xs text-content-dimmed" x-text="workspaceKnowledge.details?.message"></p>
-		<div class="flex flex-wrap gap-2">
+
+	{# The workspace's knowledge: where it stands and the next step; the details live on the Sources page. #}
+	<article class="flex flex-col gap-1.5 py-3" x-show="workspaceKnowledge.enabled">
+		<div class="flex items-center gap-2.5 min-w-0">
+			<i class="ti ti-database-search text-base shrink-0" :class="workspaceKnowledge.status === 'ready' ? 'text-success' : 'text-content-dimmed'" aria-hidden="true"></i>
+			<span class="text-xs text-content-dimmed shrink-0">{{ __('Knowledge') }}</span>
+			<span class="ms-auto text-xs font-medium truncate text-content" x-text="workspaceKnowledge.label"></span>
+		</div>
+		<p x-show="workspaceKnowledge.status !== 'ready' && workspaceKnowledge.details?.message && workspaceKnowledge.details?.message !== workspaceKnowledge.label" class="ps-6 text-xs text-content-dimmed" x-text="workspaceKnowledge.details?.message"></p>
+		<div class="flex flex-wrap gap-3 ps-6 pt-0.5 text-xs text-content-dimmed">
 			<template x-if="workspaceKnowledge.action === 'link_microsoft' || workspaceKnowledge.action === 'reconnect_microsoft'">
-				<a :href="knowledgeLinkHref()" class="button button-xs button-accent" x-text="workspaceKnowledge.actionLabel"></a>
+				<a :href="knowledgeLinkHref()" class="font-medium text-content hover:underline" x-text="workspaceKnowledge.actionLabel"></a>
 			</template>
-			<a href="/app/sources#knowledge" class="button button-xs button-outline">{{ __('See the knowledge') }}</a>
+			<a href="/app/sources#knowledge" class="hover:text-content transition-colors inline-flex items-center gap-1">{{ __('See the knowledge') }}<i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i></a>
 		</div>
 	</article>
+
+	<p class="pt-3 text-xs text-content-dimmed leading-relaxed">{{ __('Documents attached to a request can be read below that request, in the thread.') }}</p>
 </div>
 
-{# Routines (Chat V2) : un lien en bas de « En cours », qui déplie celles de cette conversation. #}
-<details class="pb-4 group/routines" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak data-testid="work-routines" @toggle="$el.open && fetchAutomations()">
-	<summary class="flex gap-2 items-center py-2 px-2.5 text-xs list-none rounded-xl cursor-pointer text-content-dimmed hover:bg-intermediate hover:text-content [&::-webkit-details-marker]:hidden">
-		<i class="ti ti-history" aria-hidden="true"></i>
-		<span class="grow">{{ __('Routines of this conversation') }}<span x-show="panelAutomationsLoaded" x-text="' · ' + panelAutomations.length"></span></span>
+{# Routines (Chat V2) : un lien discret en bas de « En cours », sans cartes .box imbriquées. #}
+<details class="pt-3 mt-1 pb-4 border-t border-line-dimmed/70 group/routines" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak data-testid="work-routines" @toggle="$el.open && fetchAutomations()">
+	<summary class="flex gap-2 items-center py-1.5 px-2 text-xs font-medium list-none rounded-lg cursor-pointer text-content-dimmed hover:bg-intermediate/80 hover:text-content transition-colors [&::-webkit-details-marker]:hidden">
+		<i class="ti ti-history text-sm" aria-hidden="true"></i>
+		<span class="grow">{{ __('Routines of this conversation') }}<span class="opacity-70" x-show="panelAutomationsLoaded" x-text="' · ' + panelAutomations.length"></span></span>
 		<i class="transition-transform ti ti-chevron-right group-open/routines:rotate-90" aria-hidden="true"></i>
 	</summary>
-	<div class="flex flex-col gap-2 pt-2">
+	<div class="flex flex-col gap-1.5 pt-2">
 	<template x-for="trigger in panelAutomations" :key="trigger.id">
-		<article class="grid gap-2 box">
-			<p class="text-sm" x-text="trigger.payload?.label || trigger.payload?.mission?.prompt"></p>
-			<p class="flex items-center gap-2 text-xs text-content-dimmed">
-				<span class="badge w-fit" x-text="automationLabel(trigger.status)"></span>
-			</p>
-			<button type="button" class="button button-xs button-outline self-start" :disabled="panelBusy" @click="automationAction(trigger, trigger.status === 'active' ? 'pause' : 'resume')" x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></button>
+		<article class="flex flex-col gap-1.5 py-2 px-2.5 rounded-xl bg-intermediate/55">
+			<p class="text-[13px] font-medium text-content" x-text="trigger.payload?.label || trigger.payload?.mission?.prompt"></p>
+			<div class="flex items-center justify-between gap-2 text-xs text-content-dimmed">
+				<span x-text="automationLabel(trigger.status)"></span>
+				<button type="button" class="font-medium hover:text-content transition-colors cursor-pointer" :disabled="panelBusy" @click="automationAction(trigger, trigger.status === 'active' ? 'pause' : 'resume')" x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></button>
+			</div>
 		</article>
 	</template>
-	<p class="px-2.5 text-sm text-content-dimmed" x-show="panelAutomationsLoaded && !panelAutomations.length">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
-	<a href="app/routines" class="self-start button button-xs button-outline">
-		<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
-		{{ __('Manage routines') }}
+	<p class="px-2 text-xs text-content-dimmed leading-relaxed" x-show="panelAutomationsLoaded && !panelAutomations.length">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
+	<a href="app/routines" class="inline-flex items-center gap-1.5 px-2 pt-1 text-xs text-content-dimmed hover:text-content transition-colors">
+		<i class="ti ti-adjustments-horizontal text-sm" aria-hidden="true"></i>
+		<span>{{ __('Manage routines') }}</span>
 	</a>
 	</div>
 </details>

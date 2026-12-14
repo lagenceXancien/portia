@@ -19,7 +19,10 @@
 				</template>
 			</span>
 		</template>
-		<span class="px-1 rounded-full min-w-[18px] text-center text-[10.5px] font-semibold leading-[18px] bg-accent text-accent-content"
-			x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>
+		<span class="inline-flex gap-1 items-center px-1.5 h-5 rounded-full text-[11px] font-medium bg-intermediate text-content"
+			x-show="$store.waiting?.agents?.length > 0" x-cloak>
+			<span class="rounded-full size-1.5 bg-failure shrink-0" aria-hidden="true"></span>
+			<span x-text="$store.waiting?.agents?.length"></span>
+		</span>
 	</button>
 </template>
