@@ -4,10 +4,10 @@ Source de vérité du design de la plateforme (vitrine publique, application `/a
 
 ## Principes
 
-1. **Une seule encre.** Tout le texte repose sur du noir en clair (du blanc en sombre) décliné en 4 opacités (`--label-1` à `--label-4`), sans gris arbitraires. Le texte secondaire (`--label-2`, 58 %) reste lisible au contraste AA.
-2. **Des surfaces posées, pas d'ombres gratuites.** Fond neutre (`--ground`), contenu et cartes sur `--surface`, filets discrets (`--hairline`, `--stroke`, `--separator`). L'ombre (`--shadow-float`) est réservée uniquement aux éléments flottants (menus, popovers, modales, barre de saisie).
+1. **Palette neutre d'origine Avatawork conservée.** Les surfaces conservent le gris froid / blanc d'origine d'Avatawork (`rgb(245, 246, 246)` / `rgb(255, 255, 255)` en clair, `rgb(25, 26, 28)` / `rgb(38, 40, 43)` en sombre, et `#f6f7f9` / `#ffffff` sur la vitrine), sans tonalité crème. Le texte secondaire (`rgb(107, 110, 114)`) reste lisible au contraste AA.
+2. **Des surfaces posées, pas d'ombres gratuites.** Fond neutre (`--ground` / `--color-intermediate`), contenu et cartes sur `--surface` (`--color-main`), filets discrets (`--hairline`, `--stroke`, `--separator`). L'ombre (`--shadow-float`) est réservée uniquement aux éléments flottants (menus, popovers, modales, barre de saisie).
 3. **CTA neutres & accent unique.**
-   - Les actions primaires (`.button`, `.button-accent`) partagent **un seul style charbon neutre** (`#1c1c1a` en clair, `#f4f3ef` en sombre) sur toute la plateforme (fin des boutons vert citron concurrents).
+   - Les actions primaires (`.button`, `.button-accent`) partagent **un seul style gris anthracite neutre d'origine** (`rgb(63, 66, 70)` en clair, `rgb(245, 246, 246)` en sombre) sur toute la plateforme (fin des boutons vert citron concurrents).
    - L'accent éditorial et actif unique est le **Rouge Avatawork (`--color-accent: #ca061a`, `#f43f52` en sombre)**, partagé de la vitrine jusqu'à l'application.
 4. **Le survol remplit, il ne colore pas.** Un élément survolé prend un remplissage neutre (`--fill-1` / `--color-intermediate`).
 5. **Doux et rapide.** Transitions de `150 ms`, `300 ms` pour les panneaux latéraux et la zone de saisie.
