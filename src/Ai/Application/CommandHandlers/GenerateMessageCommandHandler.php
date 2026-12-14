@@ -648,7 +648,10 @@ class GenerateMessageCommandHandler
             // release that call first, or the history sent to the model
             // would hold a call with no result, which every provider
             // refuses. Answering goes through the resolver, which does the
-            // same.
+            // same. A call whose work is done elsewhere (the person's
+            // computer) is released first, which also stops that work: for
+            // a new turn under it as for its answer generated again.
+            $this->resolver?->releaseDeferred($parent);
             $this->resolver?->repairOrphans($parent);
         }
 
@@ -1261,7 +1264,10 @@ class GenerateMessageCommandHandler
     private function startDeferredWork(MessageEntity $entity, WorkspaceEntity $ws, UserEntity $user, string $runId): void
     {
         try {
-            if ($this->resolver?->startDeferred($entity, $ws, $user) === true) {
+            $reload = function () use ($entity): void {
+                $this->em->refresh($entity);
+            };
+            if ($this->resolver?->startDeferred($entity, $ws, $user, $reload) === true) {
                 $entity->getConversation()->markCompleted();
                 $this->em->flush();
             }

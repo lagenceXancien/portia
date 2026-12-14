@@ -12,6 +12,7 @@ use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\DeferredToolInterface;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Closure;
 use InvalidArgumentException;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
@@ -93,11 +94,9 @@ final class QuestionAnswerResolver
                 $tool->name,
                 $tool->params,
                 'result',
-                json_encode($handler->normalizeAnswer(
-                    $conversation,
-                    $tool,
-                    $answers
-                ))
+                json_encode($handler instanceof DeferredToolInterface
+                    ? $handler->answer($message, $tool, $answers)
+                    : $handler->normalizeAnswer($conversation, $tool, $answers))
             )
         ));
 
@@ -109,9 +108,14 @@ final class QuestionAnswerResolver
      * Called once the parked message is saved, never before: the work could otherwise answer a turn that is not
      * stored yet.
      *
+     * $reload reads the message again as stored. A dismiss can answer the call between the parked message's save and
+     * this start (review of 14/12): read before, nothing starts for a call already answered; read after, work that
+     * went out for a call answered meanwhile is released at once.
+     *
+     * @param null|Closure(): void $reload refreshes $message from storage
      * @return bool whether the call was resolved now (the work could not go out): the turn is then over, not parked
      */
-    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user): bool
+    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?Closure $reload = null): bool
     {
         if ($message->getRole() !== MessageRole::ASSISTANT) {
             return false;
@@ -129,8 +133,22 @@ final class QuestionAnswerResolver
             return false;
         }
 
+        if ($reload !== null) {
+            $reload();
+            if (!self::stillWaiting($message, $call)) {
+                return false;
+            }
+        }
+
         $result = $tool->start($message, $call, $workspace, $user);
         if ($result === null) {
+            if ($reload !== null) {
+                $reload();
+                if (!self::stillWaiting($message, $call)) {
+                    $tool->release($message, $call);
+                }
+            }
+
             return false;
         }
 
@@ -140,6 +158,56 @@ final class QuestionAnswerResolver
         ));
 
         return true;
+    }
+
+    /**
+     * Give the parked calls of $message whose work is done elsewhere their result when the conversation moves on
+     * without them -- a new turn under the parked message, or its answer generated again -- so that work stops if it
+     * has not begun, instead of running for a turn nobody waits for. Such a tool is only listed for its own message,
+     * so it is looked up for it.
+     *
+     * @return bool whether anything was released
+     */
+    public function releaseDeferred(MessageEntity $message): bool
+    {
+        if ($message->getRole() !== MessageRole::ASSISTANT) {
+            return false;
+        }
+
+        $parts = $message->getParts();
+        $released = false;
+        foreach ($parts->all() as $part) {
+            if (!$part instanceof ToolPart || $part->state !== 'call' || $part->result !== null) {
+                continue;
+            }
+            $tool = $this->tools->findForMessage($message, $part->name);
+            if (!$tool instanceof DeferredToolInterface) {
+                continue;
+            }
+            $parts = $parts->replaceToolById(
+                $part->id,
+                new ToolPart($part->id, $part->name, $part->params, 'result', json_encode($tool->release($message, $part)))
+            );
+            $released = true;
+        }
+
+        if ($released) {
+            $message->setParts($parts);
+        }
+
+        return $released;
+    }
+
+    /** Whether $call is still unanswered on $message. */
+    private static function stillWaiting(MessageEntity $message, ToolPart $call): bool
+    {
+        foreach ($message->getParts()->all() as $part) {
+            if ($part instanceof ToolPart && $part->id === $call->id && $part->name === $call->name) {
+                return $part->state === 'call' && $part->result === null;
+            }
+        }
+
+        return false;
     }
 
     /**

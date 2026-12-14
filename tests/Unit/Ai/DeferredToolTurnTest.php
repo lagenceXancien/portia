@@ -16,6 +16,7 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Chunk;
+use Ai\Domain\ValueObjects\Parts\PartCollection;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Domain\ValueObjects\State;
 use Ai\Domain\ValueObjects\Stream\ToolCallPart;
@@ -49,6 +50,9 @@ final class DeferredToolTurnTest extends TestCase
 
     /** @var list<array{flushes:int,state:State,parts:array}> what start() saw, each time */
     private array $started = [];
+
+    /** @var list<string> the calls release() was asked for */
+    public array $released = [];
 
     public function testTheWorkStartsOnlyOnceTheParkedTurnIsStored(): void
     {
@@ -96,6 +100,90 @@ final class DeferredToolTurnTest extends TestCase
         $this->assertSame($assistant, $messages[array_key_last($messages)], 'the page receives the resolved message last');
     }
 
+    public function testADismissStoredBeforeTheStartStartsNothing(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+
+        $this->turn($conversation, $workspace, $user, $this->parkingStream(), null, null, self::dismissed(...));
+
+        $this->assertSame([], $this->started, 'the call was answered meanwhile: nothing goes out');
+        $this->assertSame([], $this->released);
+    }
+
+    public function testADismissStoredDuringTheStartReleasesTheWorkAtOnce(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $reads = 0;
+
+        $this->turn($conversation, $workspace, $user, $this->parkingStream(), null, null, function (MessageEntity $message) use (&$reads): void {
+            if (++$reads === 2) {
+                self::dismissed($message);
+            }
+        });
+
+        $this->assertCount(1, $this->started);
+        $this->assertSame(['call-1'], $this->released, 'what went out for a call answered meanwhile is stopped');
+    }
+
+    public function testANewTurnUnderAParkedAnswerReleasesItsWork(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $parked = $this->parkedAnswer($conversation, $user);
+
+        $this->turn($conversation, $workspace, $user, $this->plainStream(), null, function (GenerateMessageCommand $cmd) use ($parked): void {
+            $cmd->setPrompt('Laisse tomber, autre chose');
+            $cmd->setParent((string) $parked->getId());
+        });
+
+        $this->assertSame(['call-1'], $this->released);
+        $this->assertSame(['result', '{"status":"released"}'], [$parked->getParts()->all()[0]->state, $parked->getParts()->all()[0]->result]);
+    }
+
+    public function testGeneratingAParkedAnswerAgainReleasesItsWork(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $parked = $this->parkedAnswer($conversation, $user);
+
+        $this->turn($conversation, $workspace, $user, $this->plainStream(), null, function (GenerateMessageCommand $cmd) use ($parked): void {
+            $cmd->setParent((string) $parked->getId());
+        });
+
+        $this->assertSame(['call-1'], $this->released);
+    }
+
+    private function parkedAnswer(ConversationEntity $conversation, UserEntity $user): MessageEntity
+    {
+        $question = Fixtures::userMessage($conversation, $user, 'Écris le devis sur mon ordinateur');
+        $parked = Fixtures::assistantMessage($conversation, $question);
+        $parked->setParts(new PartCollection([new ToolPart('call-1', 'park_me', ['action' => 'write_file'], 'call')]));
+
+        return $parked;
+    }
+
+    /** The parked call as a dismiss stores it. */
+    private static function dismissed(MessageEntity $message): void
+    {
+        $parts = $message->getParts();
+        foreach ($parts->all() as $part) {
+            if ($part instanceof ToolPart && $part->state === 'call') {
+                $message->setParts($parts->replaceToolById($part->id, new ToolPart($part->id, $part->name, $part->params, 'result', '{"declined":true}')));
+            }
+        }
+    }
+
+    private function plainStream(): \Generator
+    {
+        return (function (): \Generator {
+            yield new Chunk(new Token('Bien sûr.'));
+
+            return new CreditCount(0);
+        })();
+    }
+
     private function parkingStream(): \Generator
     {
         return (function (): \Generator {
@@ -105,8 +193,12 @@ final class DeferredToolTurnTest extends TestCase
         })();
     }
 
-    /** @return \Generator the handler's stream, already consumed */
-    private function turn(ConversationEntity $conversation, WorkspaceEntity $workspace, UserEntity $user, \Generator $stream, ?array $result): \ArrayIterator
+    /**
+     * @param null|callable(GenerateMessageCommand): void $configure the request, a new message by default
+     * @param null|callable(MessageEntity): void $refresh what reading a message again from storage finds
+     * @return \ArrayIterator the handler's stream, already consumed
+     */
+    private function turn(ConversationEntity $conversation, WorkspaceEntity $workspace, UserEntity $user, \Generator $stream, ?array $result, ?callable $configure = null, ?callable $refresh = null): \ArrayIterator
     {
         $tool = $this->tool($conversation, $result);
         $tools = $this->createMock(ToolCollection::class);
@@ -114,6 +206,7 @@ final class DeferredToolTurnTest extends TestCase
         $tools->method('getToolsForMessage')->willReturnCallback(static function (): \Generator {
             yield from [];
         });
+        $tools->method('findForMessage')->willReturnCallback(fn (MessageEntity $message, string $key) => $key === 'park_me' ? $tool : null);
 
         $service = $this->createMock(MessageServiceInterface::class);
         $service->method('generateMessage')->willReturn($stream);
@@ -122,6 +215,11 @@ final class DeferredToolTurnTest extends TestCase
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('flush')->willReturnCallback(function (): void {
             $this->flushes++;
+        });
+        $em->method('refresh')->willReturnCallback(function (object $entity) use ($refresh): void {
+            if ($refresh !== null && $entity instanceof MessageEntity) {
+                $refresh($entity);
+            }
         });
         $access = $this->createMock(WorkspaceModelAccessService::class);
         $access->method('isAccessible')->willReturn(true);
@@ -145,7 +243,11 @@ final class DeferredToolTurnTest extends TestCase
         );
 
         $cmd = new GenerateMessageCommand($workspace, $user, $conversation, 'test-chat-model');
-        $cmd->setPrompt('Écris le devis sur mon ordinateur');
+        if ($configure !== null) {
+            $configure($cmd);
+        } else {
+            $cmd->setPrompt('Écris le devis sur mon ordinateur');
+        }
 
         return new \ArrayIterator(iterator_to_array($handler->handle($cmd), false));
     }
@@ -182,6 +284,18 @@ final class DeferredToolTurnTest extends TestCase
             public function normalizeAnswer(ConversationEntity $conversation, ToolPart $call, array $answers): array
             {
                 return [];
+            }
+
+            public function answer(MessageEntity $parked, ToolPart $call, array $answers): array
+            {
+                return [];
+            }
+
+            public function release(MessageEntity $parked, ToolPart $call): array
+            {
+                $this->test->released[] = $call->id;
+
+                return ['status' => 'released'];
             }
 
             public function start(MessageEntity $parked, ToolPart $call, WorkspaceEntity $workspace, UserEntity $user): ?array

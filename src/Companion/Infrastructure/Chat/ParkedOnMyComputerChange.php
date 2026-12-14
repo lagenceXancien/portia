@@ -24,7 +24,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * The turn parks on the call like on a question. Once the parked message is stored, start() sends the action to
  * the computer with the message and call it answers. The computer finishes, its person's channel is rung, and the
- * page that has the conversation open resumes the turn; normalizeAnswer() then reads the computer's result from the
+ * page that has the conversation open resumes the turn; answer() then reads the computer's result from the
  * action, never from what the page posted. The page can only stop waiting (`declined`, the card's button).
  */
 final class ParkedOnMyComputerChange extends OnMyComputerChange implements DeferredToolInterface
@@ -80,17 +80,92 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
     }
 
     /**
-     * @param array<string,mixed> $answers ignored but for `declined`: the result is the computer's, read from the
-     *   action this call sent
-     * @throws InvalidArgumentException while the computer has not finished, or for an action of another conversation
+     * Never used: the resolver answers a deferred call with answer(), which knows the parked message.
+     *
+     * @throws InvalidArgumentException always
      */
     #[Override]
     public function normalizeAnswer(ConversationEntity $conversation, ToolPart $call, array $answers): array
     {
-        $declined = ($answers['declined'] ?? false) === true;
-        $message = self::messageHolding($conversation, $call);
-        $action = $message === null ? null : $this->store->actionForCall($message, $call->id);
+        throw new InvalidArgumentException('A change on the computer is answered with the message it is parked on.');
+    }
 
+    /**
+     * @param array<string,mixed> $answers ignored but for `declined`: the result is the computer's, read from the
+     *   action this call of this message sent
+     * @throws InvalidArgumentException while the computer has not finished, or for an action of another conversation
+     */
+    #[Override]
+    public function answer(MessageEntity $parked, ToolPart $call, array $answers): array
+    {
+        $declined = ($answers['declined'] ?? false) === true;
+        $action = $this->actionOf($parked, $call);
+        if ($action === null && !$declined) {
+            throw new InvalidArgumentException('The computer was not asked for this call.');
+        }
+        if ($action !== null && in_array($action['status'], ['pending', 'claimed'], true) && !$declined) {
+            throw new InvalidArgumentException('The computer has not finished this call yet.');
+        }
+
+        return $this->stopped($parked, $call, $action, [
+            CompanionStore::STOP_DROPPED => 'The user stopped waiting, so it was not done on the computer. Do not retry unless the user asks.',
+            CompanionStore::STOP_TAKEN => 'The user stopped waiting, but the computer had already taken the request: '
+                . 'it may have been done, and its result will not be shown here. Say so, and do not retry unless the user asks.',
+        ]);
+    }
+
+    #[Override]
+    public function release(MessageEntity $parked, ToolPart $call): array
+    {
+        try {
+            $action = $this->actionOf($parked, $call);
+        } catch (InvalidArgumentException) {
+            // Not this conversation's action: left alone.
+            $action = null;
+        }
+
+        return $this->stopped($parked, $call, $action, [
+            CompanionStore::STOP_DROPPED => 'The conversation moved on before the computer took the request, so it was not done.',
+            CompanionStore::STOP_TAKEN => 'The conversation moved on while the computer had the request: it may have been done, '
+                . 'and its result will not be shown here.',
+        ]);
+    }
+
+    /**
+     * The call's result once nobody waits for it any more: the computer's own when it finished, otherwise what
+     * stopping it made of it, told with $said.
+     *
+     * @param null|array{id:string,status:string,decision:?string,output:?array,error:?string} $action
+     * @param array<string,string> $said per CompanionStore::STOP_* but STOP_FINISHED
+     * @return array<string,mixed>
+     */
+    private function stopped(MessageEntity $parked, ToolPart $call, ?array $action, array $said): array
+    {
+        if ($action === null) {
+            return ['status' => 'stopped', 'declined' => true, 'result' => $said[CompanionStore::STOP_DROPPED]];
+        }
+        if (in_array($action['status'], ['pending', 'claimed'], true)) {
+            $stopped = $this->store->stopWaiting($action['id']);
+            if (isset($said[$stopped])) {
+                return ['status' => 'stopped', 'declined' => true, 'result' => $said[$stopped]];
+            }
+            // Finished meanwhile: the real outcome.
+            $action = $this->actionOf($parked, $call) ?? $action;
+        }
+
+        return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)];
+    }
+
+    /**
+     * The action this call of the parked message sent, as stored; null when none was sent.
+     *
+     * @return null|array{id:string,status:string,decision:?string,output:?array,error:?string}
+     * @throws InvalidArgumentException for an action of another workspace or conversation
+     */
+    private function actionOf(MessageEntity $parked, ToolPart $call): ?array
+    {
+        $action = $this->store->actionForCall($parked->getId()->getValue()->toString(), $call->id);
+        $conversation = $parked->getConversation();
         $elsewhere = $action !== null && (
             $action['workspace_id'] !== $conversation->getWorkspace()->getId()->getValue()->toString()
             || $action['conversation_id'] !== $conversation->getId()->getValue()->toString()
@@ -99,44 +174,6 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
             throw new InvalidArgumentException('This action belongs to another conversation.');
         }
 
-        if ($action === null) {
-            if (!$declined) {
-                throw new InvalidArgumentException('The computer was not asked for this call.');
-            }
-
-            return ['status' => 'stopped', 'declined' => true, 'result' => 'The user stopped waiting before the request reached the computer, so nothing was done.'];
-        }
-
-        if (in_array($action['status'], ['pending', 'claimed'], true)) {
-            if (!$declined) {
-                throw new InvalidArgumentException('The computer has not finished this call yet.');
-            }
-            $stopped = $this->store->stopWaiting($action['id']);
-            if ($stopped === CompanionStore::STOP_DROPPED) {
-                return ['status' => 'stopped', 'declined' => true, 'result' => 'The user stopped waiting, so it was not done on the computer. Do not retry unless the user asks.'];
-            }
-            if ($stopped === CompanionStore::STOP_TAKEN) {
-                return ['status' => 'stopped', 'declined' => true, 'result' => 'The user stopped waiting, but the computer had already taken the request: '
-                    . 'it may have been done, and its result will not be shown here. Say so, and do not retry unless the user asks.'];
-            }
-            // Finished meanwhile: the real outcome.
-            $action = $this->store->actionForCall((string) $message, $call->id) ?? $action;
-        }
-
-        return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)];
-    }
-
-    /** The id of the conversation's message that holds this call, unanswered. */
-    private static function messageHolding(ConversationEntity $conversation, ToolPart $call): ?string
-    {
-        foreach ($conversation->getMessages() as $message) {
-            foreach ($message->getParts()->all() as $part) {
-                if ($part instanceof ToolPart && $part->id === $call->id && $part->name === $call->name && $part->result === null) {
-                    return $message->getId()->getValue()->toString();
-                }
-            }
-        }
-
-        return null;
+        return $action;
     }
 }
