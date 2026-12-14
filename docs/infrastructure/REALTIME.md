@@ -85,7 +85,7 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 | Famille | Désigne | Utilisée par |
 | --- | --- | --- |
 | `device` | un ordinateur qui fait tourner Portia Desktop | Portia Desktop 0.6 (§ 2 bis) ; Centrifugo compte qui écoute (`presence`) |
-| `user` | une personne, sur tous ses écrans | les pages de Portia ouvertes par cette personne (§ 9) ; Centrifugo compte qui écoute (`presence`). Rien ne la sonne encore |
+| `user` | une personne, sur tous ses écrans | les pages de Portia ouvertes par cette personne (§ 9) ; Centrifugo compte qui écoute (`presence`). Sonnée par `CompanionStore` quand une action de son ordinateur bouge (§ 9 bis) |
 | `conversation` | une conversation du Chat | réservée |
 | `mission` | une mission d'un Agent | réservée |
 
@@ -99,12 +99,13 @@ l'ordinateur vient alors lire par l'API, avec son jeton.
 | Pièce | Où | Ce qu'elle fait |
 | --- | --- | --- |
 | Entrée | `Companion\Infrastructure\DeviceAuthenticator`, inscrite sous `device` par `CompanionModuleBootstrapper` | `Authorization: Bearer pc_…` (le jeton de l'ordinateur) : admis sur `device:<son id>`, rien d'autre. Jeton mal formé, inconnu, ordinateur délié ou propriétaire qui n'est plus actif : refusé (4501). Serveur d'événements éteint dans Portia (`REALTIME_ENABLED` faux) : tout ordinateur est refusé et aucun ne reste ; l'application refait alors `hello`, n'y trouve pas de flux et reprend le long poll. À chaque question des 15 minutes : l'ordinateur existe-t-il encore, son propriétaire est-il actif. Une base qui ne répond pas lève une exception (4001, « plus tard »). Écouter ne compte pas comme « vu » : `last_seen_at` n'est pas écrit |
-| Sonnerie | `CompanionStore::enqueue()`, `CompanionStore::decide()` | après chaque insertion d'une action (le Chat, « Mes ordinateurs »), et après chaque réponse enregistrée dans Portia à une demande d'accord, sonne `device:<id>` avec `{"t":"jobs"}`. Rien n'est enregistré (insertion en échec, réponse déjà donnée) : pas de sonnerie |
+| Sonnerie | `CompanionStore::enqueue()`, `CompanionStore::decide()`, `CompanionStore::stopWaiting()` | après chaque insertion d'une action (le Chat, « Mes ordinateurs »), après chaque réponse enregistrée dans Portia à une demande d'accord, et quand la personne arrête d'attendre dans le Chat, sonne `device:<id>` avec `{"t":"jobs"}`. Rien n'est enregistré (insertion en échec, réponse déjà donnée) : pas de sonnerie. Ce qui sonne la personne (`user:`) est au § 9 bis |
 | Coupure | `CompanionStore::forget()` | après la suppression de l'ordinateur et de ses actions (« Délier » dans Portia, `DELETE /api/companion/device` depuis l'application), coupe `device:<id>` (4501) |
 | En ligne | `CompanionStore` (`onlineDeviceOf()`, `devicesOf()`, `projectFolders()`) | en ligne = a demandé du travail il y a moins de 90 secondes (long poll des anciennes applications) **ou** écoute son canal (présence Centrifugo). Centrifugo n'est interrogé que pour un ordinateur qui n'a rien demandé depuis 90 secondes, une fois par ordinateur et par lecture. Après un échec ou un refus de Centrifugo, la même instance de `CentrifugoPresence` ne lui demande plus rien pendant 30 secondes (réponse « personne ») : sous PHP-FPM, cela vaut pour la requête en cours ; une page qui liste dix ordinateurs n'attend qu'une fois, la requête suivante redemande |
 
 Pourquoi la sonnerie passe par `SignalInterface` et pas par
-`AfterCommitSignal` : le Chat (`OnMyComputer`) et « Mes ordinateurs »
+`AfterCommitSignal` : le Chat (une lecture `on_my_computer`, ou un changement
+`on_my_computer_change` quand la page n'écoute pas, § 9 bis) et « Mes ordinateurs »
 attendent la réponse de l'ordinateur **dans la même requête**. Retenue jusqu'à
 la fin de la requête, la sonnerie ne partirait qu'une fois qu'ils ont renoncé.
 C'est correct parce que `CompanionStore` écrit en SQL simple, sans transaction
@@ -462,8 +463,8 @@ base, un vrai réseau (latence, relais, coupures mobiles), le VPS lui-même.
 
 Branché le 14/12/2026 (lot 5a de Portia Desktop PR 8) : une page de Portia
 ouverte par une personne connectée écoute son canal, `user:<id de la
-personne>`, avec son cookie de session. Rien ne le sonne encore : les lots
-suivants diront qui sonne ce canal, et ce que la page lit alors.
+personne>`, avec son cookie de session. Depuis le lot 5b (même jour), ce canal
+est sonné quand une action de l'ordinateur de la personne bouge (§ 9 bis).
 
 | Pièce | Où | Ce qu'elle fait |
 | --- | --- | --- |
@@ -532,3 +533,65 @@ le flux est un jour ouvert depuis un autre domaine.
 | Le cookie de session reste `SameSite=Lax` (`UserCookie`) | un `POST` venu d'un autre site ne le porte pas : à garder, et à revérifier si le réglage change |
 | La limite d'ouvertures par adresse (§ 5) | pensée pour des ordinateurs ; à revoir pour des bureaux entiers derrière une seule adresse |
 | `centrifugo.json` d'avant ce lot sur le serveur | le cookie et l'origine n'arrivent pas au worker : tout navigateur est refusé (4501) et s'arrête ; la présence sur `user` répond 108. Relancer `provision-vps.sh --realtime` puis redémarrer Centrifugo à une heure choisie (§ 6) |
+
+## 9 bis. Le Chat n'attend plus 260 s (lot 5b)
+
+Branché le 14/12/2026 (Portia Desktop PR 8, lot 5b ; conception et choix de
+Sana dans la note « Conception - Le Chat n'attend plus 260 s »). Le Chat a
+deux outils sur l'ordinateur de la personne :
+
+| Outil | Actions | Attente |
+| --- | --- | --- |
+| `on_my_computer` (`OnMyComputer`) | `list_folder`, `read_file` | dans la requête, 20 s au plus. Sans réponse : l'action est abandonnée, et le modèle lit « votre ordinateur est occupé par une autre demande » si l'ordinateur a pris une autre action qu'il n'a pas finie |
+| `on_my_computer_change` | `write_file`, `run_command`, `add_folder` | page qui écoute (serveur allumé **et** présence sur `user:<id>` au moment où les outils sont listés) : le tour se met en pause (`ParkedOnMyComputerChange`). Sinon : attente dans la requête jusqu'à 260 s, comme avant (`OnMyComputerChange`) |
+
+Une écriture couverte par une règle gardée sur l'ordinateur se met aussi en
+pause. La pause reprend le mécanisme des questions
+(`Ai\Infrastructure\Services\Tools\DeferredToolInterface`, qui étend
+`InteractiveToolInterface`) :
+
+1. Le tour s'arrête sur l'appel ; `GenerateMessageCommandHandler` enregistre
+   le message et l'état `AWAITING_INPUT`, **puis** appelle
+   `QuestionAnswerResolver::startDeferred()`, qui envoie l'action à
+   l'ordinateur avec `message_id` et `call_id`. L'ordinateur ne peut donc
+   jamais répondre à un tour pas encore enregistré. Ordinateur parti entre
+   temps, ou envoi impossible : le résultat est écrit tout de suite et le tour
+   se termine, il n'attend jamais pour rien.
+2. La personne ne peut pas écrire pendant la pause : la carte tient le tour,
+   avec « Arrêter d'attendre » (la route `dismiss` des questions), qui
+   disparaît une fois l'action autorisée ; la carte dit alors « En cours sur
+   votre ordinateur… ».
+3. `CompanionStore` sonne `user:<id de la personne>` (`{"t":"jobs"}`), toujours
+   après l'écriture en base : quand l'ordinateur prend une action qui demande
+   un accord (`claimNext`), quand la personne répond (`decide`), quand
+   l'ordinateur rend son résultat (`finish`, une seule fois : une deuxième
+   réponse est refusée et ne sonne personne), quand une action est abandonnée
+   faute de réponse (`expireStale`, seulement pour une action dont un tour
+   attend la fin).
+4. La page qui a la conversation ouverte lit `GET
+   /api/companion/messages/{id}/action` (seulement les actions de la
+   personne, dans l'espace de la requête ; ailleurs : 404) à l'ouverture de
+   la conversation, à chaque `realtime:jobs` et `realtime:connected`, et à la
+   fin d'un flux qui s'est mis en pause. Jamais sur une minuterie. Action
+   finie (`done`, `refused`, `failed`, `expired`) : elle relance le tour avec
+   `Idempotency-Key` = l'id de l'action, donc deux onglets ne le relancent
+   qu'une fois.
+5. Le résultat que lit le modèle vient de `companion_action` (même texte
+   qu'une attente dans la requête), jamais de ce qu'envoie la page ; une
+   action d'une autre conversation ou d'un autre espace est refusée.
+
+Le PC répond alors que la conversation n'est pas ouverte : le tour reprend
+quand la personne la rouvre (choix de Sana, 14/12), jamais en arrière-plan sur
+le serveur.
+
+La carte de la page (`companion-approval.js`) lit Portia à son apparition, et à
+chaque sonnerie ou reconnexion. Une page qui n'écoute pas (serveur éteint,
+flux d'une autre origine, flux arrêté) n'est jamais sonnée : là seulement, la
+carte relit toutes les 1,5 s comme avant, pour que l'attente dans la requête
+garde sa carte d'accord.
+
+Expiration : la tâche cron `Companion\Infrastructure\Listeners\ExpireComputerActions`
+abandonne les actions en attente depuis plus de 5 minutes et les actions prises
+par l'ordinateur depuis plus de 7 minutes (`claimed_at`), 200 au plus par
+passage, chacune une seule fois. La route de la page fait de même pour l'action
+qu'elle lit.
