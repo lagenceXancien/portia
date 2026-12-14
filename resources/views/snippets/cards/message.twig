@@ -1090,9 +1090,9 @@
 				</div>
 			</template>
 
-			{# A preset seed turn is excluded: the user did not write it, so
-			   there is nothing to copy or edit. #}
-			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
+			{# A preset seed turn or an active interactive card is excluded:
+			   no action-bar / model-badge noise while awaiting user input. #}
+			<template x-if="!editing && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
 				<div class="avata-message-footer flex gap-3 items-center min-h-5 text-xs text-content-dimmed opacity-0 transition-opacity duration-150 group-hover/message:opacity-100 focus-within:opacity-100 group-last/turn:opacity-100">
 					<template x-if="{{ ref }}.silent">
 						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">

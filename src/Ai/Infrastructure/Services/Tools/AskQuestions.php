@@ -38,13 +38,14 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
     #[Override]
     public function getDescription(): string
     {
-        return 'Pauses the reply to ask the user one to three multiple-choice
-        clarifying questions, then resumes once they answer. Use it only when
-        the request is genuinely ambiguous and the answer would differ
-        materially depending on how the ambiguity resolves — never to be polite
-        and never when the request is already specific enough to act on. You
-        decide, per question, whether several answers may be picked and whether
-        a free-form answer is offered.';
+        return 'Pauses the reply to ask the user one to five clarifying
+        questions (multiple-choice or open-ended free-text), then resumes once
+        they answer. Use it only when the request is genuinely ambiguous and the
+        answer would differ materially depending on how the ambiguity resolves —
+        never to be polite and never when the request is already specific enough
+        to act on. For open-ended questions (names, emails, dates, budgets,
+        briefs), pass options=[] with allow_other=true instead of inventing a
+        dummy placeholder option.';
     }
 
     #[Override]
@@ -101,8 +102,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                             ],
                             'options' => [
                                 'type' => 'array',
-                                'minItems' => 2,
+                                'minItems' => 0,
                                 'maxItems' => 6,
+                                'description' => 'Concrete choices (2 to 6) for multiple-choice questions, or an empty array [] with allow_other=true for open-ended free-text questions (never invent a dummy option like "Type below").',
                                 'items' => [
                                     'type' => 'object',
                                     'properties' => [
@@ -190,8 +192,12 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
           audience.
         - Set "allow_other" to true unless your options are genuinely
           exhaustive. It gives the user a free-form answer.
-        - Give two to six options. Make them concrete and clearly different from
-          one another. "Yes / No / Maybe" is not a useful question.
+        - For categorical questions, give two to six concrete, clearly different
+          options ("Yes / No / Maybe" is not a useful question). For open-ended
+          questions that expect a specific value (a client name, contact, URL,
+          date, or free-form brief), pass "options": [] and "allow_other": true
+          so the user gets a direct text field — never invent a dummy option
+          telling them to type in "Other".
         - Give an option a "description" whenever a short line adds real
           information — what picking it would mean for the result. A label like
           "Drama" explains itself and can go without; anything a user could
