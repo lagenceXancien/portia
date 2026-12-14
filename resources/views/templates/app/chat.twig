@@ -259,7 +259,7 @@ chat(
 								{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
 								<template x-if="node.children.length > 1">
-									<div data-branch-nav class="flex gap-1 items-center ps-8 mt-2 text-xs text-content-dimmed">
+									<div data-branch-nav class="flex gap-1 items-center mt-1.5 text-xs text-content-dimmed" :class="node.children[node.index]?.role === 'user' ? 'justify-end' : ''">
 										<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
 											<i class="text-xs ti ti-chevron-left rtl:rotate-180 block"></i>
 										</button>
@@ -298,7 +298,7 @@ chat(
 						   (tab closed mid-stream, request failed): offer the start
 						   the page would have made on arrival. #}
 						<template x-if="canResumePreset">
-							<div class="flex ps-8">
+							<div class="flex">
 								<button type="button" class="button button-sm" @click="generateFrom(getLastMessage().id)">
 									{{ p__('button', 'Generate') }}
 								</button>

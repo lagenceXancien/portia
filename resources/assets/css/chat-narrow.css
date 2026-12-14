@@ -48,6 +48,16 @@
     gap: 0.35rem;
   }
 
+  .avata-editor-chat .message[data-role='user'] .avata-message-footer,
+  .avata-chat-narrow .message[data-role='user'] .avata-message-footer {
+    align-items: flex-end !important;
+  }
+
+  .avata-editor-chat .message[data-role='user']:not([data-editing]) > .avata-message-body,
+  .avata-chat-narrow .message[data-role='user']:not([data-editing]) > .avata-message-body {
+    max-width: 88%;
+  }
+
   .avata-editor-chat .avata-message-meta,
   .avata-chat-narrow .avata-message-meta {
     max-width: 100%;

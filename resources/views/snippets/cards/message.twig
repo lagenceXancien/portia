@@ -1,5 +1,5 @@
 <template x-if="{{ ref }}">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" x-data="{
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant)) ? '1' : null" x-data="{
 		editing: false,
 
 		/* Generations no media card already draws (history written before the
@@ -42,7 +42,7 @@
 			});
 		},
 	}" :data-editing="editing ? true : null">
-		<div class="sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
+		<div class="avata-message-avatar sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
 			</template>
@@ -64,27 +64,27 @@
 			</span>
 		</div>
 
-		<div class="flex flex-col gap-1.5 min-w-0 grow">
+		<div class="avata-message-body flex flex-col gap-1.5 min-w-0 grow">
             {# Execution transport only. All output uses the ordinary message renderer. #}
             <template x-if="{{ ref }}.agent">
                 <span hidden x-data="agentThread()" x-effect="attach({{ ref }}, conversation?.id)"></span>
             </template>
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
-				<div class="font-semibold text-sm" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
+				<div class="avata-message-author font-semibold text-sm" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
-				<div class="font-semibold text-sm text-content-dimmed">
+				<div class="avata-message-author font-semibold text-sm text-content-dimmed">
 					{{ __('Deleted user') }}
 				</div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<div class="font-semibold text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
+				<div class="avata-message-author font-semibold text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
-				<div class="font-semibold text-sm">
+				<div class="avata-message-author font-semibold text-sm">
 					{{ option.features.chat.name ?? 'AI' }}
 				</div>
 			</template>

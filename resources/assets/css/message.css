@@ -91,6 +91,82 @@
   }
 }
 
+/* ---- Claude-like message disposition ----
+   - User turns: right-aligned soft neutral pill bubble (Inter sans-serif), no avatar/name.
+   - Default Chat assistant turns: full-width left-aligned editorial serif prose (Source Serif 4), no avatar/name.
+   - Delegated Agents / named Assistants ([data-named-speaker="1"]): preserve compact avatar + name identity. */
+.message:not([data-named-speaker]) > .avata-message-avatar,
+.message:not([data-named-speaker]) > .avata-message-body > .avata-message-author {
+  display: none;
+}
+
+.message[data-role='user']:not([data-editing]) {
+  justify-content: flex-end;
+}
+
+.message[data-role='user']:not([data-editing]) > .avata-message-body {
+  align-items: flex-end;
+  flex-grow: 0 !important;
+  max-width: min(82%, 40rem);
+}
+
+.message[data-role='user']:not([data-editing]):has(.box.max-w-2xl) > .avata-message-body {
+  width: 100%;
+  max-width: 100%;
+  align-items: stretch;
+}
+
+.message[data-role='user']:not([data-editing]) .content {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: 1.125rem;
+  background-color: var(--color-intermediate);
+  color: var(--color-content);
+}
+
+:root[data-mode='dark'] .message[data-role='user']:not([data-editing]) .content {
+  background-color: var(--surface-2);
+}
+
+.message[data-role='user'] x-markdown > div {
+  font-family: var(--font-family-primary);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.message[data-role='user'] .avata-message-footer {
+  justify-content: flex-end;
+}
+
+.message[data-role='user'][data-editing] > .avata-message-body {
+  width: 100%;
+  max-width: 100%;
+}
+
+.message[data-role='assistant'] x-markdown > div {
+  font-family: var(--font-family-display);
+  font-size: 1rem;
+  line-height: 1.7;
+  letter-spacing: -0.005em;
+
+  & strong,
+  & b {
+    font-weight: 600;
+  }
+
+  & code,
+  & pre,
+  & kbd {
+    font-family: var(--font-family-mono);
+  }
+
+  & table {
+    font-family: var(--font-family-primary);
+    font-size: 0.875rem;
+  }
+}
+
 .message x-markdown[size='sm'] > div {
   @apply text-sm leading-4;
 
