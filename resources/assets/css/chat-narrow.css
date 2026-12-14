@@ -104,7 +104,7 @@
      composer menus to the full toolbar width so they never clip off the left edge. */
   .avata-editor-chat .avata-composer-popover-anchor,
   .avata-chat-narrow .avata-composer-popover-anchor {
-    position: static;
+    position: static !important;
   }
 
   .avata-editor-chat [data-testid$='-model-menu'],
