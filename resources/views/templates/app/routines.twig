@@ -21,14 +21,9 @@
       ] %}
       {% set icon_button = 'flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed peer-data-open:bg-line-dimmed' %}
 
-      {# Chantier 4, lot 4.5 (mockup « Routines · liste »): the title in the app's face with a line saying what a
-         routine is, « Nouvelle routine » as the page's main button. #}
-      <div class="flex flex-col gap-4 justify-between md:flex-row md:items-end">
-        <div>
-          <h1>{{ p__('heading', 'Routines') }}</h1>
-          <p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week.') }}</p>
-        </div>
-        <button type="button" class="self-start button button-sm shrink-0 md:self-auto" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+      <div class="flex gap-4 justify-between items-center">
+        <h1>{{ p__('heading', 'Routines') }}</h1>
+        <button type="button" class="button button-sm shrink-0" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
       </div>
 
       {# Claude's toolbar: the tabs on the left; search, filter, sort and

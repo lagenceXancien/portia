@@ -55186,3 +55186,6 @@ msgstr "L’IA peut faire des erreurs. Vérifiez les informations importantes."
 msgctxt "button"
 msgid "All"
 msgstr "Tout"
+
+msgid "Ask or create in this project…"
+msgstr "Demander ou créer dans ce projet…"

@@ -433,3 +433,34 @@ ul.info {
 .nav-item:hover .nav-item-icon {
   @apply text-content;
 }
+
+/* Unified Claude /artifacts–inspired card primitive & functional variants (Projects, Artifacts, Processes/SOPs, Assistants, Library) */
+.aw-card {
+  @apply relative flex flex-col rounded-2xl border border-line-dimmed bg-main text-content transition-colors duration-150;
+
+  &:hover {
+    @apply border-line;
+  }
+}
+
+.aw-card-cover {
+  @apply relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-intermediate flex flex-col items-center justify-center gap-2 p-5 text-center;
+  background-image:
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--color-content) 6%, transparent) 1px, transparent 1px),
+    radial-gradient(circle at 78% 74%, color-mix(in srgb, var(--color-content) 6%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.aw-card-icon-tile {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-line-dimmed bg-main text-content;
+}
+
+.aw-card-editorial-title {
+  font-family: var(--font-family-display);
+  font-weight: 500;
+  @apply text-[0.9375rem] leading-snug text-content line-clamp-2 max-w-[88%];
+}
+
+.aw-card-pill {
+  @apply inline-flex items-center gap-1 rounded-full border border-line-dimmed bg-main/90 px-2 py-0.5 text-[11px] font-medium text-content-dimmed backdrop-blur-xs;
+}

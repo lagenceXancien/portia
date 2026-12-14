@@ -2289,6 +2289,24 @@ export function chat() {
 
 ${edit.text}`;
                 }
+
+                // Direct prompt started from a Project view (claude.ai/project/... style quick-compose).
+                let projectPrompt = null;
+                try {
+                    projectPrompt = JSON.parse(sessionStorage.getItem('avatawork:project-prompt') || 'null');
+                    sessionStorage.removeItem('avatawork:project-prompt');
+                } catch (_) { projectPrompt = null; }
+                if (projectPrompt?.prompt) {
+                    if (projectPrompt.workFolderId && !this.selectedWorkFolderId) {
+                        this.selectedWorkFolderId = projectPrompt.workFolderId;
+                    }
+                    this.prompt = String(projectPrompt.prompt);
+                    this.$nextTick(() => {
+                        if (this.canSend && this.adapter) {
+                            this.submit();
+                        }
+                    });
+                }
             }
 
             if (artifactId) {

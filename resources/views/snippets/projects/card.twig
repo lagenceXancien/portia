@@ -1,7 +1,7 @@
 {# A project's card in « Projets » (lot 4, mockup « Mes projets »): three of its latest creations, its name, what it
    holds and costs, who sees it, when it changed. `project` is the loop's. Inside an x-for: one root. #}
 <li class="relative group" x-data x-init="loadCard(project)" data-testid="project-card">
-	<a :href="project.href || `app/work-folders/${project.id}`" class="flex flex-col p-1.5 h-full box hover:border-line hover:no-underline">
+	<a :href="project.href || `app/work-folders/${project.id}`" class="aw-card p-1.5 h-full hover:no-underline">
 		<span class="grid overflow-hidden grid-cols-3 grid-rows-2 gap-0.5 h-36 rounded-xl bg-intermediate">
 			<template x-for="(tile, index) in card(project).cover" :key="tile.key">
 				<span class="flex overflow-hidden justify-center items-center bg-intermediate"

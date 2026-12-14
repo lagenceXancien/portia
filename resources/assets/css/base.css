@@ -84,17 +84,47 @@ label .help {
   @apply text-base text-content-dimmed transition-colors hover:text-content;
 }
 
-/* Headings (Claude-like: calm semibold 600 cap, never heavy 700) */
+/* Freeze transitions during Light/Dark switch so surfaces snap cleanly without flash. */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+body {
+  font-optical-sizing: auto;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Headings (Claude editorial voice: measured serif H1 at weight 500, calm UI H2-H3 capped at 600) */
 h1 {
-  @apply text-xl font-semibold tracking-tight;
+  font-family: var(--font-family-display);
+  font-weight: 500;
+  font-size: 1.375rem;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  font-optical-sizing: auto;
+}
+
+.heading-editorial {
+  font-family: var(--font-family-display);
+  font-weight: 400;
+  font-size: clamp(1.625rem, 2.8vw, 2.125rem);
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  font-optical-sizing: auto;
 }
 
 h2 {
-  @apply text-lg font-semibold tracking-tight;
+  @apply text-[1.0625rem] leading-6 font-semibold tracking-tight;
+  font-optical-sizing: auto;
 }
 
 h3 {
-  @apply text-base font-semibold;
+  @apply text-[0.9375rem] leading-5 font-semibold;
+  font-optical-sizing: auto;
 }
 
 h4 {

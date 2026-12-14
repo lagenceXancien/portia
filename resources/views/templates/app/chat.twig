@@ -152,16 +152,16 @@ chat(
 
 					<div class="flex flex-col gap-2 items-center">
 						<template x-if="assistant">
-							<div class="flex flex-col gap-1 items-center">
-								<h1 x-text="assistant.name"></h1>
-								<p class="text-lg font-light" x-text="assistant.description"></p>
+							<div class="flex flex-col gap-1.5 items-center">
+								<h1 class="heading-editorial" x-text="assistant.name"></h1>
+								<p class="text-sm text-content-dimmed max-w-md" x-text="assistant.description"></p>
 							</div>
 						</template>
 
 						<template x-if="!assistant">
-							<div class="flex flex-col gap-1 items-center">
-								<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
-								<p class="text-lg font-light text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
+							<div class="flex flex-col gap-1.5 items-center">
+								<h1 class="heading-editorial">{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
+								<p class="text-sm text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
 							</div>
 						</template>
 
@@ -360,7 +360,7 @@ chat(
 						<span class="min-w-0 truncate">
 							<span x-text="$store.canvas.comments.length"></span>
 							<span x-text="$store.canvas.comments.length === 1 ? {{ __('comment on')|json_encode|e('html_attr') }} : {{ __('comments on')|json_encode|e('html_attr') }}"></span>
-							<span class="font-bold" x-text="$store.canvas.commentTitle"></span>
+							<span class="font-semibold" x-text="$store.canvas.commentTitle"></span>
 						</span>
 
 						<div class="flex gap-1 items-center ms-auto shrink-0">

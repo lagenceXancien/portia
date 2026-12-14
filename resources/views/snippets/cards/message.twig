@@ -70,21 +70,21 @@
                 <span hidden x-data="agentThread()" x-effect="attach({{ ref }}, conversation?.id)"></span>
             </template>
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
-				<div class="font-bold" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
+				<div class="font-semibold text-sm" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
-				<div class="font-bold text-content-dimmed">
+				<div class="font-semibold text-sm text-content-dimmed">
 					{{ __('Deleted user') }}
 				</div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<div class="font-bold" x-text="{{ ref }}.assistant?.name || ''"></div>
+				<div class="font-semibold text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
-				<div class="font-bold">
+				<div class="font-semibold text-sm">
 					{{ option.features.chat.name ?? 'AI' }}
 				</div>
 			</template>

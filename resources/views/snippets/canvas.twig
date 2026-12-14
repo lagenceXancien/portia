@@ -23,23 +23,23 @@
 
 		{# Source / preview. A pair rather than one toggle so the current view is
 		   readable at a glance, matching the design. #}
-		<div class="flex shrink-0 items-center rounded-xl border border-line p-0.5" x-show="canPreview && !pageOpen">
+		<div class="flex shrink-0 items-center rounded-lg bg-intermediate p-0.5" x-show="canPreview && !pageOpen">
 			<button type="button"
-				class="flex size-7 items-center justify-center rounded-[0.625rem] transition-colors"
-				:class="mode === 'source' ? 'bg-line-dimmed text-content' : 'text-content-dimmed hover:text-content'"
+				class="flex size-7 items-center justify-center rounded-md transition-colors"
+				:class="mode === 'source' ? 'bg-main text-content' : 'text-content-dimmed hover:text-content'"
 				aria-label="{{ p__('label', 'Source') }}"
 				x-tooltip.raw="{{ __('Source') }}"
 				@click="mode = 'source'">
-				<i class="text-lg ti ti-code"></i>
+				<i class="text-base ti ti-code" aria-hidden="true"></i>
 			</button>
 
 			<button type="button"
-				class="flex size-7 items-center justify-center rounded-[0.625rem] transition-colors"
-				:class="mode === 'preview' ? 'bg-line-dimmed text-content' : 'text-content-dimmed hover:text-content'"
+				class="flex size-7 items-center justify-center rounded-md transition-colors"
+				:class="mode === 'preview' ? 'bg-main text-content' : 'text-content-dimmed hover:text-content'"
 				aria-label="{{ p__('label', 'Preview') }}"
 				x-tooltip.raw="{{ __('Preview') }}"
 				@click="mode = 'preview'">
-				<i class="text-lg ti ti-eye"></i>
+				<i class="text-base ti ti-eye" aria-hidden="true"></i>
 			</button>
 		</div>
 
@@ -50,7 +50,7 @@
 		</div>
 
 		<div class="ms-auto flex w-full sm:w-auto shrink-0 items-center justify-end gap-1">
-            <button type="button" class="button button-outline button-sm" x-show="canEdit && mode !== 'edit'" :disabled="editorLoading" :processing="editorLoading" @click="startEditing()">{% include "/snippets/spinner.twig" %}{{ __('Edit') }}</button>
+            <button type="button" class="button button-ghost button-sm" x-show="canEdit && mode !== 'edit'" :disabled="editorLoading" :processing="editorLoading" @click="startEditing()">{% include "/snippets/spinner.twig" %}{{ __('Edit') }}</button>
 
 			<template x-if="isProcessing">
 				<span class="text-xs text-content-dimmed shimmer">{{ __('Writing...') }}</span>

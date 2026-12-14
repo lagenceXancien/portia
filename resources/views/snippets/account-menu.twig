@@ -119,7 +119,11 @@
 									localStorage.mode = value === 'system'
 										? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 										: value;
+									document.documentElement.classList.add('theme-switching');
 									document.documentElement.dataset.mode = localStorage.mode;
+									requestAnimationFrame(() => requestAnimationFrame(() => {
+										document.documentElement.classList.remove('theme-switching');
+									}));
 								}
 							}">
 							<span class="font-medium">{{ p__('label', 'Appearance') }}</span>

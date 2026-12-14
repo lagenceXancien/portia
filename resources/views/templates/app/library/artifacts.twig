@@ -15,13 +15,27 @@ list("/library/artifacts",
 
 {% block template %}
 	{# Header #}
-	<div class="flex flex-col items-start gap-2">
-		<a href="app/library" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
-			<span>{{ p__('button', 'Library') }}</span>
-			<i class="ti ti-chevron-right"></i>
-		</a>
+	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between" x-data="{
+		get artifactsView() { return $store.awArtifactsView?.mode || 'cards'; },
+		setArtifactsView(v) {
+			if (!Alpine.store('awArtifactsView')) Alpine.store('awArtifactsView', { mode: v });
+			else Alpine.store('awArtifactsView').mode = v;
+			try { localStorage.setItem('aw_artifacts_view', v); } catch {}
+		}
+	}" x-init="(() => { let saved = 'cards'; try { saved = localStorage.getItem('aw_artifacts_view') || 'cards'; } catch {} if (!Alpine.store('awArtifactsView')) Alpine.store('awArtifactsView', { mode: saved }); })()">
+		<div class="flex flex-col items-start gap-1.5">
+			<a href="app/library" class="font-medium text-xs text-content-dimmed hover:text-content flex items-center">
+				<span>{{ p__('button', 'Library') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
 
-		<h1>{{ p__('heading', 'Artifacts') }}</h1>
+			<h1>{{ p__('heading', 'Artifacts') }}</h1>
+		</div>
+
+		<div class="hidden tabs tabs-sm w-max sm:flex" role="radiogroup" aria-label="{{ p__('label', 'Display') }}">
+			<button type="button" role="radio" :aria-checked="artifactsView === 'cards'" :class="{ 'active': artifactsView === 'cards' }" aria-label="{{ p__('label', 'Cards') }}" @click="setArtifactsView('cards')"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
+			<button type="button" role="radio" :aria-checked="artifactsView === 'list'" :class="{ 'active': artifactsView === 'list' }" aria-label="{{ p__('label', 'List') }}" @click="setArtifactsView('list')"><i class="ti ti-list" aria-hidden="true"></i></button>
+		</div>
 	</div>
 
 	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/artifacts', label: p__('heading', 'Artifacts')} %}
@@ -48,12 +62,86 @@ list("/library/artifacts",
   ]
 } %}
 
-	{# List #}
+	{# Claude /artifacts–inspired visual grid + compact list view #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
 			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no artifacts yet.'), reset: __('There are no artifacts matching your search.') } %}
 		</div>
 
+		{# Cards grid (default on desktop, matching Claude /artifacts) #}
+		<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 group-data-[state=empty]/list:hidden" x-show="($store.awArtifactsView?.mode || 'cards') === 'cards'">
+			{% for i in range(1,6) %}
+				<li class="hidden flex-col gap-2 p-1.5 aw-card group-data-[state=initial]/list:flex">
+					<div class="aspect-[16/10] w-full rounded-xl loading"></div>
+					<div class="px-2 py-1.5 flex flex-col gap-1.5">
+						<div class="h-4 w-3/4 rounded loading"></div>
+						<div class="h-3 w-1/2 rounded loading"></div>
+					</div>
+				</li>
+			{% endfor %}
+
+			<template x-for="doc in resources" :key="doc.id">
+				<li class="group relative aw-card p-1.5" x-data>
+					{% if not trash|default(false) %}
+					<template x-if="doc.conversation_id">
+						<a :href="`app/chat/${doc.conversation_id}?artifact=${doc.id}`" class="absolute inset-0 z-0 rounded-2xl cursor-pointer" :aria-label="doc.title || `{{ __('Untitled artifact') }}`"></a>
+					</template>
+					{% endif %}
+
+					<div class="aw-card-cover">
+						<span class="aw-card-icon-tile">
+							<i class="text-lg ti" :class="({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[doc.format] || 'ti-code'" aria-hidden="true"></i>
+						</span>
+						<span class="aw-card-editorial-title" x-text="doc.title || `{{ __('Untitled artifact') }}`"></span>
+						<span class="aw-card-pill absolute bottom-2.5 end-2.5" x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[doc.format] || doc.language || `{{ __('Code') }}`"></span>
+					</div>
+
+					<div class="flex items-start justify-between gap-2 px-2 pt-2.5 pb-1.5 min-w-0">
+						<div class="min-w-0">
+							<div class="text-sm font-semibold truncate" :class="doc.title ? '' : 'text-content-dimmed'" x-text="doc.title || `{{ __('Untitled artifact') }}`"></div>
+							<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1.5">
+								<x-filesize :data-value="doc.size"></x-filesize>
+								<span>·</span>
+								<x-time :datetime="doc.created_at" data-type="date"></x-time>
+							</div>
+						</div>
+
+						<div class="relative z-10 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" @click.outside="$refs.cardCtx.removeAttribute('data-open')">
+							{% include "snippets/context-menu-trigger.twig" with {
+								menu_ref: 'cardCtx',
+								label: __('Actions')
+							} only %}
+
+							<div class="menu" x-ref="cardCtx">
+								{% if trash|default(false) %}
+								{% include "snippets/library/trash-menu-items.twig" with {item: 'doc'} only %}
+								{% else %}
+								<ul>
+									<template x-if="doc.conversation_id">
+										<li>
+											<a :href="`app/chat/${doc.conversation_id}?artifact=${doc.id}`" class="menu-item">
+												<i class="ti ti-layout-sidebar-right-expand"></i>
+												{{ __('Open in Canvas') }}
+											</a>
+										</li>
+									</template>
+									<li>
+										<button class="menu-item text-failure" @click.prevent="currentResource = doc; modal.open('delete-modal')">
+											<i class="ti ti-trash"></i>
+											{{ __('Delete') }}
+										</button>
+									</li>
+								</ul>
+								{% endif %}
+							</div>
+						</div>
+					</div>
+				</li>
+			</template>
+		</ul>
+
+		{# Compact list view #}
+		<div x-show="($store.awArtifactsView?.mode || 'cards') === 'list'" x-cloak>
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
 			<div class="col-span-11">{{ p__('label', 'Artifact') }}</div>
 			<div class="col-span-1"></div>
@@ -81,10 +169,6 @@ list("/library/artifacts",
 
 			<template x-for="doc in resources" :key="doc.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
-					{# Canvas is a panel beside a conversation, so a document
-					   opens where it was written, with the panel already open.
-					   A document whose conversation is gone stays readable in
-					   the list but has nowhere to open. #}
 					{% if not trash|default(false) %}
 					<template x-if="doc.conversation_id">
 						<a :href="`app/chat/${doc.conversation_id}?artifact=${doc.id}`" class="absolute top-0 left-0 w-full h-full cursor-pointer"></a>
@@ -92,12 +176,14 @@ list("/library/artifacts",
 					{% endif %}
 
 					<div class="flex gap-3 items-center md:col-span-11">
-						<x-avatar :title="doc.title"></x-avatar>
+						<span class="aw-card-icon-tile">
+							<i class="text-base ti" :class="({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[doc.format] || 'ti-code'" aria-hidden="true"></i>
+						</span>
 
 						<div>
-							<div x-text="doc.title || `{{ __('Untitled artifact') }}`" class="line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
+							<div x-text="doc.title || `{{ __('Untitled artifact') }}`" class="font-medium line-clamp-1" :class="doc.title ? '' : 'text-content-dimmed'"></div>
 
-							<div class="mt-1 text-xs text-content-dimmed flex items-center gap-1">
+							<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1">
 								<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[doc.format] || doc.language || `{{ __('Code') }}`"></span>
 								<span>·</span>
 								<x-filesize :data-value="doc.size"></x-filesize>
@@ -142,6 +228,7 @@ list("/library/artifacts",
 				</li>
 			</template>
 		</ul>
+		</div>
 	</div>
 
 	{% include "sections/delete-modal.twig" with {
