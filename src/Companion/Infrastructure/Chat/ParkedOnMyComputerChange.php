@@ -49,8 +49,13 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
         if (is_string($prepared)) {
             return ['status' => 'invalid', 'result' => $prepared];
         }
-        // Asked again now: the computer may have gone while the model wrote its call. Always the person's own.
-        $device = $this->store->onlineDeviceOf($user);
+        // Only the person who asked for the turn, on their own computer: never whoever generated it in their stead.
+        $requester = self::requesterOf($parked);
+        if ($requester === null || !$requester->getId()->equals($user->getId()) || $this->forSomeoneElse($user)) {
+            return ['status' => 'invalid', 'result' => self::NOT_THEIRS];
+        }
+        // Asked again now: the computer may have gone while the model wrote its call.
+        $device = $this->store->onlineDeviceOf($requester);
         if ($device === null) {
             return ['status' => 'offline', 'result' => 'The computer is not connected right now, so nothing was done. Tell the user.'];
         }

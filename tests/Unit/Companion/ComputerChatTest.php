@@ -35,6 +35,9 @@ use Tests\Support\FakePresence;
 use Tests\Support\Fixtures;
 use Tests\Support\RecordingSignal;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Email;
+use User\Domain\ValueObjects\FirstName;
+use User\Domain\ValueObjects\LastName;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -282,6 +285,72 @@ final class ComputerChatTest extends TestCase
         $resolver->resolve($this->conversation, $parked, []);
     }
 
+    public function testAnEditorResumingTheirParkedTurnIsNeverOfferedTheOwnersComputer(): void
+    {
+        // Yves owns the conversation and his computer is online; Awa edits it, with her own computer online too.
+        $awa = $this->editor();
+        $awaDevice = $this->link($awa, 'PC-AWA');
+        $question = Fixtures::userMessage($this->conversation, $awa, 'Écris le devis sur mon ordinateur');
+        $message = Fixtures::assistantMessage($this->conversation, $question);
+        $message->setParts(new PartCollection([new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, ['action' => 'write_file', 'path' => 'C:\Devis\a.txt', 'content' => 'x'], 'call')]));
+
+        // Her turn is answered from her own computer.
+        $asked = $this->provider(false)->getToolsForMessage($question);
+        $this->assertSame('PC-AWA', $this->deviceOf($asked[OnMyComputer::LOOKUP_KEY])['name'] ?? null);
+
+        // Resumed: generated from the parked answer, which the Chat calls tools for as the conversation's owner.
+        $message->setParts(new PartCollection([new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, [], 'result', '{}')]));
+        $this->assertSame([], $this->provider(false)->getToolsForMessage($message), 'no computer for a turn generated as someone else');
+
+        // Even a tool built for her refuses a call made as Yves, and nothing reaches either computer.
+        $read = new OnMyComputer($this->store, $awaDevice, [], null, null, $awa);
+        $this->assertSame(ComputerTool::NOT_THEIRS, $read->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'read_file', 'path' => 'C:\Devis\a.txt'])->content);
+        $change = new OnMyComputerChange($this->store, $awaDevice, [], null, null, $awa);
+        $this->assertSame(ComputerTool::NOT_THEIRS, $change->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'run_command', 'command' => 'dir', 'cwd' => 'C:\Devis'])->content);
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
+    }
+
+    public function testAParkedChangeStartsOnlyForWhoAskedAndOnTheirComputer(): void
+    {
+        $awa = $this->editor();
+        $awaDevice = $this->link($awa, 'PC-AWA');
+        $question = Fixtures::userMessage($this->conversation, $awa, 'Écris le devis');
+        $message = Fixtures::assistantMessage($this->conversation, $question);
+        $call = new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, ['action' => 'write_file', 'path' => 'C:\Devis\a.txt', 'content' => 'x'], 'call');
+        $message->setParts(new PartCollection([$call]));
+
+        $this->assertSame(['status' => 'invalid', 'result' => ComputerTool::NOT_THEIRS], $this->change()->start($message, $call, $this->workspace, $this->user));
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'), 'nothing for Yves started Awa\'s turn');
+
+        $this->assertNull($this->change()->start($message, $call, $this->workspace, $awa));
+        $this->assertSame([$awaDevice['id'], $awa->getId()->getValue()->getBytes()], array_values($this->db->fetchAssociative('SELECT device_id, user_id FROM companion_action')), 'her computer, as her');
+    }
+
+    public function testTheOwnersOwnResumedTurnStillReachesTheirComputer(): void
+    {
+        [$parked] = $this->parked(['action' => 'write_file', 'path' => 'C:\Devis\a.txt', 'content' => 'x']);
+        $parked->setParts(new PartCollection([new ToolPart('call-1', OnMyComputerChange::LOOKUP_KEY, [], 'result', '{}')]));
+
+        $tools = $this->provider(false)->getToolsForMessage($parked);
+
+        $this->assertSame('PC-YVES', $this->deviceOf($tools[OnMyComputer::LOOKUP_KEY])['name'] ?? null);
+        $this->assertSame([OnMyComputer::LOOKUP_KEY, OnMyComputerChange::LOOKUP_KEY], array_keys($tools));
+    }
+
+    private function editor(): UserEntity
+    {
+        $awa = new UserEntity(new Email('awa@example.test'), new FirstName('Awa'), new LastName('Kone'));
+        $this->insertPerson($this->db, $awa);
+
+        return $awa;
+    }
+
+    /** @return null|array<string,mixed> */
+    private function deviceOf(ComputerTool $tool): ?array
+    {
+        return (fn (): ?array => $this->device)->call($tool);
+    }
+
     private function provider(bool $realtime): CompanionToolProvider
     {
         return new CompanionToolProvider($this->store, $this->presence, $realtime);
@@ -328,12 +397,12 @@ final class ComputerChatTest extends TestCase
         $this->db->executeStatement("UPDATE companion_device SET last_seen_at = '2020-01-01 00:00:00'");
     }
 
-    private function link(): array
+    private function link(?UserEntity $owner = null, string $name = 'PC-YVES'): array
     {
-        $pairing = $this->store->createPairing('PC-YVES', 'windows', '0.6.0');
-        $this->store->decidePairing($pairing['code'], $this->user, true);
+        $pairing = $this->store->createPairing($name, 'windows', '0.6.0');
+        $this->store->decidePairing($pairing['code'], $owner ?? $this->user, true);
         $device = $this->store->deviceByToken($this->store->claimPairing($pairing['id'], $pairing['secret'])['token']);
-        $this->store->hello($device, 'PC-YVES', '0.6.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $this->store->hello($device, $name, '0.6.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
 
         return $this->store->deviceByToken($this->store->claimPairing($pairing['id'], $pairing['secret'])['token'] ?? '') ?? $device;
     }

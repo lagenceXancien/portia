@@ -8,9 +8,12 @@ use Ai\Infrastructure\Services\Tools\AbstractTool;
 use Ai\Infrastructure\Services\Tools\CallResponse;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Billing\Domain\ValueObjects\CreditCount;
+use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\MessageRole;
 use Closure;
 use Companion\Infrastructure\CompanionStore;
 use Override;
+use User\Domain\Entities\UserEntity;
 
 /**
  * What the Chat's two tools on the person's computer share: the computer they reach, the folders it lets them reach,
@@ -25,6 +28,9 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
     /** Today's text when nobody answered in time: kept word for word, the model reads it in every conversation. */
     public const NO_ANSWER = 'The computer did not answer in time. The Portia app may be closed, or nobody approved the request. Tell the user.';
 
+    /** A call made for someone else than the person who asked for the turn (a shared conversation resumed by another). */
+    public const NOT_THEIRS = 'Only the person who asked for this turn can use their own computer, so nothing was done.';
+
     /** @var Closure(): float */
     private Closure $clock;
 
@@ -37,6 +43,8 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
      *   project; when there are some, they are the folders the Chat works in
      * @param null|Closure(): float $clock seconds, microtime(true) by default
      * @param null|Closure(int): void $sleep microseconds, usleep() by default
+     * @param null|UserEntity $requester the person who asked for the turn, whose computer this is: a call made for anyone
+     *   else is refused
      */
     public function __construct(
         protected CompanionStore $store,
@@ -44,6 +52,7 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
         protected array $projectFolders = [],
         ?Closure $clock = null,
         ?Closure $sleep = null,
+        protected ?UserEntity $requester = null,
     ) {
         $this->clock = $clock ?? static fn (): float => microtime(true);
         $this->sleep = $sleep ?? static function (int $microseconds): void {
@@ -55,6 +64,28 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
     public function isEnabled(): bool
     {
         return true;
+    }
+
+    /**
+     * Who asked for the turn this message belongs to: the author of the person's message it answers. A turn resumed
+     * from a parked answer is generated from that answer, which has no author, and the Chat then calls tools as the
+     * conversation's owner: in a shared conversation that is not who asked, and never whose computer to reach.
+     */
+    public static function requesterOf(MessageEntity $message): ?UserEntity
+    {
+        for ($hops = 0; $hops < 100 && $message !== null; $hops++, $message = $message->getParent()) {
+            if ($message->getRole() === MessageRole::USER) {
+                return $message->getUser();
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether a call is made for someone else than the person whose computer this is. */
+    protected function forSomeoneElse(UserEntity $user): bool
+    {
+        return $this->requester !== null && !$this->requester->getId()->equals($user->getId());
     }
 
     /** @return list<string> the actions this tool takes */

@@ -14,6 +14,7 @@ use Override;
 use Realtime\Application\PresenceInterface;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
+use User\Domain\Entities\UserEntity;
 
 /**
  * Offers « on my computer » to the Chat only while the person's computer is linked and online, so the model never
@@ -22,6 +23,10 @@ use Realtime\Domain\ChannelNamespace;
  * A change parks the turn when the person's page listens on the event server (the server is on and someone listens
  * on `user:<their id>`), and holds the request otherwise, as before 14/12. A message already parked on a change is
  * offered the parked form whatever happens since, computer gone included, or its answer could not resolve it.
+ *
+ * Only ever the computer of the person who asked for the turn (the author of the message it answers), and only when
+ * the Chat calls tools as that person: a turn resumed from a parked answer is generated as the conversation's owner,
+ * who in a shared conversation is someone else (review of 14/12). Such a turn is offered no computer at all.
  */
 final class CompanionToolProvider implements DynamicToolProviderInterface
 {
@@ -48,8 +53,12 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
             return $this->offered[$id] = [];
         }
         $parked = self::parkedOnChange($message);
-        $device = $this->store->onlineDeviceOf($message->getOwner());
-        if ($device === null) {
+        // The tools are called as the message's owner (its author, or the conversation's owner on a resumed turn).
+        $requester = ComputerTool::requesterOf($message);
+        $device = $requester !== null && $requester->getId()->equals($message->getOwner()->getId())
+            ? $this->store->onlineDeviceOf($requester)
+            : null;
+        if ($device === null || $requester === null) {
             return $this->offered[$id] = $parked
                 ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null)]
                 : [];
@@ -58,15 +67,15 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
         // In a project's conversation, the folders filed in that project come first (24/11).
         $project = $message->getConversation()->getMeta('work_folder_id');
         $filed = is_string($project) && $project !== ''
-            ? $this->store->projectPaths($message->getOwner(), $project, $device)
+            ? $this->store->projectPaths($requester, $project, $device)
             : [];
 
-        $change = $parked || $this->listens($message)
-            ? new ParkedOnMyComputerChange($this->store, $device, $filed)
-            : new OnMyComputerChange($this->store, $device, $filed);
+        $change = $parked || $this->listens($requester)
+            ? new ParkedOnMyComputerChange($this->store, $device, $filed, null, null, $requester)
+            : new OnMyComputerChange($this->store, $device, $filed, null, null, $requester);
 
         return $this->offered[$id] = [
-            OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed),
+            OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed, null, null, $requester),
             OnMyComputerChange::LOOKUP_KEY => $change,
         ];
     }
@@ -85,10 +94,10 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
     }
 
     /** Whether a page of this person listens, so something can wake a parked turn when the computer is done. */
-    private function listens(MessageEntity $message): bool
+    private function listens(UserEntity $requester): bool
     {
         return $this->realtime && $this->presence->isPresent(
-            new Channel(ChannelNamespace::User, $message->getOwner()->getId()->getValue()->toString())
+            new Channel(ChannelNamespace::User, $requester->getId()->getValue()->toString())
         );
     }
 

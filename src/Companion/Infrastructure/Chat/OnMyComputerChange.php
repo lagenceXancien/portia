@@ -83,6 +83,9 @@ class OnMyComputerChange extends ComputerTool
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
+        if ($this->forSomeoneElse($user)) {
+            return self::say(self::NOT_THEIRS);
+        }
         $prepared = $this->prepare($params);
         if (is_string($prepared)) {
             return self::say($prepared);
