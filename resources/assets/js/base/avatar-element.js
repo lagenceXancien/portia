@@ -47,6 +47,9 @@ export class AvatarElement extends HTMLElement {
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue === newValue || this._rendering) {
+            return;
+        }
         this.render();
     }
 
@@ -62,12 +65,17 @@ export class AvatarElement extends HTMLElement {
     }
 
     render() {
+        if (this._rendering) {
+            return;
+        }
+        this._rendering = true;
+        try {
         const rawTitleAttr = this.getAttribute('title');
         if (rawTitleAttr !== null) {
+            this.removeAttribute('title');
             if (rawTitleAttr.trim()) {
                 this.dataset.title = rawTitleAttr;
             }
-            this.removeAttribute('title');
         }
 
         let title = this.normalizeOptionalValue(this.dataset.title);
@@ -87,8 +95,13 @@ export class AvatarElement extends HTMLElement {
             let el = document.createElement('img');
             el.alt = title || '';
             const fallbackToInitials = () => {
-                if (this.contains(el)) {
-                    this.failedSrc = src;
+                if (!this.contains(el)) {
+                    return;
+                }
+                this.failedSrc = src;
+                if (this._rendering) {
+                    queueMicrotask(() => this.render());
+                } else {
                     this.render();
                 }
             };
@@ -103,6 +116,9 @@ export class AvatarElement extends HTMLElement {
 
             if (el) {
                 this.appendChild(el);
+                if (el.complete && el.naturalWidth <= 1 && el.naturalHeight <= 1) {
+                    fallbackToInitials();
+                }
             }
         } else if (icon) {
             if (icon.startsWith('<svg')) {
@@ -152,6 +168,9 @@ export class AvatarElement extends HTMLElement {
             el.style.mask = 'url(' + mask + ')';
 
             this.appendChild(el);
+        }
+        } finally {
+            this._rendering = false;
         }
     }
 

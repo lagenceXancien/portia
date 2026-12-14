@@ -113,6 +113,11 @@ x-uuid {
   @apply text-xs text-content-dimmed font-mono;
 }
 
+x-time[data-time-tooltip] {
+  position: relative;
+  z-index: 1;
+}
+
 button {
   @apply cursor-pointer;
 }

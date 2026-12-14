@@ -1,3 +1,8 @@
+{% set raw_accent_rgb = option.color_scheme.accent.rgb|default('')|trim %}
+{% set is_legacy_accent = raw_accent_rgb == '' or raw_accent_rgb == '211 243 107' or raw_accent_rgb == '211, 243, 107' %}
+{% set light_accent_rgb = is_legacy_accent ? '202 6 26' : raw_accent_rgb %}
+{% set dark_accent_rgb = is_legacy_accent ? '244 63 82' : raw_accent_rgb %}
+{% set light_accent_content_rgb = is_legacy_accent ? '255 255 255' : (option.color_scheme.accent_content.rgb ?? '255 255 255') %}
 <style>
   :root {
     /* Typography */
@@ -25,8 +30,8 @@
     --separator: rgba(0, 0, 0, 0.14);
 
     /* Unified Avatawork editorial accent (#ca061a) + neutral charcoal primary CTAs */
-    --color-accent: rgb({{ option.color_scheme.accent.rgb ?? '202 6 26' }});
-    --color-accent-content: rgb({{ option.color_scheme.accent_content.rgb ?? '255 255 255' }});
+    --color-accent: rgb({{ light_accent_rgb }});
+    --color-accent-content: rgb({{ light_accent_content_rgb }});
 
     --color-main: var(--surface);
 
@@ -88,7 +93,7 @@
     --stroke: rgba(255, 255, 255, 0.11);
     --separator: rgba(255, 255, 255, 0.16);
 
-    --color-accent: rgb({{ option.color_scheme.accent.rgb ?? '244 63 82' }});
+    --color-accent: rgb({{ dark_accent_rgb }});
     --color-accent-content: #ffffff;
 
     --color-main: var(--surface);

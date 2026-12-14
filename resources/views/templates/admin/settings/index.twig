@@ -64,10 +64,10 @@
 			</div>
 		</div>
 
-		<div class="flex flex-col gap-6 lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
-			<nav class="flex gap-1 overflow-x-auto no-scrollbar pb-1 lg:pb-0 lg:flex-col lg:sticky lg:top-6" aria-label="{{ p__('heading', 'Settings') }}">
+		<div class="flex flex-col gap-6 lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
+			<nav class="flex gap-1 overflow-x-auto lg:overflow-visible no-scrollbar pb-1 lg:pb-0 lg:flex-col lg:sticky lg:top-6" aria-label="{{ p__('heading', 'Settings') }}">
 				<button type="button"
-					class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors duration-150 text-start shrink-0"
+					class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap lg:whitespace-normal transition-colors duration-150 text-start shrink-0"
 					:class="query === '' && activeSection === 'all' ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed hover:bg-intermediate hover:text-content'"
 					@click="query = ''; activeSection = 'all'">
 					<i class="ti ti-layout-grid text-base shrink-0" aria-hidden="true"></i>
@@ -75,7 +75,7 @@
 				</button>
 				<template x-for="sec in sections.filter(s => !availableIds.length || availableIds.includes(s.id))" :key="sec.id">
 					<button type="button"
-						class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition-colors duration-150 text-start shrink-0"
+						class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm whitespace-nowrap lg:whitespace-normal transition-colors duration-150 text-start shrink-0"
 						:class="query === '' && activeSection === sec.id ? 'bg-intermediate text-content font-semibold' : 'text-content-dimmed hover:bg-intermediate hover:text-content'"
 						@click="query = ''; activeSection = sec.id">
 						<i class="ti text-base shrink-0" :class="sec.icon" aria-hidden="true"></i>

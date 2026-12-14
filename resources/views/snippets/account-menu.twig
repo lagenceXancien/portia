@@ -1,4 +1,4 @@
-<div class="relative" @click.outside="$refs.usermenu.removeAttribute('data-open')">
+<div class="relative" @click.outside="$refs.usermenu.removeAttribute('data-open')" @keydown.escape.window="$refs.usermenu.removeAttribute('data-open')">
 	<div class="start-0 top-auto end-auto bottom-full mb-1 min-w-60 menu max-h-max peer" x-ref="usermenu" @click="$el.removeAttribute('data-open')">
 		<div class="flex flex-col gap-1">
 			{% if view_namespace == 'app' %}
