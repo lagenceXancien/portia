@@ -12,7 +12,7 @@
 	                        passage (not inside the side panel itself).
 #}
 {% if show_side_discussion|default(false) %}
-	<div x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 items-center -mt-8 h-6 text-sm font-bold whitespace-nowrap rounded-md border shadow-md border-line bg-main overflow-hidden">
+	<div x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 items-center -mt-8 h-6 text-sm font-bold whitespace-nowrap rounded-md border shadow-sm border-line bg-main overflow-hidden">
 		<button type="button" class="flex gap-1 items-center px-2 h-full hover:bg-line-dimmed" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
 			<i class="text-lg ti ti-corner-down-right"></i>
 			{{ p__('button', 'Reply') }}
@@ -26,7 +26,7 @@
 		</button>
 	</div>
 {% else %}
-	<button type="button" x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-md border-line bg-main" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
+	<button type="button" x-ref="quote" class="hidden absolute top-0 left-1/2 z-40 gap-1 justify-center items-center px-2 py-1 -mt-8 h-6 text-sm font-bold rounded-md border shadow-sm border-line bg-main" x-tooltip.raw="{{ __('Reply') }}" @click="selectQuote">
 		<i class="text-lg ti ti-corner-down-right"></i>
 		{{ p__('button', 'Reply') }}
 	</button>
