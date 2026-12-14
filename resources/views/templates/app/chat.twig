@@ -426,29 +426,44 @@ chat(
 
 			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
 
-			{# Empty Chat: max 3 discrete action chips + calm « View all » opening the ⌘K-style search modal (UX PR 5). #}
-			<div class="flex flex-wrap gap-1.5 justify-center items-center mt-3"
+			{# Empty Chat: Claude-style 3-column editorial mini-cards aligned to composer width + calm header row (UX PR 5). #}
+			<div class="mt-6 flex flex-col gap-2.5"
 				x-show="!conversation && !assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"
 				x-cloak
 				data-testid="chat-process-chips">
-				<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
+				<div class="flex items-center justify-between px-1">
+					<span class="text-xs font-medium text-content-dimmed">{{ p__('nav', 'Processes') }}</span>
 					<button type="button"
-						class="inline-flex gap-1.5 items-center px-3 h-8 max-w-64 text-xs font-normal rounded-full border transition-colors cursor-pointer bg-main border-line-dimmed text-content-dimmed hover:text-content hover:border-line hover:bg-intermediate"
-						:disabled="isProcessing"
-						@click="launchProcessInChat(proc)"
-						data-testid="chat-process-chip">
-						<i class="text-sm ti ti-route shrink-0 opacity-75" aria-hidden="true"></i>
-						<span class="truncate" x-tooltip="proc.name" x-text="proc.name"></span>
+						class="inline-flex items-center gap-0.5 text-xs font-normal text-content-dimmed hover:text-content transition-colors cursor-pointer"
+						x-show="launchableProcessesTotal > 3" x-cloak
+						@click="openProcessLauncher()"
+						data-testid="chat-process-all">
+						<span>{{ __('View all') }}</span>
+						<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
 					</button>
-				</template>
-				<button type="button"
-					class="inline-flex gap-1 items-center px-2.5 h-8 text-xs font-normal rounded-full transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate"
-					x-show="launchableProcessesTotal > 3" x-cloak
-					@click="openProcessLauncher()"
-					data-testid="chat-process-all">
-					<span>{{ __('View all') }}</span>
-					<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
-				</button>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+					<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
+						<button type="button"
+							class="group/proc flex flex-col justify-between gap-2.5 p-3.5 text-start rounded-2xl border border-line-dimmed/85 bg-main hover:border-line hover:bg-intermediate/40 transition-colors cursor-pointer min-w-0 disabled:opacity-50"
+							:disabled="isProcessing"
+							@click="launchProcessInChat(proc)"
+							data-testid="chat-process-chip">
+							<div class="flex items-center justify-between gap-2 w-full">
+								<span class="grid place-items-center size-7 rounded-lg bg-intermediate/80 text-content-dimmed group-hover/proc:text-content transition-colors shrink-0">
+									<i class="text-sm ti ti-route" aria-hidden="true"></i>
+								</span>
+								<i class="text-sm ti ti-arrow-up-right text-content-dimmed opacity-0 group-hover/proc:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
+							</div>
+							<div class="flex flex-col gap-0.5 min-w-0">
+								<span class="text-[13px] font-medium text-content leading-snug line-clamp-2" x-text="proc.name"></span>
+								<span class="text-xs text-content-dimmed truncate"
+									x-text="proc.description || (proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
+							</div>
+						</button>
+					</template>
+				</div>
 			</div>
 
 			{% include "/snippets/library/work-folder-link-modal.twig" %}

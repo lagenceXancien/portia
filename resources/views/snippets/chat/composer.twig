@@ -297,7 +297,7 @@
 										</template>
 										<template x-if="$data.workspaceKnowledge.status !== 'ready'">
 											<span class="ms-auto px-1.5 py-0.5 rounded-md text-[11px] bg-intermediate text-content-dimmed"
-												x-text="$data.workspaceKnowledge.actionLabel || {{ __('Configure')|json_encode|e('html_attr') }}"></span>
+												x-text="$data.workspaceKnowledge.actionLabel || {{ p__('button', 'Configure')|json_encode|e('html_attr') }}"></span>
 										</template>
 									</a>
 								</li>
