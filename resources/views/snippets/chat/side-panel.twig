@@ -143,13 +143,20 @@
 				<div class="flex flex-col gap-3 text-sm box" role="status" aria-live="polite">
 					<template x-if="view?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus())">
 						<div class="flex flex-wrap gap-2 items-start min-w-0">
-							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
+							<span class="flex justify-center items-center pt-0.5 w-4 shrink-0">
+								<template x-if="!view?.thread?.isStopping()">
+									<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+								</template>
+								<template x-if="view?.thread?.isStopping()">
+									<i class="ti ti-player-stop text-sm text-content-dimmed" aria-hidden="true"></i>
+								</template>
+							</span>
 							<div class="min-w-0 grow">
-								<p class="font-medium shimmer" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
+								<p class="font-medium" :class="!view?.thread?.isStopping() && 'shimmer'" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
 								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="(view?.thread?.elapsed || 0) > 0 && (view?.thread?.elapsed || 0) < 86400" x-text="view?.thread?.elapsedLabel()"></p>
 							</div>
 							<template x-if="view?.thread?.canSteer()">
-								<button type="button" class="button button-xs button-outline shrink-0" :disabled="view?.thread?.busy" @click="confirmStop(view?.thread)">{{ __('Stop') }}</button>
+								<button type="button" class="button button-xs button-outline shrink-0" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="confirmStop(view?.thread)" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
 							</template>
 						</div>
 					</template>

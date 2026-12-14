@@ -32,6 +32,12 @@ final class MissionAttempts
         foreach (['session_id', 'session_creation_started', 'sources', 'current_provider_credits', 'native_credits', 'provider_cost_reconciliation', 'error', 'finished_at'] as $key) {
             if (array_key_exists($key, $mission['payload'])) { $attempt['payload'][$key === 'current_provider_credits' ? 'provider_credits' : $key] = $mission['payload'][$key]; }
         }
+        // An attempt that failed before ever starting a provider session spent zero credits.
+        if (!isset($attempt['payload']['provider_credits'])
+            && empty($attempt['payload']['session_id'])
+            && empty($attempt['payload']['session_creation_started'])) {
+            $attempt['payload']['provider_credits'] = 0.0;
+        }
         $this->store->save($attempt);
     }
     public function previousCost(array $mission): ?float
@@ -39,7 +45,12 @@ final class MissionAttempts
         $sum = 0.0;
         foreach ($this->store->all('attempt', $mission['workspace_id'], $mission['id']) as $attempt) {
             if ($attempt['id'] === ($mission['payload']['attempt_id'] ?? null)) { continue; }
-            if (!isset($attempt['payload']['provider_credits'])) { return null; }
+            if (!isset($attempt['payload']['provider_credits'])) {
+                if (empty($attempt['payload']['session_id']) && empty($attempt['payload']['session_creation_started'])) {
+                    continue;
+                }
+                return null;
+            }
             $sum += $attempt['payload']['provider_credits'];
         }
         return $sum;

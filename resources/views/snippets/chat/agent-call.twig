@@ -60,8 +60,15 @@
 				<button type="button"
 					class="flex gap-2 items-center py-0.5 min-w-0 text-sm text-start text-content-dimmed hover:text-content"
 					@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })">
-					<span class="flex justify-center items-center w-4 shrink-0"><canvas is="x-orb" data-state="composing" data-size="16"></canvas></span>
-					<span class="min-w-0 truncate shimmer" x-text="phase() === 'loading' ? activity(group.steps) : liveActivity()"></span>
+					<span class="flex justify-center items-center w-4 shrink-0">
+						<template x-if="!thread()?.isStopping()">
+							<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+						</template>
+						<template x-if="thread()?.isStopping()">
+							<i class="ti ti-player-stop text-sm text-content-dimmed" aria-hidden="true"></i>
+						</template>
+					</span>
+					<span class="min-w-0 truncate" :class="!thread()?.isStopping() && 'shimmer'" x-text="phase() === 'loading' ? activity(group.steps) : liveActivity()"></span>
 					<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
 				</button>
 				<template x-if="queuedHref()">

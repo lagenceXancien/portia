@@ -55161,3 +55161,6 @@ msgstr "Cet élément part à la corbeille, où il reste restaurable 30 jours."
 
 msgid "Code"
 msgstr "Code"
+
+msgid "Stopping…"
+msgstr "Arrêt en cours…"

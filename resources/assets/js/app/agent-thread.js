@@ -49,6 +49,8 @@ export function agentThread() {
     detailsOpen: false,
 
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     /** La consigne d'une reprise : la même, ou une autre. */
     resumePrompt: null,
     /** Le montant qu'on ajoute à un budget signé et atteint. */
@@ -233,6 +235,10 @@ export function agentThread() {
         || (this.mission?.status === 'reconciliation' && [undefined, null, 'reconciliation'].includes(this.mission?.execution_status));
     },
 
+    isStopping() {
+      return Boolean(this.isRunning() && (this.stopRequested || this.mission?.cancel_requested === true));
+    },
+
     activityStage() {
       if (!this.mission) return 'loading';
       if (this.stalled()) return 'ended';
@@ -264,6 +270,10 @@ export function agentThread() {
 
       if (!this.mission) {
         return __('Loading tracking…');
+      }
+
+      if (this.isStopping()) {
+        return __('Stopping…');
       }
 
       if (this.mission.status === 'reconciliation'
@@ -380,7 +390,7 @@ export function agentThread() {
       const now = Math.floor(Date.now() / 1000) - (Number(this.clockOffset) || 0);
       this.elapsed = started ? Math.max(0, now - started - waited) : 0;
 
-      if (!this.isRunning() || WAITING.includes(this.executionStatus())) {
+      if (!this.isRunning() || this.isStopping() || WAITING.includes(this.executionStatus())) {
         clearInterval(this.clock);
         this.clock = null;
         return;
@@ -677,8 +687,14 @@ export function agentThread() {
     },
 
     async stop() {
+      if (this.isStopping()) {
+        return;
+      }
+      this.stopRequested = true;
       if (await this.command('cancel', {})) {
         this.notice = __('Stop requested.');
+      } else {
+        this.stopRequested = false;
       }
     },
 
@@ -1106,6 +1122,8 @@ export function agentThread() {
     loadFailed: false,
     dismissed: false,
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     error: '',
     launchKey: null,
     /** Le plafond que la personne signe en lançant, et ce que son espace peut engager. */
@@ -1233,6 +1251,7 @@ export function agentThread() {
     liveActivity() {
       const thread = this.thread();
       if (!thread) return '';
+      if (thread.isStopping()) return __('Stopping…');
       const stage = thread.activityStage();
       if (stage !== 'working' && !WAITING.includes(stage)) return this.activity();
       const said = text => text.replace(':name', this.agentName);
@@ -1510,6 +1529,8 @@ export function agentThread() {
     result: null,
     proposal: null,
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     error: '',
     /** Ce que chaque exécution pourra dépenser, signé en activant. */
     budget: null,

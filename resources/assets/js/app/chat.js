@@ -878,13 +878,24 @@ export function chat() {
             return this.hasActiveGeneration || (this.agentWorking && !this.canSend);
         },
 
+        /** True once stop has been requested on every active Agent thread in this conversation. */
+        get isStoppingAgent() {
+            return Boolean(
+                !this.hasActiveGeneration
+                && this.agentWorking
+                && this.activeAgentThreads.length > 0
+                && this.activeAgentThreads.every(row => row.isStopping?.())
+            );
+        },
+
         /** Unified Stop handler: cancels the Chat stream when generating, otherwise confirms stopping the active Agent. */
         stopActiveWork() {
             if (this.hasActiveGeneration) {
                 return this.stopAllGenerations();
             }
-            const thread = this.activeAgentThreads.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
-                || this.activeAgentThreads[0];
+            const candidates = this.activeAgentThreads.filter(row => !row.isStopping?.());
+            const thread = candidates.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
+                || candidates[0];
             if (thread) {
                 this.confirmStop(thread);
             }
