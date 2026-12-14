@@ -135,7 +135,7 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
      * The call's result once nobody waits for it any more: the computer's own when it finished, otherwise what
      * stopping it made of it, told with $said.
      *
-     * @param null|array{id:string,status:string,decision:?string,output:?array,error:?string} $action
+     * @param null|array{id:string,status:string,decision:?string,output:?array,error:?string,taken:bool} $action
      * @param array<string,string> $said per CompanionStore::STOP_* but STOP_FINISHED
      * @return array<string,mixed>
      */
@@ -155,7 +155,7 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
         }
 
         $ran = in_array($action['status'], ['done', 'failed'], true)
-            || ($action['status'] === 'expired' && ($action['taken'] ?? false) === true);
+            || ($action['status'] === 'expired' && $action['taken']);
 
         return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)]
             + ($ran ? ['may_have_run' => true] : []);
@@ -164,7 +164,7 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
     /**
      * The action this call of the parked message sent, as stored; null when none was sent.
      *
-     * @return null|array{id:string,status:string,decision:?string,output:?array,error:?string}
+     * @return null|array{id:string,status:string,decision:?string,output:?array,error:?string,taken:bool}
      * @throws InvalidArgumentException for an action of another workspace or conversation
      */
     private function actionOf(MessageEntity $parked, ToolPart $call): ?array

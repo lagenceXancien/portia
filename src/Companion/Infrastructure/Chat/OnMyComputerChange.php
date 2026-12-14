@@ -114,6 +114,6 @@ class OnMyComputerChange extends ComputerTool
         // Given up, or still not finished: what the computer had taken may have run (Sana, 14/12), the rest did not.
         $this->store->abandon($id);
 
-        return self::say(($outcome['taken'] ?? false) === true ? self::MAY_HAVE_RUN : self::NO_ANSWER);
+        return self::say($outcome['taken'] ? self::MAY_HAVE_RUN : self::NO_ANSWER);
     }
 }

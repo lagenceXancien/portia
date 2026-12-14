@@ -32,8 +32,8 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
      * When the computer took the request but its result never came back in time (a laptop asleep in the middle of a
      * command): unlike NO_ANSWER, it may have run (Sana, 14/12).
      */
-    public const MAY_HAVE_RUN = 'The computer took the request, but its result did not come back in time: it may have been done, '
-        . 'and its result is unknown. Say so, and do not retry unless the user asks.';
+    public const MAY_HAVE_RUN = 'The computer took the request, but its result did not come back in time: '
+        . 'it may have been done, and its result is unknown. Say so, and do not retry unless the user asks.';
 
     /**
      * What the model is told of everything the computer hands back, like a web page or a connector's result: a file
@@ -180,7 +180,7 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
     /**
      * Waits for the computer's answer, reading it every half second, at most $seconds.
      *
-     * @return array{status:string,output:?array,error:?string}
+     * @return array{status:string,output:?array,error:?string,taken:bool}
      */
     protected function wait(string $actionId, int $seconds): array
     {
@@ -200,7 +200,9 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
     /**
      * What the model reads of a finished action; null when it is not finished.
      *
-     * @param array{status:string,output:?array,error:?string} $outcome
+     * `taken`: see CompanionStore::outcome().
+     *
+     * @param array{status:string,output:?array,error:?string,taken?:bool} $outcome
      */
     public static function outcomeText(array $outcome): ?string
     {
