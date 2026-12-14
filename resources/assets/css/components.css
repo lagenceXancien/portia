@@ -77,15 +77,25 @@ ul.info {
 }
 
 .scrollbar {
-  scrollbar-color: transparent transparent;
+  /* Firefox only: in Chromium 121+, setting scrollbar-color disables ::-webkit-scrollbar*
+     and re-enables native Windows arrow buttons. */
+  @supports (-moz-appearance: none) {
+    scrollbar-color: transparent transparent;
+
+    &:hover {
+      scrollbar-color: var(--color-line) transparent;
+    }
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 
   &::-webkit-scrollbar-thumb {
     background-color: transparent;
     transition: background-color 150ms ease;
-  }
-
-  &:hover {
-    scrollbar-color: var(--color-line) transparent;
   }
 
   &:hover::-webkit-scrollbar-thumb {
