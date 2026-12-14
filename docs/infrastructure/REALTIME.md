@@ -310,6 +310,19 @@ Filet si le redémarrage est oublié : RoadRunner remplace chaque worker au bout
 de 10 minutes ou de 1 000 réponses. Un ancien code ne répond donc jamais plus
 de 10 minutes après un déploiement.
 
+Les workers vivent longtemps : chacun garde le code chargé à son démarrage,
+quel que soit ce qui change ensuite sur le disque. Vu le 14/12/2026 sur la
+pile Docker locale : du code corrigé, recopié dans le conteneur sans
+redémarrage, n'a servi qu'une fois les anciens workers remplacés ; jusque-là
+ils échouaient encore sur l'erreur corrigée.
+
+| Installation | Ce qui redémarre les workers après un changement de code |
+| --- | --- |
+| VPS, `scripts/deploy-vps.sh` (dans le dépôt) | lui-même : `systemctl restart avatawork-realtime.service` quand l'unité est installée |
+| VPS, déploiement automatique (`.github/workflows/deploy-vps.yml`) | il lance `/usr/local/bin/deploy-portia-vps.sh`, qui n'est pas dans le dépôt : non vérifié (voir plus bas) |
+| VPS, `provision-vps.sh --realtime` | redémarre le service à l'installation, et rappelle en fin de course de le redémarrer après chaque déploiement ; il ne le fait pas lui-même aux déploiements suivants |
+| Docker | `docker compose up -d --build` (nouvelle image, nouveau conteneur) ou `docker compose restart app`. Du code recopié dans un conteneur qui tourne ne suffit pas, et `supervisorctl` n'est pas utilisable (Supervisor n'ouvre pas de socket de commande) |
+
 Changer `deploy/realtime/centrifugo.json` ne change rien sur le serveur tant
 que quelqu'un n'a pas relancé `provision-vps.sh --realtime` puis redémarré
 Centrifugo, à une heure choisie : c'est voulu.
@@ -466,7 +479,8 @@ au 14/12/2026) :
 | --- | --- | --- |
 | Déconnexion, mot de passe changé ou réinitialisé | oui | à la question des 15 minutes qui suit |
 | Personne rendue inactive ou effacée | non, mais relu à chaque question | à la question des 15 minutes qui suit |
-| Appartenance à un espace de travail : rôle synchronisé, rattachée ou détachée de Microsoft, suspendue, retirée | oui | à la question des 15 minutes qui suit |
+| Appartenance à un espace de travail changée par `WorkspaceMembershipEntity` : rôle synchronisé, rattachée ou détachée de Microsoft, suspendue, retirée (`revoke()`) | oui | à la question des 15 minutes qui suit |
+| Membre retiré d'un espace par `WorkspaceMemberDepartureService` (`WorkspaceEntity::removeUser()`), sans identité Microsoft dans cet espace | non | à la fin du cookie avec lequel la page s'est connectée. Sans conséquence : le canal `user:` est celui de la personne, pas de l'espace, et un signal ne porte rien |
 | Identité Microsoft retirée (`revoke()`) ou réactivée | oui | à la question des 15 minutes qui suit |
 | Identité Microsoft suspendue, connexion Microsoft de l'espace suspendue ou retirée, autorisations de l'espace révoquées | non | à la fin du cookie avec lequel la page s'est connectée : 2 heures au plus, une session Microsoft ne pouvant pas être longue. La garde Microsoft n'est relue qu'à l'ouverture : la page revient alors et reçoit 4501 |
 | Cookie arrivé à sa fin | — | à la question des 15 minutes qui suit la fin |
