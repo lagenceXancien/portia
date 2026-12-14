@@ -660,13 +660,23 @@ et côté application `api.rs` / `app.rs`).
 | --- | --- |
 | Une action n'est prise qu'une fois | `claimNext` lit la plus ancienne action `pending` de l'ordinateur, puis la passe à `claimed` seulement si elle l'est encore (`... AND status = 'pending'`) : deux demandes à la fois (le flux et l'ancienne attente longue, ou deux copies de l'application sur un même jeton) ont un seul gagnant. Une action appartient à un seul ordinateur. |
 | Jamais redonnée, même après un redémarrage | `claimNext` ne lit que `pending` : une action prise ne revient jamais, ni après un nouveau `hello`. L'application ne garde aucune action à faire sur le disque (seulement sa configuration, son historique et les copies d'avant écriture), elle ne lit son travail que par `/actions/next`. |
-| Un seul résultat | `finish` n'écrit que sur une action `claimed` de cet ordinateur (`... AND status = 'claimed'`) : un deuxième résultat, ou un résultat arrivé après l'abandon, est refusé (409) et ne sonne personne. L'application lit tout 4xx sauf 401, 408 et 429 comme `ResultError::Gone` et cesse d'envoyer ; un 5xx ou une coupure est réessayé (8 essais, environ 2 minutes). |
+| Un seul résultat | `finish` n'écrit que sur une action `claimed` de cet ordinateur (`... AND status = 'claimed'`) : un deuxième résultat, ou un résultat arrivé après l'abandon, est refusé (409) et ne sonne personne. L'application lit tout 4xx sauf 401, 408 et 429 comme `ResultError::Gone` et cesse d'envoyer ; un 5xx ou une coupure est réessayé (8 essais, 121 s d'attente entre eux, plus la durée de chaque essai). |
 | Abandon borné | Le cron (`ExpireComputerActions`) abandonne une action `pending` après 300 s (`PENDING_SECONDS`) et une action `claimed` après 420 s depuis `claimed_at` (`CLAIMED_SECONDS`), demandes du Chat comme de « Mes ordinateurs ». Chaque abandon ne change l'action que si elle est encore dans l'état lu : un résultat arrivé entre-temps reste. |
 
 Pourquoi 420 s : l'accord demandé dans Portia (120 s au plus, puis
-l'ordinateur refuse seul), plus une commande (120 s au plus,
-`COMMAND_TIMEOUT`), plus son arrêt forcé (environ 15 s), plus les essais
-d'envoi du résultat (environ 2 minutes).
+l'ordinateur refuse seul, `APPROVAL_TIMEOUT`), plus une commande (120 s au
+plus, `COMMAND_TIMEOUT`), plus son arrêt forcé (`taskkill` 10 s au plus, puis
+5 s pour chacune des deux sorties), plus les attentes entre les 8 essais
+d'envoi du résultat (1 + 2 + 4 + 8 + 16 + 30 + 30 + 30 = 121 s) : 381 s quand
+chaque essai échoue vite. Un test (`CompanionStoreTest`) relit ces constantes
+dans le code de l'application et échoue si 420 s ne les couvre plus.
+
+Ce n'est pas un pire cas : chaque essai peut aussi attendre jusqu'à 40 s une
+réponse (10 s pour se connecter) sur un réseau qui ne répond pas, soit
+jusqu'à 320 s de plus, et l'ensemble peut alors dépasser 420 s. Le résultat
+arrive alors après l'abandon : il est refusé comme tardif (409, rien n'est
+réécrit, personne n'est sonné), l'application cesse de l'envoyer, et le
+modèle a déjà lu « elle a peut-être été faite, son résultat est inconnu ».
 
 Ce que lit le modèle pour une action abandonnée : jamais prise (ou refusée par
 la personne), « l'ordinateur n'a pas répondu à temps » ; prise puis abandonnée
