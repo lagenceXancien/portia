@@ -155,6 +155,45 @@ final class DeferredToolTurnTest extends TestCase
         $this->assertSame(['call-1'], $this->released);
     }
 
+    public function testAnsweringTheQuestionAgainReleasesItsParkedAnswer(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $parked = $this->parkedAnswer($conversation, $user);
+
+        // Generated again from the question itself, not from the parked answer.
+        $this->turn($conversation, $workspace, $user, $this->plainStream(), null, function (GenerateMessageCommand $cmd) use ($parked): void {
+            $cmd->setParent((string) $parked->getParent()->getId());
+        });
+
+        $this->assertSame(['call-1'], $this->released);
+        $this->assertSame('result', $parked->getParts()->all()[0]->state);
+    }
+
+    public function testAnsweringAgainLooksAtTheNewestAnswersOnly(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $question = Fixtures::userMessage($conversation, $user, 'Écris le devis');
+        $answers = [];
+        for ($i = 0; $i <= QuestionAnswerResolver::MAX_SIBLINGS; $i++) {
+            $answers[] = $answer = Fixtures::assistantMessage($conversation, $question);
+            $answer->setParts(new PartCollection([new ToolPart('call-' . $i, 'park_me', [], 'call')]));
+        }
+        $elsewhere = Fixtures::assistantMessage($conversation, Fixtures::userMessage($conversation, $user, 'Autre chose'));
+        $elsewhere->setParts(new PartCollection([new ToolPart('call-x', 'park_me', [], 'call')]));
+        $tool = $this->tool($conversation, null);
+        $tools = $this->createMock(ToolCollection::class);
+        $tools->method('findForMessage')->willReturn($tool);
+
+        $released = (new QuestionAnswerResolver($tools))->releaseDeferredAnswersTo($question);
+
+        $this->assertSame(QuestionAnswerResolver::MAX_SIBLINGS, $released);
+        $this->assertSame('call', $answers[0]->getParts()->all()[0]->state, 'the oldest is left to the cron');
+        $this->assertSame('result', $answers[QuestionAnswerResolver::MAX_SIBLINGS]->getParts()->all()[0]->state);
+        $this->assertSame('call', $elsewhere->getParts()->all()[0]->state, 'an answer to another question is left alone');
+    }
+
     private function parkedAnswer(ConversationEntity $conversation, UserEntity $user): MessageEntity
     {
         $question = Fixtures::userMessage($conversation, $user, 'Écris le devis sur mon ordinateur');

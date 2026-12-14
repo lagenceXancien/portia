@@ -27,6 +27,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class QuestionAnswerResolver
 {
+    /** The earlier answers to one message looked at when it is answered again. */
+    public const MAX_SIBLINGS = 20;
+
     public function __construct(
         private ToolCollection $tools,
     ) {}
@@ -192,6 +195,30 @@ final class QuestionAnswerResolver
 
         if ($released) {
             $message->setParts($parts);
+        }
+
+        return $released;
+    }
+
+    /**
+     * Releases the parked answers to $question (releaseDeferred() on each) when it is answered again: the earlier
+     * answers stay as branches, but none of them waits for its work any more. At most MAX_SIBLINGS answers are
+     * looked at, the newest first.
+     *
+     * @return int how many answers had something released
+     */
+    public function releaseDeferredAnswersTo(MessageEntity $question): int
+    {
+        $answers = [];
+        foreach ($question->getConversation()->getMessages() as $message) {
+            if ($message->getRole() === MessageRole::ASSISTANT && $message->getParent()?->getId()->equals($question->getId())) {
+                $answers[] = $message;
+            }
+        }
+
+        $released = 0;
+        foreach (array_slice(array_reverse($answers), 0, self::MAX_SIBLINGS) as $answer) {
+            $released += $this->releaseDeferred($answer) ? 1 : 0;
         }
 
         return $released;

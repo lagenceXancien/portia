@@ -741,6 +741,8 @@ class GenerateMessageCommandHandler
                     );
                 }
             }
+            // Answered again: no earlier answer to it waits for work done elsewhere any more (lot 5b).
+            $this->resolver?->releaseDeferredAnswersTo($message);
             $assistant = $assistant ?: $message->getAssistant();
         } else {
             throw new \InvalidArgumentException('Prompt or parent message is required');
