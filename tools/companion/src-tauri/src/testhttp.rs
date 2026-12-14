@@ -90,6 +90,7 @@ pub async fn within<F: std::future::Future>(body: F) -> F::Output {
     use std::sync::Arc;
     let done = Arc::new(AtomicBool::new(false));
     let watched = done.clone();
+    let test = std::thread::current().name().unwrap_or("?").to_string();
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
         while started.elapsed() < TEST_LIMIT * 2 {
@@ -98,7 +99,9 @@ pub async fn within<F: std::future::Future>(body: F) -> F::Output {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        eprintln!("a test hung without ever yielding: the run is stopped");
+        // Straight to the process's stderr: the test harness captures eprintln!, and this run ends now.
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "\nthe test {test} hung without ever yielding: the run is stopped");
         std::process::exit(101);
     });
     // Finished, failed or timed out: the watchdog stands down.

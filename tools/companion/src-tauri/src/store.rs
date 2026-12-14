@@ -108,8 +108,11 @@ pub fn save_activity(paths: &Paths, list: &[Activity]) {
 // ------------------------------------------------------------------- token
 
 fn service() -> &'static str {
-    // Debug builds use their own entry so tests never touch a real link.
-    if cfg!(debug_assertions) {
+    // Tests have an entry of their own: no test can remove a link, not even a debug build's.
+    if cfg!(test) {
+        "com.avatawork.portia.companion.test"
+    } else if cfg!(debug_assertions) {
+        // Debug builds use their own entry so a test run never touches the installed app's link.
         "com.avatawork.portia.companion.dev"
     } else {
         "com.avatawork.portia.companion"

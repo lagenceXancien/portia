@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, Runtime, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -179,7 +179,7 @@ pub struct Core {
 
 type Shared = Arc<Core>;
 
-fn core(app: &AppHandle) -> Shared {
+fn core<R: Runtime>(app: &AppHandle<R>) -> Shared {
     app.state::<Shared>().inner().clone()
 }
 
@@ -244,10 +244,15 @@ trait Ui: Send + Sync + 'static {
 }
 
 /// The window.
-#[derive(Clone)]
-struct AppUi(AppHandle);
+struct AppUi<R: Runtime = tauri::Wry>(AppHandle<R>);
 
-impl Ui for AppUi {
+impl<R: Runtime> Clone for AppUi<R> {
+    fn clone(&self) -> Self {
+        AppUi(self.0.clone())
+    }
+}
+
+impl<R: Runtime> Ui for AppUi<R> {
     fn emit(&self) {
         emit(&self.0);
     }
@@ -306,7 +311,7 @@ fn snapshot(core: &Core) -> Snapshot {
     }
 }
 
-fn emit(app: &AppHandle) {
+fn emit<R: Runtime>(app: &AppHandle<R>) {
     let snap = snapshot(&core(app));
     // The window is usually hidden: the tray tooltip carries the status too.
     if let Some(tray) = app.tray_by_id("portia") {
@@ -341,7 +346,7 @@ fn show_main(app: &AppHandle) {
 
 // ------------------------------------------------------------- unlinking
 
-fn local_unlink(app: &AppHandle, message: Option<&str>) {
+fn local_unlink<R: Runtime>(app: &AppHandle<R>, message: Option<&str>) {
     let c = core(app);
     store::delete_token();
     {
@@ -362,7 +367,7 @@ fn local_unlink(app: &AppHandle, message: Option<&str>) {
 }
 
 /// A 401 from the server: the link was removed from Portia.
-fn revoked(app: &AppHandle, generation: u64) {
+fn revoked<R: Runtime>(app: &AppHandle<R>, generation: u64) {
     let c = core(app);
     if c
         .generation
@@ -2099,6 +2104,55 @@ mod tests {
             assert_eq!(drain(&c, &ui, 2, &handle).await, Drained::Stopped, "a session no longer current reads nothing");
         })
         .await
+    }
+
+    #[tokio::test]
+    async fn a_hello_that_fails_ends_the_drain_before_any_action_is_read() {
+        within(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let (base, requests) = serve_routes(|line| {
+                if line.starts_with("POST /api/companion/hello ") {
+                    (503, "text/plain", String::new())
+                } else {
+                    (200, "application/json", ACTION.to_string())
+                }
+            });
+            let c = linked(&base, &dir);
+            c.inner.lock().unwrap().hello_needed = true;
+            let handled = Handled::default();
+            let handle = |a: api::Action| {
+                handled.0.lock().unwrap().push((a.id, false, 0));
+                async {}
+            };
+            let drained = drain(&c, &Seen::default(), 1, &handle).await;
+            assert_eq!(drained, Drained::Failed("HTTP 503".into()), "the connection is dropped, the reconnection tries again");
+            assert!(handled.0.lock().unwrap().is_empty(), "no action runs while Portia has not heard of the change");
+            assert_eq!(*requests.lock().unwrap(), vec!["POST /api/companion/hello HTTP/1.1"], "and none is taken");
+            assert!(c.inner.lock().unwrap().hello_needed, "hello is still owed");
+        })
+        .await
+    }
+
+    #[test]
+    fn a_401_unlinks_the_session_it_was_met_in_and_no_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = tauri::test::mock_app();
+        let c = linked("http://127.0.0.1:9", &dir);
+        c.generation.store(3, Ordering::SeqCst);
+        app.manage(c.clone());
+        let ui = AppUi(app.handle().clone());
+
+        ui.revoked(2); // met by a session already over
+        assert_eq!(c.generation.load(Ordering::SeqCst), 3);
+        assert!(c.inner.lock().unwrap().token.is_some(), "the current session keeps its link");
+        assert!(c.inner.lock().unwrap().screen == Screen::Linked);
+
+        ui.revoked(3);
+        assert_eq!(c.generation.load(Ordering::SeqCst), 4, "the session that met it is over");
+        let i = c.inner.lock().unwrap();
+        assert!(i.token.is_none());
+        assert!(i.screen == Screen::NotLinked);
+        assert!(i.message.as_deref().is_some_and(|m| m.contains("le lien a été retiré depuis Portia")));
     }
 
     #[tokio::test]
