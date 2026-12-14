@@ -123,6 +123,10 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     expect(modalsTpl).toContain('data-testid="work-folder-pending-process"');
     expect(modalsTpl).toContain('data-testid="work-folder-quick-create-toggle"');
     expect(modalsTpl).toContain('data-testid="work-folder-quick-create-form"');
+    expect(modalsTpl).toContain('data-testid="work-folder-tabs"');
+    expect(modalsTpl).toContain('data-testid="work-folder-tab-projects"');
+    expect(modalsTpl).toContain('data-testid="work-folder-tab-subfolders"');
+    expect(modalsTpl).toContain('data-testid="work-folder-tab-teams"');
   });
 
   it('intercepts process launch without a linked project, opens the project picker, and resumes once linked', async () => {

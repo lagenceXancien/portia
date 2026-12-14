@@ -755,6 +755,7 @@ export function chat() {
         // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
         workFoldersAsk: 0,
         workFolderQuery: '',
+        workFolderTab: 'projects',
         workFolderCreateOpen: false,
         workFolderCreateName: '',
         workFolderCreating: false,
@@ -2843,11 +2844,30 @@ ${edit.text}`;
             if (!opts || !opts.keepPending) {
                 this.pendingProcessLaunch = null;
             }
+            this.workFolderTab = 'projects';
             this.workFolderCreateOpen = false;
             this.workFolderCreateName = '';
             this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
+        },
+
+        workFolderCategory(folder) {
+            if (!folder) return 'subfolders';
+            if (folder.type === 'team') return 'teams';
+            if (!folder.nested || folder.parent?.type === 'team') return 'projects';
+            return 'subfolders';
+        },
+
+        workFolderCountByTab(tab) {
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === tab).length;
+        },
+
+        filteredWorkFolders() {
+            if (this.workFolderQuery && this.workFolderQuery.trim() !== '') {
+                return this.workFolders;
+            }
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === this.workFolderTab);
         },
 
         toggleWorkFolderQuickCreate() {

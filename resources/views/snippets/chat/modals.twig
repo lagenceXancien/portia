@@ -169,7 +169,40 @@
 				<input type="search" class="w-full h-9 ps-9 pe-3 text-sm rounded-xl bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="workFolderQuery">
 			</div>
 
-			<template x-if="!workFolderCreateOpen">
+			<div role="tablist" data-testid="work-folder-tabs"
+				x-show="!workFolderQuery.trim() && (workFolderCountByTab('subfolders') > 0 || workFolderCountByTab('teams') > 0)"
+				class="flex items-center gap-1 border-b border-line-dimmed -mx-5 px-5 pt-0.5">
+				<button type="button" role="tab" data-testid="work-folder-tab-projects"
+					:aria-selected="(workFolderTab === 'projects').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'projects' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'projects'">
+					<span>{{ p__('button', 'Projects') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-show="workFolderCountByTab('projects') > 0" x-text="workFolderCountByTab('projects')"></span>
+				</button>
+
+				<button type="button" role="tab" data-testid="work-folder-tab-subfolders"
+					x-show="workFolderCountByTab('subfolders') > 0"
+					:aria-selected="(workFolderTab === 'subfolders').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'subfolders' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'subfolders'; workFolderCreateOpen = false">
+					<span>{{ p__('button', 'Subfolders') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-text="workFolderCountByTab('subfolders')"></span>
+				</button>
+
+				<button type="button" role="tab" data-testid="work-folder-tab-teams"
+					x-show="workFolderCountByTab('teams') > 0"
+					:aria-selected="(workFolderTab === 'teams').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'teams' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'teams'; workFolderCreateOpen = false">
+					<span>{{ p__('folder-type', 'Teams') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-text="workFolderCountByTab('teams')"></span>
+				</button>
+			</div>
+
+			<template x-if="(workFolderTab === 'projects' || workFolderQuery.trim()) && !workFolderCreateOpen">
 				<button type="button"
 					data-testid="work-folder-quick-create-toggle"
 					class="flex gap-2.5 items-center py-2 px-2.5 w-full rounded-xl text-start text-sm font-medium text-content hover:bg-intermediate/80 transition-colors cursor-pointer"
@@ -237,11 +270,11 @@
 					</div>
 				</template>
 
-				<template x-if="!workFoldersLoading && workFolders.length === 0">
+				<template x-if="!workFoldersLoading && filteredWorkFolders().length === 0">
 					<p class="py-6 text-sm text-center text-content-dimmed">{{ __('No folders found.') }}</p>
 				</template>
 
-				<template x-for="folder in workFolders" :key="folder.id">
+				<template x-for="folder in filteredWorkFolders()" :key="folder.id">
 					<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="selectedWorkFolderId === folder.id ? 'bg-intermediate/70' : null">
 						<button type="button" class="flex gap-3 items-center py-2.5 ps-2.5 pe-2 w-full min-w-0 text-start cursor-pointer" @click="chooseWorkFolder(folder)">
 							<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
