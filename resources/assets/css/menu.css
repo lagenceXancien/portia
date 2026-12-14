@@ -12,7 +12,7 @@
 /* Dropdown context menu */
 .menu {
   @apply absolute 
-    z-20 
+    z-30 
     
     end-0 
     mt-1 
