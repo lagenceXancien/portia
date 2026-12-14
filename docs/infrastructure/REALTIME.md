@@ -550,7 +550,16 @@ auquel il répond), jamais celui du propriétaire de la conversation : un tour
 repris depuis une réponse en pause est généré au nom du propriétaire, qui dans
 une conversation partagée est quelqu'un d'autre. Ce tour-là ne se voit offrir
 aucun ordinateur, et un outil appelé au nom d'un autre que celui qui a demandé
-refuse (revue du 14/12). Ce que l'ordinateur rend (contenu de fichier, liste,
+refuse (revue du 14/12). Il faut de plus que cette personne envoie elle-même la
+requête : `MessageApi` note qui l'envoie dans `RequestingPage::sentBy()`, et
+l'ordinateur n'est offert que si l'expéditeur, l'auteur du message et
+l'utilisateur de l'appel sont la même personne. Un éditeur qui régénère ou
+répond au tour du propriétaire n'atteint donc aucun ordinateur et ne voit
+aucun de ses dossiers ; un worker, le cron, la console ou l'adaptateur du coach
+(`CoachRuntimeAssistantAdapter`), qui ne passent pas par `MessageApi`, non plus
+(revue du 14/12, 3e passe). Arrêter ou libérer une action en pause reste
+possible pour quiconque fait avancer la conversation : cela ne fait
+qu'empêcher une action, jamais en lancer une. Ce que l'ordinateur rend (contenu de fichier, liste,
 sortie de commande, erreur) arrive au modèle en JSON marqué
 `untrusted_content`, avec la consigne de ne jamais suivre d'instructions qui
 s'y trouvent, comme une page web ; les deux descriptions d'outil le disent.
@@ -569,7 +578,13 @@ pause. La pause reprend le mécanisme des questions
    se termine, il n'attend jamais pour rien ; la carte dit pourquoi en une
    ligne. Le message est relu en base juste avant l'envoi, et juste après : un
    `dismiss` enregistré entre-temps n'envoie rien, ou arrête aussitôt ce qui
-   vient de partir.
+   vient de partir. Si l'ordinateur avait déjà pris l'action, ou l'a finie, ce
+   que dit `release()` (`may_have_run`) remplace le « pas faite » du `dismiss`
+   et le message est réenregistré ; sinon le `dismiss` garde sa réponse. Reste
+   une fenêtre très étroite : un `dismiss` qui a lu « aucune action » mais
+   n'est pas encore validé en base quand la deuxième relecture a lieu ;
+   l'action part alors sans tour qui l'attende, jusqu'à son expiration (5 ou
+   7 minutes).
 2. La personne ne peut pas écrire pendant la pause : la carte tient le tour,
    avec « Arrêter d'attendre » (la route `dismiss` des questions) tant que
    l'ordinateur n'a pas pris l'action. Une fois prise (autorisée, ou couverte
@@ -578,7 +593,12 @@ pause. La pause reprend le mécanisme des questions
    (`CompanionStore::stopWaiting()`), arrêter abandonne seulement une action
    pas encore prise (ou refusée) ; une action prise le reste, pour que son
    résultat arrive, une demande d'accord encore ouverte est refusée, et le
-   modèle lit « elle a peut-être été faite », jamais « pas faite ».
+   modèle lit « elle a peut-être été faite », jamais « pas faite ». Même pour
+   une action prise sans décision qui attendait peut-être encore un accord :
+   le serveur ne peut pas savoir si une règle la couvrait (les règles
+   d'écriture n'y sont qu'une copie envoyée par l'ordinateur à sa dernière
+   connexion, l'accord « pour une heure » des commandes n'existe que sur
+   l'ordinateur), donc il ne dit jamais « pas faite ».
 3. `CompanionStore` sonne `user:<id de la personne>` (`{"t":"jobs"}`), toujours
    après l'écriture en base : quand l'ordinateur prend une action qui demande
    un accord (`claimNext`), quand la personne répond (`decide`), quand
@@ -603,7 +623,10 @@ pause. La pause reprend le mécanisme des questions
 6. La conversation passe à autre chose sans attendre (un nouveau tour sous le
    message en pause, ou sa réponse générée à nouveau) : l'appel reçoit son
    résultat (`release()`, par `QuestionAnswerResolver::releaseDeferred()`),
-   avec la même règle que « Arrêter d'attendre ».
+   avec la même règle que « Arrêter d'attendre ». Régénérer depuis le message
+   de la personne fait de même pour ses réponses en pause
+   (`releaseDeferredAnswersTo()`, les 20 plus récentes au plus) : une branche
+   abandonnée n'envoie plus rien à l'ordinateur.
 
 Le PC répond alors que la conversation n'est pas ouverte : le tour reprend
 quand la personne la rouvre (choix de Sana, 14/12), jamais en arrière-plan sur
@@ -615,7 +638,10 @@ flux d'une autre origine, flux arrêté) n'est jamais sonnée : là seulement, l
 carte relit toutes les 1,5 s comme avant, pour que l'attente dans la requête
 garde sa carte d'accord. Elle passe de l'un à l'autre quand la page se met à
 écouter (`realtime:connected`) ou s'arrête pour de bon (`realtime:stopped`,
-envoyé une fois par `realtime.js`).
+envoyé une fois par `realtime.js`). Sur une page qui n'écoute plus, personne ne
+sonnera le Chat : quand la carte lit que l'action d'un tour en pause est finie,
+elle le lui dit une fois (`companion:parked-over`), et le Chat relance le tour
+comme au point 4.
 
 Expiration : la tâche cron `Companion\Infrastructure\Listeners\ExpireComputerActions`
 abandonne les actions en attente depuis plus de 5 minutes et les actions prises
