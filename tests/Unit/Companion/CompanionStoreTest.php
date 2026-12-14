@@ -717,6 +717,45 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame([], $this->signal->calls);
     }
 
+    /** Stopping an action already given up changes nothing, and never says the computer had it. */
+    public function testStoppingAnActionAlreadyGivenUpSaysItIsOver(): void
+    {
+        $device = $this->link();
+        $id = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir', 'cwd' => 'C:\\'], 'c', 'm-1', 'call-1');
+        $this->age($id, created: CompanionStore::PENDING_SECONDS + 20);
+        $this->assertSame(1, $this->store->expireStale());
+
+        $this->assertSame(CompanionStore::STOP_FINISHED, $this->store->stopWaiting($id));
+    }
+
+    /**
+     * Why CLAIMED_SECONDS is 420 (PR 8, « une action au plus une fois »): what the computer took may still answer
+     * after its approval (APPROVAL_TIMEOUT, 120 s in app.rs), the command (COMMAND_TIMEOUT, 120 s in actions.rs), its
+     * forced stop (taskkill 10 s, then 5 s for each of the two outputs) and the waits between the 8 tries to deliver
+     * its result (1+2+4+8+16+30+30+30 = 121 s in app.rs). Shorter, and a result the computer is still sending in an
+     * ordinary case would be refused as late.
+     */
+    public function testATakenActionIsGivenUpOnlyOnceTheComputerCanNoLongerAnswer(): void
+    {
+        $app = (string) file_get_contents(__DIR__ . '/../../../tools/companion/src-tauri/src/app.rs');
+        $actions = (string) file_get_contents(__DIR__ . '/../../../tools/companion/src-tauri/src/actions.rs');
+        $this->assertStringContainsString('const APPROVAL_TIMEOUT: Duration = Duration::from_secs(120);', $app);
+        $this->assertStringContainsString('pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);', $actions);
+        $this->assertStringContainsString('let _ = tokio::time::timeout(Duration::from_secs(10), kill.status()).await;', $actions);
+        $this->assertStringContainsString('let grace = Duration::from_secs(5);', $actions);
+        $this->assertStringContainsString('for _ in 0..8 {', $app);
+        $this->assertStringContainsString('wait = (wait * 2).min(30);', $app);
+
+        $retries = 0;
+        for ($try = 0, $wait = 1; $try < 8; $try++, $wait = min($wait * 2, 30)) {
+            $retries += $wait;
+        }
+        $this->assertSame(121, $retries);
+        $this->assertSame(CompanionStore::APPROVAL_SECONDS, 120, 'the approval Portia shows lasts as long as the one the computer waits for');
+
+        $this->assertGreaterThanOrEqual(120 + 120 + 10 + 2 * 5 + $retries, CompanionStore::CLAIMED_SECONDS);
+    }
+
     public function testAnExpiryPassIsBounded(): void
     {
         $device = $this->link();
