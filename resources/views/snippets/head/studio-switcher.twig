@@ -18,7 +18,7 @@
 
 <div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
 	<button type="button"
-		class="flex gap-1 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content peer"
+		class="flex gap-1.5 items-center px-2 h-8 text-sm font-medium rounded-lg transition-colors text-content hover:bg-intermediate peer"
 		:data-open="studioMenu ? '' : null"
 		:aria-expanded="studioMenu ? 'true' : 'false'"
 		aria-haspopup="menu"
