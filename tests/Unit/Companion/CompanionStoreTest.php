@@ -6,12 +6,15 @@ namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionStore;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DatabaseException;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\CompanionDatabase;
 use Tests\Support\FakePresence;
+use Tests\Support\RacingConnection;
 use Tests\Support\RecordingLogger;
 use Tests\Support\RecordingSignal;
 use User\Domain\Entities\UserEntity;
@@ -604,6 +607,40 @@ final class CompanionStoreTest extends TestCase
 
         $this->assertSame(CompanionStore::EXPIRE_BATCH, $this->store->expireStale());
         $this->assertSame(3, $this->store->expireStale());
+    }
+
+    public function testAnActionFinishedBetweenTheReadAndTheExpiryStaysFinished(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'companion');
+        try {
+            $this->companionDatabase($path)->close();
+            $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $path, 'wrapperClass' => RacingConnection::class]);
+            $this->insertPerson($db, $this->yves);
+            $db->insert('workspace', ['id' => $this->workspace->getId()->getValue()->getBytes()], ['id' => ParameterType::BINARY]);
+            $signal = new RecordingSignal();
+            $store = new CompanionStore($db, $signal, new FakePresence(), new NullLogger());
+            $pairing = $store->createPairing('PC', 'windows', '0.6.0');
+            $store->decidePairing($pairing['code'], $this->yves, true);
+            $device = $store->deviceByToken($store->claimPairing($pairing['id'], $pairing['secret'])['token']);
+            $id = $this->parkedWrite($store, $device);
+            $db->executeStatement("UPDATE companion_action SET created_at = '2020-01-01 00:00:00', claimed_at = '2020-01-01 00:00:00'");
+            $signal->calls = [];
+
+            // The computer's result lands after the expiry read the action as taken, before it gives it up.
+            assert($db instanceof RacingConnection);
+            $db->before = "SET status = 'expired'";
+            $db->race = function () use ($store, $device, $id): void {
+                $this->assertTrue($store->finish($device, $id, 'done', ['written' => true], null));
+            };
+
+            $this->assertSame(0, $store->expireStale(), 'nothing given up');
+            $this->assertSame('done', $store->outcome($id)['status'], 'the result stands');
+            $person = 'user:' . $this->yves->getId()->getValue()->toString();
+            $this->assertSame([$person], array_column($signal->calls, 1), 'rung once, by the result');
+            $db->close();
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function testAParkedActionIsReadOnlyByItsPersonInItsWorkspace(): void
