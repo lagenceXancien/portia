@@ -648,3 +648,33 @@ abandonne les actions en attente depuis plus de 5 minutes et les actions prises
 par l'ordinateur depuis plus de 7 minutes (`claimed_at`), 200 au plus par
 passage, chacune une seule fois. La route de la page fait de même pour l'action
 qu'elle lit.
+
+## 9 ter. Une action au plus une fois
+
+Décidé par Sana le 14/12/2026 (PR 8, « Action exécutée une seule fois ») : pas
+de bail, les garanties ci-dessous suffisent. Chacune a son test
+(`CompanionStoreTest`, `CompanionDeviceRequestHandlerTest`, `ComputerChatTest`,
+et côté application `api.rs` / `app.rs`).
+
+| Garantie | Comment |
+| --- | --- |
+| Une action n'est prise qu'une fois | `claimNext` lit la plus ancienne action `pending` de l'ordinateur, puis la passe à `claimed` seulement si elle l'est encore (`... AND status = 'pending'`) : deux demandes à la fois (le flux et l'ancienne attente longue, ou deux copies de l'application sur un même jeton) ont un seul gagnant. Une action appartient à un seul ordinateur. |
+| Jamais redonnée, même après un redémarrage | `claimNext` ne lit que `pending` : une action prise ne revient jamais, ni après un nouveau `hello`. L'application ne garde aucune action sur le disque (seuls la configuration et l'historique), elle ne lit son travail que par `/actions/next`. |
+| Un seul résultat | `finish` n'écrit que sur une action `claimed` de cet ordinateur (`... AND status = 'claimed'`) : un deuxième résultat, ou un résultat arrivé après l'abandon, est refusé (409) et ne sonne personne. L'application lit tout 4xx sauf 401, 408 et 429 comme `ResultError::Gone` et cesse d'envoyer ; un 5xx ou une coupure est réessayé (8 essais, environ 2 minutes). |
+| Abandon borné | Le cron (`ExpireComputerActions`) abandonne une action `pending` après 300 s (`PENDING_SECONDS`) et une action `claimed` après 420 s depuis `claimed_at` (`CLAIMED_SECONDS`), demandes du Chat comme de « Mes ordinateurs ». Chaque abandon ne change l'action que si elle est encore dans l'état lu : un résultat arrivé entre-temps reste. |
+
+Pourquoi 420 s : l'accord demandé dans Portia (120 s au plus, puis
+l'ordinateur refuse seul), plus une commande (120 s au plus,
+`COMMAND_TIMEOUT`), plus son arrêt forcé (environ 15 s), plus les essais
+d'envoi du résultat (environ 2 minutes).
+
+Ce que lit le modèle pour une action abandonnée : jamais prise (ou refusée par
+la personne), « l'ordinateur n'a pas répondu à temps » ; prise puis abandonnée
+(un portable mis en veille au milieu d'une commande), « elle a peut-être été
+faite, son résultat est inconnu » (`ComputerTool::MAY_HAVE_RUN`, `taken` lu de
+`claimed_at` et de `decision`), dans l'attente dans la requête comme pour un
+tour en pause. La lecture (`on_my_computer`) garde son texte : lire ne change
+rien sur l'ordinateur.
+
+Une commande plus longue que 2 minutes demanderait un bail (l'ordinateur dit
+régulièrement qu'il travaille encore) : ticket futur, pas construit.
