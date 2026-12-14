@@ -90,17 +90,18 @@
 
 			{# Title. Reads as plain text until hovered, becomes a field on
 			   click — the rename is the same commitRename() the sidebar uses.
-			   When `head.inline_menu` is true (Claude split-view pattern), the
-			   compact "…" button sits right beside the title instead of the far right. #}
-			<div class="min-w-0 {{ head_config.inline_menu|default(false) ? 'flex items-center gap-0.5 max-w-full' : 'flex-1' }}" data-head-title>
+			   Claude pattern (default everywhere unless `head.inline_menu: false`):
+			   the compact 28x28 "…" button sits right beside the title instead of the far right. #}
+			{% set use_inline_menu = head_config.inline_menu is not defined or head_config.inline_menu is not same as(false) %}
+			<div class="min-w-0 {{ use_inline_menu ? 'flex items-center gap-0.5 max-w-full' : 'flex-1' }}" data-head-title>
 				{# Plain text, too, for an item its reader may not rename. #}
 				<template x-if="{{ library_item ? shown_item ~ ' && !canRename(item)' : shown_item }}">
-					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
+					<span class="block max-w-full truncate px-1.5 h-7 leading-7 text-sm font-normal border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
 				</template>
 
 				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming && canRename(item)' : 'false' }}">
 					<button type="button"
-						class="max-w-full truncate rounded-lg px-2 py-1 text-start text-sm transition-colors border border-transparent hover:border-line hover:bg-intermediate hover:text-intermediate-content"
+						class="max-w-full truncate rounded-lg px-1.5 h-7 text-start text-sm font-normal transition-colors border border-transparent hover:border-line-dimmed hover:bg-intermediate hover:text-content"
 						:class="item.title ? '' : 'text-content-dimmed'"
 						x-tooltip.raw="{{ __('Rename') }}"
 						@click="startRename(item)"
@@ -117,7 +118,7 @@
 							size="1"
 							x-model="renameValue"
 							x-init="$nextTick(() => { $el.focus(); $el.select() })"
-							class="min-w-24 rounded-lg border border-line bg-transparent px-2 py-1 text-sm outline-hidden focus:border-line focus:ring-0"
+							class="min-w-24 rounded-lg border border-line bg-transparent px-1.5 h-7 text-sm outline-hidden focus:border-line focus:ring-0"
 							aria-label="{{ p__('label', 'Title') }}"
 							@keydown.enter.prevent="commitRename(item)"
 							@keydown.escape.prevent.stop="cancelRename()"
@@ -125,12 +126,13 @@
 					</span>
 				</template>
 
-				{% if head_config.inline_menu|default(false) %}
+				{% if use_inline_menu %}
 					<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item ~ ' && !isRenaming' : 'false' }}">
 						<button type="button"
 							class="flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 							:class="menuOpen ? 'bg-intermediate text-content' : ''"
 							aria-label="{{ p__('label', 'Options') }}"
+							x-tooltip.raw="{{ p__('label', 'Options') }}"
 							@click.stop="toggleMenu(item, $event, 'start')">
 							<i class="text-base ti ti-dots"></i>
 						</button>
@@ -163,11 +165,12 @@
 					</span>
 				</template>
 
-				{# Claude-style labeled Share first when head.share_label is enabled (Chat top bar). #}
+				{# Claude-style single labeled ghost action (`h-7`) when head.share_label is enabled;
+				   tucks away into the inline "…" menu when a split side panel is open so the bar stays uncluttered. #}
 				{% if head_config.share_label|default(false) %}
-					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary && (typeof panelOpen !== \'function\' || !panelOpen())' : 'false' }}">
 						<button type="button"
-							class="flex gap-1.5 items-center px-2.5 h-8 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate"
+							class="flex gap-1.5 items-center px-2 h-7 text-[13px] font-normal rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate cursor-pointer"
 							aria-label="{{ p__('label', 'Share') }}"
 							@click="share(item)">
 							<i class="text-base ti ti-share-2"></i>
@@ -191,18 +194,18 @@
 				{% if not head_config.share_label|default(false) %}
 					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
 						<button type="button"
-							class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+							class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 							aria-label="{{ p__('label', 'Share') }}"
 							x-tooltip.raw="{{ __('Share') }}"
 							@click="share(item)">
-							<i class="text-xl ti ti-share-2"></i>
+							<i class="text-base ti ti-share-2"></i>
 						</button>
 					</template>
 				{% endif %}
 
 				<template x-if="{{ library_item ? shown_item ~ ' && item.is_temporary' : 'false' }}">
 					<button type="button"
-						class="button button-sm h-8 button-outline"
+						class="button button-sm h-7 button-outline"
 						:processing="isSaving"
 						aria-label="{{ p__('label', 'Save') }}"
 						x-tooltip.raw="{{ __('Save · keep it after private mode') }}"
@@ -212,14 +215,14 @@
 					</button>
 				</template>
 
-				{% if not head_config.inline_menu|default(false) %}
+				{% if not use_inline_menu %}
 				<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item : 'false' }}">
 					<button type="button"
-						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+						class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 						:class="menuOpen ? 'bg-intermediate text-content' : ''"
 						aria-label="{{ p__('label', 'Options') }}"
 						@click.stop="toggleMenu(item, $event, 'end')">
-						<i class="text-xl ti ti-dots"></i>
+						<i class="text-base ti ti-dots"></i>
 					</button>
 				</template>
 				{% endif %}
@@ -270,6 +273,17 @@
 						</button>
 					</li>
 				</template>
+
+				{% if library_item and head_config.share_label|default(false) and (head_config.share is not defined or head_config.share is not same as(false)) %}
+				<template x-if="!menu.is_temporary && typeof panelOpen === 'function' && panelOpen()">
+					<li>
+						<button type="button" class="menu-item" @click="share(menu)">
+							<i class="ti ti-share-2"></i>
+							{{ p__('label', 'Share') }}
+						</button>
+					</li>
+				</template>
+				{% endif %}
 
 				{% if head_config.actions|default(null) %}
 					{% include head_config.actions %}
