@@ -27,6 +27,7 @@ use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\Status;
+use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
 
 /**
  * Lets a signed-in browser listen on the event server with its Portia session cookie, on the channel of
@@ -93,6 +94,7 @@ final class SessionAuthenticator implements ConnectionAuthenticatorInterface
             | InvalidArgumentException
             | UserNotFoundException
             | MicrosoftAuthenticationException
+            | WorkspaceNotFoundException
         ) {
             return null;
         }

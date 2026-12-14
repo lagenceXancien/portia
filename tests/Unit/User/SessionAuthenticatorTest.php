@@ -8,6 +8,14 @@ use Application;
 use DateTimeImmutable;
 use Easy\Container\Container;
 use Firebase\JWT\JWT;
+use Microsoft\Application\Security\MicrosoftWorkspaceSessionContext;
+use Microsoft\Application\Security\MicrosoftWorkspaceSessionGuard;
+use Microsoft\Domain\Repositories\MicrosoftTenantConnectionRepositoryInterface;
+use Microsoft\Domain\Repositories\MicrosoftWorkspaceIdentityRepositoryInterface;
+use Shared\Domain\ValueObjects\Id;
+use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Presentation\Cookies\UserCookie;
 use Presentation\Jwt\UserJwt;
@@ -213,6 +221,36 @@ final class SessionAuthenticatorTest extends TestCase
         $yves->setStatus(Status::INACTIVE);
 
         $this->assertNull($this->authenticator()->authenticate($this->attempt($this->cookie($yves))));
+    }
+
+    /**
+     * A legacy Microsoft session whose workspace was deleted: the guard cannot find the workspace. That is a
+     * "no", not a failure answered « later » (4001) that would cost a worker at every reconnection.
+     */
+    public function testALegacyMicrosoftSessionWhoseWorkspaceIsGoneIsANo(): void
+    {
+        $yves = $this->person('yves@example.test');
+        $workspace = new Id();
+        $workspaces = $this->createMock(WorkspaceRepositoryInterface::class);
+        $workspaces->expects(self::once())->method('ofId')->willThrowException(new WorkspaceNotFoundException($workspace));
+        $container = Application::make(Application::class);
+        $container->set('option.microsoft.sso.workspace_session_legacy', true);
+        $container->set(MicrosoftWorkspaceSessionGuard::class, new MicrosoftWorkspaceSessionGuard(
+            $this->createStub(MicrosoftWorkspaceIdentityRepositoryInterface::class),
+            $this->createStub(MicrosoftTenantConnectionRepositoryInterface::class),
+            $this->createStub(WorkspaceMembershipRepositoryInterface::class),
+            $workspaces,
+        ));
+        $session = new UserJwt(
+            $yves,
+            600,
+            authnSource: UserJwt::AUTHN_MICROSOFT,
+            microsoftContext: new MicrosoftWorkspaceSessionContext(new Id(), $workspace, new Id(), 1, 1, 1, 1),
+        );
+
+        $grant = $this->authenticator()->authenticate($this->attempt(UserCookie::name() . '=' . $session->getJwtString()));
+
+        $this->assertNull($grant);
     }
 
     public function testTheSessionOfSomeoneErasedIsANo(): void
