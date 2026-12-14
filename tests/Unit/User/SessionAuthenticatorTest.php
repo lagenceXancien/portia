@@ -158,6 +158,29 @@ final class SessionAuthenticatorTest extends TestCase
         $this->assertSame(0, $this->reads);
     }
 
+    /**
+     * The JWT library reads the header before the signature: a crafted one makes it throw a TypeError. That
+     * is a "no" like any forged cookie, not a failure that the event server would read as « later » (4001)
+     * and that would cost a worker.
+     *
+     * @dataProvider craftedHeaders
+     */
+    public function testACraftedHeaderIsANoNotACrash(string $header): void
+    {
+        $this->person('yves@example.test');
+        $token = rtrim(strtr(base64_encode($header), '+/', '-_'), '=') . '.e30.c2ln';
+
+        $this->assertNull($this->authenticator()->authenticate($this->attempt(UserCookie::name() . '=' . $token)));
+        $this->assertSame(0, $this->reads);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function craftedHeaders(): iterable
+    {
+        yield 'an algorithm that is a list' => ['{"alg":["x"]}'];
+        yield 'a key id that is a list' => ['{"alg":"HS256","kid":[]}'];
+    }
+
     public function testAnExpiredSessionIsANo(): void
     {
         $yves = $this->person('yves@example.test');

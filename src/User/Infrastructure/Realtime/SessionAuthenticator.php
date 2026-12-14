@@ -21,6 +21,7 @@ use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Throwable;
 use UnexpectedValueException;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
@@ -75,8 +76,16 @@ final class SessionAuthenticator implements ConnectionAuthenticatorInterface
         }
 
         try {
-            // Checks the signature before anything is read: a forged cookie costs no query. Expired, forged
-            // or not yet valid JWTs are UnexpectedValueExceptions.
+            // The signature alone, before anything else: whatever a malformed or forged cookie makes the
+            // JWT library throw (a crafted header throws a TypeError) is a "no", never a crash of the
+            // worker, and costs no query.
+            UserJwt::decodeSigned($token);
+        } catch (Throwable) {
+            return null;
+        }
+
+        try {
+            // Signed by this site: the person is read now. A database that cannot answer is not caught.
             $session = UserJwt::createFromJwtString($token);
         } catch (
             UnexpectedValueException
