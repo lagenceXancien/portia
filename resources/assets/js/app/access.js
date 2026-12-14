@@ -23,6 +23,10 @@ export function accessView() {
     memberIds: [],
     memberQuery: '',
     pickerUp: false,
+    pickerOpen: false,
+    pickerStyle: '',
+    pickerListMaxH: '16rem',
+    pickerTrigger: null,
     memberRole: 'VIEWER',
     transferUserId: '',
     publishing: false,
@@ -47,6 +51,7 @@ export function accessView() {
       this.resourceType = type;
       this.resourceId = id;
       this.state = null;
+      this.closePicker();
 
       // The modal name is bound to resourceType/resourceId in the template.
       // Wait for Alpine to apply that binding before asking the modal
@@ -330,6 +335,47 @@ export function accessView() {
       const box = field.getBoundingClientRect();
       const below = window.innerHeight - box.bottom;
       return below < 340 && box.top > below;
+    },
+
+    positionPicker(trigger = this.pickerTrigger) {
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const margin = 12;
+      const gap = 6;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const spaceBelow = Math.max(0, vh - rect.bottom - gap - margin);
+      const spaceAbove = Math.max(0, rect.top - gap - margin);
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const available = Math.max(140, openUp ? spaceAbove : spaceBelow);
+      const maxMenuHeight = Math.min(340, available);
+      const listMaxH = Math.max(96, maxMenuHeight - 56);
+      const width = Math.min(Math.max(rect.width, 260), vw - margin * 2);
+      const left = Math.min(Math.max(rect.left, margin), Math.max(margin, vw - width - margin));
+
+      this.pickerUp = openUp;
+      this.pickerListMaxH = `${Math.round(listMaxH)}px`;
+      this.pickerStyle = openUp
+        ? `position:fixed;z-index:60;left:${Math.round(left)}px;bottom:${Math.round(vh - rect.top + gap)}px;top:auto;right:auto;margin:0;width:${Math.round(width)}px;max-height:${Math.round(maxMenuHeight)}px;`
+        : `position:fixed;z-index:60;left:${Math.round(left)}px;top:${Math.round(rect.bottom + gap)}px;bottom:auto;right:auto;margin:0;width:${Math.round(width)}px;max-height:${Math.round(maxMenuHeight)}px;`;
+    },
+
+    togglePicker(trigger) {
+      if (this.pickerOpen) {
+        this.closePicker();
+        return;
+      }
+      this.pickerTrigger = trigger;
+      this.positionPicker(trigger);
+      this.pickerOpen = true;
+      this.$nextTick(() => {
+        this.positionPicker(trigger);
+        this.$refs.memberSearch?.focus();
+      });
+    },
+
+    closePicker() {
+      this.pickerOpen = false;
     },
 
     /** The members still to invite, narrowed by name or email. */
