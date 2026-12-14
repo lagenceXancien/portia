@@ -455,9 +455,25 @@ suivants diront qui sonne ce canal, et ce que la page lit alors.
 | Pièce | Où | Ce qu'elle fait |
 | --- | --- | --- |
 | Entrée | `User\Infrastructure\Realtime\SessionAuthenticator`, inscrite sous `session` par `UserModuleBootstrapper` (le module qui possède la session et sa révocation) | admis sur `user:<son id>`, rien d'autre, si : `Origin` est **exactement** l'origine de `REALTIME_STREAM_URL` (schéma, nom, port ; voir plus bas), le cookie de session est valable pour le même code qu'une requête web (`UserJwt` : signature, expiration, version de session, garde Microsoft), la personne est active et n'a pas été effacée, et le serveur d'événements est allumé. Sinon : refusé (4501). Un `Origin` absent, `null` ou d'un autre site est refusé sans rien lire en base ; un cookie mal formé ou mal signé aussi |
-| Nom de l'abonné | `session:<id>_<version de session>_<fin du cookie>` | la question des 15 minutes ne porte que ce nom : elle y relit que la fin du cookie n'est pas passée, que la personne est toujours active et que la version de session n'a pas bougé (déconnexion, mot de passe changé, accès Microsoft retiré). Sinon la connexion est fermée (3005), la page revient une fois, avec le cookie qu'elle a alors, et reçoit 4501 s'il n'est plus valable |
+| Nom de l'abonné | `session:<id>_<version de session>_<fin du cookie>` | la question des 15 minutes ne porte que ce nom : elle y relit que la fin du cookie n'est pas passée, que la personne est toujours active et que la version de session n'a pas bougé. Sinon la connexion est fermée (3005), la page revient une fois, avec le cookie qu'elle a alors, et reçoit 4501 s'il n'est plus valable. Ce que coupe cette question, ou ce qui attend la fin du cookie, est dans le tableau qui suit |
 | Page | `resources/assets/js/app/realtime.js`, lancé par l'entrée Vite `app` | ne démarre que si la page porte `<meta name="avatawork-realtime-stream">`, que `layouts/base.twig` n'écrit que serveur allumé, personne connectée, page non intégrée dans une autre (le Canvas) |
 | Origine dans Nginx | `docker/nginx.conf`, `deploy/realtime/nginx-http.conf` et `nginx-location.conf` | refuse (403) un `POST /connection/uni_sse` dont `Origin` est présent et ne nomme pas l'hôte de la requête (`Host`) ; sans `Origin` (Portia Desktop), la requête passe |
+
+Quand un changement de droits ferme la connexion d'une page (lu dans le code
+au 14/12/2026) :
+
+| Changement | Version de session changée ? | La connexion se ferme |
+| --- | --- | --- |
+| Déconnexion, mot de passe changé ou réinitialisé | oui | à la question des 15 minutes qui suit |
+| Personne rendue inactive ou effacée | non, mais relu à chaque question | à la question des 15 minutes qui suit |
+| Appartenance à un espace de travail : rôle synchronisé, rattachée ou détachée de Microsoft, suspendue, retirée | oui | à la question des 15 minutes qui suit |
+| Identité Microsoft retirée (`revoke()`) ou réactivée | oui | à la question des 15 minutes qui suit |
+| Identité Microsoft suspendue, connexion Microsoft de l'espace suspendue ou retirée, autorisations de l'espace révoquées | non | à la fin du cookie avec lequel la page s'est connectée : 2 heures au plus, une session Microsoft ne pouvant pas être longue. La garde Microsoft n'est relue qu'à l'ouverture : la page revient alors et reçoit 4501 |
+| Cookie arrivé à sa fin | — | à la question des 15 minutes qui suit la fin |
+
+Pendant ces délais, la page ne reçoit que des signaux sans contenu, et chaque
+appel à l'API qu'un signal lui fait faire est jugé avec les droits du moment :
+ce qui a été retiré est refusé.
 
 Ce que fait la page, selon le § 7 :
 
