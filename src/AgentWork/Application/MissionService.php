@@ -616,6 +616,7 @@ final class MissionService
             'execution_status' => $p['execution_status'] ?? $mission['status'],
             'financial_status' => $p['financial_status'] ?? ($p['charged_credits'] !== null ? 'settled' : 'reserved'),
             'cleanup_status' => $p['cleanup_status'] ?? 'retained', 'context_revoked' => $p['context_revoked'] ?? false,
+            'cancel_requested' => !empty($p['cancel_requested']),
             // The owner's own confirmed selection, so a resume can re-confirm
             // exactly it instead of rebuilding a context nobody reviewed.
             'sources' => $p['sources'] ?? [], 'connections' => $p['configuration']['connections'] ?? [],
