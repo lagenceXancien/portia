@@ -64,6 +64,18 @@ export class AvatarElement extends HTMLElement {
         }
     }
 
+    isGravatarBlankSrc(src) {
+        try {
+            const url = new URL(src, window.location.origin);
+            return (
+                (url.hostname === 'gravatar.com' || url.hostname.endsWith('.gravatar.com')) &&
+                url.searchParams.get('d') === 'blank'
+            );
+        } catch {
+            return false;
+        }
+    }
+
     render() {
         if (this._rendering) {
             return;
@@ -92,6 +104,11 @@ export class AvatarElement extends HTMLElement {
         this.innerHTML = '';
 
         if (src && src !== this.failedSrc) {
+            if (initials && !this.classList.contains('contain') && this.isGravatarBlankSrc(src)) {
+                let initialsDom = document.createElement('span');
+                initialsDom.textContent = initials;
+                this.appendChild(initialsDom);
+            }
             let el = document.createElement('img');
             el.alt = title || '';
             const fallbackToInitials = () => {
