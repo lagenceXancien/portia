@@ -514,12 +514,12 @@ final class CompanionStore
      * The action a parked call of a Chat message waits for, as stored: whoever reads it checks it belongs to the
      * conversation and workspace in hand.
      *
-     * @return null|array{id:string,workspace_id:string,conversation_id:?string,status:string,decision:?string,output:?array,error:?string}
+     * @return null|array{id:string,workspace_id:string,conversation_id:?string,status:string,decision:?string,output:?array,error:?string,taken:bool}
      */
     public function actionForCall(string $messageId, string $callId): ?array
     {
         $row = $this->db->fetchAssociative(
-            'SELECT id, workspace_id, conversation_id, status, decision, result FROM companion_action'
+            'SELECT id, workspace_id, conversation_id, status, decision, result, claimed_at FROM companion_action'
             . ' WHERE message_id = ? AND call_id = ? ORDER BY created_at DESC',
             [$messageId, mb_substr($callId, 0, 100)]
         );
@@ -536,6 +536,7 @@ final class CompanionStore
             'decision' => is_string($row['decision']) ? $row['decision'] : null,
             'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
             'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+            'taken' => self::taken($row),
         ];
     }
 
@@ -598,12 +599,21 @@ final class CompanionStore
         ) !== false;
     }
 
-    /** @return array{status:string,output:?array,error:?string} */
+    /**
+     * `taken`: the computer took the action and was not told no, so it may have done it whatever its status says now:
+     * an action given up while taken (a laptop asleep in the middle of a command) may have run (Sana, 14/12).
+     *
+     * @return array{status:string,output:?array,error:?string,taken:bool}
+     */
     public function outcome(string $actionId): array
     {
-        $row = $this->db->fetchAssociative('SELECT status, result FROM companion_action WHERE id = ?', [Uuid::fromString($actionId)->getBytes()], [ParameterType::BINARY]);
+        $row = $this->db->fetchAssociative(
+            'SELECT status, result, claimed_at, decision FROM companion_action WHERE id = ?',
+            [Uuid::fromString($actionId)->getBytes()],
+            [ParameterType::BINARY]
+        );
         if ($row === false) {
-            return ['status' => 'expired', 'output' => null, 'error' => null];
+            return ['status' => 'expired', 'output' => null, 'error' => null, 'taken' => false];
         }
         $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
 
@@ -611,7 +621,19 @@ final class CompanionStore
             'status' => (string) $row['status'],
             'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
             'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+            'taken' => self::taken($row),
         ];
+    }
+
+    /**
+     * Whether the computer took this action and was not told no: claimed_at is set when it takes it and never
+     * cleared, `decision = refused` means it was told not to.
+     *
+     * @param array<string,mixed> $row
+     */
+    private static function taken(array $row): bool
+    {
+        return $row['claimed_at'] !== null && $row['decision'] !== 'refused';
     }
 
     /**

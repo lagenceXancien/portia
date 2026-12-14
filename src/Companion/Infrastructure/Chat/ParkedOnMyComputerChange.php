@@ -154,8 +154,11 @@ final class ParkedOnMyComputerChange extends OnMyComputerChange implements Defer
             $action = $this->actionOf($parked, $call) ?? $action;
         }
 
+        $ran = in_array($action['status'], ['done', 'failed'], true)
+            || ($action['status'] === 'expired' && ($action['taken'] ?? false) === true);
+
         return ['status' => $action['status'], 'result' => (string) self::outcomeText($action)]
-            + (in_array($action['status'], ['done', 'failed'], true) ? ['may_have_run' => true] : []);
+            + ($ran ? ['may_have_run' => true] : []);
     }
 
     /**

@@ -115,7 +115,7 @@ final class CompanionStoreTest extends TestCase
         $this->assertFalse($this->store->finish($online, $id, 'maybe', null, null), 'only done, refused or failed');
         $this->assertTrue($this->store->finish($online, $id, 'done', ['entries' => [['name' => 'devis.txt']]], null));
         $this->assertFalse($this->store->finish($online, $id, 'done', [], null), 'a result is written once');
-        $this->assertSame(['status' => 'done', 'output' => ['entries' => [['name' => 'devis.txt']]], 'error' => null], $this->store->outcome($id));
+        $this->assertSame(['status' => 'done', 'output' => ['entries' => [['name' => 'devis.txt']]], 'error' => null, 'taken' => true], $this->store->outcome($id));
     }
 
     public function testAnotherComputerCannotAnswerForThisOne(): void

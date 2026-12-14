@@ -289,6 +289,70 @@ final class ComputerChatTest extends TestCase
         $this->assertTrue($this->store->finish($this->device, $id, 'done', ['written' => true], null), 'its result lands');
     }
 
+    /**
+     * « Et si l'action dépasse 7 minutes ? » (Sana, 14/12): a change the computer took and never finished in time (a
+     * laptop asleep in the middle of a command) may have run; one it never took, or was told not to do, did not.
+     *
+     * @dataProvider takenOrNot
+     */
+    public function testAChangeThatHeldTheRequestTooLongSaysItMayHaveRunOnlyIfTheComputerTookIt(string $how, bool $mayHaveRun): void
+    {
+        $now = 0.0;
+        $ticks = 0;
+        $change = new OnMyComputerChange($this->store, $this->device, [], function () use (&$now): float { return $now; }, function (int $us) use (&$now, &$ticks, $how): void {
+            $now += $us / 1_000_000;
+            if (++$ticks !== 1) {
+                return;
+            }
+            if ($how !== 'never taken') {
+                $this->store->claimNext($this->device);
+            }
+            if ($how === 'taken and refused') {
+                $this->db->executeStatement("UPDATE companion_action SET decision = 'refused'");
+            }
+            if ($how === 'taken, then given up by the cron') {
+                $this->db->executeStatement("UPDATE companion_action SET status = 'expired'");
+            }
+        }, $this->user);
+
+        $answer = $change->call($this->conversation, $this->workspace, $this->user, null, ['action' => 'run_command', 'command' => 'npm test', 'cwd' => 'C:\\Devis']);
+
+        $this->assertSame($mayHaveRun ? ComputerTool::MAY_HAVE_RUN : ComputerTool::NO_ANSWER, $answer->content, $how);
+        $this->assertSame('expired', $this->db->fetchOne('SELECT status FROM companion_action'), 'its late result will be refused');
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function takenOrNot(): iterable
+    {
+        yield 'never taken' => ['never taken', false];
+        yield 'taken, still running when the wait ends' => ['taken', true];
+        yield 'taken, then given up by the cron' => ['taken, then given up by the cron', true];
+        yield 'taken and refused' => ['taken and refused', false];
+    }
+
+    public function testAParkedChangeGivenUpWhileTakenSaysItMayHaveRunAndOneNeverTakenThatItDidNotAnswer(): void
+    {
+        [$parked, $call] = $this->parked(['action' => 'run_command', 'command' => 'npm test', 'cwd' => 'C:\\Devis']);
+        $this->change()->start($parked, $call, $this->workspace, $this->user);
+        $this->store->claimNext($this->device);
+        $this->db->executeStatement("UPDATE companion_action SET created_at = '2020-01-01 00:00:00', claimed_at = '2020-01-01 00:00:00'");
+        $this->assertSame(1, $this->store->expireStale());
+
+        foreach (['answer' => $this->change()->answer($parked, $call, []), 'release' => $this->change()->release($parked, $call)] as $how => $result) {
+            $this->assertSame(['expired', ComputerTool::MAY_HAVE_RUN, true], [$result['status'], $result['result'], $result['may_have_run'] ?? false], $how);
+        }
+
+        [$never, $neverCall] = $this->parked(['action' => 'run_command', 'command' => 'npm test', 'cwd' => 'C:\\Devis']);
+        $never->setParts(new PartCollection([$neverCall = new ToolPart('call-2', OnMyComputerChange::LOOKUP_KEY, $neverCall->params, 'call')]));
+        $this->change()->start($never, $neverCall, $this->workspace, $this->user);
+        $this->db->executeStatement("UPDATE companion_action SET created_at = '2020-01-01 00:00:00' WHERE status = 'pending'");
+        $this->assertSame(1, $this->store->expireStale());
+
+        $result = $this->change()->answer($never, $neverCall, []);
+        $this->assertSame(['expired', ComputerTool::NO_ANSWER], [$result['status'], $result['result']]);
+        $this->assertArrayNotHasKey('may_have_run', $result, 'never taken: it cannot have run');
+    }
+
     public function testStoppingAfterTheComputerFinishedReadsWhatItDid(): void
     {
         [$parked, $call] = $this->parked(['action' => 'write_file', 'path' => 'C:\\Devis\\a.txt', 'content' => 'x']);

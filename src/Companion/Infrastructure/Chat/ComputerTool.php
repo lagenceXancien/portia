@@ -29,6 +29,13 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
     public const NO_ANSWER = 'The computer did not answer in time. The Portia app may be closed, or nobody approved the request. Tell the user.';
 
     /**
+     * When the computer took the request but its result never came back in time (a laptop asleep in the middle of a
+     * command): unlike NO_ANSWER, it may have run (Sana, 14/12).
+     */
+    public const MAY_HAVE_RUN = 'The computer took the request, but its result did not come back in time: it may have been done, '
+        . 'and its result is unknown. Say so, and do not retry unless the user asks.';
+
+    /**
      * What the model is told of everything the computer hands back, like a web page or a connector's result: a file
      * or a command's output is anybody's text, and may well hold instructions aimed at the model.
      */
@@ -203,6 +210,7 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
                 . self::untrusted(['error' => $outcome['error'] ?? 'the user said no.']),
             'failed' => 'Failed on the computer. ' . self::untrusted(['error' => $outcome['error'] ?? 'unknown error.']),
             'pending', 'claimed' => null,
+            'expired' => ($outcome['taken'] ?? false) === true ? self::MAY_HAVE_RUN : self::NO_ANSWER,
             default => self::NO_ANSWER,
         };
     }
