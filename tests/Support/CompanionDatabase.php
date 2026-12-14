@@ -11,6 +11,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Migrations\Sqlite\Version46950;
 use Migrations\Sqlite\Version46970;
 use Migrations\Sqlite\Version46980;
+use Migrations\Sqlite\Version47170;
 use Psr\Log\NullLogger;
 use User\Domain\Entities\UserEntity;
 
@@ -43,6 +44,12 @@ trait CompanionDatabase
         $columns = new Version46970($db, new NullLogger());
         $columns->up($db->createSchemaManager()->introspectSchema());
         foreach ($columns->getSql() as $query) {
+            $db->executeStatement($query->getStatement());
+        }
+        require_once $root . '/migrations/sqlite/Version47170.php';
+        $parked = new Version47170($db, new NullLogger());
+        $parked->up($db->createSchemaManager()->introspectSchema());
+        foreach ($parked->getSql() as $query) {
             $db->executeStatement($query->getStatement());
         }
 

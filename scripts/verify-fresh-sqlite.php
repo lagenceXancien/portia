@@ -92,6 +92,14 @@ foreach (['delegated_client_id', 'service_client_id'] as $column) {
     }
 }
 
+// A write or a command of the Chat parks its turn: the action names the message and call it answers (lot 5b).
+$computerActionColumns = $schema->listTableColumns('companion_action');
+foreach (['message_id', 'call_id', 'claimed_at'] as $column) {
+    if (!isset($computerActionColumns[$column])) {
+        throw new RuntimeException('Fresh SQLite installation omitted computer action column: ' . $column);
+    }
+}
+
 $importColumns = $schema->listTableColumns('sharepoint_import_job');
 if (!isset($importColumns['next_attempt_at'])) {
     throw new RuntimeException(

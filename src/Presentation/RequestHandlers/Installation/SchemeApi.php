@@ -111,6 +111,7 @@ class SchemeApi extends InstallationApi implements
             'Migrations\\Sqlite\\Version46950',
             'Migrations\\Sqlite\\Version46970',
             'Migrations\\Sqlite\\Version46980',
+            'Migrations\\Sqlite\\Version47170',
             // The admin roles are rows, not schema: the first account needs the system role.
             'Migrations\\Sqlite\\Version47100',
         ];
