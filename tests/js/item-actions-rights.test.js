@@ -24,4 +24,31 @@ describe('rename and delete of the head bar and the Recents (the guest’s view,
     expect(actions.renamingId).toBe('d1');
     expect(window.modal.open).toHaveBeenCalledOnce();
   });
+
+  it('flips start-aligned menus to end-aligned when triggered near the right viewport edge', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true, writable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true, writable: true });
+    const actions = { ...itemActions(), config: {} };
+    const item = { id: 'c1', title: 'analyse-marche-ia-video-2026.md' };
+
+    // Inline "…" pushed near the right edge of the viewport by a long title.
+    actions.toggleMenu(item, {
+      currentTarget: { getBoundingClientRect: () => ({ left: 1356, right: 1384, top: 70, bottom: 98 }) },
+    }, 'start');
+
+    expect(actions.menuEnd).toBe(true);
+    expect(actions.menuX).toBe(56);
+    expect(actions.menuStyle()).toContain('right:56px;left:auto');
+    expect(actions.menuStyle()).toContain('max-width:calc(100vw - 24px)');
+
+    // Close and reopen with plenty of room on the right: stays start-aligned.
+    actions.closeMenu();
+    actions.toggleMenu(item, {
+      currentTarget: { getBoundingClientRect: () => ({ left: 1080, right: 1108, top: 70, bottom: 98 }) },
+    }, 'start');
+
+    expect(actions.menuEnd).toBe(false);
+    expect(actions.menuX).toBe(1080);
+    expect(actions.menuStyle()).toContain('left:1080px;right:auto');
+  });
 });

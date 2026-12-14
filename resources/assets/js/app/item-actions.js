@@ -157,13 +157,25 @@ export function itemActions() {
             }
 
             const rect = event.currentTarget.getBoundingClientRect();
+            const gutter = 12;
+            const minMenuWidth = 256;
             const spaceBelow = window.innerHeight - rect.bottom;
+            const spaceRight = window.innerWidth - rect.left;
+            const spaceLeft = rect.right;
+
+            let useEnd = align === 'end';
+            if (!useEnd && spaceRight < minMenuWidth + gutter && spaceLeft > spaceRight) {
+                useEnd = true;
+            } else if (useEnd && spaceLeft < minMenuWidth + gutter && spaceRight > spaceLeft) {
+                useEnd = false;
+            }
+
+            const maxOffset = Math.max(gutter, window.innerWidth - minMenuWidth - gutter);
+            const rawX = useEnd ? window.innerWidth - rect.right : rect.left;
 
             this.menuUp = spaceBelow < 280;
-            this.menuEnd = align === 'end';
-            this.menuX = this.menuEnd
-                ? window.innerWidth - rect.right
-                : rect.left;
+            this.menuEnd = useEnd;
+            this.menuX = Math.max(gutter, Math.min(maxOffset, rawX));
             this.menuY = Math.max(8, this.menuUp
                 ? window.innerHeight - rect.top
                 : rect.bottom);
@@ -252,8 +264,8 @@ export function itemActions() {
                 ? `right:${this.menuX}px;left:auto`
                 : `left:${this.menuX}px;right:auto`;
 
-            // Never taller than the room it opens into (one menu per zone, 24/11): it scrolls within.
-            const room = `max-height:${Math.max(200, window.innerHeight - this.menuY - 16)}px;overflow-y:auto`;
+            // Never taller or wider than the viewport it opens into.
+            const room = `max-width:calc(100vw - 24px);max-height:${Math.max(200, window.innerHeight - this.menuY - 16)}px;overflow-y:auto`;
 
             // Above the page's own layers (the chat composer, sticky bars).
             return this.menuUp
