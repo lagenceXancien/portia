@@ -567,6 +567,12 @@
 								// asked and lets a write be approved here, while the turn waits.
 								flush();
 								result.push({ type: 'computer_waiting', part });
+							} else if (type === 'tool' && part.name === 'on_my_computer_change' && !part.result) {
+								// A change on the person's computer (lot 5b, 14/12). While the turn streams, it holds the
+								// request as before (the page does not listen); once the stream ended on it, the turn is
+								// parked and this card holds it until the computer is done.
+								flush();
+								result.push({ type: 'computer_waiting', part, parked: !{{ ref }}.isProcessing });
 							} else if (type === 'tool' && part.name === 'ask_questions') {
 								// Its own card, never folded into the activity row:
 								// this is the turn's live surface.
@@ -928,7 +934,9 @@
 							</template>
 
 							<template x-if="group.type === 'computer_waiting'">
-								{% include "/snippets/chat/computer-approval.twig" %}
+								<div @questions:dismiss.stop="dismissQuestions($event.detail)">
+									{% include "/snippets/chat/computer-approval.twig" %}
+								</div>
 							</template>
 
 							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">

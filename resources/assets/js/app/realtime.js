@@ -255,6 +255,18 @@ export function startRealtime(doc = document, page = globalThis.location) {
     }
     const realtime = createRealtime({ url });
     realtime.start();
+    current = realtime;
 
     return realtime;
+}
+
+/** The page's listening, once started; null when the page does not listen. */
+let current = null;
+
+/**
+ * Whether this page listens on the event server (it named a stream it may open, and was not told to stop). A page
+ * that does not is never rung: what it waits for, it has to read for itself, as before the event server.
+ */
+export function listening() {
+    return current !== null && !current.stopped;
 }

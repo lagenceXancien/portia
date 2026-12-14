@@ -43,7 +43,13 @@ import {
  * these until a card is answered. Kept beside the mirror of it in PHP,
  * InteractiveToolInterface.
  */
-const INTERACTIVE_TOOLS = ['ask_questions', 'pick_voice'];
+const INTERACTIVE_TOOLS = ['ask_questions', 'pick_voice', 'on_my_computer_change'];
+/**
+ * A change on the person's computer parks the turn (lot 5b, 14/12): the computer, not the person, answers it, and
+ * the page resumes the turn once Portia says the action is over. Over: what the computer did, or why it did not.
+ */
+const COMPUTER_CHANGE = 'on_my_computer_change';
+const COMPUTER_FINAL = ['done', 'refused', 'failed', 'expired'];
 /**
  * Connector tools (5.1), named by the server with this prefix (ToolKey in
  * PHP). Any of them can be waiting on the user's approval. mcp__ (two
@@ -1504,7 +1510,7 @@ export function chat() {
          * message: it resumes the parked turn, so it goes out with parent_id
          * pointing at the message that asked, and no content.
          */
-        async submitAnswers({ messageId, payload }) {
+        async submitAnswers({ messageId, payload, idempotencyKey = null }) {
             if (this.hasActiveGeneration || !this.conversation || !messageId) {
                 return;
             }
@@ -1530,9 +1536,48 @@ export function chat() {
                 parentId: messageId,
                 addUser: false,
                 restorePrompt: false,
+                idempotencyKey,
             });
 
             return this.ask(data);
+        },
+
+        /**
+         * Resume the turn parked on a change on the person's computer once Portia says the computer is done. Read
+         * when the conversation opens, when the page is rung or reconnects, and when a stream ends parked on it:
+         * never on a timer. The resume carries the action's id as its idempotency key, so two tabs resume it once;
+         * what it posts is nothing, the server reads the computer's result itself.
+         */
+        async resumeComputerTurn() {
+            if (this._computerCheck) {
+                this._computerAgain = true;
+                return;
+            }
+            const pending = this.pendingQuestions;
+            if (!pending || pending.part.name !== COMPUTER_CHANGE) {
+                return;
+            }
+
+            this._computerCheck = true;
+            let action = null;
+            try {
+                action = (await api.get(`/companion/messages/${pending.messageId}/action`, {}, { errorHandler: false })).data;
+            } catch (_) {
+                action = null; // Not sent yet, or gone: the card offers to stop waiting.
+            } finally {
+                this._computerCheck = false;
+            }
+
+            if (COMPUTER_FINAL.includes(action?.status) && this.pendingQuestions?.messageId === pending.messageId) {
+                this._computerAgain = false;
+                await this.submitAnswers({ messageId: pending.messageId, payload: {}, idempotencyKey: action.id });
+                return;
+            }
+            if (this._computerAgain) {
+                // Rung again while reading: what changed meanwhile is read now.
+                this._computerAgain = false;
+                await this.resumeComputerTurn();
+            }
         },
 
         /**
@@ -2235,6 +2280,10 @@ export function chat() {
                 }
             };
             window.addEventListener('agent-call-bound', this._onAgentCallBound);
+            // A turn parked on the person's computer resumes when the page is rung, or reconnects (lot 5b).
+            this._onComputerSignal = () => this.resumeComputerTurn();
+            window.addEventListener('realtime:jobs', this._onComputerSignal);
+            window.addEventListener('realtime:connected', this._onComputerSignal);
             // Optional chaining: a workspace with no model at all has no adapter.
             this.$watch('adapter?.model?.key', () => this.fetchWorkspaceKnowledgeCapability());
             // La file part d'elle-même quand l'Agent et le chat ont fini.
@@ -2472,6 +2521,8 @@ ${edit.text}`;
         destroy() {
             window.removeEventListener('agent-thread-refreshed', this._onAgentThread);
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
+            window.removeEventListener('realtime:jobs', this._onComputerSignal);
+            window.removeEventListener('realtime:connected', this._onComputerSignal);
             this.workspaceKnowledgeDestroyed = true;
             clearTimeout(this.workspaceKnowledgeTimer);
             this.workspaceKnowledgeController?.abort();
@@ -3327,6 +3378,8 @@ ${edit.text}`;
 
             let msgId = conversation.meta?.last_message_id || null;
             this.generateTree(msgId);
+            // Opened while parked on the person's computer: the computer may have finished meanwhile (Sana, 14/12).
+            this.resumeComputerTurn();
 
             if (!this.preserveCurrentUrl) {
                 let url = new URL(window.location.href);
@@ -5003,6 +5056,10 @@ ${edit.text}`;
                 // The balance and the session-limit banner read the workspace
                 // store; a generation just charged it.
                 state.refreshWorkspace();
+                // Parked on the person's computer: it may have finished before this page could hear it.
+                if (parked) {
+                    this.resumeComputerTurn();
+                }
             }
         },
 

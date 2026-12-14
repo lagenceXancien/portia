@@ -1,8 +1,21 @@
 import api from './api.js';
+import { listening } from './realtime.js';
+
+/** What the computer is allowed to do once the person answered yes. */
+const ALLOWED = ['approved', 'always_folder', 'conversation_hour'];
 
 /**
  * The Chat's card while Portia waits for the person's computer. Every approval is given here since 24/11, writes
- * and commands alike; the card only lives while the tool runs, so the polling stops with it.
+ * and commands alike.
+ *
+ * It reads Portia when it appears, and again each time the page is rung (`realtime:jobs`) or reconnects
+ * (`realtime:connected`): never on a timer (decision of 10/12). A page that does not listen on the event server is
+ * never rung, so there, and only there, it keeps reading every 1.5 s as before 14/12: the turn then holds the request
+ * while the computer works, and nothing else would show the approval.
+ *
+ * `messageId` names the Chat message parked on the change (lot 5b, 14/12): the card then also reads where that
+ * message's action stands, to say « Running on your computer… » once it is allowed, and to offer « Stop waiting »
+ * until then.
  *
  * What the design reads, per item:
  * - `summary`, `path`, `preview` (a write's content) or `command`;
@@ -14,20 +27,34 @@ import api from './api.js';
  * - `final`: null while it waits, then 'done', 'refused', 'failed' or 'expired' once answered (the item stays in
  *   `items`, so the card can fold it into one line), with `error` when there is one.
  */
-export function companionApproval() {
+export function companionApproval({ messageId = null } = {}) {
     return {
         items: [],
         busy: false,
         timer: null,
+        poll: null,
         now: Date.now(),
+        messageId,
+        /** The action the parked message waits for: `{ id, kind, status, decision }`, or null. */
+        action: null,
 
         init() {
             this.load();
-            this.timer = setInterval(() => { this.now = Date.now(); this.load(); }, 1500);
+            // The countdown is this browser's own clock: it asks Portia nothing.
+            this.timer = setInterval(() => { this.now = Date.now(); }, 1000);
+            if (!listening()) {
+                this.poll = setInterval(() => this.load(), 1500);
+            }
+            this._onSignal = () => this.load();
+            window.addEventListener('realtime:jobs', this._onSignal);
+            window.addEventListener('realtime:connected', this._onSignal);
         },
 
         destroy() {
             clearInterval(this.timer);
+            clearInterval(this.poll);
+            window.removeEventListener('realtime:jobs', this._onSignal);
+            window.removeEventListener('realtime:connected', this._onSignal);
         },
 
         /** Items still waiting for an answer, in the order they came. */
@@ -35,11 +62,29 @@ export function companionApproval() {
             return this.items.filter(item => item.final === null);
         },
 
+        /** The parked action was allowed and the computer is doing it: stopping now would not stop it. */
+        get running() {
+            return this.action?.status === 'claimed' && ALLOWED.includes(this.action?.decision);
+        },
+
+        /** The parked turn can still be let go: nothing was allowed yet. */
+        get stoppable() {
+            return this.messageId !== null && !this.running;
+        },
+
         remaining(item) {
             return Math.max(0, Math.round((item.deadline - this.now) / 1000));
         },
 
         async load() {
+            if (this.messageId !== null) {
+                try {
+                    this.action = (await api.get(`/companion/messages/${this.messageId}/action`, {}, { errorHandler: false })).data;
+                } catch (_) {
+                    // Not sent yet, or gone: the card keeps waiting.
+                }
+            }
+
             let pending;
             try {
                 pending = (await api.get('/companion/pending', {}, { errorHandler: false })).data.data || [];

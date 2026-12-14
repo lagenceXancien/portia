@@ -6,6 +6,7 @@ import {
     createRealtime,
     Events,
     isFinal,
+    listening,
     SILENCE,
     startRealtime,
     STEADY,
@@ -261,9 +262,12 @@ describe('the browser listens on the event server', () => {
 
         expect(startRealtime(unnamed, page)).toBeNull();
         expect(fake.fetch).not.toHaveBeenCalled();
+        expect(listening()).toBe(false);
         const realtime = startRealtime(named, page);
         expect(realtime).not.toBeNull();
+        expect(listening()).toBe(true); // what the Chat's card asks before reading Portia on a timer (lot 5b)
         realtime.stop();
+        expect(listening()).toBe(false);
         vi.unstubAllGlobals();
     });
 
