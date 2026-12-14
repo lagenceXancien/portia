@@ -15,7 +15,6 @@ use Realtime\Application\PresenceInterface;
 use Realtime\Application\RequestingPage;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
-use User\Domain\Entities\UserEntity;
 
 /**
  * Offers « on my computer » to the Chat only while the person's computer is linked and online, so the model never
@@ -46,37 +45,32 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
     #[Override]
     public function getToolsForMessage(MessageEntity $message): iterable
     {
-        $id = (string) $message->getId();
-        if (isset($this->offered[$id])) {
-            return $this->offered[$id];
-        }
         // A temporary conversation leaves nothing behind, so it does not reach into a computer either.
-        if ($message->getConversation()->isTemporary()) {
-            return $this->offered[$id] = [];
-        }
+        return $this->offered[(string) $message->getId()] ??= $message->getConversation()->isTemporary() ? [] : $this->toolsFor($message);
+    }
+
+    /** @return array<string,ToolInterface> */
+    private function toolsFor(MessageEntity $message): array
+    {
         $parked = self::parkedOnChange($message);
         // The tools are called as the message's owner (its author, or the conversation's owner on a resumed turn).
         $requester = ComputerTool::requesterOf($message);
-        $device = $requester !== null && $requester->getId()->equals($message->getOwner()->getId())
-            ? $this->store->onlineDeviceOf($requester)
-            : null;
+        $asked = $requester !== null && $requester->getId()->equals($message->getOwner()->getId());
+        $device = $asked ? $this->store->onlineDeviceOf($requester) : null;
         if ($device === null || $requester === null) {
-            return $this->offered[$id] = $parked
-                ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null)]
-                : [];
+            return $parked ? [OnMyComputerChange::LOOKUP_KEY => new ParkedOnMyComputerChange($this->store, null)] : [];
         }
 
-        // In a project's conversation, the folders filed in that project come first (24/11).
+        // In a project's conversation, the folders filed in that project come first (24/11). Anything but a project's
+        // id finds none.
         $project = $message->getConversation()->getMeta('work_folder_id');
-        $filed = is_string($project) && $project !== ''
-            ? $this->store->projectPaths($requester, $project, $device)
-            : [];
+        $filed = is_string($project) ? $this->store->projectPaths($requester, $project, $device) : [];
 
-        $change = $parked || $this->listens($requester)
+        $change = $parked || $this->listens($requester->getId()->getValue()->toString())
             ? new ParkedOnMyComputerChange($this->store, $device, $filed, null, null, $requester)
             : new OnMyComputerChange($this->store, $device, $filed, null, null, $requester);
 
-        return $this->offered[$id] = [
+        return [
             OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed, null, null, $requester),
             OnMyComputerChange::LOOKUP_KEY => $change,
         ];
@@ -100,11 +94,10 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
      * itself, and the person is indeed listening. An API key, an automation or a page that does not listen never
      * says so, and keeps the request held as before.
      */
-    private function listens(UserEntity $requester): bool
+    private function listens(string $requesterId): bool
     {
-        return $this->realtime && $this->page->listens() && $this->presence->isPresent(
-            new Channel(ChannelNamespace::User, $requester->getId()->getValue()->toString())
-        );
+        return $this->realtime && $this->page->listens()
+            && $this->presence->isPresent(new Channel(ChannelNamespace::User, $requesterId));
     }
 
     /** Whether this message holds a change on the computer still waiting for its result. */

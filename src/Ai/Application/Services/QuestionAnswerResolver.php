@@ -12,7 +12,6 @@ use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\DeferredToolInterface;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
-use Closure;
 use InvalidArgumentException;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
@@ -112,10 +111,10 @@ final class QuestionAnswerResolver
      * this start (review of 14/12): read before, nothing starts for a call already answered; read after, work that
      * went out for a call answered meanwhile is released at once.
      *
-     * @param null|Closure(): void $reload refreshes $message from storage
+     * @param null|callable(): void $reload refreshes $message from storage
      * @return bool whether the call was resolved now (the work could not go out): the turn is then over, not parked
      */
-    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?Closure $reload = null): bool
+    public function startDeferred(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user, ?callable $reload = null): bool
     {
         if ($message->getRole() !== MessageRole::ASSISTANT) {
             return false;
@@ -198,7 +197,11 @@ final class QuestionAnswerResolver
         return $released;
     }
 
-    /** Whether $call is still unanswered on $message. */
+    /**
+     * Whether $call is still unanswered on $message: read again after each reload, so never assumed unchanged.
+     *
+     * @phpstan-impure
+     */
     private static function stillWaiting(MessageEntity $message, ToolPart $call): bool
     {
         foreach ($message->getParts()->all() as $part) {
