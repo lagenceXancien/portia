@@ -123,8 +123,8 @@ chat(
 	{% endif %}
 
 	{# Avatawork's work pane (deliverables, sources, automations), beside
-	   Details and Canvas; the head bar's "…" menu toggles it. #}
-	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
+	   Details and Canvas; `data-resizable` opts into #sidebar-resizer (300–560 px). #}
+	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work" data-resizable>
 		{% include "snippets/chat/side-panel.twig" %}
 	</div>
 

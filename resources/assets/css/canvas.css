@@ -74,6 +74,31 @@ aside#sidebar[data-resizable] {
 }
 
 @media (min-width: 64rem) {
+  /* Resizable left navigation sidebar (bounded by panel-resize.js via --nav-width). */
+  aside#nav-sidebar {
+    width: var(--nav-width, 16rem);
+  }
+
+  [data-collapsed] aside#nav-sidebar {
+    margin-inline-start: calc(-1 * var(--nav-width, 16rem));
+  }
+
+  [data-sidebar-resizing] aside#nav-sidebar {
+    transition: none;
+  }
+
+  aside#nav-sidebar > .sidebar-resizer-end {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    margin-inline-start: 0;
+    margin-inline-end: -0.5rem;
+    display: flex;
+  }
+
+  [data-collapsed] aside#nav-sidebar > .sidebar-resizer-end {
+    display: none;
+  }
+
   aside#sidebar[data-resizable] .sidebar-resizer {
     display: flex;
   }

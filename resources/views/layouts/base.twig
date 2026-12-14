@@ -66,11 +66,23 @@
       document.documentElement.dataset.collapsed = true;
     }
 
+    // Restore saved left menu and Work panel widths before paint (clamped to safe bounds).
+    var navW = parseInt(localStorage.getItem('avatawork:nav:width'), 10);
+    if (navW) {
+      document.documentElement.style.setProperty('--nav-width', Math.min(360, Math.max(228, navW)) + 'px');
+    }
+
     // Restore the right panel before paint, so a panel the user left open does
     // not slide in again on every page load. The pane key is applied by
     // SidebarController once the element exists.
     if ('sidebar' in localStorage) {
       document.documentElement.dataset.sidebar = true;
+      if (localStorage.getItem('sidebar') === 'work') {
+        var workW = parseInt(localStorage.getItem('avatawork:work-panel:width'), 10);
+        if (workW) {
+          document.documentElement.style.setProperty('--sidebar-width', Math.min(560, Math.max(300, workW)) + 'px');
+        }
+      }
     }
   </script>
 

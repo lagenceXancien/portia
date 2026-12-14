@@ -87,12 +87,16 @@
 				var key = localStorage.getItem('sidebar');
 				var el = document.getElementById('sidebar');
 
-				if (!key || !el || !el.querySelector('[data-pane="' + key + '"]')) {
+				var pane = el ? el.querySelector('[data-pane="' + key + '"]') : null;
+				if (!key || !el || !pane) {
 					delete document.documentElement.dataset.sidebar;
 					return;
 				}
 
 				el.dataset.key = key;
+				if (pane.hasAttribute('data-resizable')) {
+					el.dataset.resizable = 'true';
+				}
 			})();
 		</script>
 	</div>
