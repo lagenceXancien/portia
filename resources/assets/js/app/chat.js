@@ -335,8 +335,11 @@ export function chat() {
         resumeFolderAgent() {
             const conversation = this.conversation;
             if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
-            const call = [...(conversation.messages || [])].reverse()
-                .flatMap(message => [...(message.parts || [])].reverse())
+            // Only when that Agent's work is the last thing said (essai 15/12): after other exchanges, or for the Agent
+            // a process step started, the next message is for the chat, as with Claude.
+            const last = [...(conversation.messages || [])].reverse().find(message => message.role === 'assistant');
+            if (!last || last.process_handoff) return;
+            const call = [...(last.parts || [])].reverse()
                 .find(part => part?.name === 'call_agent' && part.params?.agent_id);
             if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
         },

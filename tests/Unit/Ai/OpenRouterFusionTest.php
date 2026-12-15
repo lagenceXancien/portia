@@ -545,6 +545,46 @@ final class OpenRouterFusionTest extends TestCase
         self::assertSame('Terminé.', $text);
     }
 
+    /** Essai 15/12: Opus wrote its answer in its thinking and only sent the follow-up chips; the person read nothing. */
+    public function testATurnThatOnlySendsFollowUpChipsIsAskedOnceForTheAnswer(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $message = Fixtures::userMessage($conversation, $user, 'C\'est bon, je valide.');
+        $requests = [];
+        $chips = new class implements ToolInterface {
+            public function isEnabled(): bool { return true; }
+            public function getDescription(): string { return 'Chips'; }
+            public function getSystemInstructions(?\Ai\Domain\Entities\MessageEntity $message = null): ?string { return null; }
+            public function getDefinitions(): array { return ['type' => 'object', 'properties' => []]; }
+            public function call(ConversationEntity $conversation, WorkspaceEntity $workspace, UserEntity $user, ?VectorSearchContextInterface $assistant = null, ?array $params = null): CallResponse
+            {
+                throw new \Ai\Infrastructure\Services\Tools\CallException('{"items":[]}', handledInUi: true);
+            }
+        };
+        $client = $this->getMockBuilder(Client::class)->disableOriginalConstructor()->onlyMethods(['sendRequest'])->getMock();
+        $client->expects(self::exactly(2))->method('sendRequest')
+            ->willReturnCallback(function (Model $sentModel, string $method, string $path, array $body) use (&$requests): Response {
+                $requests[] = $body;
+                return count($requests) === 1 ? $this->streamingMessageToolCallResponse('suggest_follow_ups', '{}') : $this->answerStreamingResponse();
+            });
+        $tools = $this->createMock(ToolCollection::class);
+        $tools->method('getSystemInstructionsForMessage')->willReturn([]);
+        $tools->method('getToolsForMessage')->willReturn(new \ArrayIterator(['suggest_follow_ups' => $chips]));
+        $tools->method('find')->willReturn($chips);
+        $service = $this->customMessageService($client, $tools, [[
+            'custom' => true, 'type' => 'llm', 'key' => 'openrouter/google/gemini-flash-latest', 'name' => 'Gemini Flash',
+            'enabled' => true, 'capabilities' => ['function_calling' => true], 'config' => [],
+        ]]);
+
+        $chunks = iterator_to_array($service->generateMessage(new Model('openrouter/google/gemini-flash-latest'), $message), false);
+        $text = implode('', array_map(static fn ($p) => $p instanceof TextDeltaPart ? $p->delta : '', $chunks));
+
+        self::assertNotEmpty(array_filter($chunks, static fn ($p) => $p instanceof ToolResultPart), 'the chips stay');
+        self::assertArrayNotHasKey('tools', $requests[1], 'the answer is asked without tools');
+        self::assertSame('Terminé.', $text);
+    }
+
     /** 28/10: a screenshot sent alone, without a word, never reached the model. */
     public function testAnImageSentWithoutTextStillReachesTheModel(): void
     {

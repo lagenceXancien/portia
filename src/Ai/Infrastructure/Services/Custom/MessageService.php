@@ -196,6 +196,7 @@ class MessageService extends AbstractBaseService implements
 
         $continue = true;
         $toolRounds = 0;
+        $wroteAny = false;
         $finalRound = false;
         $handedOver = false;
         $nudged = false;
@@ -347,6 +348,7 @@ class MessageService extends AbstractBaseService implements
                 }
             }
 
+            $wroteAny = $wroteAny || $wroteText;
             $calls = $this->normalizeToolCalls($calls);
             if (!$calls && $reasoningContent !== '') {
                 $calls = $this->extractDsmlToolCalls($reasoningContent);
@@ -518,6 +520,16 @@ class MessageService extends AbstractBaseService implements
 
                 if ($handledInUi) {
                     $continue = false;
+                    // Essai 15/12: Opus wrote its answer in its thinking, then only the follow-up chips: the person
+                    // read nothing. The chips stay; one more request, without tools, asks for the answer itself.
+                    if (!$wroteAny && !$nudged) {
+                        $nudged = true;
+                        $finalRound = true;
+                        $continue = true;
+                        unset($body['tools'], $body['tool_choice']);
+                        $body['messages'][] = ['role' => 'user', 'content' => 'Answer me now in plain text, in my language, from what you already found. '
+                            . 'If you could not do what I asked, say what blocked you and what I can do. Do not call any tool.'];
+                    }
                     break;
                 }
 

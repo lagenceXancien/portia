@@ -53,6 +53,8 @@ final class SuggestFollowUpsTool implements ToolInterface
             . 'opening a project folder, opening a task or document, opening process phases, retrying or skipping a blocked step, stopping a process, '
             . 'deleting a draft/task with confirmation, or opening a verified link). '
             . 'Call this ONLY at the very end of your final answer — AFTER writing your complete reply text and AFTER finishing all other tool calls. '
+            // Essai 15/12: Opus wrote its answer inside its thinking, then called this: the person read nothing.
+            . 'Your reply must be visible text of this turn, never only in your thinking: the person does not see your thinking. '
             . 'NEVER call it in the same tool batch as another tool (like workflow, web_search, or call_agent) and NEVER when calling ask_questions.';
     }
 

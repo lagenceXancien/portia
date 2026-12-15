@@ -29,7 +29,7 @@ final class WorkflowTool implements ToolInterface
 {
     public const KEY = 'workflow';
 
-    public function __construct(private ProcessRuns $runs, private ProcessTemplates $templates)
+    public function __construct(private ProcessRuns $runs, private ProcessTemplates $templates, private ?\AgentWork\Application\AgentApprovals $approvals = null)
     {
     }
 
@@ -50,7 +50,7 @@ final class WorkflowTool implements ToolInterface
             . 'action "save_document": saves a drafted document directly into the active process project folder (document_title + document_content, optional run_id) and immediately advances any waiting "document" step without leaving Chat. '
             . 'action "answer_step": answers the step that waits for the person, straight from the conversation, exactly like its task\'s buttons (run_id and node_id optional when one step waits for them): '
             . 'answer "done" for a task or a meeting (« c\'est fait », « j\'ai relu », « réunion tenue »), "approve" or "refuse" (+ reason, required to refuse) for an approval, '
-            . 'option_index for a choice, "yes" / "changes" / "refused" (+ reason as the note) for a client\'s answer. Call it as soon as the person says, in their own words, that the step is done or gives its answer: '
+            . 'option_index for a choice, "yes" / "changes" / "refused" (+ reason as the note) for a client\'s answer. A validation an Agent asked the person for (a task « … » the Agent gave them) is answered the same way: "approve" or "refuse" (+ reason), with task_id when several wait. Call it as soon as the person says, in their own words, that the step is done or gives its answer: '
             . 'never send them to a button for what they just told you. Only when the step needs something the conversation cannot carry (a mail to read before approving, a person to designate) does the result say to open the task. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
@@ -76,6 +76,7 @@ final class WorkflowTool implements ToolInterface
                 'document_content' => ['type' => 'string', 'description' => 'For "retry" or "save_document": full Markdown text of the document or brief saved into the project folder.'],
                 'answer' => ['type' => 'string', 'enum' => ['done', 'approve', 'refuse', 'yes', 'changes', 'refused'], 'description' => 'For "answer_step": the person\'s answer (see the action).'],
                 'option_index' => ['type' => 'integer', 'description' => 'For "answer_step" on a choice: the 0-based index of the option in the step\'s options.'],
+                'task_id' => ['type' => 'string', 'description' => 'For "answer_step" on a validation an Agent asked for, when several wait: its task id.'],
                 'reason' => ['type' => 'string', 'description' => 'For "answer_step": the person\'s reason or note, in their words (required to refuse an approval).'],
             ],
             'required' => ['action'],
@@ -470,6 +471,12 @@ TXT;
                     }
                 }
             }
+            if ($waiting === [] && $runId === '' && $nodeId === '') {
+                $agentAnswer = $this->answerAgentApproval($params, $project, $user);
+                if ($agentAnswer !== null) {
+                    return $agentAnswer;
+                }
+            }
             if (count($waiting) !== 1) {
                 return ['error' => $waiting === []
                     ? 'No step waits for the person in this project. Call "status" to see where the runs stand.'
@@ -501,6 +508,33 @@ TXT;
             'status' => 'answered',
             'run' => ['id' => $run['id'], 'name' => $run['payload']['name'], 'project' => $project->getName()],
         ] + $this->describeActiveState($run, $user);
+    }
+
+    /** A validation an Agent asked the person for, answered in their words (essai 15/12): null when none waits. */
+    private function answerAgentApproval(array $params, WorkFolderEntity $project, UserEntity $user): ?array
+    {
+        $taskId = trim((string) ($params['task_id'] ?? ''));
+        $tasks = array_values(array_filter($this->approvals?->waitingFor($user, $project) ?? [],
+            static fn ($task) => $taskId === '' || (string) $task->getId() === $taskId));
+        if ($tasks === []) {
+            return null;
+        }
+        if (count($tasks) > 1) {
+            return ['error' => 'Several validations wait for the person: give task_id.', 'validations' => array_map(
+                static fn ($task) => ['task_id' => (string) $task->getId(), 'title' => $task->getTitle()], $tasks)];
+        }
+        $answer = (string) ($params['answer'] ?? '');
+        $reason = trim((string) ($params['reason'] ?? ''));
+        if (!in_array($answer, ['approve', 'refuse'], true)) {
+            throw new ValidationException('A validation an Agent asked for is answered "approve" or "refuse".');
+        }
+        if ($answer === 'refuse' && $reason === '') {
+            throw new ValidationException('Ask the person why they refuse: a refusal needs a reason, the Agent reads it.');
+        }
+        $this->approvals->decide($tasks[0], $user, $answer === 'approve', $reason);
+
+        return ['status' => 'answered', 'validation' => $tasks[0]->getTitle(),
+            'next' => 'The Agent that asked resumes with this answer: say so in one sentence.'];
     }
 
     /** A client's answer, by the same people as its buttons: the step's assignee, the launcher or an editor of the project. */
