@@ -106,8 +106,11 @@ class WorkflowThread
     /**
      * Posts a concise, WhatsApp-style colleague handoff note into the process conversation
      * (without a synthetic user bubble) when a step blocks, hands off to an Agent/human, or finishes.
+     * Optional server-verified follow-up actions render directly below as Claude-style `↳` rows.
+     *
+     * @param list<array<string, mixed>> $followUps
      */
-    public function note(string $conversationId, string $text): void
+    public function note(string $conversationId, string $text, array $followUps = []): void
     {
         $clean = trim($text);
         if ($clean === '') {
@@ -122,9 +125,19 @@ class WorkflowThread
             return;
         }
         $model = $last->getModel() ?? new Model('workflow');
+        $parts = [new TextPart($clean)];
+        if ($followUps !== []) {
+            $parts[] = new ToolPart(
+                'followups-' . bin2hex(random_bytes(4)),
+                SuggestFollowUpsTool::KEY,
+                [],
+                'result',
+                SuggestFollowUpsTool::buildPayload($followUps),
+            );
+        }
         $message = MessageEntity::assistantMessage(
             $conversation,
-            new PartCollection([new TextPart($clean)]),
+            new PartCollection($parts),
             $last,
             new CreditCount(0),
             $model,

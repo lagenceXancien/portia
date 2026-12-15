@@ -55233,3 +55233,27 @@ msgstr "L'étape suivante est prête pour vous : « :step ». Ouvrez la tâche d
 
 msgid "The process “:name” is finished! Everything produced is saved in :folder."
 msgstr "Le processus « :name » est terminé ! Tous les livrables sont rangés dans :folder."
+
+msgid "Step restarted."
+msgstr "Étape relancée."
+
+msgid "Step skipped."
+msgstr "Étape passée."
+
+msgid "Process stopped."
+msgstr "Processus arrêté."
+
+msgid "Unable to stop this process."
+msgstr "Impossible d’arrêter ce processus."
+
+msgid "Delete « :name »?"
+msgstr "Supprimer « :name » ?"
+
+msgid "Delete this item?"
+msgstr "Supprimer cet élément ?"
+
+msgid "Deleted."
+msgstr "Supprimé."
+
+msgid "Unable to delete this item."
+msgstr "Impossible de supprimer cet élément."

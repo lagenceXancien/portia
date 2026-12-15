@@ -583,7 +583,9 @@ class ProcessRuns
         }
 
         $lines = [];
+        $followUps = [];
         $folderName = $taskFolder->getName();
+        $folderId = (string) $taskFolder->getId();
         $runName = (string) ($payload['name'] ?? '');
 
         if ($previousStatus !== 'done' && $run['status'] === 'done' && !isset($known['done'])) {
@@ -592,6 +594,14 @@ class ProcessRuns
                 'The process “:name” is finished! Everything produced is saved in :folder.',
                 [':name' => $runName, ':folder' => $folderName],
             ));
+            $followUps[] = [
+                'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
+                'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
+                'kind' => 'link',
+                'href' => '/app/work-folders/' . $folderId,
+                'external' => false,
+                'primary' => true,
+            ];
         } else {
             foreach ($steps as $nodeId => $step) {
                 if (!is_array($step)) {
@@ -619,6 +629,32 @@ class ProcessRuns
                                 '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
                                 [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
                             ));
+                            $followUps = [
+                                [
+                                    'id' => 'fu-reply-' . substr(sha1($nodeId), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Reply here')),
+                                    'kind' => 'reply',
+                                    'primary' => true,
+                                ],
+                                [
+                                    'id' => 'fu-retry-' . substr(sha1($nodeId), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Try again')),
+                                    'kind' => 'process_adapt',
+                                    'action' => 'retry',
+                                    'run_id' => (string) $run['id'],
+                                    'node_id' => (string) $nodeId,
+                                    'folder_id' => $folderId,
+                                    'primary' => false,
+                                ],
+                                [
+                                    'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
+                                    'kind' => 'link',
+                                    'href' => '/app/work-folders/' . $folderId,
+                                    'external' => false,
+                                    'primary' => false,
+                                ],
+                            ];
                         }
                     }
                 } elseif ($st === 'active') {
@@ -635,6 +671,14 @@ class ProcessRuns
                                 'Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed.',
                                 [':step' => $label],
                             ));
+                            $followUps[] = [
+                                'id' => 'fu-task-' . substr(sha1((string) $step['task_id']), 0, 6),
+                                'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
+                                'kind' => 'open_task',
+                                'task_id' => (string) $step['task_id'],
+                                'folder_id' => $folderId,
+                                'primary' => true,
+                            ];
                         }
                     }
                 }
@@ -643,7 +687,7 @@ class ProcessRuns
 
         if ($lines !== []) {
             try {
-                $this->threads->note($conversationId, implode("\n\n", array_slice($lines, 0, 2)));
+                $this->threads->note($conversationId, implode("\n\n", array_slice($lines, 0, 2)), $followUps);
             } catch (Throwable $error) {
                 error_log('process thread handoff ' . $run['id'] . ': ' . $error->getMessage());
             }

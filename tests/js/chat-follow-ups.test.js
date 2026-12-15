@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  post: vi.fn(),
+  delete: vi.fn(),
+  confirm: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.mock('../../resources/assets/js/app/api', () => ({
+  default: { post: mocks.post, delete: mocks.delete },
+}));
+vi.mock('../../resources/assets/js/base/confirm', () => ({
+  confirmWindow: mocks.confirm,
+}));
+vi.mock('../../resources/assets/js/base/toast', () => ({
+  toast: { success: mocks.toastSuccess, error: mocks.toastError },
+}));
+vi.mock('../../resources/assets/js/base/translate', () => ({
+  __: (text, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.replaceAll(k, String(v)), text),
+  p__: (_ctx, text) => text,
+}));
+
+const readTemplate = (rel) => readFileSync(resolve(process.cwd(), 'resources/views', rel), 'utf8');
+
+describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', () => {
+  beforeEach(() => {
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+    mocks.delete.mockReset().mockResolvedValue({ data: {} });
+    mocks.confirm.mockReset().mockResolvedValue(true);
+    mocks.toastSuccess.mockReset();
+    mocks.toastError.mockReset();
+  });
+
+  it('parses server-verified items and executes prompt, reply, open_task, open_process, process_adapt, stop_process, and delete_item', async () => {
+    const mod = await import('../../resources/assets/js/app/chat-follow-ups.js');
+
+    const part = {
+      name: 'suggest_follow_ups',
+      result: JSON.stringify({
+        items: [
+          { id: 'fu-1', label: 'Préparer un WhatsApp', kind: 'prompt', prompt: 'Rédige un WhatsApp court pour Maison Solène', primary: true },
+          { id: 'fu-2', label: 'Coller le brief', kind: 'reply', prefill: 'Voici le brief : ' },
+          { id: 'fu-3', label: 'Ouvrir la tâche', kind: 'open_task', task_id: 'task-1' },
+          { id: 'fu-4', label: 'Voir les phases', kind: 'open_process', run_id: 'run-1', folder_id: 'wf-1', name: 'Intro prospect' },
+          { id: 'fu-5', label: 'Réessayer l’analyse', kind: 'process_adapt', action: 'retry', run_id: 'run-1', node_id: 'n-3', folder_id: 'wf-1' },
+          { id: 'fu-6', label: 'Arrêter le processus', kind: 'stop_process', run_id: 'run-1', folder_id: 'wf-1', name: 'Intro prospect' },
+          { id: 'fu-7', label: 'Supprimer le brouillon', kind: 'delete_item', target_type: 'document', target_id: 'doc-9', target_title: 'Brouillon' },
+        ],
+      }),
+    };
+
+    const items = mod.parseFollowUpItems(part);
+    expect(items).toHaveLength(7);
+
+    const host = {
+      prompt: '',
+      isProcessing: false,
+      hasActiveGeneration: false,
+      canContinueConversation: true,
+      selectedWorkFolderId: 'wf-1',
+      tree: [{ index: 0, children: [{ id: 'm-1' }] }, { index: 0, children: [{ id: 'm-2' }] }],
+      $nextTick: (cb) => cb(),
+      submit: vi.fn(),
+      focusProcessRun: vi.fn(),
+      ...mod.followUpsMixin(),
+    };
+
+    expect(host.isLatestMessage({ id: 'm-1' })).toBe(false);
+    expect(host.isLatestMessage({ id: 'm-2' })).toBe(true);
+
+    // 1. prompt -> fills prompt and submits
+    await host.executeFollowUp(items[0]);
+    expect(host.prompt).toBe('Rédige un WhatsApp court pour Maison Solène');
+    expect(host.submit).toHaveBeenCalledTimes(1);
+
+    // 2. reply -> prefills and dispatches chat-reply-step
+    const replySpy = vi.fn();
+    window.addEventListener('chat-reply-step', replySpy, { once: true });
+    await host.executeFollowUp(items[1]);
+    expect(host.prompt).toBe('Voici le brief : ');
+    expect(replySpy).toHaveBeenCalledTimes(1);
+
+    // 3. open_task -> dispatches task-open
+    const taskSpy = vi.fn();
+    window.addEventListener('task-open', taskSpy, { once: true });
+    await host.executeFollowUp(items[2]);
+    expect(taskSpy).toHaveBeenCalledTimes(1);
+    expect(taskSpy.mock.calls[0][0].detail).toEqual({ id: 'task-1' });
+
+    // 4. open_process -> focuses right side pane
+    await host.executeFollowUp(items[3]);
+    expect(host.focusProcessRun).toHaveBeenCalledWith({ runId: 'run-1', folderId: 'wf-1', name: 'Intro prospect' });
+
+    // 5. process_adapt (retry) -> posts to /processes/runs/:id/retry
+    await host.executeFollowUp(items[4]);
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/retry', { node: 'n-3' }, { errorHandler: false });
+    expect(mocks.toastSuccess).toHaveBeenCalled();
+
+    // 6. stop_process -> confirms and cancels
+    await host.executeFollowUp(items[5]);
+    expect(mocks.confirm).toHaveBeenCalled();
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/cancel', { node: '' }, { errorHandler: false });
+
+    // 7. delete_item -> confirms with danger:true and deletes /library/:id
+    await host.executeFollowUp(items[6]);
+    expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ danger: true }));
+    expect(mocks.delete).toHaveBeenCalledWith('/library/doc-9', { errorHandler: false });
+  });
+
+  it('wires suggest_follow_ups cleanly in message.twig and follow-ups.twig with Claude-style corner arrows', () => {
+    const msgTpl = readTemplate('snippets/cards/message.twig');
+    const followUpsTpl = readTemplate('snippets/chat/follow-ups.twig');
+
+    expect(msgTpl).toContain("part.name === 'suggest_follow_ups'");
+    expect(msgTpl).toContain('snippets/chat/follow-ups.twig');
+    expect(followUpsTpl).toContain('data-testid="chat-follow-ups"');
+    expect(followUpsTpl).toContain('data-testid="chat-follow-up-item"');
+    expect(followUpsTpl).toContain('ti-corner-down-right');
+    expect(followUpsTpl).toContain('executeFollowUp(item)');
+  });
+});

@@ -24,6 +24,7 @@ import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
+import { followUpsMixin } from './chat-follow-ups.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -767,6 +768,7 @@ export function chat() {
         workFolderLoading: false,
         memorySaveDraft: null,
         ...processLaunchMixin(),
+        ...followUpsMixin(),
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
