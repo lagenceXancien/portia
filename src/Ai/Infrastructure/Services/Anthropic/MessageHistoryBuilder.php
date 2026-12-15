@@ -128,7 +128,42 @@ final class MessageHistoryBuilder
             ]);
         }
 
-        return $messages;
+        return self::mergeConsecutiveSameRole($messages);
+    }
+
+    /**
+     * Anthropic requires alternating user/assistant turns. Process handoff notes can sit
+     * directly after an assistant message without a synthetic user bubble, so adjacent
+     * messages with the same role are merged into one turn here.
+     *
+     * @param array<int, array<string, mixed>> $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private static function mergeConsecutiveSameRole(array $messages): array
+    {
+        $merged = [];
+        foreach ($messages as $msg) {
+            $role = $msg['role'] ?? null;
+            $blocks = is_array($msg['content'] ?? null)
+                ? $msg['content']
+                : [['type' => 'text', 'text' => (string) ($msg['content'] ?? '')]];
+
+            $prevIndex = count($merged) - 1;
+            if ($prevIndex >= 0 && ($merged[$prevIndex]['role'] ?? null) === $role) {
+                $prevBlocks = is_array($merged[$prevIndex]['content'] ?? null)
+                    ? $merged[$prevIndex]['content']
+                    : [['type' => 'text', 'text' => (string) ($merged[$prevIndex]['content'] ?? '')]];
+                $merged[$prevIndex]['content'] = array_merge($prevBlocks, $blocks);
+                continue;
+            }
+
+            $merged[] = [
+                'role' => $role,
+                'content' => $blocks,
+            ];
+        }
+
+        return $merged;
     }
 
     /** @param array<string, mixed> $message */

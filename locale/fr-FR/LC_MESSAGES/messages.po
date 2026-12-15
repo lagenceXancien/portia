@@ -55217,3 +55217,19 @@ msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » p
 
 msgid "Once completed and noted, click “Mark as done” to close this step of the process."
 msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour clôturer cette étape du processus."
+
+msgctxt "button"
+msgid "Reply here"
+msgstr "Répondre ici"
+
+msgid "“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step."
+msgstr "« :step » a besoin de vous : :detail — Répondez directement ici (ou déposez un fichier dans :folder) et je relancerai l'étape."
+
+msgid "“:step” is now under way — the Agent is on it and I’ll let you know as soon as it’s ready."
+msgstr "L'étape « :step » vient de démarrer — l'agent s'en occupe et je vous tiens au courant dès que c'est prêt."
+
+msgid "Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed."
+msgstr "L'étape suivante est prête pour vous : « :step ». Ouvrez la tâche depuis la carte ci-dessus (ou dans Mes tâches) pour consulter le brief et la marquer terminée une fois faite."
+
+msgid "The process “:name” is finished! Everything produced is saved in :folder."
+msgstr "Le processus « :name » est terminé ! Tous les livrables sont rangés dans :folder."

@@ -102,4 +102,34 @@ class WorkflowThread
         ]), $request, new CreditCount(0), $model);
         $this->em->flush();
     }
+
+    /**
+     * Posts a concise, WhatsApp-style colleague handoff note into the process conversation
+     * (without a synthetic user bubble) when a step blocks, hands off to an Agent/human, or finishes.
+     */
+    public function note(string $conversationId, string $text): void
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $message = MessageEntity::assistantMessage(
+            $conversation,
+            new PartCollection([new TextPart($clean)]),
+            $last,
+            new CreditCount(0),
+            $model,
+        );
+        $message->addMeta('process_handoff', true);
+        $this->em->flush();
+    }
 }

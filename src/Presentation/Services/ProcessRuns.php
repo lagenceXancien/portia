@@ -125,7 +125,7 @@ class ProcessRuns
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
         try {
-            return $this->move($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+            return $this->move($this->activate($run, (string) $start, $folder, $taskFolder, $launcher), true);
         } finally {
             if ($lease !== null) {
                 $this->store->release($run['id'], $lease);
@@ -482,7 +482,7 @@ class ProcessRuns
     }
 
     /** What advance does, for whoever already holds the run (its launch). */
-    private function move(array $run): array
+    private function move(array $run, bool $initialLaunch = false): array
     {
         if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
             return $run;
@@ -516,10 +516,142 @@ class ProcessRuns
         }
         $was = $run['status'];
         $run['status'] = self::status($run);
+        $run = $this->postThreadHandoff($run, $taskFolder, $launcher, $was, $initialLaunch);
         $run['next_at'] = time() + 60;
         $run = $this->store->save($run);
 
         return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
+    }
+
+    /**
+     * Saves a document/brief supplied in Chat into the run's project folder (before retrying a blocked step).
+     *
+     * @return array{id: string, title: string, folder: string}
+     */
+    public function saveDocument(array $run, string $title, string $content, UserEntity $author): array
+    {
+        [, $taskFolder] = $this->context($run);
+
+        return $this->steps->saveFolderDocument($taskFolder, $author, $title, $content);
+    }
+
+    /**
+     * Posts deduplicated colleague handoff updates into the process's Chat conversation
+     * whenever a run advances past launch (blocked step asking for info, Agent taking over,
+     * new human task ready, or process finished). Never runs on initial launch where the
+     * Chat model itself writes the bespoke kickoff coaching reply.
+     */
+    private function postThreadHandoff(
+        array $run,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+        string $previousStatus,
+        bool $initialLaunch,
+    ): array {
+        $payload = (array) ($run['payload'] ?? []);
+        $announced = array_values(array_filter((array) ($payload['thread_announced'] ?? []), 'is_string'));
+        $known = array_fill_keys($announced, true);
+        $nodes = (array) ($payload['nodes'] ?? []);
+        $steps = (array) ($payload['steps'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+
+        $mark = static function (string $key) use (&$announced, &$known): void {
+            if (!isset($known[$key])) {
+                $known[$key] = true;
+                $announced[] = $key;
+            }
+        };
+
+        if ($initialLaunch) {
+            foreach ($steps as $nodeId => $step) {
+                $st = (string) ($step['status'] ?? '');
+                if ($st === 'active') {
+                    $mark('active:' . $nodeId);
+                } elseif ($st === 'blocked') {
+                    $detail = trim((string) ($step['reason_detail'] ?? ''));
+                    $mark('blocked:' . $nodeId . ':' . substr(sha1($detail), 0, 8));
+                }
+            }
+            $run['payload']['thread_announced'] = array_slice($announced, -60);
+
+            return $run;
+        }
+
+        $conversationId = (string) ($payload['conversation_id'] ?? '');
+        if ($conversationId === '' || $this->threads === null) {
+            return $run;
+        }
+
+        $lines = [];
+        $folderName = $taskFolder->getName();
+        $runName = (string) ($payload['name'] ?? '');
+
+        if ($previousStatus !== 'done' && $run['status'] === 'done' && !isset($known['done'])) {
+            $mark('done');
+            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
+                'The process “:name” is finished! Everything produced is saved in :folder.',
+                [':name' => $runName, ':folder' => $folderName],
+            ));
+        } else {
+            foreach ($steps as $nodeId => $step) {
+                if (!is_array($step)) {
+                    continue;
+                }
+                $st = (string) ($step['status'] ?? '');
+                $rawNode = $nodes[$nodeId] ?? null;
+                if (!is_array($rawNode)) {
+                    continue;
+                }
+                $node = ProcessSteps::filled($rawNode, $answers);
+                $label = trim((string) ($node['label'] ?? ''));
+                $type = (string) ($node['type'] ?? '');
+                if ($label === '') {
+                    continue;
+                }
+
+                if ($st === 'blocked') {
+                    $detail = trim((string) ($step['reason_detail'] ?? ''));
+                    $key = 'blocked:' . $nodeId . ':' . substr(sha1($detail), 0, 8);
+                    if (!isset($known[$key])) {
+                        $mark($key);
+                        if ($detail !== '') {
+                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
+                                '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
+                                [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
+                            ));
+                        }
+                    }
+                } elseif ($st === 'active') {
+                    $key = 'active:' . $nodeId;
+                    if (!isset($known[$key])) {
+                        $mark($key);
+                        if ($type === 'agent') {
+                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
+                                '“:step” is now under way — the Agent is on it and I’ll let you know as soon as it’s ready.',
+                                [':step' => $label],
+                            ));
+                        } elseif ($type === 'task' && !empty($step['task_id'])) {
+                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
+                                'Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed.',
+                                [':step' => $label],
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($lines !== []) {
+            try {
+                $this->threads->note($conversationId, implode("\n\n", array_slice($lines, 0, 2)));
+            } catch (Throwable $error) {
+                error_log('process thread handoff ' . $run['id'] . ': ' . $error->getMessage());
+            }
+        }
+
+        $run['payload']['thread_announced'] = array_slice($announced, -60);
+
+        return $run;
     }
 
     /** Public validator for launch answers (reused by ProcessWebhookService before creating target projects). */

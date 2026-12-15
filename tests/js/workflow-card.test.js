@@ -86,6 +86,12 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(blocked).toBe('Agent failed: Le brief est absent du dossier.');
     const routed = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'done', port: 'failed', reason: 'agent_failed', reason_detail: 'Le brief est absent du dossier.' } });
     expect(routed).toBe('Failed, went on by the way planned: Agent failed: Le brief est absent du dossier.');
+
+    // Calm info-request presentation strips the alarming "Agent failed:" prefix when the Agent asks the user for missing details.
+    const askStep = { status: 'blocked', reason: 'agent_failed', reason_detail: 'Le dossier « Maison Solène » est vide. Pouvez-vous ajouter le brief ?' };
+    expect(card.isInfoRequest(askStep)).toBe(true);
+    expect(card.blockedNotice(askStep)).toBe('Le dossier « Maison Solène » est vide. Pouvez-vous ajouter le brief ?');
+    expect(card.isInfoRequest({ status: 'blocked', reason: 'agent_failed', reason_detail: 'timeout' })).toBe(false);
   });
 
   it('says whose answer it waits for, the client or anyone named (19/11)', () => {

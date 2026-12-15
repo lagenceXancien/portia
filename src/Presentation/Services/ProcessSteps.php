@@ -1242,6 +1242,41 @@ class ProcessSteps
         });
     }
 
+    /** Translates a handoff line in the reader's language (safe from cron workers too). */
+    public function localized(UserEntity $reader, callable $fn): string
+    {
+        return (string) $this->notices->within($reader, $fn);
+    }
+
+    /**
+     * Saves a note or brief provided in Chat directly into the process's project folder
+     * so a blocked Agent step can read it on retry.
+     *
+     * @return array{id: string, title: string, folder: string}
+     */
+    public function saveFolderDocument(
+        WorkFolderEntity $folder,
+        UserEntity $author,
+        string $title,
+        string $content,
+    ): array {
+        $cleanTitle = mb_substr(trim($title) !== '' ? trim($title) : $folder->getName(), 0, 255);
+        $document = new DocumentEntity($folder->getWorkspace(), $author, new Model(null), new Title($cleanTitle));
+        $document->setContent(new Content(trim($content)));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName());
+        $this->documents->add($document);
+        $this->tasks->flush();
+
+        return [
+            'id' => (string) $document->getId(),
+            'title' => $cleanTitle,
+            'folder' => $folder->getName(),
+        ];
+    }
+
     /**
      * An Agent step that lacks something asks (17/11, like Claude Code): each question becomes one task for
      * whoever launched the run, answered in the task's card. A question answered or dropped elsewhere closes it.

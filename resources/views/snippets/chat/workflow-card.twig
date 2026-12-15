@@ -44,7 +44,7 @@
 						<span class="text-xs text-content-dimmed truncate" x-text="summaryLine(run)"></span>
 						<span class="block overflow-hidden h-1 w-full rounded-full bg-line-dimmed" aria-hidden="true">
 							<span class="block h-full rounded-full transition-all duration-300"
-								:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
+								:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-amber-500' : 'bg-failure') : 'bg-content'"
 								:style="`width: ${progress(run).percent}%`"></span>
 						</span>
 					</div>
@@ -68,7 +68,7 @@
 				<template x-for="item in yourTurnItems(run)" :key="item.node.id">
 					<section class="flex flex-col gap-2.5 px-4 py-3.5 border-t border-line-dimmed" data-testid="workflow-step-yours" :aria-label="title(item.node)">
 						<div class="flex flex-wrap gap-2 items-center min-w-0">
-							<span class="rounded-full size-[7px] shrink-0 bg-failure" x-show="item.step?.status === 'blocked'" x-cloak aria-hidden="true"></span>
+							<span class="rounded-full size-[7px] shrink-0" :class="isInfoRequest(item.step) ? 'bg-amber-500' : 'bg-failure'" x-show="item.step?.status === 'blocked'" x-cloak aria-hidden="true"></span>
 							<span class="font-medium break-words grow text-content" x-text="title(item.node)"></span>
 							<template x-if="stepTask(item) && item.step?.assignee !== me && item.step?.assignee_name">
 								<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>

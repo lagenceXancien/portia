@@ -248,7 +248,8 @@ chat(
 					</template>
 
 					<div class="flex flex-col gap-3 md:gap-4 mt-4"
-						@connector-view:message.window="sendFromInterface($event.detail)">
+						@connector-view:message.window="sendFromInterface($event.detail)"
+						@chat-reply-step.window="$nextTick(() => { $refs.prompt?.focus(); $refs.prompt?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); })">
 						<template x-for="node in tree" :key="node.children[node.index]?.id">
 							{# Le dernier échange réserve une hauteur d'écran pendant la
 							   génération, pour que la question reste en haut et que la

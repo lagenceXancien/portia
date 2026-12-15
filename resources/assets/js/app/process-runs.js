@@ -929,6 +929,29 @@ export const folderProcesses = (initialFolderId) => ({
     return p__('process', 'Done');
   },
 
+  isInfoRequest(step = null) {
+    if (!step || !['agent_failed', 'agent_blocked'].includes(step.reason)) return false;
+    const detail = String(step.reason_detail || '').trim();
+    if (!detail) return false;
+    return detail.includes('?') || detail.length >= 45;
+  },
+
+  blockedNotice(step = null) {
+    if (!step) return '';
+    if (this.isInfoRequest(step)) return String(step.reason_detail || '').trim();
+    return this.reason(step.reason, step);
+  },
+
+  replyToBlockedStep(run, item) {
+    window.dispatchEvent(new CustomEvent('chat-reply-step', {
+      detail: {
+        runId: run?.id || null,
+        nodeId: item?.node?.id || null,
+        stepLabel: item?.node ? this.title(item.node) : '',
+      },
+    }));
+  },
+
   reason(code, step = null) {
     if ((code === 'agent_failed' || code === 'agent_blocked') && step?.reason_detail) {
       return __('Agent failed: :reason', { ':reason': step.reason_detail });

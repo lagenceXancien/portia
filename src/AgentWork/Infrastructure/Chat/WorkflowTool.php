@@ -46,6 +46,7 @@ final class WorkflowTool implements ToolInterface
             . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — for open-ended free-text '
             . 'questions (like a prospect name, email, date, or custom brief), pass options=[] with allow_other=true instead of '
             . 'inventing dummy radio options; for categorical questions, provide 2 to 6 concrete options with allow_other=true). action "status": where the runs of the project stand. '
+            . 'action "retry": retries a blocked step (run_id, optional node_id, and optional document_title + document_content to save a brief or missing information the person just provided in Chat straight into the project folder before restarting the step). '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
             . 'box, then « Projet » (recette 08/12: name no other button, there is none). When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
@@ -57,14 +58,17 @@ final class WorkflowTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'stop']],
+                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'retry', 'stop']],
                 'process_id' => ['type' => 'string', 'description' => 'For "launch": the workflow\'s id, as "list" gives it.'],
                 'answers' => [
                     'type' => 'object',
                     'description' => 'For "launch": the answers to its launch questions, by question label.',
                     'additionalProperties' => ['type' => 'string'],
                 ],
-                'run_id' => ['type' => 'string', 'description' => 'For "stop": the run, as "status" gives it.'],
+                'run_id' => ['type' => 'string', 'description' => 'For "stop" or "retry": the run id, as "status" gives it (optional for "retry" when one run is blocked).'],
+                'node_id' => ['type' => 'string', 'description' => 'For "retry": optional blocked step id (defaults to the run\'s currently blocked step).'],
+                'document_title' => ['type' => 'string', 'description' => 'For "retry": optional title for a brief or note to save into the project folder before restarting the blocked step.'],
+                'document_content' => ['type' => 'string', 'description' => 'For "retry": optional full text of the brief or missing details provided by the person, saved into the project folder before restarting the blocked step.'],
             ],
             'required' => ['action'],
         ];
@@ -85,6 +89,7 @@ final class WorkflowTool implements ToolInterface
             $answer = match ($action) {
                 'launch' => $this->launch($project, $conversation, $workspace, $user, $params ?? []),
                 'status' => $this->status($project, $user),
+                'retry' => $this->retry($params ?? [], $project, $workspace, $user),
                 'stop' => $this->stop((string) ($params['run_id'] ?? ''), $project, $workspace, $user),
                 default => $this->list($project, $workspace, $user),
             };
@@ -114,6 +119,7 @@ When you launch a process or report its progress with the `workflow` tool:
 - If a human task was just created for the person (`assigned_to_user: true`): clearly explain why this task was just created for them right now (do not assume they expected a task), give the brief context, translate the step's title and instructions into concrete, practical advice tailored to this specific situation (for example suggesting a quick call, email, or WhatsApp message to gather what is needed or what to keep in mind), and state an unambiguous "Definition of Done" so they know exactly when they can click « Marquer comme terminée » to trigger the next step automatically (mentioning concretely what comes next or who takes over from `next_steps`).
 - If a task was created for a teammate (`assigned_to_user: false` with `assignee_name`): tell the person clearly who received the task, what that colleague will handle, and that things will continue automatically once they finish.
 - If an AI Agent is taking over right now (`type: "agent"`): explain warmly and concretely what the Agent is starting on for this project, like a teammate taking the baton in a group chat.
+- If a process step is blocked asking for missing information (such as a brief or client details) and the person provides that information in the Chat: call `workflow(action="retry", run_id=..., document_title=..., document_content=...)` to file their brief/details directly into the project folder and restart the blocked step automatically, then confirm warmly like a colleague that it is saved and back under way!
 - Keep it concise, human, and reassuring (a short paragraph or a few crisp lines — no robotic templates, no raw technical IDs). Mention the process name naturally so it stays clickable.
 TXT;
     }
@@ -281,6 +287,7 @@ TXT;
                 $instructions = $isActive ? trim((string) ($config['message'] ?? $config['prompt'] ?? $config['description'] ?? '')) : '';
                 $assigneeId = (string) ($step['assignee'] ?? '');
                 $steps[] = array_filter([
+                    'node_id' => $isActive ? (string) ($node['id'] ?? '') : null,
                     'label' => (string) ($node['label'] ?? $node['type']),
                     'type' => $isActive ? (string) ($node['type'] ?? '') : null,
                     'status' => $stepStatus,
@@ -288,12 +295,76 @@ TXT;
                     'with' => $step['assignee_name'] ?? null,
                     'assigned_to_user' => $isActive && $assigneeId !== '' ? $assigneeId === $userId : null,
                     'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
+                    'reason_detail' => $stepStatus === 'blocked' && is_string($step['reason_detail'] ?? null) && $step['reason_detail'] !== '' ? $step['reason_detail'] : null,
                 ], static fn (mixed $v): bool => $v !== null && $v !== '');
             }
             $runs[] = ['id' => $run['id'], 'name' => $run['name'], 'status' => $run['status'], 'steps' => $steps];
         }
 
         return ['runs' => array_slice($runs, 0, 10)];
+    }
+
+    /** @return array<string, mixed> */
+    private function retry(array $params, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($project === null || !$project->getWorkspace()->getId()->equals($workspace->getId())
+            || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'The person cannot update a workflow in this project.'];
+        }
+
+        $runId = trim((string) ($params['run_id'] ?? ''));
+        if ($runId === '') {
+            foreach ($this->runs->ofFolder($project) as $candidate) {
+                if (($candidate['status'] ?? '') === 'blocked') {
+                    $runId = (string) $candidate['id'];
+                    break;
+                }
+            }
+        }
+        if ($runId === '') {
+            return ['error' => 'No blocked process step was found in this project.'];
+        }
+
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ((string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()) {
+            return ['error' => 'This run does not belong to the current project.'];
+        }
+
+        $nodeId = trim((string) ($params['node_id'] ?? ''));
+        if ($nodeId === '') {
+            foreach ((array) ($run['payload']['steps'] ?? []) as $id => $step) {
+                if (is_array($step) && ($step['status'] ?? '') === 'blocked') {
+                    $nodeId = (string) $id;
+                    break;
+                }
+            }
+        }
+        if ($nodeId === '') {
+            return ['error' => 'This process has no blocked step to retry.'];
+        }
+
+        $savedDocument = null;
+        $docContent = trim((string) ($params['document_content'] ?? ''));
+        if ($docContent !== '') {
+            $docTitle = trim((string) ($params['document_title'] ?? ''));
+            if ($docTitle === '') {
+                $docTitle = 'Brief — ' . $project->getName();
+            }
+            $savedDocument = $this->runs->saveDocument($run, $docTitle, $docContent, $user);
+        }
+
+        $run = $this->runs->unblock($run, $nodeId, $user, true);
+
+        return array_filter([
+            'status' => 'retried',
+            'run' => [
+                'id' => $run['id'],
+                'name' => $run['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+            'saved_document' => $savedDocument,
+        ], static fn (mixed $v): bool => $v !== null) + $this->describeActiveState($run, $user);
     }
 
     /** @return array<string, mixed> */
