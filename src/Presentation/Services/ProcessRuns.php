@@ -863,7 +863,7 @@ class ProcessRuns
                     }
                 }
             }
-            if ($autoLine !== null) {
+            if ($autoLine !== null && trim($autoLine) !== '') {
                 $mark($doneKey);
                 try {
                     $this->threads->timelineEvent($conversationId, $autoLine, 'ti-check');

@@ -4167,6 +4167,7 @@ ${edit.text}`;
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // La prochaine vérification réessaiera.
             }
@@ -4195,6 +4196,7 @@ ${edit.text}`;
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // Next run event or poll will retry quietly.
             } finally {

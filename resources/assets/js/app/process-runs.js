@@ -494,7 +494,8 @@ export const folderProcesses = (initialFolderId) => ({
     if (!run || this.isPast(run)) return '';
     const current = this.progress(run).current;
     if (!current) return '';
-    return [this.title(current.node), this.meta(current)].filter(Boolean).join(' · ');
+    const detail = current.node?.type === 'agent' ? this.stepLabel(current) : this.meta(current);
+    return [this.title(current.node), detail].filter(Boolean).join(' · ');
   },
 
   /** Whether an active run has an on-path step currently waiting on the person reading. */

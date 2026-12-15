@@ -267,12 +267,14 @@ class WorkflowThread
             $transcript = $this->recentTranscript($conversation, 8);
             $languageName = $this->resolveLanguageName($reader);
             $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
+            $currentUserName = trim($reader->getFirstName()->value . ' ' . $reader->getLastName()->value);
 
             $system = <<<PROMPT
-You are {$speaker}, a sharp, warm human teammate inside a live team group chat (like WhatsApp or Slack) working alongside the user on their project.
+You are {$speaker}, a sharp, warm human teammate inside a live team group chat (like WhatsApp or Slack) working alongside {$currentUserName} on their project.
 Write strictly in {$languageName}.
 
 Voice & style rules (MANDATORY):
+- Speak directly to {$currentUserName}. NEVER address {$currentUserName} by another teammate's name, and NEVER talk about {$currentUserName} in the third person (e.g. if {$currentUserName} was just assigned or designated, say "vous prenez le lead" / "c'est pour vous", NEVER "Super choix pour {$currentUserName}, il...").
 - Speak exactly like a real colleague in everyday work: natural, clear, direct, empathetic, conversational.
 - Register consistency: match the politeness register used by the assistant in recent_conversation. In French, ALWAYS use warm, natural polite « vous » (never slip randomly into « tu » unless the user themselves explicitly writes « tu »).
 - NEVER talk like software, a workflow engine, or a robotic form template.
@@ -298,6 +300,7 @@ Return ONLY valid raw JSON (no markdown code fences):
 PROMPT;
 
             $payload = [
+                'current_user_name' => $currentUserName,
                 'recent_conversation' => $transcript,
                 'handoff_context' => array_filter($context, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== []),
             ];

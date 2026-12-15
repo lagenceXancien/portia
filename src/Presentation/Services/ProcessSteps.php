@@ -1364,11 +1364,11 @@ class ProcessSteps
     {
         $type = (string) ($node['type'] ?? '');
         $label = trim((string) ($node['label'] ?? ''));
-        if ($label === '') {
+        if ($label === '' || !in_array($type, ['folder', 'if', 'check', 'move', 'notify', 'action'], true)) {
             return null;
         }
 
-        return $this->notices->within($reader, static function () use ($type, $label, $step, $port): ?string {
+        $line = trim($this->notices->within($reader, static function () use ($type, $label, $step, $port): string {
             if ($type === 'folder') {
                 $subs = array_values(array_filter((array) ($step['subfolders'] ?? []), 'is_string'));
                 if ($subs !== []) {
@@ -1389,8 +1389,10 @@ class ProcessSteps
                 return $label;
             }
 
-            return null;
-        });
+            return '';
+        }));
+
+        return $line !== '' ? $line : null;
     }
 
     public function nextStepLabel(array $run, string $nodeId): string
@@ -1533,10 +1535,11 @@ class ProcessSteps
             $lines = [];
             $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
 
+            $safeStep = str_replace(['« ', ' »', '«', '»'], ['“', '”', '“', '”'], $stepLabel);
             $expected = $explicit !== ''
                 ? $explicit
                 : __('Complete “:step” for :project and note any key decisions or information gathered in the folder.', [
-                    ':step' => $stepLabel !== '' ? $stepLabel : $folder->getName(),
+                    ':step' => $safeStep !== '' ? $safeStep : $folder->getName(),
                     ':project' => $folder->getName(),
                 ]);
             $lines[] = __('What is expected') . ' : ' . $expected;
