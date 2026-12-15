@@ -366,6 +366,35 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(tpl).not.toContain('border border-line-dimmed bg-main');
     });
 
+    it('keeps downstream phases visible when a decision loops back to an earlier step while active', () => {
+      const loopedRun = {
+        status: 'active',
+        nodes: [
+          { id: 's', type: 'start' },
+          { id: 'ask', type: 'task', label: 'Poser les questions', config: { phase: '1. Qualifier' } },
+          { id: 'decide', type: 'choice', label: 'Poursuit-on ?', config: { phase: '1. Qualifier', options: ['Lead qualifié', 'À clarifier'] } },
+          { id: 'prop', type: 'task', label: 'Rédiger proposition', config: { phase: '2. Recommandation' } },
+          { id: 'e', type: 'end' },
+        ],
+        edges: [
+          { from: 's', to: 'ask', port: 'next' },
+          { from: 'ask', to: 'decide', port: 'next' },
+          { from: 'decide', to: 'ask', port: 'choice:1' },
+          { from: 'decide', to: 'prop', port: 'choice:0' },
+          { from: 'prop', to: 'e', port: 'next' },
+        ],
+        steps: {
+          ask: { status: 'active' },
+          decide: { status: 'done', port: 'choice:1' },
+        },
+      };
+
+      const reachable = processRuns.reachableNodeIds(loopedRun);
+      expect(reachable.has('ask')).toBe(true);
+      expect(reachable.has('decide')).toBe(true);
+      expect(reachable.has('prop')).toBe(true);
+    });
+
     it('renders dedicated null-safe Process view inside the existing right side pane with collapsible phases and off-path toggle', () => {
       const tpl = readTemplate('snippets/chat/side-panel.twig');
       const msgTpl = readTemplate('snippets/cards/message.twig');

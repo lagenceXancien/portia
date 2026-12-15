@@ -122,6 +122,7 @@ class MessageResource implements JsonSerializable
             'speaker' => self::speakerView($res->getMeta('speaker')),
             'deliverables' => self::deliverablesView($res->getMeta('deliverables')),
             'process_handoff' => (bool) $res->getMeta('process_handoff'),
+            'process_user_action' => (bool) ($res->getMeta('process_user_action') || $res->getMeta('process_choice_turn')),
             'timeline_event' => (bool) $res->getMeta('timeline_event'),
             'timeline_icon' => is_string($res->getMeta('timeline_icon')) ? $res->getMeta('timeline_icon') : null,
             'input_labels' => array_values(array_filter((array) $res->getMeta('agent_input_labels'), 'is_string')),

@@ -543,6 +543,23 @@ class ProcessRuns
      * new human task ready, or process finished). Never runs on initial launch where the
      * Chat model itself writes the bespoke kickoff coaching reply.
      */
+    /** Unique occurrence stamp for a step so loop-back visits (e.g. "À clarifier" or refusal) re-announce cleanly. */
+    private static function stepOccurrence(array $step): string
+    {
+        foreach (['task_id', 'mission_id', 'started_at', 'ended_at'] as $field) {
+            $val = trim((string) ($step[$field] ?? ''));
+            if ($val !== '' && $val !== '0') {
+                return $val;
+            }
+        }
+        $ids = array_values(array_filter(array_map('strval', (array) ($step['task_ids'] ?? []))));
+        if ($ids !== []) {
+            return $ids[0];
+        }
+
+        return '0';
+    }
+
     /**
      * Posts chronological WhatsApp-style timeline events, Agent deliverable messages, and
      * warm colleague handoffs into the process conversation whenever a run advances past launch.
@@ -573,17 +590,21 @@ class ProcessRuns
 
         if ($initialLaunch) {
             foreach ($steps as $nodeId => $step) {
+                if (!is_array($step)) {
+                    continue;
+                }
                 $st = (string) ($step['status'] ?? '');
+                $occ = self::stepOccurrence($step);
                 if ($st === 'active') {
-                    $mark('active:' . $nodeId);
+                    $mark('active:' . $nodeId . ':' . $occ);
                 } elseif ($st === 'blocked') {
                     $detail = trim((string) ($step['reason_detail'] ?? ''));
-                    $mark('blocked:' . $nodeId . ':' . substr(sha1($detail), 0, 8));
+                    $mark('blocked:' . $nodeId . ':' . $occ . ':' . substr(sha1($detail), 0, 8));
                 } elseif ($st === 'done') {
-                    $mark('done:' . $nodeId);
+                    $mark('done:' . $nodeId . ':' . $occ);
                 }
             }
-            $run['payload']['thread_announced'] = array_slice($announced, -80);
+            $run['payload']['thread_announced'] = array_slice($announced, -120);
 
             return $run;
         }
@@ -652,12 +673,13 @@ class ProcessRuns
             }
             $doneId = (string) $entry['node'];
             $port = (string) ($entry['port'] ?? '');
-            if (isset($known['done:' . $doneId])) {
-                continue;
-            }
             $doneStep = $steps[$doneId] ?? null;
             $doneRawNode = $nodes[$doneId] ?? null;
             if (!is_array($doneStep) || !is_array($doneRawNode) || ($doneStep['status'] ?? '') !== 'done') {
+                continue;
+            }
+            $doneKey = 'done:' . $doneId . ':' . self::stepOccurrence($doneStep);
+            if (isset($known[$doneKey])) {
                 continue;
             }
             $doneNode = ProcessSteps::filled($doneRawNode, $answers);
@@ -667,7 +689,7 @@ class ProcessRuns
             // appear as whisper-quiet WhatsApp timeline event pills in exact chronological order.
             $autoLine = $this->steps->autoStepTimelineSummary($doneNode, $doneStep, $port, $launcher);
             if ($autoLine !== null) {
-                $mark('done:' . $doneId);
+                $mark($doneKey);
                 try {
                     $this->threads->timelineEvent($conversationId, $autoLine, 'ti-check');
                 } catch (Throwable $error) {
@@ -679,7 +701,7 @@ class ProcessRuns
             // Freshly completed Agent step: the Agent itself speaks directly in the WhatsApp thread
             // with its real conclusion (`Avis`) + localized Claude Artifact deliverable card!
             if ($doneType === 'agent' && !empty($doneStep['mission_id'])) {
-                $mark('done:' . $doneId);
+                $mark($doneKey);
                 $report = $this->steps->missionReport($workspaceId, (string) $doneStep['mission_id'], $launcher);
                 if ($report !== null) {
                     $agentSpeaker = ['name' => $report['agent_name'], 'role' => 'agent'];
@@ -690,7 +712,11 @@ class ProcessRuns
                     $agentFollowUps = [];
 
                     foreach ($steps as $nextId => $nextStep) {
-                        if (!is_array($nextStep) || ($nextStep['status'] ?? '') !== 'active' || isset($known['active:' . $nextId])) {
+                        if (!is_array($nextStep) || ($nextStep['status'] ?? '') !== 'active') {
+                            continue;
+                        }
+                        $nextActiveKey = 'active:' . $nextId . ':' . self::stepOccurrence($nextStep);
+                        if (isset($known[$nextActiveKey])) {
                             continue;
                         }
                         $nextRawNode = $nodes[$nextId] ?? null;
@@ -704,7 +730,7 @@ class ProcessRuns
                             continue;
                         }
                         if ($nextType === 'choice') {
-                            $mark('active:' . $nextId);
+                            $mark($nextActiveKey);
                             $bundledHumanNode = (string) $nextId;
                             $parts[] = $this->steps->localized($launcher, static fn (): string => __(
                                 'Your turn: “:step”',
@@ -714,7 +740,7 @@ class ProcessRuns
                             break;
                         }
                         if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($nextStep['task_id'])) {
-                            $mark('active:' . $nextId);
+                            $mark($nextActiveKey);
                             $bundledHumanNode = (string) $nextId;
                             $parts[] = $this->steps->buildThreadHandoffText($run, $nextRawNode, $taskFolder, $launcher);
                             $agentFollowUps = $buildHumanTaskFollowUps((string) $nextStep['task_id'], $nextLabel);
@@ -768,9 +794,10 @@ class ProcessRuns
                     continue;
                 }
 
+                $occ = self::stepOccurrence($step);
                 if ($st === 'blocked') {
                     $detail = trim((string) ($step['reason_detail'] ?? ''));
-                    $key = 'blocked:' . $nodeId . ':' . substr(sha1($detail), 0, 8);
+                    $key = 'blocked:' . $nodeId . ':' . $occ . ':' . substr(sha1($detail), 0, 8);
                     if (!isset($known[$key])) {
                         $mark($key);
                         if ($detail !== '') {
@@ -814,7 +841,7 @@ class ProcessRuns
                         }
                     }
                 } elseif ($st === 'active' && (string) $nodeId !== $bundledHumanNode) {
-                    $key = 'active:' . $nodeId;
+                    $key = 'active:' . $nodeId . ':' . $occ;
                     if (!isset($known[$key])) {
                         $mark($key);
                         if ($type === 'agent') {
@@ -859,7 +886,7 @@ class ProcessRuns
             }
         }
 
-        $run['payload']['thread_announced'] = array_slice($announced, -80);
+        $run['payload']['thread_announced'] = array_slice($announced, -120);
 
         return $run;
     }
@@ -1405,14 +1432,15 @@ class ProcessRuns
         unset($run['payload']['steps'][$nodeId]['missing_access'], $run['payload']['steps'][$nodeId]['access_task_id']);
         if ($retry) {
             $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
+            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
             if ($silentChatStart) {
                 $announced = array_values(array_filter((array) ($run['payload']['thread_announced'] ?? []), 'is_string'));
-                if (!in_array('active:' . $nodeId, $announced, true)) {
-                    $announced[] = 'active:' . $nodeId;
-                    $run['payload']['thread_announced'] = array_slice($announced, -60);
+                $activeKey = 'active:' . $nodeId . ':' . self::stepOccurrence((array) ($run['payload']['steps'][$nodeId] ?? []));
+                if (!in_array($activeKey, $announced, true)) {
+                    $announced[] = $activeKey;
+                    $run['payload']['thread_announced'] = array_slice($announced, -120);
                 }
             }
-            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
         } else {
             $run['payload']['steps'][$nodeId]['status'] = 'active';
             $run['payload']['steps'][$nodeId]['skipped'] = $by;
@@ -1789,7 +1817,7 @@ class ProcessRuns
             ) {
                 $nodeType = (string) ($run['payload']['nodes'][$nodeId]['type'] ?? '');
                 $announced = (array) ($run['payload']['thread_announced'] ?? []);
-                $doneKey = 'userdone:' . $nodeId;
+                $doneKey = 'userdone:' . $nodeId . ':' . (string) $task->getId();
                 if (
                     in_array($nodeType, ['task', 'document', 'meeting'], true)
                     && !in_array($doneKey, $announced, true)
@@ -1797,7 +1825,7 @@ class ProcessRuns
                     $actor = $task->getAssignee() ?? $task->getCreator();
                     if ($actor instanceof UserEntity) {
                         $announced[] = $doneKey;
-                        $run['payload']['thread_announced'] = array_slice($announced, -80);
+                        $run['payload']['thread_announced'] = array_slice($announced, -120);
                         $this->recordUserAction($run, $nodeId, $actor, $this->steps->localized($actor, static fn (): string => __(
                             'Task completed',
                         )));

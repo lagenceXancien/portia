@@ -1160,9 +1160,9 @@
 				</div>
 			</template>
 
-			{# A preset seed turn, a process handoff note, or an active interactive card is excluded:
-			   no Regenerate/model-badge noise or phantom blank gap above inline follow-up choices. #}
-			<template x-if="!editing && !{{ ref }}.process_handoff && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
+			{# A preset seed turn, process handoff/user-validation turn, or active interactive card is excluded:
+			   no Regenerate/Edit/model-badge noise or phantom blank gap above inline follow-up choices. #}
+			<template x-if="!editing && !{{ ref }}.process_handoff && !{{ ref }}.process_user_action && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
 				<div class="avata-message-footer flex gap-3 items-center min-h-5 text-xs text-content-dimmed transition-opacity duration-150"
 					:class="isLatestMessage({{ ref }}) ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'">
 					<template x-if="{{ ref }}.silent">

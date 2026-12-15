@@ -132,6 +132,7 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(msgTpl).toContain("part.name === 'suggest_follow_ups'");
     expect(msgTpl).toContain('snippets/chat/follow-ups.twig');
     expect(msgTpl).toContain('.process_handoff');
+    expect(msgTpl).toContain('.process_user_action');
     expect(followUpsTpl).toContain('.process_handoff');
     // Follow-up rows must render below the message action bar (.avata-message-footer), like Claude.ai.
     expect(msgTpl.indexOf('snippets/chat/follow-ups.twig')).toBeGreaterThan(msgTpl.indexOf('avata-message-footer'));

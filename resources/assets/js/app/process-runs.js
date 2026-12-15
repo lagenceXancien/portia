@@ -16,35 +16,47 @@ import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
 const edgePort = (edge) => edge?.port || 'next';
 
-const liveOutgoingEdges = (run, node, step, outgoing) => {
+const liveOutgoingEdges = (run, node, step, outgoing, visited = null, looped = null) => {
   if (step?.status === 'skipped') return [];
   if (step?.status === 'done') {
     if (step.port) {
       const isContainer = ['together', 'each', 'share'].includes(node?.type);
-      return outgoing.filter((edge) => {
+      const taken = outgoing.filter((edge) => {
         const port = edgePort(edge);
         if (port === step.port) return true;
         return isContainer && ['next', 'each'].includes(port);
       });
+      // Loop-back branch (e.g. "À clarifier" or approval refusal returning to an earlier visited step):
+      // while the run is still active/blocked, keep downstream forward branches visible so progress
+      // does not falsely collapse from e.g. 6/40 steps down to 6/7 steps.
+      const isLoopBack = (
+        !['done', 'cancelled'].includes(run?.status)
+        && taken.length > 0
+        && (
+          (visited && taken.every((edge) => edge.to && visited.has(edge.to)))
+          || (looped && node?.id && looped.has(node.id))
+        )
+      );
+      if (isLoopBack) {
+        if (looped && node?.id) looped.add(node.id);
+        return outgoing.filter((edge) => edgePort(edge) !== 'failed');
+      }
+      return taken;
     }
     return outgoing.filter((edge) => edgePort(edge) !== 'failed');
   }
   return outgoing.filter((edge) => edgePort(edge) !== 'failed');
 };
 
-/**
- * Node IDs on the real path of a run: follows taken decision ports once a step finishes,
- * hides untriggered `failed` fallback branches unless taken, and always preserves any step
- * that actually ran or is active/blocked.
- */
-export function reachableNodeIds(run) {
+function reachableGraph(run) {
   const nodes = run?.nodes || [];
   const edges = run?.edges || [];
   const steps = run?.steps || {};
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const start = nodes.find((node) => node.type === 'start')?.id;
+  const looped = new Set();
   if (!start) {
-    return new Set(nodes.map((node) => node.id));
+    return { reachable: new Set(nodes.map((node) => node.id)), looped };
   }
 
   const visited = new Set();
@@ -57,7 +69,7 @@ export function reachableNodeIds(run) {
     const node = byId.get(id);
     const step = stoppedWithRun(run, steps[id] || null);
     const outgoing = edges.filter((edge) => edge.from === id);
-    const follow = liveOutgoingEdges(run, node, step, outgoing);
+    const follow = liveOutgoingEdges(run, node, step, outgoing, visited, looped);
 
     follow.forEach((edge) => {
       if (edge.to && !visited.has(edge.to)) queue.push(edge.to);
@@ -72,14 +84,24 @@ export function reachableNodeIds(run) {
     }
   });
 
-  return visited;
+  return { reachable: visited, looped };
+}
+
+/**
+ * Node IDs on the real path of a run: follows taken decision ports once a step finishes,
+ * keeps downstream branches when a decision loops back to an earlier step while active,
+ * hides untriggered `failed` fallback branches unless taken, and always preserves any step
+ * that actually ran or is active/blocked.
+ */
+export function reachableNodeIds(run) {
+  return reachableGraph(run).reachable;
 }
 
 /**
  * Chronological topological order of a run's blocks along its live edges:
  * follows only taken ports once a decision step finishes, ignores cycle back-edges
- * (such as approval refusal loops), and ensures every merge/convergence step
- * appears after all of its on-path predecessors.
+ * (such as approval refusal or "À clarifier" loops), and ensures every merge/convergence
+ * step appears after all of its on-path predecessors.
  */
 export function liveReadingOrder(run) {
   const fallback = readingOrder(run);
@@ -90,7 +112,7 @@ export function liveReadingOrder(run) {
   if (!start) return fallback;
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const reachable = reachableNodeIds(run);
+  const { reachable, looped } = reachableGraph(run);
 
   // Build live outgoing adjacency (non-'after' edges first, matching readingOrder).
   const liveOut = new Map();
@@ -98,7 +120,7 @@ export function liveReadingOrder(run) {
     const node = byId.get(id);
     const step = stoppedWithRun(run, steps[id] || null);
     const outgoing = edges.filter((edge) => edge.from === id);
-    const follow = liveOutgoingEdges(run, node, step, outgoing)
+    const follow = liveOutgoingEdges(run, node, step, outgoing, null, looped)
       .filter((edge) => edge.to && edge.to !== id && reachable.has(edge.to));
     const ordered = [
       ...follow.filter((edge) => edge.port !== 'after'),
