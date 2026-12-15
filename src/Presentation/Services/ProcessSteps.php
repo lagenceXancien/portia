@@ -1322,26 +1322,35 @@ class ProcessSteps
         $nextLabel = $this->nextStepLabel($run, (string) ($node['id'] ?? ''));
 
         return $this->notices->within($reader, static function () use ($explicit, $stepLabel, $folder, $nextLabel): string {
-            $expected = $explicit !== ''
-                ? rtrim($explicit, ". \t\n\r") . '.'
-                : __('Complete “:step” for :project and note any key decisions or information gathered in the folder.', [
-                    ':step' => $stepLabel !== '' ? $stepLabel : $folder->getName(),
-                    ':project' => $folder->getName(),
-                ]);
+            if ($explicit !== '') {
+                $body = rtrim($explicit, ". \t\n\r") . '.';
+                if ($nextLabel !== '') {
+                    return __('Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”.', [
+                        ':project' => $folder->getName(),
+                        ':step' => $stepLabel,
+                        ':expected' => $body,
+                        ':next' => $nextLabel,
+                    ]);
+                }
 
-            if ($nextLabel !== '') {
-                return __('Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”.', [
+                return __('Next step for :project: **:step**. :expected Once done, mark the task as done to close this step.', [
                     ':project' => $folder->getName(),
                     ':step' => $stepLabel,
-                    ':expected' => $expected,
+                    ':expected' => $body,
+                ]);
+            }
+
+            if ($nextLabel !== '') {
+                return __('Moving on to **:step** for :project — open the task for the details, then mark it done when ready to move on to “:next”.', [
+                    ':step' => $stepLabel,
+                    ':project' => $folder->getName(),
                     ':next' => $nextLabel,
                 ]);
             }
 
-            return __('Next step for :project: **:step**. :expected Once done, mark the task as done to close this step.', [
-                ':project' => $folder->getName(),
+            return __('Moving on to **:step** for :project — open the task for the details, then mark it done once completed.', [
                 ':step' => $stepLabel,
-                ':expected' => $expected,
+                ':project' => $folder->getName(),
             ]);
         });
     }
@@ -1380,7 +1389,7 @@ class ProcessSteps
         });
     }
 
-    private function nextStepLabel(array $run, string $nodeId): string
+    public function nextStepLabel(array $run, string $nodeId): string
     {
         $payload = (array) ($run['payload'] ?? []);
         $answers = (array) ($payload['answers'] ?? []);

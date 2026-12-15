@@ -642,7 +642,22 @@ class ProcessRuns
             return $items;
         };
 
-        $buildHumanTaskFollowUps = function (string $taskId, string $stepLabel) use ($launcher, $folderName, $folderId): array {
+        $buildHumanTaskFollowUps = function (
+            string $taskId,
+            string $stepLabel,
+            ?string $helperLabel = null,
+            ?string $helperPrompt = null,
+        ) use ($launcher, $folderName, $folderId): array {
+            $resolvedLabel = ($helperLabel !== null && trim($helperLabel) !== '')
+                ? trim($helperLabel)
+                : $this->steps->localized($launcher, static fn (): string => __('Prepare this step with Portia'));
+            $resolvedPrompt = ($helperPrompt !== null && trim($helperPrompt) !== '')
+                ? trim($helperPrompt)
+                : $this->steps->localized($launcher, static fn (): string => __(
+                    'Help me prepare the step “:step” for :project based on the folder and the latest report.',
+                    [':step' => $stepLabel, ':project' => $folderName],
+                ));
+
             return [
                 [
                     'id' => 'fu-task-' . substr(sha1($taskId), 0, 6),
@@ -654,12 +669,9 @@ class ProcessRuns
                 ],
                 [
                     'id' => 'fu-prep-' . substr(sha1($taskId . ':prep'), 0, 6),
-                    'label' => $this->steps->localized($launcher, static fn (): string => __('Prepare this step with Portia')),
+                    'label' => $resolvedLabel,
                     'kind' => 'prompt',
-                    'prompt' => $this->steps->localized($launcher, static fn (): string => __(
-                        'Help me prepare the step “:step” for :project based on the folder and the latest report.',
-                        [':step' => $stepLabel, ':project' => $folderName],
-                    )),
+                    'prompt' => $resolvedPrompt,
                     'primary' => false,
                 ],
             ];
@@ -699,7 +711,7 @@ class ProcessRuns
             }
 
             // Freshly completed Agent step: the Agent itself speaks directly in the WhatsApp thread
-            // with its real conclusion (`Avis`) + localized Claude Artifact deliverable card!
+            // with a natural colleague message + localized Claude Artifact deliverable card!
             if ($doneType === 'agent' && !empty($doneStep['mission_id'])) {
                 $mark($doneKey);
                 $report = $this->steps->missionReport($workspaceId, (string) $doneStep['mission_id'], $launcher);
@@ -710,6 +722,8 @@ class ProcessRuns
                         $parts[] = $report['summary'];
                     }
                     $agentFollowUps = [];
+                    $bundledContext = [];
+                    $bundledTaskInfo = null;
 
                     foreach ($steps as $nextId => $nextStep) {
                         if (!is_array($nextStep) || ($nextStep['status'] ?? '') !== 'active') {
@@ -737,19 +751,48 @@ class ProcessRuns
                                 [':step' => $nextLabel],
                             ));
                             $agentFollowUps = $buildChoiceFollowUps((string) $nextId, $nextNode, (string) $run['id'], $folderId);
+                            $bundledContext = [
+                                'next_human_step_type' => 'choice',
+                                'next_human_step_label' => $nextLabel,
+                                'options' => array_values(array_filter(array_map('strval', (array) ($nextNode['config']['options'] ?? [])))),
+                            ];
                             break;
                         }
                         if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($nextStep['task_id'])) {
                             $mark($nextActiveKey);
                             $bundledHumanNode = (string) $nextId;
                             $parts[] = $this->steps->buildThreadHandoffText($run, $nextRawNode, $taskFolder, $launcher);
-                            $agentFollowUps = $buildHumanTaskFollowUps((string) $nextStep['task_id'], $nextLabel);
+                            $bundledTaskInfo = ['task_id' => (string) $nextStep['task_id'], 'label' => $nextLabel];
+                            $bundledContext = [
+                                'next_human_step_type' => $nextType,
+                                'next_human_step_label' => $nextLabel,
+                                'next_human_step_instructions' => trim((string) ($nextNode['config']['message'] ?? $nextNode['config']['description'] ?? '')),
+                                'after_that_step' => $this->steps->nextStepLabel($run, (string) $nextId),
+                            ];
                             break;
                         }
                     }
 
+                    $composed = $this->threads->composeColleagueHandoff($conversationId, [
+                        'event' => 'agent_done',
+                        'speaker' => $report['agent_name'],
+                        'project' => $folderName,
+                        'process' => $runName,
+                        'report_title' => $report['title'],
+                        'report_summary' => $report['summary'],
+                    ] + $bundledContext, $launcher);
+
+                    if ($bundledTaskInfo !== null) {
+                        $agentFollowUps = $buildHumanTaskFollowUps(
+                            $bundledTaskInfo['task_id'],
+                            $bundledTaskInfo['label'],
+                            $composed['helper_label'] ?? null,
+                            $composed['helper_prompt'] ?? null,
+                        );
+                    }
+
                     $messagesToPost[] = [
-                        'text' => implode("\n\n", $parts),
+                        'text' => $composed['message'] ?? implode("\n\n", $parts),
                         'followUps' => $agentFollowUps,
                         'deliverables' => $report['deliverables'],
                         'speaker' => $agentSpeaker,
@@ -761,11 +804,18 @@ class ProcessRuns
         // 2. Process completion, blocked Agent inquiries, or newly active human steps.
         if ($previousStatus !== 'done' && $run['status'] === 'done' && !isset($known['done'])) {
             $mark('done');
+            $composed = $this->threads->composeColleagueHandoff($conversationId, [
+                'event' => 'process_done',
+                'speaker' => 'Portia',
+                'project' => $folderName,
+                'process' => $runName,
+            ], $launcher);
+            $fallback = $this->steps->localized($launcher, static fn (): string => __(
+                'The process “:name” is finished! Everything produced is saved in :folder.',
+                [':name' => $runName, ':folder' => $folderName],
+            ));
             $messagesToPost[] = [
-                'text' => $this->steps->localized($launcher, static fn (): string => __(
-                    'The process “:name” is finished! Everything produced is saved in :folder.',
-                    [':name' => $runName, ':folder' => $folderName],
-                )),
+                'text' => $composed['message'] ?? $fallback,
                 'followUps' => [[
                     'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
                     'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
@@ -801,14 +851,26 @@ class ProcessRuns
                     if (!isset($known[$key])) {
                         $mark($key);
                         if ($detail !== '') {
+                            $agentName = $type === 'agent'
+                                ? $this->steps->agentNameFor($node, $step, $workspaceId)
+                                : 'Portia';
                             $agentSpeaker = $type === 'agent'
-                                ? ['name' => $this->steps->agentNameFor($node, $step, $workspaceId), 'role' => 'agent']
+                                ? ['name' => $agentName, 'role' => 'agent']
                                 : null;
+                            $composed = $this->threads->composeColleagueHandoff($conversationId, [
+                                'event' => 'blocked',
+                                'speaker' => $agentName,
+                                'project' => $folderName,
+                                'process' => $runName,
+                                'step_label' => $label,
+                                'detail' => $detail,
+                            ], $launcher);
+                            $fallback = $this->steps->localized($launcher, static fn (): string => __(
+                                '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
+                                [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
+                            ));
                             $messagesToPost[] = [
-                                'text' => $this->steps->localized($launcher, static fn (): string => __(
-                                    '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
-                                    [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
-                                )),
+                                'text' => $composed['message'] ?? $fallback,
                                 'followUps' => [
                                     [
                                         'id' => 'fu-reply-' . substr(sha1($nodeId), 0, 6),
@@ -850,19 +912,48 @@ class ProcessRuns
                             continue;
                         }
                         if ($type === 'choice') {
+                            $options = array_values(array_filter(
+                                array_map('strval', (array) ($node['config']['options'] ?? [])),
+                                static fn (string $o): bool => trim($o) !== '',
+                            ));
+                            $composed = $this->threads->composeColleagueHandoff($conversationId, [
+                                'event' => 'choice',
+                                'speaker' => 'Portia',
+                                'project' => $folderName,
+                                'process' => $runName,
+                                'step_label' => $label,
+                                'options' => $options,
+                            ], $launcher);
+                            $fallback = $this->steps->localized($launcher, static fn (): string => __(
+                                'Your turn: “:step”',
+                                [':step' => $label],
+                            ));
                             $messagesToPost[] = [
-                                'text' => $this->steps->localized($launcher, static fn (): string => __(
-                                    'Your turn: “:step”',
-                                    [':step' => $label],
-                                )),
+                                'text' => $composed['message'] ?? $fallback,
                                 'followUps' => $buildChoiceFollowUps((string) $nodeId, $node, (string) $run['id'], $folderId),
                                 'deliverables' => [],
                                 'speaker' => null,
                             ];
                         } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($step['task_id'])) {
+                            $composed = $this->threads->composeColleagueHandoff($conversationId, [
+                                'event' => 'human_task',
+                                'speaker' => 'Portia',
+                                'project' => $folderName,
+                                'process' => $runName,
+                                'step_label' => $label,
+                                'step_type' => $type,
+                                'step_instructions' => trim((string) ($node['config']['message'] ?? $node['config']['description'] ?? '')),
+                                'next_step' => $this->steps->nextStepLabel($run, (string) $nodeId),
+                            ], $launcher);
+                            $fallback = $this->steps->buildThreadHandoffText($run, $rawNode, $taskFolder, $launcher);
                             $messagesToPost[] = [
-                                'text' => $this->steps->buildThreadHandoffText($run, $rawNode, $taskFolder, $launcher),
-                                'followUps' => $buildHumanTaskFollowUps((string) $step['task_id'], $label),
+                                'text' => $composed['message'] ?? $fallback,
+                                'followUps' => $buildHumanTaskFollowUps(
+                                    (string) $step['task_id'],
+                                    $label,
+                                    $composed['helper_label'] ?? null,
+                                    $composed['helper_prompt'] ?? null,
+                                ),
                                 'deliverables' => [],
                                 'speaker' => null,
                             ];

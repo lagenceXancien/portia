@@ -55326,3 +55326,9 @@ msgstr "Aide-moi à préparer l'étape « :step » pour :project en t'appuyant s
 
 msgid ":step · :count subfolders created"
 msgstr ":step · :count sous-dossiers créés"
+
+msgid "Moving on to **:step** for :project — open the task for the details, then mark it done when ready to move on to “:next”."
+msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détails, puis validez-la dès que c’est bon pour passer à « :next »."
+
+msgid "Moving on to **:step** for :project — open the task for the details, then mark it done once completed."
+msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détails, puis validez-la une fois terminé."

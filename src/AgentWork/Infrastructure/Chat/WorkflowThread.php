@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
+use Ai\Application\Services\Titler;
+use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Parts\{PartCollection, TextPart, ToolPart};
 use Ai\Domain\ValueObjects\Quote;
 use Ai\Domain\ValueObjects\Title;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
+use Locale;
 use Shared\Domain\ValueObjects\Id;
+use Symfony\Component\Intl\Languages;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
@@ -26,6 +31,8 @@ class WorkflowThread
     public function __construct(
         private LibraryItemRepositoryInterface $items,
         private EntityManagerInterface $em,
+        private AiServiceFactoryInterface $aiFactory,
+        private Titler $titler,
     ) {
     }
 
@@ -240,5 +247,165 @@ class WorkflowThread
         $message->addMeta('timeline_event', true);
         $message->addMeta('timeline_icon', $icon);
         $this->em->flush();
+    }
+
+    /**
+     * Improvises a natural, human WhatsApp-style colleague handoff message (plus an optional
+     * concrete follow-up action offer for human tasks) using the fast completion model grounded
+     * in the real recent conversation and project context. Never sounds like a canned workflow template.
+     *
+     * @param array<string, mixed> $context
+     * @return array{message: string, helper_label?: string, helper_prompt?: string}|null
+     */
+    public function composeColleagueHandoff(string $conversationId, array $context, UserEntity $reader): ?array
+    {
+        try {
+            $conversation = $this->items->ofId(new Id($conversationId));
+            if (!$conversation instanceof ConversationEntity) {
+                return null;
+            }
+            $transcript = $this->recentTranscript($conversation, 8);
+            $languageName = $this->resolveLanguageName($reader);
+            $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
+
+            $system = <<<PROMPT
+You are {$speaker}, a sharp, warm human teammate inside a live team group chat (like WhatsApp or Slack) working alongside the user on their project.
+Write strictly in {$languageName}.
+
+Voice & style rules (MANDATORY):
+- Speak exactly like a real colleague in everyday work: natural, clear, direct, empathetic, conversational.
+- NEVER talk like software, a workflow engine, or a robotic form template.
+- FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
+- NEVER repeat the step title twice.
+- Ground your message in the REAL recent conversation (the client/prospect name, what the user just clicked or said, what was missing or just found in the report).
+- Keep it short and breathable: 2 to 3 crisp natural sentences max. No headings, no bullet lists, no meta-commentary.
+- If event is "human_task": briefly acknowledge what just happened (e.g. why we're looping back or moving forward), tell the user concretely what to do now (call, email, review, decide), and simply note they can validate the task once done so the team moves on.
+- If event is "choice": naturally ask the decision question in context so the clickable options right underneath read effortlessly.
+- If event is "agent_done": share your crisp real takeaway from the report in your own voice (mentioning the full report attached right below), and if a next step/decision is attached, transition naturally into it.
+- If event is "blocked": ask calmly like a teammate for the missing info so you can resume right away.
+- If event is "process_done": wrap up warmly in 1-2 sentences noting everything is filed in the project folder.
+
+Return ONLY valid raw JSON (no markdown code fences):
+{"message": "...", "helper_label": "...", "helper_prompt": "..."}
+- "message" (required): the natural teammate message.
+- "helper_label" (optional, ONLY when event is "human_task" or "agent_done" with a human task): a short concrete 4-8 word offer in {$languageName} tailored to this exact case (e.g. "Rédiger le mail de questions pour Solène"), NEVER generic.
+- "helper_prompt" (optional, paired with helper_label): the exact user prompt to send in {$languageName} if they click helper_label.
+PROMPT;
+
+            $payload = [
+                'recent_conversation' => $transcript,
+                'handoff_context' => array_filter($context, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== []),
+            ];
+
+            $candidates = [$this->titler->getModel()];
+            $lastModel = $conversation->getLastMessage()?->getModel();
+            if ($lastModel !== null && $lastModel->value !== '' && $lastModel->value !== 'workflow' && $lastModel->value !== $candidates[0]->value) {
+                $candidates[] = $lastModel;
+            }
+            $response = null;
+            foreach ($candidates as $model) {
+                try {
+                    /** @var TextCompletionServiceInterface $service */
+                    $service = $this->aiFactory->create(TextCompletionServiceInterface::class, $model);
+                    $response = $service->complete(
+                        $model,
+                        $system,
+                        (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        320,
+                    );
+                    if (trim((string) $response->text) !== '') {
+                        break;
+                    }
+                } catch (\Throwable $modelError) {
+                    error_log('colleague handoff model ' . $model->value . ': ' . $modelError->getMessage());
+                }
+            }
+            if ($response === null) {
+                return null;
+            }
+
+            $raw = trim((string) $response->text);
+            if ($raw === '') {
+                return null;
+            }
+            $raw = preg_replace('/^```(?:json)?\s*|\s*```$/u', '', $raw) ?? $raw;
+            $decoded = json_decode(trim($raw), true);
+            if (is_array($decoded) && is_string($decoded['message'] ?? null) && trim($decoded['message']) !== '') {
+                $result = ['message' => trim($decoded['message'])];
+                $hLabel = trim((string) ($decoded['helper_label'] ?? ''));
+                $hPrompt = trim((string) ($decoded['helper_prompt'] ?? ''));
+                if ($hLabel !== '' && $hPrompt !== '') {
+                    $result['helper_label'] = mb_substr($hLabel, 0, 90);
+                    $result['helper_prompt'] = mb_substr($hPrompt, 0, 400);
+                }
+
+                return $result;
+            }
+
+            // Graceful fallback if the model replied with plain prose instead of JSON.
+            $plain = trim($raw, " \t\n\r\"'");
+            if ($plain !== '' && !str_starts_with($plain, '{')) {
+                return ['message' => $plain];
+            }
+        } catch (\Throwable $error) {
+            error_log('colleague handoff compose: ' . $error->getMessage());
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function recentTranscript(ConversationEntity $conversation, int $limit): array
+    {
+        $turns = [];
+        $cur = $conversation->getLastMessage();
+        while ($cur !== null && count($turns) < $limit) {
+            $text = $this->plainTextOf($cur);
+            if ($text !== '') {
+                $role = $cur->getRole()->value;
+                $speakerMeta = $cur->getMeta('speaker');
+                $who = $role === 'user'
+                    ? 'User'
+                    : (is_array($speakerMeta) && !empty($speakerMeta['name']) ? (string) $speakerMeta['name'] : 'Portia');
+                $quote = trim((string) ($cur->getQuote()->value ?? ''));
+                $prefix = $quote !== '' ? "{$who} (replying to \"{$quote}\")" : $who;
+                $turns[] = $prefix . ': ' . (mb_strlen($text) > 420 ? rtrim(mb_substr($text, 0, 417)) . '…' : $text);
+            }
+            $cur = $cur->getParent();
+        }
+
+        return array_reverse($turns);
+    }
+
+    private function plainTextOf(MessageEntity $message): string
+    {
+        $chunks = [];
+        foreach ($message->getParts()->toArray() as $part) {
+            if (($part['type'] ?? null) === 'text') {
+                $t = trim((string) ($part['text'] ?? $part['content'] ?? ''));
+                if ($t !== '') {
+                    $chunks[] = $t;
+                }
+            }
+        }
+        if ($chunks !== []) {
+            return implode("\n", $chunks);
+        }
+
+        return trim((string) ($message->getContent()->value ?? ''));
+    }
+
+    private function resolveLanguageName(UserEntity $reader): string
+    {
+        $raw = trim((string) ($reader->getLanguage()->value ?? ''));
+        if ($raw === '') {
+            return 'French';
+        }
+        $code = Locale::getPrimaryLanguage($raw);
+        if ($code && Languages::exists($code)) {
+            return Languages::getName($code, 'en');
+        }
+
+        return 'French';
     }
 }
