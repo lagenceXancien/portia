@@ -55341,3 +55341,21 @@ msgstr "Tâches réparties. Le processus continue."
 
 msgid "Answers sent. The process goes on."
 msgstr "Réponses envoyées. Le processus continue."
+
+msgid "What the process knows"
+msgstr "Ce que le processus sait"
+
+msgctxt "button"
+msgid "Download as Word"
+msgstr "Télécharger en Word"
+
+msgctxt "button"
+msgid "Download as PDF"
+msgstr "Télécharger en PDF"
+
+msgctxt "button"
+msgid "Download as Markdown"
+msgstr "Télécharger en Markdown"
+
+msgid "The file could not be prepared. Try again."
+msgstr "Le fichier n’a pas pu être préparé. Réessayez."

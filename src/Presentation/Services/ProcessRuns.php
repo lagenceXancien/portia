@@ -519,10 +519,45 @@ class ProcessRuns
         $run['status'] = self::status($run);
         $newlyCompleted = array_slice((array) ($run['payload']['history'] ?? []), $historyCountBefore);
         $run = $this->postThreadHandoff($run, $taskFolder, $launcher, $was, $initialLaunch, $newlyCompleted);
+        $run = $this->showAgents($run);
         $run['next_at'] = time() + 60;
         $run = $this->store->save($run);
 
         return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
+    }
+
+    /**
+     * Each Agent a step started gets its card in the run's conversation, once (essai 15/12): its work, its questions
+     * and the person's messages to it then live in the chat, as for an Agent the chat calls itself.
+     */
+    private function showAgents(array $run): array
+    {
+        $conversationId = (string) ($run['payload']['conversation_id'] ?? '');
+        if ($conversationId === '' || $this->threads === null) {
+            return $run;
+        }
+        $shown = (array) ($run['payload']['thread_announced'] ?? []);
+        foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '' || ($step['status'] ?? '') !== 'active' || in_array('agent:' . $missionId, $shown, true)) {
+                continue;
+            }
+            $node = (array) ($run['payload']['nodes'][$nodeId] ?? []);
+            try {
+                $this->threads->agentCard(
+                    $conversationId,
+                    $missionId,
+                    $this->steps->agentNameFor($node, (array) $step, (string) ($run['workspace_id'] ?? '')),
+                    (string) ($node['label'] ?? ''),
+                );
+                $shown[] = 'agent:' . $missionId;
+            } catch (Throwable $error) {
+                error_log('process run ' . $run['id'] . ' agent card: ' . $error->getMessage());
+            }
+        }
+        $run['payload']['thread_announced'] = array_slice($shown, -120);
+
+        return $run;
     }
 
     /**
@@ -1412,6 +1447,25 @@ class ProcessRuns
         }
 
         return $this->advance($run);
+    }
+
+    /**
+     * A task or meeting step marked done from the conversation (« c'est fait », essai 15/12), by the same people
+     * as its task's button: the step's assignee, or whoever launched the run.
+     */
+    public function complete(array $run, string $nodeId, UserEntity $user): array
+    {
+        $type = (string) ($run['payload']['nodes'][$nodeId]['type'] ?? '');
+        if (!in_array($type, ['task', 'meeting'], true)) {
+            throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
+        }
+        $task = $this->waitingTask($run, $nodeId, $type, $user);
+        $task->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
+        $this->taskChanged($task);
+
+        return $this->get((string) $run['id'], (string) $task->getFolder()->getWorkspace()->getId());
     }
 
     /**

@@ -1445,6 +1445,11 @@ class ProcessSteps
                 $task->setDescription($brief);
                 $document->setContent(new Content($brief));
             }
+        } elseif (in_array($node['type'], ['approval', 'choice', 'client'], true)) {
+            $brief = $this->decisionBrief($run, $node, $folder, $assigned[0] ?? $launcher);
+            if ($brief !== '') {
+                $task->setDescription($brief);
+            }
         } elseif (($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }
@@ -1512,26 +1517,7 @@ class ProcessSteps
             if ($phase !== '') {
                 $contextParts[] = $phase;
             }
-            foreach ($answers as $ans) {
-                if (!is_array($ans)) {
-                    continue;
-                }
-                $val = trim((string) ($ans['value'] ?? ''));
-                $lbl = trim((string) ($ans['label'] ?? ''));
-                $ansType = (string) ($ans['type'] ?? '');
-                if ($val === '' || mb_strtolower($val) === mb_strtolower($folder->getName())) {
-                    continue;
-                }
-                if ($ansType === 'yesno') {
-                    $val = $val === 'yes' ? __('Yes') : ($val === 'no' ? __('No') : $val);
-                } elseif ($ansType === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $val, $day) === 1) {
-                    $val = $day[3] . '/' . $day[2] . '/' . $day[1];
-                }
-                $contextParts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
-                if (count($contextParts) >= 7) {
-                    break;
-                }
-            }
+            $contextParts = array_merge($contextParts, array_slice(self::answerFacts($answers, $folder->getName()), 0, 7 - count($contextParts)));
 
             $lines = [];
             $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
@@ -1552,6 +1538,52 @@ class ProcessSteps
             $lines[] = __('Done when') . ' : ' . $doneWhen;
 
             return implode("\n\n", $lines);
+        });
+    }
+
+    /**
+     * The run's answers so far, « label : value », in the current locale: what was said at launch and what the
+     * steps gave since (an Agent's amount, a margin…).
+     *
+     * @return list<string>
+     */
+    private static function answerFacts(array $answers, string $folderName): array
+    {
+        $facts = [];
+        foreach ($answers as $ans) {
+            if (!is_array($ans)) {
+                continue;
+            }
+            $val = trim((string) ($ans['value'] ?? ''));
+            $lbl = trim((string) ($ans['label'] ?? ''));
+            $ansType = (string) ($ans['type'] ?? '');
+            if ($val === '' || mb_strtolower($val) === mb_strtolower($folderName)) {
+                continue;
+            }
+            if ($ansType === 'yesno') {
+                $val = $val === 'yes' ? __('Yes') : ($val === 'no' ? __('No') : $val);
+            } elseif ($ansType === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $val, $day) === 1) {
+                $val = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
+            $facts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
+        }
+
+        return $facts;
+    }
+
+    /**
+     * What a decision step's person reads before deciding (essai 15/12): its note, then the facts the run has
+     * gathered, the latest first, so an approval is never given blind.
+     */
+    private function decisionBrief(array $run, array $node, WorkFolderEntity $folder, UserEntity $reader): string
+    {
+        $note = trim((string) ($node['config']['message'] ?? ''));
+        $answers = (array) ($run['payload']['answers'] ?? []);
+
+        return $this->notices->within($reader, static function () use ($note, $answers, $folder): string {
+            $facts = array_slice(array_reverse(self::answerFacts($answers, $folder->getName())), 0, 12);
+
+            return trim($note . ($facts === [] ? '' : "\n\n" . __('What the process knows') . " :\n- " . implode("\n- ", $facts)));
         });
     }
 

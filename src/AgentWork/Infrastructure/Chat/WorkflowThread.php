@@ -175,6 +175,31 @@ class WorkflowThread
     }
 
     /**
+     * The card of an Agent a process step just started, in the process conversation (essai 15/12): the same card as
+     * an Agent the chat calls itself, so its live work, its questions and the person's messages stay in the
+     * conversation, and the chat no longer starts a second Agent for the same work.
+     */
+    public function agentCard(string $conversationId, string $missionId, string $agent, string $task): void
+    {
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $message = MessageEntity::assistantMessage($conversation, new PartCollection([
+            new ToolPart('agent-' . $missionId, CallAgentTool::KEY, ['task' => mb_substr(trim($task), 0, 2000)], 'result', (string) json_encode([
+                'status' => 'started', 'mission_id' => $missionId, 'agent' => $agent,
+            ], JSON_UNESCAPED_UNICODE)),
+        ]), $last, new CreditCount(0), $model);
+        $message->addMeta('process_handoff', true);
+        $this->em->flush();
+    }
+
+    /**
      * Records a user's process validation (task marked done, choice picked, approval/refusal,
      * delegation, client answer, etc.) as a permanent chronological user reply bubble in the
      * WhatsApp thread, quoting the exact step/question it answered so nothing is lost 10 years later.
@@ -275,7 +300,8 @@ Write strictly in {$languageName}.
 
 Voice & style rules (MANDATORY):
 - Speak directly to {$currentUserName}. NEVER address {$currentUserName} by another teammate's name, and NEVER talk about {$currentUserName} in the third person (e.g. if {$currentUserName} was just assigned or designated, say "vous prenez le lead" / "c'est pour vous", NEVER "Super choix pour {$currentUserName}, il...").
-- Speak exactly like a real colleague in everyday work: natural, clear, direct, empathetic, conversational.
+- Speak exactly like a real colleague in everyday work: natural, clear, direct, conversational.
+- Tone: calm and professional, like a senior colleague at work. No exclamation marks, no cheering or praise (never « Super », « Top », « Parfait », « Génial », « C'est super », « Super nouvelle »), no emojis. State facts and what comes next.
 - Register consistency: match the politeness register used by the assistant in recent_conversation. In French, ALWAYS use warm, natural polite « vous » (never slip randomly into « tu » unless the user themselves explicitly writes « tu »).
 - NEVER talk like software, a workflow engine, or a robotic form template.
 - FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
@@ -286,7 +312,7 @@ Voice & style rules (MANDATORY):
 - If event is "human_task": guide even a first-time user effortlessly in 2-3 natural sentences:
   1) Briefly acknowledge what just happened in context.
   2) Clearly tell them what was just opened for them (or for `assigned_to` if someone else) and what concretely is expected NOW (`current_step_to_do_now`, respecting `current_step_kind`: task, meeting, document, client reply, approval, designate, share tasks, ask, present).
-  3) State the unambiguous way to wrap it up so the team moves on (e.g. for `task`: open the task and mark it done once ready; for `meeting`: hold or transcribe the meeting then mark it held; for `document` with `has_prepared_document: true`: open the prepared document to complete it; for `document` with `has_prepared_document: false`: NO document exists yet — NEVER tell them to "open the document", instead tell them they can draft/file it right here with you or add it into the project folder so the step validates automatically; for `client` / `designate` / `approval` without mail: click the option right below; for `approval` with mail: open the task to review and send; for `share` / `ask` / `present`: open the task to submit).
+  3) State the unambiguous way to wrap it up so the team moves on (e.g. for `task`: just tell you here in the conversation once it is done (the task's button works too); for `meeting`: hold or transcribe the meeting, then tell you here it was held; for `document` with `has_prepared_document: true`: open the prepared document to complete it; for `document` with `has_prepared_document: false`: NO document exists yet — NEVER tell them to "open the document", instead tell them they can draft/file it right here with you or add it into the project folder so the step validates automatically; for `client` / `designate` / `approval` without mail: click the option right below; for `approval` with mail: open the task to review and send; for `share` / `ask` / `present`: open the task to submit).
 - If event is "choice": naturally ask the decision question in context so the clickable options right underneath read effortlessly.
 - If event is "agent_done": share your crisp real takeaway from the report in your own voice (mentioning the full report attached right below), and if a next human step/decision is attached, transition naturally into `current_step_to_do_now`.
 - If event is "blocked": ask calmly like a teammate for the missing info so you can resume right away.
