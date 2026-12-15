@@ -869,6 +869,95 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame([], $this->signal->calls);
     }
 
+    /**
+     * The computer went offline while it waited for an approval (Sana, 15/12: the app closed under a card). It will
+     * not read the refusal, and it did nothing: the action ends refused at once, and the parked turn is rung.
+     */
+    public function testARefusalAnOfflineComputerCannotReadEndsTheActionAtOnce(): void
+    {
+        $device = $this->link();
+        $id = $this->parkedWrite($this->store, $device);
+        $this->stale($device);
+        $this->signal->calls = [];
+
+        $this->assertTrue($this->store->decide($this->yves, $id, 'refused'));
+
+        $outcome = $this->store->outcome($id);
+        $this->assertSame(['refused', CompanionStore::REFUSED_IN_PORTIA, false], [$outcome['status'], $outcome['error'], $outcome['taken']]);
+        $this->assertSame(
+            ['device:' . Uuid::fromBytes($device['id'])->toString(), 'user:' . $this->yves->getId()->getValue()->toString()],
+            array_column($this->signal->calls, 1),
+            'the parked turn is rung, once its refusal is stored'
+        );
+        $this->assertFalse($this->store->finish($device, $id, 'done', [], null), 'the computer coming back has nothing left to finish');
+
+        $folder = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'add_folder', ['path' => 'C:\\Devis']);
+        $this->store->claimNext($device);
+        $this->stale($device);
+        $this->store->decide($this->yves, $folder, 'refused');
+        $this->assertSame('refused', $this->store->outcome($folder)['status'], 'a folder is only ever added on an approval');
+    }
+
+    /** A computer still there reads the refusal and answers it itself, as before. */
+    public function testARefusalAnOnlineComputerReadsIsLeftToIt(): void
+    {
+        $device = $this->link();
+        $asking = $this->parkedWrite($this->store, $device);
+        $this->store->decide($this->yves, $asking, 'refused');
+        $this->assertSame('claimed', $this->store->outcome($asking)['status'], 'it asked for work lately');
+
+        $listening = $this->parkedWrite($this->store, $device, 'm-2');
+        $this->stale($device);
+        $this->presence->present = ['device:' . Uuid::fromBytes($device['id'])->toString()];
+        $this->store->decide($this->yves, $listening, 'refused');
+        $this->assertSame('claimed', $this->store->outcome($listening)['status'], 'it listens on the event server');
+
+        $approved = $this->parkedWrite($this->store, $device, 'm-3');
+        $this->stale($device);
+        $this->presence->present = [];
+        $this->store->decide($this->yves, $approved, 'approved');
+        $this->assertSame('claimed', $this->store->outcome($approved)['status'], 'only a refusal is ended for the computer');
+    }
+
+    /**
+     * A change the computer may have run without an approval shows on the card too: refusing it while the computer
+     * is offline proves nothing, so it still waits for the computer or the cron.
+     */
+    public function testARefusalOfAChangeThatMayHaveRunUnapprovedStillWaits(): void
+    {
+        $device = $this->link();
+        $this->store->hello($device, 'PC', '0.6.0', [['path' => 'C:\\Devis', 'label' => 'Devis']], [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $device = $this->store->deviceOf($this->yves, Uuid::fromBytes($device['id'])->toString());
+        $ruled = $this->parkedWrite($this->store, $device);
+        $this->stale($device);
+        $this->store->decide($this->yves, $ruled, 'refused');
+        $this->assertSame('claimed', $this->store->outcome($ruled)['status'], 'the computer keeps a folder rule');
+
+        $fresh = $this->link();
+        $first = $this->parkedWrite($this->store, $fresh);
+        $this->store->decide($this->yves, $first, 'always_folder');
+        $second = $this->parkedWrite($this->store, $fresh, 'm-2');
+        $this->stale($fresh);
+        $this->store->decide($this->yves, $second, 'refused');
+        $this->assertSame('claimed', $this->store->outcome($second)['status'], 'a rule given in Portia since its last hello');
+
+        $other = $this->link();
+        $conversation = Uuid::uuid4()->toString();
+        $granted = $this->store->enqueue($other, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], $conversation, 'm-1', 'call-1');
+        $this->store->claimNext($other);
+        $this->store->decide($this->yves, $granted, 'conversation_hour');
+        $this->store->finish($other, $granted, 'done', [], null);
+        $again = $this->store->enqueue($other, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], $conversation, 'm-2', 'call-2');
+        $elsewhere = $this->store->enqueue($other, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], Uuid::uuid4()->toString(), 'm-3', 'call-3');
+        $this->store->claimNext($other);
+        $this->store->claimNext($other);
+        $this->stale($other);
+        $this->store->decide($this->yves, $again, 'refused');
+        $this->store->decide($this->yves, $elsewhere, 'refused');
+        $this->assertSame('claimed', $this->store->outcome($again)['status'], 'its conversation was given an hour');
+        $this->assertSame('refused', $this->store->outcome($elsewhere)['status'], 'another conversation was not');
+    }
+
     public function testAComputerBusyWithAnOlderActionIsBusyNotGone(): void
     {
         $device = $this->link();

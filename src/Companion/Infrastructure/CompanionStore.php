@@ -39,6 +39,12 @@ final class CompanionStore
     /** How long the computer waits for an answer in Portia before refusing. */
     public const APPROVAL_SECONDS = 120;
 
+    /** How long a command's « for this conversation » answer lasts on the computer (the app's GRANT_MS). */
+    public const GRANT_SECONDS = 3600;
+
+    /** What the computer says of a refusal (the app's MSG_REFUSED), said for it when it cannot read one. */
+    public const REFUSED_IN_PORTIA = 'La personne a refusé dans Portia.';
+
     /** The kinds of action the person approves in Portia before the computer does them. */
     public const GATED = ['write_file', 'run_command', 'add_folder'];
 
@@ -724,6 +730,9 @@ final class CompanionStore
             [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
         ) === 1;
         if ($decided) {
+            if ($decision === 'refused') {
+                $this->endUnreadRefusal(Uuid::fromString($actionId)->getBytes(), $row);
+            }
             // The computer waits for this answer: it reads it when rung, as it reads its work (same reason as enqueue).
             $this->ring($row['device_id']);
             // The person's other screens fold the card, and a parked turn shows the action running.
@@ -731,6 +740,65 @@ final class CompanionStore
         }
 
         return $decided;
+    }
+
+    /**
+     * A refusal the computer will not read: it went offline while it waited for this approval (closed, asleep). It
+     * makes a change only once approved, so nothing ran: the action ends refused now, and a turn parked on it resumes
+     * at once instead of waiting CLAIMED_SECONDS for the cron (Sana, 15/12).
+     *
+     * Not when the change may have run without an approval -- a write on a computer that keeps folder rules, a
+     * command in a conversation given an hour -- since the card shows those too: they still wait for the computer or
+     * the cron, which says they may have run.
+     *
+     * @param array<string,mixed> $row the action: kind, conversation_id, device_id
+     */
+    private function endUnreadRefusal(string $actionId, array $row): void
+    {
+        $device = $this->db->fetchAssociative(
+            'SELECT * FROM companion_device WHERE id = ?',
+            [$row['device_id']],
+            [ParameterType::BINARY]
+        );
+        if ($device === false || $this->isOnline($device) || $this->mayRunUnapproved($row, $device)) {
+            return;
+        }
+
+        $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'refused', result = ?, finished_at = ? WHERE id = ? AND status = 'claimed'"
+            . " AND decision = 'refused'",
+            [json_encode(['output' => null, 'error' => self::REFUSED_IN_PORTIA], JSON_UNESCAPED_UNICODE), self::now(), $actionId],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+        );
+    }
+
+    /**
+     * Whether the computer may run this change without an approval: a write when it keeps folder rules (as it last
+     * reported them, or as given since in Portia), a command when its conversation was given an hour.
+     *
+     * @param array<string,mixed> $row the action
+     * @param array<string,mixed> $device its computer
+     */
+    private function mayRunUnapproved(array $row, array $device): bool
+    {
+        if ($row['kind'] === 'write_file') {
+            return self::rules($device) !== [] || $this->db->fetchOne(
+                "SELECT 1 FROM companion_action WHERE device_id = ? AND decision = 'always_folder'",
+                [$device['id']],
+                [ParameterType::BINARY]
+            ) !== false;
+        }
+        if ($row['kind'] === 'run_command' && $row['conversation_id'] !== null) {
+            // The hour runs from the answer, given at most APPROVAL_SECONDS after the action was asked.
+            return $this->db->fetchOne(
+                "SELECT 1 FROM companion_action WHERE device_id = ? AND conversation_id = ? AND decision = 'conversation_hour'"
+                . ' AND created_at > ?',
+                [$device['id'], $row['conversation_id'], self::now(-(self::GRANT_SECONDS + self::APPROVAL_SECONDS))],
+                [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING]
+            ) !== false;
+        }
+
+        return false;
     }
 
     /**
