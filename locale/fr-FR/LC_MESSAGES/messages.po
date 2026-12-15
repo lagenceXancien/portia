@@ -55198,3 +55198,22 @@ msgstr "Impossible de créer ce projet."
 
 msgid "Your answer..."
 msgstr "Votre réponse…"
+
+msgctxt "button"
+msgid "Mark as done"
+msgstr "Marquer comme terminée"
+
+msgid "What is expected"
+msgstr "Ce qui est attendu"
+
+msgid "Done when"
+msgstr "Terminé quand"
+
+msgid "Complete “:step” for :project and note any key decisions or information gathered in the folder."
+msgstr "Réaliser « :step » pour :project et noter les informations ou décisions clés dans le dossier."
+
+msgid "Once completed and noted, click “Mark as done” to automatically move on to: “:next”."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour passer automatiquement à : « :next »."
+
+msgid "Once completed and noted, click “Mark as done” to close this step of the process."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour clôturer cette étape du processus."

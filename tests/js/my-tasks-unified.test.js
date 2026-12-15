@@ -255,6 +255,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
 
       expect(tpl).toContain('data-testid="task-pane-agent-mission"');
       expect(tpl).toContain('data-testid="task-pane-more-details"');
+      expect(tpl).toContain('data-testid="task-pane-mark-done"');
       expect(tpl).toContain('detailsOpen');
     });
 

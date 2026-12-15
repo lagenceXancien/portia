@@ -1134,8 +1134,13 @@ class ProcessSteps
         // An approved action (08/12) shows what it will send, so that nobody approves it blind.
         if (($node['config']['action'] ?? false) === true && ($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
-        }
-        if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
+        } elseif ($node['type'] === 'task') {
+            $brief = $this->buildTaskBrief($run, $node, $folder, $assigned[0] ?? $launcher);
+            if ($brief !== '') {
+                $task->setDescription($brief);
+                $document->setContent(new Content($brief));
+            }
+        } elseif (($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }
         $task->setAssignees($assigned)->setMetadata([
@@ -1159,6 +1164,82 @@ class ProcessSteps
         $this->notices->fromProcess($task, (string) $run['payload']['name']);
 
         return $task;
+    }
+
+    /**
+     * Builds a concise, unambiguous 3-part brief (Context / What is expected / Done when)
+     * so anyone opening a process task — from Chat or from My tasks — immediately knows
+     * why it exists, what to do, and the exact Definition of Done to trigger the next step.
+     */
+    private function buildTaskBrief(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $reader,
+    ): string {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $filledNode = self::filled($node, $answers);
+        $stepLabel = trim((string) ($filledNode['label'] ?? ''));
+        $phase = trim((string) ($filledNode['config']['phase'] ?? ''));
+        $explicit = trim((string) ($filledNode['config']['message'] ?? $filledNode['config']['description'] ?? ''));
+
+        $contextParts = [$folder->getName()];
+        if ($phase !== '') {
+            $contextParts[] = $phase;
+        }
+        foreach ($answers as $ans) {
+            if (!is_array($ans)) {
+                continue;
+            }
+            $val = trim((string) ($ans['value'] ?? ''));
+            $lbl = trim((string) ($ans['label'] ?? ''));
+            if ($val === '' || mb_strtolower($val) === mb_strtolower($folder->getName())) {
+                continue;
+            }
+            $contextParts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
+            if (count($contextParts) >= 7) {
+                break;
+            }
+        }
+
+        // Immediate next step label for an unambiguous Definition of Done.
+        $nextLabel = '';
+        $nodes = (array) ($payload['nodes'] ?? []);
+        foreach ((array) ($payload['edges'] ?? []) as $edge) {
+            if (!is_array($edge) || (string) ($edge['from'] ?? '') !== (string) ($node['id'] ?? '')) {
+                continue;
+            }
+            $targetRaw = $nodes[(string) ($edge['to'] ?? '')] ?? null;
+            if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                continue;
+            }
+            $target = self::filled($targetRaw, $answers);
+            $nextLabel = trim((string) ($target['label'] ?? ''));
+            if ($nextLabel !== '') {
+                break;
+            }
+        }
+
+        return $this->notices->within($reader, static function () use ($contextParts, $explicit, $stepLabel, $folder, $nextLabel): string {
+            $lines = [];
+            $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
+
+            $expected = $explicit !== ''
+                ? $explicit
+                : __('Complete “:step” for :project and note any key decisions or information gathered in the folder.', [
+                    ':step' => $stepLabel !== '' ? $stepLabel : $folder->getName(),
+                    ':project' => $folder->getName(),
+                ]);
+            $lines[] = __('What is expected') . ' : ' . $expected;
+
+            $doneWhen = $nextLabel !== ''
+                ? __('Once completed and noted, click “Mark as done” to automatically move on to: “:next”.', [':next' => $nextLabel])
+                : __('Once completed and noted, click “Mark as done” to close this step of the process.');
+            $lines[] = __('Done when') . ' : ' . $doneWhen;
+
+            return implode("\n\n", $lines);
+        });
     }
 
     /**

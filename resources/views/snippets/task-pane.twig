@@ -325,6 +325,16 @@
 				</button>
 			</template>
 
+			{# Clear primary completion CTA for plain tasks (especially process steps) so users never hunt for the small checkbox. #}
+			<template x-if="!waitsForAnswer() && !decision() && !task.metadata?.agent_mission && model.status !== 'done' && model.status !== 'cancelled'">
+				<div class="flex items-center gap-2" data-testid="task-pane-complete-bar">
+					<button type="button" class="button button-sm" :disabled="busy" @click.stop="toggleDone()" data-testid="task-pane-mark-done">
+						<i class="ti ti-check" aria-hidden="true"></i>
+						<span>{{ p__('button', 'Mark as done') }}</span>
+					</button>
+				</div>
+			</template>
+
 			{# A process waits for this answer (approval, choice, designation): given here. #}
 			<template x-if="decision() && task.status !== 'done'">
 				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-answer">
@@ -588,7 +598,7 @@
 					<div>
 						<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
 						<textarea id="task-pane-description" rows="2"
-							class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden focus:ring-0 focus:border-0 resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
+							class="block p-0 w-full text-sm leading-relaxed text-content/90 bg-transparent border-0 outline-hidden focus:ring-0 focus:border-0 resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
 							placeholder="{{ __('Add context, success criteria or blockers') }}"
 							x-model="model.description"
 							@blur="save()"></textarea>
