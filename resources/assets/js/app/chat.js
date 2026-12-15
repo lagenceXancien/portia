@@ -3817,6 +3817,58 @@ ${edit.text}`;
             return true;
         },
 
+        /** Extracts `{ id, name, folder_id }` from a launched workflow tool part. */
+        workflowLaunchMeta(part) {
+            if (!part?.result) return null;
+            try {
+                return JSON.parse(String(part.result))?.run || null;
+            } catch {
+                return null;
+            }
+        },
+
+        /**
+         * Launched workflow cards whose turn is no longer the last message in the thread.
+         * Docking them at the bottom keeps the live step tracker always in view above the
+         * composer while all Agent replies, deliverables, and handoffs stay chronologically
+         * in the WhatsApp conversation flow.
+         */
+        get bottomWorkflowParts() {
+            if (!Array.isArray(this.tree) || this.tree.length <= 1) {
+                return [];
+            }
+            const lastIdx = this.tree.length - 1;
+            const docked = [];
+            const seenRunIds = new Set();
+
+            for (let i = 0; i < lastIdx; i++) {
+                const msg = this.tree[i]?.children?.[this.tree[i].index];
+                if (!msg || msg.role !== 'assistant' || !Array.isArray(msg.parts)) {
+                    continue;
+                }
+                for (const rawPart of msg.parts) {
+                    if (
+                        (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                        && rawPart.name === 'workflow'
+                        && /^\{.status.:.launched/.test(String(rawPart.result || ''))
+                    ) {
+                        const run = this.workflowLaunchMeta(rawPart);
+                        const runId = run?.id || '';
+                        if (runId && seenRunIds.has(runId)) continue;
+                        if (runId) seenRunIds.add(runId);
+                        docked.push({ key: runId || rawPart.id || `wf-${i}`, part: rawPart, messageId: msg.id });
+                    }
+                }
+            }
+
+            return docked;
+        },
+
+        isWorkflowDockedToBottom(message) {
+            if (!message?.id) return false;
+            return this.bottomWorkflowParts.some(entry => entry.messageId === message.id);
+        },
+
         /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
         agentStepsOf(thread) {
             if (!thread) return [];

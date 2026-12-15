@@ -55275,3 +55275,6 @@ msgstr "À vous de jouer : « :step »"
 
 msgid "Report"
 msgstr "Compte rendu"
+
+msgid "Process started: :name"
+msgstr "Processus démarré : :name"

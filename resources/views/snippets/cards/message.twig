@@ -919,8 +919,19 @@
 								{% include "/snippets/chat/process-sheet.twig" %}
 							</template>
 
-							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant'">
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && !(typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }}))">
 								{% include "/snippets/chat/workflow-card.twig" %}
+							</template>
+
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }})">
+								<button type="button"
+									class="inline-flex items-center gap-2 mt-1 px-2.5 py-1 rounded-lg bg-intermediate/55 hover:bg-intermediate text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer max-w-full"
+									data-testid="workflow-launch-marker"
+									@click="const r = workflowLaunchMeta(group.part); if (r?.id && r?.folder_id) focusProcessRun({ runId: r.id, folderId: r.folder_id, name: r.name })">
+									<i class="ti ti-route text-xs shrink-0" aria-hidden="true"></i>
+									<span class="truncate" x-text="`{{ __('Process started: :name')|e('js') }}`.replace(':name', workflowLaunchMeta(group.part)?.name || '{{ __('Process')|e('js') }}')"></span>
+									<i class="ti ti-chevron-right text-[11px] opacity-70 shrink-0" aria-hidden="true"></i>
+								</button>
 							</template>
 
 							<template x-if="group.type === 'computer_waiting'">

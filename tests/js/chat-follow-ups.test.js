@@ -147,5 +147,15 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     // Choice options render as calm Claude-style follow-up rows (↳), not boxy bordered buttons.
     expect(stepActionsTpl).toContain('data-testid="process-choice-followup"');
     expect(stepActionsTpl).toContain('data-testid="process-step-choices"');
+
+    // Full report opens in the right Canvas Artifact pane, and active workflow docks to the bottom of the Chat.
+    const chatTpl = readTemplate('templates/app/chat.twig');
+    const canvasTpl = readTemplate('snippets/canvas.twig');
+    expect(workflowTpl).toContain('$store.canvas.openDocument(');
+    expect(sidePanelTpl).toContain('$store.canvas.openDocument(');
+    expect(followUpsTpl).toContain('$store.canvas.openDocument(');
+    expect(canvasTpl).toContain('data-testid="canvas-open-editor"');
+    expect(chatTpl).toContain('data-testid="workflow-bottom-dock"');
+    expect(msgTpl).toContain('data-testid="workflow-launch-marker"');
   });
 });

@@ -349,11 +349,12 @@
 														x-text="meta(item)"></p>
 													<template x-if="item.step?.report?.id">
 														<a :href="`/app/editor/${item.step.report.id}`"
-															class="inline-flex items-center gap-1 mt-1 text-xs font-medium text-content-dimmed hover:text-content transition-colors"
+															@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(item.step.report.id, item.step.report.title); }"
+															class="inline-flex items-center gap-1 mt-1 text-xs font-medium text-content-dimmed hover:text-content transition-colors cursor-pointer"
 															data-testid="work-process-step-report">
 															<i class="ti ti-file-text text-xs" aria-hidden="true"></i>
 															<span>{{ __('Read report') }}</span>
-															<i class="ti ti-arrow-up-right text-[11px] opacity-75" aria-hidden="true"></i>
+															<i class="ti ti-chevron-right text-[11px] opacity-75" aria-hidden="true"></i>
 														</a>
 													</template>
 													<template x-if="item.node.type === 'client' && item.step?.answer?.note">

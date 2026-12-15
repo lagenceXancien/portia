@@ -51,6 +51,13 @@
 
 		<div class="ms-auto flex w-full sm:w-auto shrink-0 items-center justify-end gap-1">
             <button type="button" class="button button-ghost button-sm text-content-dimmed hover:text-content" x-show="canEdit && mode !== 'edit'" :disabled="editorLoading" :processing="editorLoading" @click="startEditing()">{% include "/snippets/spinner.twig" %}{{ __('Edit') }}</button>
+            <a class="button button-ghost button-sm text-content-dimmed hover:text-content"
+               x-show="artifact?.editorUrl && !isProcessing"
+               :href="artifact?.editorUrl"
+               data-testid="canvas-open-editor">
+                <span>{{ __('Open in editor') }}</span>
+                <i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i>
+            </a>
 
 			<template x-if="isProcessing">
 				<span class="text-xs text-content-dimmed shimmer">{{ __('Writing...') }}</span>

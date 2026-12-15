@@ -324,6 +324,23 @@ chat(
 							</div>
 						</template>
 					</div>
+
+					{# Live process tracker stays anchored at the bottom of the conversation flow so the
+					   reader always sees the active step without scrolling back up, while all Agent answers,
+					   handoffs, and deliverables remain chronologically in the WhatsApp thread above. #}
+					<template x-if="bottomWorkflowParts.length > 0">
+						<div class="flex flex-col gap-3" data-testid="workflow-bottom-dock">
+							<template x-for="docked in bottomWorkflowParts" :key="docked.key">
+								<div class="flex gap-2 items-start message">
+									<div class="avata-message-body flex flex-col gap-1.5 min-w-0 grow">
+										<div x-data="{ get group() { return { part: docked.part }; } }">
+											{% include "/snippets/chat/workflow-card.twig" %}
+										</div>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
 				</div>
 			</template>
 

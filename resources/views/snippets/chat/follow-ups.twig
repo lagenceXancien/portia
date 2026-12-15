@@ -10,6 +10,7 @@
 					<a :href="item.href"
 						:target="item.external ? '_blank' : null"
 						:rel="item.external ? 'noopener noreferrer' : null"
+						@click="const m = !item.external && String(item.href || '').match(/^\/app\/editor\/([0-9a-f-]+)$/i); if (m && $store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(m[1], item.label); }"
 						class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal hover:bg-intermediate/70 transition-colors"
 						:class="item.primary ? 'text-content' : 'text-content-dimmed hover:text-content'"
 						data-testid="chat-follow-up-item"

@@ -76,23 +76,25 @@
 						</div>
 
 						<template x-if="item.step?.prior_report">
-							<div class="p-3 rounded-xl bg-intermediate/60 flex flex-col gap-2" data-testid="process-step-prior-report">
+							<a class="group/report p-3 rounded-xl bg-intermediate/60 hover:bg-intermediate/90 flex flex-col gap-2 transition-colors cursor-pointer"
+								:href="`/app/editor/${item.step.prior_report.id}`"
+								@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(item.step.prior_report.id, item.step.prior_report.title); }"
+								data-testid="process-step-prior-report">
 								<div class="flex items-center justify-between gap-2 min-w-0">
 									<span class="inline-flex items-center gap-1.5 text-xs font-medium text-content min-w-0">
 										<i class="ti ti-file-text text-sm text-content-dimmed shrink-0" aria-hidden="true"></i>
 										<span class="truncate" x-text="item.step.prior_report.title"></span>
 									</span>
-									<a class="inline-flex items-center gap-1 text-xs font-medium text-content-dimmed hover:text-content shrink-0 transition-colors"
-										:href="`/app/editor/${item.step.prior_report.id}`"
+									<span class="inline-flex items-center gap-0.5 text-xs font-medium text-content-dimmed group-hover/report:text-content shrink-0 transition-colors"
 										data-testid="process-step-prior-report-link">
 										<span>{{ __('Read full report') }}</span>
-										<i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i>
-									</a>
+										<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
+									</span>
 								</div>
 								<template x-if="item.step.prior_report.excerpt">
-									<p class="text-xs leading-relaxed text-content/90 whitespace-pre-line line-clamp-6" x-text="item.step.prior_report.excerpt"></p>
+									<p class="text-xs leading-relaxed text-content/90 whitespace-pre-line line-clamp-4" x-text="item.step.prior_report.excerpt"></p>
 								</template>
-							</div>
+							</a>
 						</template>
 
 						<template x-if="actionable(item)">
