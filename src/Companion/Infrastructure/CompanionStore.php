@@ -789,10 +789,10 @@ final class CompanionStore
             ) !== false;
         }
         if ($row['kind'] === 'run_command' && $row['conversation_id'] !== null) {
-            // The hour runs from the answer, given at most APPROVAL_SECONDS after the action was asked.
+            // The hour runs from the answer, given at most APPROVAL_SECONDS after the computer took the action.
             return $this->db->fetchOne(
                 "SELECT 1 FROM companion_action WHERE device_id = ? AND conversation_id = ? AND decision = 'conversation_hour'"
-                . ' AND created_at > ?',
+                . ' AND COALESCE(claimed_at, created_at) > ?',
                 [$device['id'], $row['conversation_id'], self::now(-(self::GRANT_SECONDS + self::APPROVAL_SECONDS))],
                 [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING]
             ) !== false;

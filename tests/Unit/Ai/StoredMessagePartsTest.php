@@ -108,6 +108,31 @@ final class StoredMessagePartsTest extends TestCase
         $this->assertStringContainsString('{\"declined\":true}', (string) $this->storedJson($parked));
     }
 
+    /**
+     * MySQL hands the parts back with their keys in its own order. The part collection puts them back in its own: the
+     * message does not change, so the flush at the end of the request writes nothing over a dismiss stored after the
+     * read (review of 15/12).
+     */
+    public function testTheSamePartsInMysqlsKeyOrderAreNotWrittenBackOverALaterDismiss(): void
+    {
+        $parked = $this->parkedMessage();
+        $reordered = array_map(
+            static fn (array $part): array => array_reverse($part, true),
+            json_decode((string) $this->storedJson($parked), true)
+        );
+        $this->em->getConnection()->executeStatement(
+            'UPDATE message SET parts = ? WHERE id = ?',
+            [json_encode($reordered), $parked->getId()->getValue()->getBytes()],
+            [ParameterType::STRING, ParameterType::BINARY]
+        );
+
+        (new StoredMessageParts($this->em))->reload($parked);
+        $this->storeDismiss($parked);
+        $this->em->flush();
+
+        $this->assertStringContainsString('{\"declined\":true}', (string) $this->storedJson($parked));
+    }
+
     public function testDoctrineCannotRefreshItInstead(): void
     {
         $parked = $this->parkedMessage();

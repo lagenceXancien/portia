@@ -947,6 +947,8 @@ final class CompanionStoreTest extends TestCase
         $this->store->claimNext($other);
         $this->store->decide($this->yves, $granted, 'conversation_hour');
         $this->store->finish($other, $granted, 'done', [], null);
+        // Asked long ago, taken late: the hour runs from the answer, which comes after the computer took it (review).
+        $this->age($granted, 3800, 3650);
         $again = $this->store->enqueue($other, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], $conversation, 'm-2', 'call-2');
         $elsewhere = $this->store->enqueue($other, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], Uuid::uuid4()->toString(), 'm-3', 'call-3');
         $this->store->claimNext($other);
