@@ -346,18 +346,19 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
   });
 
   describe('WhatsApp-style & zero-new-component template contracts', () => {
-    it('renders workflow-card.twig as a peer WhatsApp participant without 44-step inline wall, 44-dash bar, or floating Stop', () => {
+    it('renders workflow-card.twig as a pure read-only progress strip without inline interactions, 44-step wall, 44-dash bar, or floating Stop', () => {
       const tpl = readTemplate('snippets/chat/workflow-card.twig');
 
-      // Peer WhatsApp participant geometry aligned flush with Chat & Agents.
+      // Peer WhatsApp participant geometry aligned flush with Chat & Agents — strictly progress only.
       expect(tpl).toContain('-ms-8');
       expect(tpl).toContain('data-testid="workflow-card"');
       expect(tpl).toContain('data-testid="workflow-unified-card"');
-      expect(tpl).toContain('data-testid="workflow-step-yours"');
       expect(tpl).toContain('focusProcessRun(');
       expect(tpl).toContain('progress(run).percent');
-      // Removed noise: no 44-dash segments, no full inline <ol> step wall, no floating Stop in Chat feed,
-      // and soft borderless progress zone instead of double stacked bordered boxes.
+      // Pure progression: zero inline step actions/forms, zero 44-dash segments, zero full inline <ol> wall, zero floating Stop.
+      expect(tpl).not.toContain('process-step-actions.twig');
+      expect(tpl).not.toContain('workflow-step-yours');
+      expect(tpl).not.toContain('workflow-compact-toggle');
       expect(tpl).not.toContain('w-5 h-1');
       expect(tpl).not.toContain('workflow-card-stop');
       expect(tpl).not.toContain('workflow-card-menu');

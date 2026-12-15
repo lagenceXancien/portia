@@ -713,7 +713,7 @@ class ProcessRuns
                             $agentFollowUps = $buildChoiceFollowUps((string) $nextId, $nextNode, (string) $run['id'], $folderId);
                             break;
                         }
-                        if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present'], true) && !empty($nextStep['task_id'])) {
+                        if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($nextStep['task_id'])) {
                             $mark('active:' . $nextId);
                             $bundledHumanNode = (string) $nextId;
                             $parts[] = $this->steps->buildThreadHandoffText($run, $nextRawNode, $taskFolder, $launcher);
@@ -832,7 +832,7 @@ class ProcessRuns
                                 'deliverables' => [],
                                 'speaker' => null,
                             ];
-                        } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present'], true) && !empty($step['task_id'])) {
+                        } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($step['task_id'])) {
                             $messagesToPost[] = [
                                 'text' => $this->steps->buildThreadHandoffText($run, $rawNode, $taskFolder, $launcher),
                                 'followUps' => $buildHumanTaskFollowUps((string) $step['task_id'], $label),

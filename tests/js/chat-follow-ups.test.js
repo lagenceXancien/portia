@@ -139,36 +139,32 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(followUpsTpl).toContain('ti-corner-down-right');
     expect(followUpsTpl).toContain('executeFollowUp(item)');
 
-    // Agent report visibility in Chat workflow card and right Phases pane.
-    expect(workflowTpl).toContain('data-testid="process-step-prior-report"');
-    expect(workflowTpl).toContain('data-testid="process-step-prior-report-link"');
+    // Agent report opens in right Canvas Artifact pane from message deliverable cards, follow-ups, and Phases pane.
     expect(sidePanelTpl).toContain('data-testid="work-process-step-report"');
+    expect(sidePanelTpl).toContain('$store.canvas.openDocument(');
+    expect(followUpsTpl).toContain('$store.canvas.openDocument(');
+    expect(msgTpl).toContain('$store.canvas.openDocument(');
 
-    // Choice options render as calm Claude-style follow-up rows (↳), not boxy bordered buttons.
+    // Choice options in step-actions render as calm Claude-style follow-up rows (↳), not boxy bordered buttons.
     expect(stepActionsTpl).toContain('data-testid="process-choice-followup"');
     expect(stepActionsTpl).toContain('data-testid="process-step-choices"');
 
-    // Full report opens in the right Canvas Artifact pane, and active workflow docks to the bottom of the Chat.
+    // Bottom progress strip is strictly read-only progression (zero inline interactions).
     const chatTpl = readTemplate('templates/app/chat.twig');
     const canvasTpl = readTemplate('snippets/canvas.twig');
-    expect(workflowTpl).toContain('$store.canvas.openDocument(');
-    expect(sidePanelTpl).toContain('$store.canvas.openDocument(');
-    expect(followUpsTpl).toContain('$store.canvas.openDocument(');
     expect(canvasTpl).toContain('data-testid="canvas-open-editor"');
     expect(chatTpl).toContain('data-testid="workflow-bottom-dock"');
     expect(msgTpl).toContain('data-testid="workflow-launch-marker"');
+    expect(workflowTpl).not.toContain('process-step-actions.twig');
+    expect(workflowTpl).not.toContain('workflow-compact-toggle');
 
-    // Named Agent speaker identity, in-thread Claude Artifact deliverable cards, and slim bottom evolution strip.
+    // Named Agent speaker identity, in-thread Claude Artifact deliverable cards, and timeline events.
     expect(msgTpl).toContain('data-testid="message-agent-speaker"');
     expect(msgTpl).toContain('data-testid="agent-deliverable-card"');
     expect(msgTpl).toContain('data-testid="chat-timeline-event"');
-    expect(workflowTpl).toContain('data-testid="workflow-compact-toggle"');
-    expect(chatTpl).toContain('compact: true');
 
-    // Live task-completion sync in chat.js and auto-collapse in process-runs.js.
+    // Live task-completion sync in chat.js.
     const chatJs = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/chat.js'), 'utf8');
-    const runsJs = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/process-runs.js'), 'utf8');
     expect(chatJs).toContain('_onTaskChangedSync');
-    expect(runsJs).toContain('if (this.isCompact) this.actionsOpen = false');
   });
 });

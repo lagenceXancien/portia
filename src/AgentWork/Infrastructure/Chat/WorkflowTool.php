@@ -49,7 +49,7 @@ final class WorkflowTool implements ToolInterface
             . 'action "retry": retries a blocked step (run_id, optional node_id, and optional document_title + document_content to save a brief or missing information the person just provided in Chat straight into the project folder before restarting the step). '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
-            . 'box, then « Projet » (recette 08/12: name no other button, there is none). When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . 'box, then « Projet » (recette 08/12: name no other button, there is none). After "launch", the progress bar in the chat is strictly read-only progression: always end your reply by calling suggest_follow_ups with the active step\'s action (open_task with task_id, or choose_option with node_id + option_index) so the person can act straight from the conversation. When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
             . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
     }
 
@@ -249,13 +249,19 @@ TXT;
             }
 
             $assigneeId = (string) ($step['assignee'] ?? '');
+            $options = $type === 'choice'
+                ? array_values(array_filter(array_map('strval', (array) ($config['options'] ?? [])), static fn (string $o): bool => trim($o) !== ''))
+                : [];
             $activeSteps[] = array_filter([
+                'node_id' => (string) $nodeId,
                 'label' => (string) ($node['label'] ?? $type),
                 'type' => $type,
                 'status' => (string) ($step['status'] ?? 'active'),
                 'phase' => trim((string) ($config['phase'] ?? '')),
                 'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
                 'has_task' => !empty($step['task_id']),
+                'task_id' => !empty($step['task_id']) ? (string) $step['task_id'] : null,
+                'options' => $options !== [] ? $options : null,
                 'assigned_to_user' => $assigneeId !== '' ? $assigneeId === $userId : null,
                 'assignee_name' => is_string($step['assignee_name'] ?? null) && $step['assignee_name'] !== '' ? $step['assignee_name'] : null,
                 'due_days' => isset($config['due_days']) && (int) $config['due_days'] > 0 ? (int) $config['due_days'] : null,

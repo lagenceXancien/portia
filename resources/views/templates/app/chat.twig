@@ -334,7 +334,7 @@ chat(
 								<div class="flex gap-2 items-start message">
 									<div class="avata-message-body flex flex-col gap-1.5 min-w-0 grow">
 										<div x-data="{ get group() { return { part: docked.part }; } }">
-											{% include "/snippets/chat/workflow-card.twig" with { compact: true } %}
+											{% include "/snippets/chat/workflow-card.twig" %}
 										</div>
 									</div>
 								</div>
