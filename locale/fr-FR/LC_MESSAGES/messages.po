@@ -55186,3 +55186,16 @@ msgstr "L’IA peut faire des erreurs. Vérifiez les informations importantes."
 msgctxt "button"
 msgid "All"
 msgstr "Tout"
+
+msgctxt "button"
+msgid "Download Portia for Windows"
+msgstr "Télécharger Portia pour Windows"
+
+msgid "Up to date"
+msgstr "À jour"
+
+msgid "Update pending"
+msgstr "Mise à jour en attente"
+
+msgid "The app updates itself, between two actions: nothing under way is cut."
+msgstr "L’application se met à jour seule, entre deux actions : rien de ce qui est en cours n’est coupé."
