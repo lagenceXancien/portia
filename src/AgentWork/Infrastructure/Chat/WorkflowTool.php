@@ -454,6 +454,10 @@ TXT;
         if ($project === null || !$this->may(Permission::WORK_FOLDER_READ, $user, $project)) {
             return ['error' => 'The person cannot answer a step in this project.'];
         }
+        if (trim((string) ($params['task_id'] ?? '')) !== '') {
+            return $this->answerAgentApproval($params, $project, $user)
+                ?? ['error' => 'No open validation with this task_id waits for the person in this project.'];
+        }
         $userId = (string) $user->getId();
         $runId = trim((string) ($params['run_id'] ?? ''));
         $nodeId = trim((string) ($params['node_id'] ?? ''));
@@ -465,13 +469,15 @@ TXT;
                     continue;
                 }
                 foreach ((array) $candidate['steps'] as $id => $step) {
+                    // An Agent's step is the Agent's to finish, not the person's: what it asked them is its own task (essai 15/12).
                     if (is_array($step) && ($step['status'] ?? '') === 'active' && ($nodeId === '' || (string) $id === $nodeId)
+                        && ($candidate['payload']['nodes'][$id]['type'] ?? '') !== 'agent'
                         && in_array($userId, array_map('strval', (array) ($step['assignees'] ?? [$step['assignee'] ?? ''])), true)) {
                         $waiting[] = [(string) $candidate['id'], (string) $id];
                     }
                 }
             }
-            if ($waiting === [] && $runId === '' && $nodeId === '') {
+            if ($waiting === []) {
                 $agentAnswer = $this->answerAgentApproval($params, $project, $user);
                 if ($agentAnswer !== null) {
                     return $agentAnswer;
@@ -494,14 +500,14 @@ TXT;
         $run = match (true) {
             in_array($type, ['task', 'meeting'], true) => $this->runs->complete($run, $nodeId, $user),
             $type === ProcessTemplates::CHOICE && isset($params['option_index']) => $this->runs->choose($run, $nodeId, $user, (int) $params['option_index'], $reason),
-            $type === ProcessTemplates::CHOICE => throw new ValidationException('Give option_index: the 0-based index of the person\'s answer among the step\'s options.'),
-            in_array($type, ['approval', 'action'], true) && $answer === 'refuse' && $reason === '' => throw new ValidationException('Ask the person why they refuse: a refusal needs a reason.'),
+            $type === ProcessTemplates::CHOICE => throw new ValidationException('Give option_index: the 0-based index of the person\'s answer among the step\'s options.', 'answer'),
+            in_array($type, ['approval', 'action'], true) && $answer === 'refuse' && $reason === '' => throw new ValidationException('Ask the person why they refuse: a refusal needs a reason.', 'answer'),
             in_array($type, ['approval', 'action'], true) && $answer === 'approve' && $this->runs->approvalMail($run, $nodeId, $user) !== null
-                => throw new ValidationException('This approval sends a prepared mail: the person opens the task to read it before approving (suggest open_task).'),
+                => throw new ValidationException('This approval sends a prepared mail: the person opens the task to read it before approving (suggest open_task).', 'answer'),
             in_array($type, ['approval', 'action'], true) && in_array($answer, ['approve', 'refuse'], true) => $this->runs->decide($run, $nodeId, $user, $answer === 'approve', $reason),
             $type === 'client' && in_array($answer, ['yes', 'changes', 'refused'], true) => $this->clientAnswer($run, $nodeId, $user, $answer, $reason),
-            $type === 'document' => throw new ValidationException('This step waits for a document: draft it with the person, then call "save_document".'),
-            default => throw new ValidationException('This step is answered from its task (suggest open_task with its task_id).'),
+            $type === 'document' => throw new ValidationException('This step waits for a document: draft it with the person, then call "save_document".', 'answer'),
+            default => throw new ValidationException('This step is answered from its task (suggest open_task with its task_id).', 'answer'),
         };
 
         return [
@@ -526,10 +532,10 @@ TXT;
         $answer = (string) ($params['answer'] ?? '');
         $reason = trim((string) ($params['reason'] ?? ''));
         if (!in_array($answer, ['approve', 'refuse'], true)) {
-            throw new ValidationException('A validation an Agent asked for is answered "approve" or "refuse".');
+            throw new ValidationException('A validation an Agent asked for is answered "approve" or "refuse".', 'answer');
         }
         if ($answer === 'refuse' && $reason === '') {
-            throw new ValidationException('Ask the person why they refuse: a refusal needs a reason, the Agent reads it.');
+            throw new ValidationException('Ask the person why they refuse: a refusal needs a reason, the Agent reads it.', 'answer');
         }
         $this->approvals->decide($tasks[0], $user, $answer === 'approve', $reason);
 
@@ -545,7 +551,7 @@ TXT;
         $assigned = in_array($userId, array_map('strval', (array) ($step['assignees'] ?? [$step['assignee'] ?? null])), true)
             || ($run['payload']['launcher_id'] ?? '') === $userId;
         if (!$assigned) {
-            throw new ValidationException('Only the person this step was given to answers it.');
+            throw new ValidationException('Only the person this step was given to answers it.', 'answer');
         }
 
         return $this->runs->clientAnswered($run, $nodeId, $user, $answer === 'changes' ? 'no' : $answer, $note);
