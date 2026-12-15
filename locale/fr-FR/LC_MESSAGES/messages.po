@@ -55322,7 +55322,7 @@ msgid "Prepare this step with Portia"
 msgstr "Préparer cette étape avec Portia"
 
 msgid "Help me prepare the step “:step” for :project based on the folder and the latest report."
-msgstr "Aide-moi à préparer l'étape « :step » pour :project en t'appuyant sur le dossier et le dernier compte rendu."
+msgstr "Aidez-moi à préparer l’étape « :step » pour :project en vous appuyant sur le dossier et le dernier compte rendu."
 
 msgid ":step · :count subfolders created"
 msgstr ":step · :count sous-dossiers créés"
@@ -55332,3 +55332,12 @@ msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détai
 
 msgid "Moving on to **:step** for :project — open the task for the details, then mark it done once completed."
 msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détails, puis validez-la une fois terminé."
+
+msgid "Once completed and noted, click “Mark as done” to automatically move on to: :next."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour passer automatiquement à l’étape suivante : :next."
+
+msgid "Tasks handed out. The process goes on."
+msgstr "Tâches réparties. Le processus continue."
+
+msgid "Answers sent. The process goes on."
+msgstr "Réponses envoyées. Le processus continue."

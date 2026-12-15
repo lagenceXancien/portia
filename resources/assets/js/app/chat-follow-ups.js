@@ -115,6 +115,66 @@ export function followUpsMixin() {
                 return;
             }
 
+            if (item.kind === 'process_designate' && item.run_id && item.node_id && item.person_id) {
+                this.followUpBusy = item.id;
+                try {
+                    await api.post(
+                        `/processes/runs/${item.run_id}/designate`,
+                        { node: item.node_id, person: item.person_id },
+                        { errorHandler: false },
+                    );
+                    window.dispatchEvent(new CustomEvent('process-run-updated', {
+                        detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
+                    }));
+                    toast.success(__('Done. The blocks of this role go to the person you chose.'));
+                } catch (error) {
+                    toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+                } finally {
+                    this.followUpBusy = null;
+                }
+                return;
+            }
+
+            if (item.kind === 'process_client' && item.run_id && item.node_id && item.answer) {
+                this.followUpBusy = item.id;
+                try {
+                    await api.post(
+                        `/processes/runs/${item.run_id}/client`,
+                        { node: item.node_id, answer: item.answer, note: '' },
+                        { errorHandler: false },
+                    );
+                    window.dispatchEvent(new CustomEvent('process-run-updated', {
+                        detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
+                    }));
+                    toast.success(__('Answer noted. The process goes on.'));
+                } catch (error) {
+                    toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+                } finally {
+                    this.followUpBusy = null;
+                }
+                return;
+            }
+
+            if (item.kind === 'process_approve' && item.run_id && item.node_id) {
+                this.followUpBusy = item.id;
+                try {
+                    await api.post(
+                        `/processes/runs/${item.run_id}/approve`,
+                        { node: item.node_id, reason: '' },
+                        { errorHandler: false },
+                    );
+                    window.dispatchEvent(new CustomEvent('process-run-updated', {
+                        detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
+                    }));
+                    toast.success(__('Approved.'));
+                } catch (error) {
+                    toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+                } finally {
+                    this.followUpBusy = null;
+                }
+                return;
+            }
+
             if (item.kind === 'stop_process' && item.run_id) {
                 const ok = await confirmWindow({
                     heading: p__('heading', 'Stop the process'),

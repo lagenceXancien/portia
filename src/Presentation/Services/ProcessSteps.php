@@ -763,7 +763,11 @@ class ProcessSteps
         if ($node['type'] === 'approval' && empty($node['config']['action']) && ($mail = $this->preparedMail($run)) !== null) {
             $kind = ['process_mail' => $mail];
         }
+        if ($node['type'] === 'ask') {
+            $kind = ['process_questions' => array_values((array) ($node['config']['questions'] ?? []))];
+        }
         $extra = (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [])
+            + (isset($kind['process_mail']) ? ['has_mail' => true] : [])
             + ($missing !== [] ? ['missing_access' => $missing] : []);
         // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
         // designation takes the first answer and closes the others.
@@ -1376,12 +1380,12 @@ class ProcessSteps
 
                 return $label;
             }
-            if ($type === 'check') {
+            if (in_array($type, ['if', 'check'], true)) {
                 $verdict = $port === 'yes' ? p__('process', 'Yes') : ($port === 'no' ? p__('process', 'No') : '');
 
                 return $verdict !== '' ? $label . ' · ' . $verdict : $label;
             }
-            if (in_array($type, ['move', 'notify', 'document'], true)) {
+            if (in_array($type, ['move', 'notify', 'action'], true)) {
                 return $label;
             }
 
@@ -1482,25 +1486,6 @@ class ProcessSteps
         $phase = trim((string) ($filledNode['config']['phase'] ?? ''));
         $explicit = trim((string) ($filledNode['config']['message'] ?? $filledNode['config']['description'] ?? ''));
 
-        $contextParts = [$folder->getName()];
-        if ($phase !== '') {
-            $contextParts[] = $phase;
-        }
-        foreach ($answers as $ans) {
-            if (!is_array($ans)) {
-                continue;
-            }
-            $val = trim((string) ($ans['value'] ?? ''));
-            $lbl = trim((string) ($ans['label'] ?? ''));
-            if ($val === '' || mb_strtolower($val) === mb_strtolower($folder->getName())) {
-                continue;
-            }
-            $contextParts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
-            if (count($contextParts) >= 7) {
-                break;
-            }
-        }
-
         // Immediate next step label for an unambiguous Definition of Done.
         $nextLabel = '';
         $nodes = (array) ($payload['nodes'] ?? []);
@@ -1519,7 +1504,32 @@ class ProcessSteps
             }
         }
 
-        return $this->notices->within($reader, static function () use ($contextParts, $explicit, $stepLabel, $folder, $nextLabel): string {
+        return $this->notices->within($reader, static function () use ($answers, $phase, $explicit, $stepLabel, $folder, $nextLabel): string {
+            $contextParts = [$folder->getName()];
+            if ($phase !== '') {
+                $contextParts[] = $phase;
+            }
+            foreach ($answers as $ans) {
+                if (!is_array($ans)) {
+                    continue;
+                }
+                $val = trim((string) ($ans['value'] ?? ''));
+                $lbl = trim((string) ($ans['label'] ?? ''));
+                $ansType = (string) ($ans['type'] ?? '');
+                if ($val === '' || mb_strtolower($val) === mb_strtolower($folder->getName())) {
+                    continue;
+                }
+                if ($ansType === 'yesno') {
+                    $val = $val === 'yes' ? __('Yes') : ($val === 'no' ? __('No') : $val);
+                } elseif ($ansType === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $val, $day) === 1) {
+                    $val = $day[3] . '/' . $day[2] . '/' . $day[1];
+                }
+                $contextParts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
+                if (count($contextParts) >= 7) {
+                    break;
+                }
+            }
+
             $lines = [];
             $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
 
@@ -1531,8 +1541,9 @@ class ProcessSteps
                 ]);
             $lines[] = __('What is expected') . ' : ' . $expected;
 
-            $doneWhen = $nextLabel !== ''
-                ? __('Once completed and noted, click “Mark as done” to automatically move on to: “:next”.', [':next' => $nextLabel])
+            $cleanNext = trim($nextLabel);
+            $doneWhen = $cleanNext !== ''
+                ? __('Once completed and noted, click “Mark as done” to automatically move on to: :next.', [':next' => $cleanNext])
                 : __('Once completed and noted, click “Mark as done” to close this step of the process.');
             $lines[] = __('Done when') . ' : ' . $doneWhen;
 

@@ -52,7 +52,8 @@
 					</template>
 					<template x-if="task?.document_href">
 						<li>
-							<a class="menu-item" :href="task.document_href">
+							<a class="menu-item" :href="task.document_href"
+								@click="const m = String(task.document_href || '').match(/^\/app\/editor\/([0-9a-f-]+)$/i); if (m && $store.canvas?.isAvailable) { $event.preventDefault(); menuOpen = false; $store.canvas.openDocument(m[1], model.title || ''); }">
 								<i class="ti ti-file-text"></i>{{ p__('button', 'Open document') }}
 							</a>
 						</li>
@@ -326,7 +327,7 @@
 			</template>
 
 			{# Clear primary completion CTA for plain tasks (especially process steps) so users never hunt for the small checkbox. #}
-			<template x-if="!waitsForAnswer() && !decision() && !task.metadata?.agent_mission && model.status !== 'done' && model.status !== 'cancelled'">
+			<template x-if="!waitsForAnswer() && !decision() && kind() !== 'meeting' && !task.metadata?.agent_mission && model.status !== 'done' && model.status !== 'cancelled'">
 				<div class="flex items-center gap-2" data-testid="task-pane-complete-bar">
 					<button type="button" class="button button-sm" :disabled="busy" @click.stop="toggleDone()" data-testid="task-pane-mark-done">
 						<i class="ti ti-check" aria-hidden="true"></i>
@@ -382,6 +383,74 @@
 						</div>
 					</template>
 
+					<template x-if="kind() === 'share'">
+						<div class="flex flex-col gap-2" data-testid="task-pane-share">
+							<template x-for="(row, index) in shareRows" :key="index">
+								<div class="flex flex-col gap-1.5 p-2 rounded-xl bg-main border border-line-dimmed">
+									<div class="flex gap-1.5 items-center">
+										<input type="text" class="input input-sm grow bg-transparent" maxlength="120"
+											placeholder="{{ __('A task to hand out')|e('html_attr') }}" x-model="row.title">
+										<button type="button" class="flex justify-center items-center rounded-lg size-7 shrink-0 text-content-dimmed hover:bg-intermediate"
+											aria-label="{{ p__('button', 'Remove')|e('html_attr') }}"
+											x-show="shareRows.length > 1" @click.stop="shareRows.splice(index, 1)">
+											<i class="ti ti-x text-sm"></i>
+										</button>
+									</div>
+									<select class="input input-sm bg-main" x-model="row.person" aria-label="{{ p__('label', 'Person')|e('html_attr') }}">
+										<option value="">{{ __('Choose…') }}</option>
+										<template x-for="person in task.metadata.process_candidates || []" :key="person.id">
+											<option :value="person.id" x-text="person.name"></option>
+										</template>
+									</select>
+								</div>
+							</template>
+							<div class="flex flex-wrap gap-2 justify-between items-center pt-1">
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="shareRows.length >= 12"
+									@click.stop="shareRows.push({ title: '', person: '' })">
+									<i class="ti ti-plus"></i>{{ p__('button', 'Add a task') }}
+								</button>
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="submitShare()" data-testid="task-pane-share-submit">
+									<i class="ti ti-send"></i>{{ p__('button', 'Hand out') }}
+								</button>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="kind() === 'ask'">
+						<div class="flex flex-col gap-2.5" data-testid="task-pane-ask">
+							<template x-for="question in task.metadata.process_questions || []" :key="question.label">
+								<div class="flex flex-col gap-1">
+									<label class="text-xs text-content-dimmed" x-text="question.label"></label>
+									<template x-if="question.type === 'yesno'">
+										<div class="flex gap-1.5">
+											<button type="button" class="button button-sm" :class="askValues[question.label] === 'yes' ? '' : 'button-outline bg-main'"
+												@click.stop="askValues[question.label] = 'yes'">{{ p__('process', 'Yes') }}</button>
+											<button type="button" class="button button-sm" :class="askValues[question.label] === 'no' ? '' : 'button-outline bg-main'"
+												@click.stop="askValues[question.label] = 'no'">{{ p__('process', 'No') }}</button>
+										</div>
+									</template>
+									<template x-if="question.type === 'choice'">
+										<select class="input input-sm bg-main" x-model="askValues[question.label]" :aria-label="question.label">
+											<option value="">{{ __('Choose…') }}</option>
+											<template x-for="option in question.options || []" :key="option">
+												<option :value="option" x-text="option"></option>
+											</template>
+										</select>
+									</template>
+									<template x-if="question.type === 'date'">
+										<input type="date" class="input input-sm bg-main" x-model="askValues[question.label]">
+									</template>
+									<template x-if="!['yesno', 'choice', 'date'].includes(question.type)">
+										<input type="text" class="input input-sm bg-main" maxlength="500" x-model="askValues[question.label]">
+									</template>
+								</div>
+							</template>
+							<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="submitAsk()" data-testid="task-pane-ask-submit">
+								<i class="ti ti-send"></i>{{ p__('button', 'Send the answers') }}
+							</button>
+						</div>
+					</template>
+
 					<template x-if="kind() === 'client'">
 						<div class="flex flex-col gap-2" data-testid="task-pane-client">
 							<label class="sr-only" for="task-pane-client-note">{{ p__('label', 'Note') }}</label>
@@ -428,7 +497,9 @@
 
 			{# What the Agent step just before found (recette 11/12): one click from the task that goes on from it. #}
 			<template x-if="task.metadata?.process_report_id && task.status !== 'done' && task.status !== 'cancelled'">
-				<a class="self-start button button-sm button-outline" :href="`/app/editor/${task.metadata.process_report_id}`" data-testid="task-pane-agent-report">
+				<a class="self-start button button-sm button-outline" :href="`/app/editor/${task.metadata.process_report_id}`"
+					@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(task.metadata.process_report_id, `{{ p__('button', 'Read the Agent’s report')|e('js') }}`); }"
+					data-testid="task-pane-agent-report">
 					<i class="ti ti-file-text"></i>{{ p__('button', 'Read the Agent’s report') }}
 				</a>
 			</template>
@@ -449,7 +520,8 @@
 					<span class="text-xs font-semibold">{{ __('Waiting for a document') }}</span>
 					<p class="text-sm text-content-dimmed" x-text="task.metadata?.process_document_id ? `{{ __('Complete the prepared document, then tick this task.')|e('js') }}` : `{{ __('Add or create the document in the project folder: this step completes automatically.')|e('js') }}`"></p>
 					<template x-if="task.metadata?.process_document_id">
-						<a class="self-start button button-sm" :href="`/app/editor/${task.metadata.process_document_id}`">
+						<a class="self-start button button-sm" :href="`/app/editor/${task.metadata.process_document_id}`"
+							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(task.metadata.process_document_id, model.title || ''); }">
 							<i class="ti ti-file-text"></i>{{ p__('button', 'Open the document') }}
 						</a>
 					</template>

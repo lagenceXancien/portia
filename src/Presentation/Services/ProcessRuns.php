@@ -642,12 +642,160 @@ class ProcessRuns
             return $items;
         };
 
-        $buildHumanTaskFollowUps = function (
+        $resolveTaskId = static function (array $step): string {
+            $single = trim((string) ($step['task_id'] ?? ''));
+            if ($single !== '') {
+                return $single;
+            }
+            foreach ((array) ($step['task_ids'] ?? []) as $tid) {
+                $s = trim((string) $tid);
+                if ($s !== '') {
+                    return $s;
+                }
+            }
+
+            return '';
+        };
+
+        $edges = (array) ($payload['edges'] ?? []);
+        $launcherId = (string) $launcher->getId();
+
+        $buildHumanStepContext = function (string $nodeId, array $node, array $step) use ($run, $launcherId): array {
+            $type = (string) ($node['type'] ?? '');
+            $label = trim((string) ($node['label'] ?? ''));
+            $assignees = array_map('strval', (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null])));
+            $assignedToUser = $assignees === [] || in_array($launcherId, $assignees, true);
+            $candidates = array_values(array_filter(
+                (array) ($step['candidates'] ?? []),
+                static fn (mixed $c): bool => is_array($c) && trim((string) ($c['id'] ?? '')) !== '' && trim((string) ($c['name'] ?? '')) !== '',
+            ));
+            $hasMail = !empty($step['has_mail']);
+            $hasPreparedDoc = !empty($step['document_id']);
+            $offerHelper = in_array($type, ['task', 'meeting', 'document', 'present', 'share', 'ask'], true)
+                || ($type === 'approval' && $hasMail);
+
+            return [
+                'current_step_to_do_now' => $label,
+                'current_step_kind' => $type,
+                'current_step_instructions' => trim((string) ($node['config']['message'] ?? $node['config']['description'] ?? '')),
+                'after_this_step_completes' => $this->steps->nextStepLabel($run, $nodeId),
+                'assigned_to_user' => $assignedToUser,
+                'assigned_to' => !$assignedToUser ? trim((string) ($step['assignee_name'] ?? '')) : '',
+                'has_prepared_document' => $hasPreparedDoc,
+                'has_mail_draft' => $hasMail,
+                'candidate_names' => $type === 'designate' ? array_map(static fn (array $c): string => (string) $c['name'], $candidates) : [],
+                'offer_helper' => $offerHelper,
+            ];
+        };
+
+        $buildHumanStepFollowUps = function (
+            string $nodeId,
+            array $node,
+            array $step,
             string $taskId,
-            string $stepLabel,
             ?string $helperLabel = null,
             ?string $helperPrompt = null,
-        ) use ($launcher, $folderName, $folderId): array {
+        ) use ($run, $edges, $launcher, $folderName, $folderId): array {
+            $type = (string) ($node['type'] ?? '');
+            $stepLabel = trim((string) ($node['label'] ?? ''));
+            $runId = (string) $run['id'];
+            $openTaskItem = fn (bool $primary): array => [
+                'id' => 'fu-task-' . substr(sha1($taskId), 0, 6),
+                'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
+                'kind' => 'open_task',
+                'task_id' => $taskId,
+                'folder_id' => $folderId,
+                'primary' => $primary,
+            ];
+
+            if ($type === 'designate') {
+                $candidates = array_values(array_filter(
+                    (array) ($step['candidates'] ?? []),
+                    static fn (mixed $c): bool => is_array($c) && trim((string) ($c['id'] ?? '')) !== '' && trim((string) ($c['name'] ?? '')) !== '',
+                ));
+                if ($candidates !== [] && count($candidates) <= 4) {
+                    $items = [];
+                    foreach ($candidates as $idx => $cand) {
+                        $items[] = [
+                            'id' => 'fu-desig-' . substr(sha1($nodeId . ':' . $cand['id']), 0, 6),
+                            'label' => trim((string) $cand['name']),
+                            'kind' => 'process_designate',
+                            'run_id' => $runId,
+                            'node_id' => $nodeId,
+                            'person_id' => (string) $cand['id'],
+                            'folder_id' => $folderId,
+                            'primary' => $idx === 0,
+                        ];
+                    }
+
+                    return $items;
+                }
+
+                return [$openTaskItem(true)];
+            }
+
+            if ($type === 'client') {
+                $canRefuse = false;
+                foreach ($edges as $edge) {
+                    if (($edge['from'] ?? '') === $nodeId && ($edge['port'] ?? '') === 'refused') {
+                        $canRefuse = true;
+                        break;
+                    }
+                }
+                $items = [
+                    [
+                        'id' => 'fu-cli-yes-' . substr(sha1($nodeId), 0, 6),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'The client said yes')),
+                        'kind' => 'process_client',
+                        'run_id' => $runId,
+                        'node_id' => $nodeId,
+                        'answer' => 'yes',
+                        'folder_id' => $folderId,
+                        'primary' => true,
+                    ],
+                    [
+                        'id' => 'fu-cli-chg-' . substr(sha1($nodeId), 0, 6),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'The client asks for changes')),
+                        'kind' => 'process_client',
+                        'run_id' => $runId,
+                        'node_id' => $nodeId,
+                        'answer' => 'no',
+                        'folder_id' => $folderId,
+                        'primary' => false,
+                    ],
+                ];
+                if ($canRefuse) {
+                    $items[] = [
+                        'id' => 'fu-cli-no-' . substr(sha1($nodeId), 0, 6),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'The client said no')),
+                        'kind' => 'process_client',
+                        'run_id' => $runId,
+                        'node_id' => $nodeId,
+                        'answer' => 'refused',
+                        'folder_id' => $folderId,
+                        'primary' => false,
+                    ];
+                }
+                $items[] = $openTaskItem(false);
+
+                return $items;
+            }
+
+            if ($type === 'approval' && empty($step['has_mail'])) {
+                return [
+                    [
+                        'id' => 'fu-approve-' . substr(sha1($nodeId), 0, 6),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Approve')),
+                        'kind' => 'process_approve',
+                        'run_id' => $runId,
+                        'node_id' => $nodeId,
+                        'folder_id' => $folderId,
+                        'primary' => true,
+                    ],
+                    $openTaskItem(false),
+                ];
+            }
+
             $resolvedLabel = ($helperLabel !== null && trim($helperLabel) !== '')
                 ? trim($helperLabel)
                 : $this->steps->localized($launcher, static fn (): string => __('Prepare this step with Portia'));
@@ -657,24 +805,30 @@ class ProcessRuns
                     'Help me prepare the step “:step” for :project based on the folder and the latest report.',
                     [':step' => $stepLabel, ':project' => $folderName],
                 ));
-
-            return [
-                [
-                    'id' => 'fu-task-' . substr(sha1($taskId), 0, 6),
-                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
-                    'kind' => 'open_task',
-                    'task_id' => $taskId,
-                    'folder_id' => $folderId,
-                    'primary' => true,
-                ],
-                [
-                    'id' => 'fu-prep-' . substr(sha1($taskId . ':prep'), 0, 6),
-                    'label' => $resolvedLabel,
-                    'kind' => 'prompt',
-                    'prompt' => $resolvedPrompt,
-                    'primary' => false,
-                ],
+            $helperItem = [
+                'id' => 'fu-prep-' . substr(sha1($taskId . ':prep'), 0, 6),
+                'label' => $resolvedLabel,
+                'kind' => 'prompt',
+                'prompt' => $resolvedPrompt,
+                'primary' => false,
             ];
+
+            if ($type === 'document' && !empty($step['document_id'])) {
+                return [
+                    [
+                        'id' => 'fu-doc-' . substr(sha1((string) $step['document_id']), 0, 6),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open the document')),
+                        'kind' => 'link',
+                        'href' => '/app/editor/' . (string) $step['document_id'],
+                        'external' => false,
+                        'primary' => true,
+                    ],
+                    $openTaskItem(false),
+                    $helperItem,
+                ];
+            }
+
+            return [$openTaskItem(true), $helperItem];
         };
 
         // 1. Chronological log of automatic silent steps & freshly completed Agent steps from THIS advance.
@@ -697,9 +851,18 @@ class ProcessRuns
             $doneNode = ProcessSteps::filled($doneRawNode, $answers);
             $doneType = (string) ($doneNode['type'] ?? '');
 
-            // Silent automatic steps (folder creation, condition checks, document generation, move/notify)
+            // Silent automatic steps (folder creation, condition checks, automatic actions, move/notify)
             // appear as whisper-quiet WhatsApp timeline event pills in exact chronological order.
             $autoLine = $this->steps->autoStepTimelineSummary($doneNode, $doneStep, $port, $launcher);
+            if ($autoLine === null && $doneType === 'document' && empty($doneStep['document_id'])) {
+                $doneTaskId = $resolveTaskId($doneStep);
+                if ($doneTaskId === '' || !isset($known['userdone:' . $doneId . ':' . $doneTaskId])) {
+                    $docLabel = trim((string) ($doneNode['label'] ?? ''));
+                    if ($docLabel !== '') {
+                        $autoLine = $docLabel;
+                    }
+                }
+            }
             if ($autoLine !== null) {
                 $mark($doneKey);
                 try {
@@ -758,17 +921,18 @@ class ProcessRuns
                             ];
                             break;
                         }
-                        if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($nextStep['task_id'])) {
+                        $nextTaskId = $resolveTaskId($nextStep);
+                        if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && $nextTaskId !== '') {
                             $mark($nextActiveKey);
                             $bundledHumanNode = (string) $nextId;
                             $parts[] = $this->steps->buildThreadHandoffText($run, $nextRawNode, $taskFolder, $launcher);
-                            $bundledTaskInfo = ['task_id' => (string) $nextStep['task_id'], 'label' => $nextLabel];
-                            $bundledContext = [
-                                'next_human_step_type' => $nextType,
-                                'next_human_step_label' => $nextLabel,
-                                'next_human_step_instructions' => trim((string) ($nextNode['config']['message'] ?? $nextNode['config']['description'] ?? '')),
-                                'after_that_step' => $this->steps->nextStepLabel($run, (string) $nextId),
+                            $bundledTaskInfo = [
+                                'node_id' => (string) $nextId,
+                                'node' => $nextNode,
+                                'step' => $nextStep,
+                                'task_id' => $nextTaskId,
                             ];
+                            $bundledContext = $buildHumanStepContext((string) $nextId, $nextNode, $nextStep);
                             break;
                         }
                     }
@@ -783,9 +947,11 @@ class ProcessRuns
                     ] + $bundledContext, $launcher);
 
                     if ($bundledTaskInfo !== null) {
-                        $agentFollowUps = $buildHumanTaskFollowUps(
+                        $agentFollowUps = $buildHumanStepFollowUps(
+                            $bundledTaskInfo['node_id'],
+                            $bundledTaskInfo['node'],
+                            $bundledTaskInfo['step'],
                             $bundledTaskInfo['task_id'],
-                            $bundledTaskInfo['label'],
                             $composed['helper_label'] ?? null,
                             $composed['helper_prompt'] ?? null,
                         );
@@ -934,23 +1100,21 @@ class ProcessRuns
                                 'deliverables' => [],
                                 'speaker' => null,
                             ];
-                        } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && !empty($step['task_id'])) {
+                        } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present', 'document', 'meeting', 'client'], true) && ($stepTaskId = $resolveTaskId($step)) !== '') {
                             $composed = $this->threads->composeColleagueHandoff($conversationId, [
                                 'event' => 'human_task',
                                 'speaker' => 'Portia',
                                 'project' => $folderName,
                                 'process' => $runName,
-                                'step_label' => $label,
-                                'step_type' => $type,
-                                'step_instructions' => trim((string) ($node['config']['message'] ?? $node['config']['description'] ?? '')),
-                                'next_step' => $this->steps->nextStepLabel($run, (string) $nodeId),
-                            ], $launcher);
+                            ] + $buildHumanStepContext((string) $nodeId, $node, $step), $launcher);
                             $fallback = $this->steps->buildThreadHandoffText($run, $rawNode, $taskFolder, $launcher);
                             $messagesToPost[] = [
                                 'text' => $composed['message'] ?? $fallback,
-                                'followUps' => $buildHumanTaskFollowUps(
-                                    (string) $step['task_id'],
-                                    $label,
+                                'followUps' => $buildHumanStepFollowUps(
+                                    (string) $nodeId,
+                                    $node,
+                                    $step,
+                                    $stepTaskId,
                                     $composed['helper_label'] ?? null,
                                     $composed['helper_prompt'] ?? null,
                                 ),
@@ -1917,9 +2081,10 @@ class ProcessRuns
                     if ($actor instanceof UserEntity) {
                         $announced[] = $doneKey;
                         $run['payload']['thread_announced'] = array_slice($announced, -120);
-                        $this->recordUserAction($run, $nodeId, $actor, $this->steps->localized($actor, static fn (): string => __(
-                            'Task completed',
-                        )));
+                        $doneLabel = $this->steps->localized($actor, static fn (): string => $nodeType === 'meeting'
+                            ? p__('button', 'Meeting held')
+                            : __('Task completed'));
+                        $this->recordUserAction($run, $nodeId, $actor, $doneLabel);
                     }
                 }
             }
