@@ -7,6 +7,7 @@ mod app;
 mod guard;
 mod places;
 mod store;
+mod update;
 
 fn main() {
     app::run()
