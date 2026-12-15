@@ -18,10 +18,16 @@
 			<div class="flex gap-2 items-center">
 				{# Theme is chosen on the General settings page now. #}
 				{% include "/snippets/private-toggle.twig" with {variant: 'sidebar'} %}
-				{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
 			</div>
 		{% endif %}
 	</div>
+
+	{# Claude-style calm sidebar « + Créer » nav row, placed outside <nav>'s overflow-x-hidden so .create-menu never clips. #}
+	{% if nav_mode != 'settings' and view_namespace == 'app' %}
+		<div class="px-2 -mb-2">
+			{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
+		</div>
+	{% endif %}
 
 	{# The desktop bar makes everything from « Créer » (new-button.twig): no list of applications here. #}
 	{% include "/snippets/navigation.twig" with { hide_apps: true } %}

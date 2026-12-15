@@ -43,7 +43,7 @@
 				</div>
 
 				{# Claude-style sub-row: underline tabs on the left, compact 🔍 + ↑↓ + primary create action on the right. #}
-				<div class="flex flex-wrap gap-3 justify-between items-end border-b border-line-dimmed/80">
+				<div class="flex flex-wrap sm:flex-nowrap gap-3 justify-between items-end border-b border-line-dimmed/80">
 					<nav class="flex gap-5 items-center overflow-x-auto scrollbar-hairline -mb-px min-w-0 max-w-full" role="tablist" aria-label="{{ p__('heading', 'Projects') }}" data-testid="projects-tabs">
 						<template x-if="hasTabsBeyondMine()">
 							<button type="button" role="tab"
@@ -119,13 +119,13 @@
 								<i class="text-base ti ti-search" aria-hidden="true"></i>
 							</button>
 
-							<label class="flex relative items-center w-48 sm:w-64" x-show="searchOpen || query" x-cloak>
+							<label class="flex relative items-center w-44 sm:w-52" x-show="searchOpen || query" x-cloak>
 								<i class="absolute start-2.5 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
 								<input type="search" x-ref="query"
 									class="w-full h-8 rounded-lg border border-line bg-main ps-8 pe-7 text-[13px] text-content placeholder:text-content-dimmed focus:outline-none focus:border-content/40 [&::-webkit-search-cancel-button]:appearance-none"
 									placeholder="{{ p__('placeholder', 'Search a project') }}"
 									x-model="query"
-									@keydown.escape="closeSearch()"
+									@keydown.escape.prevent.stop="closeSearch(); $el.blur()"
 									@blur="if (!query.trim()) searchOpen = false">
 								<button type="button"
 									class="flex absolute end-1.5 justify-center items-center rounded-md size-5 text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
