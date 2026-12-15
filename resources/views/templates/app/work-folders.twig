@@ -17,15 +17,17 @@
 
 {% block template %}
 	<template x-if="!trash">
-		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
-			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()"
+		<div class="flex flex-col gap-6 min-w-0" data-testid="projects"
+			@keydown.window="if ($event.key === '/' && !$event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); openSearch(); }">
+
+			{# Claude-style header: editorial serif title + optional 1-line active processes link (no marketing subtitle). #}
+			<div class="flex flex-col gap-3" x-show="!firstVisit()"
 				x-init="$store.waiting && !$store.waiting.loaded && $store.waiting.load()">
-				<div class="min-w-0">
-					<h1>{{ p__('heading', 'Projects') }}</h1>
-					<div class="mt-1 min-h-5 text-sm text-content-dimmed">
-						<p class="hidden sm:block" x-show="$store.waiting.loaded && !$store.waiting.runsTotal" x-cloak>{{ __('Everything you create for one aim, in one place.') }}</p>
+				<div class="flex flex-wrap gap-3 items-baseline justify-between">
+					<div class="flex flex-wrap gap-x-4 gap-y-1 items-baseline min-w-0">
+						<h1 class="heading-editorial">{{ p__('heading', 'Projects') }}</h1>
 						<button type="button"
-							class="inline-flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-sm transition-colors cursor-pointer text-content-dimmed hover:text-content"
+							class="inline-flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-xs transition-colors cursor-pointer text-content-dimmed hover:text-content"
 							x-show="$store.waiting.runsTotal > 0" x-cloak
 							@click="$store.waiting.openRunsPane()"
 							data-testid="projects-runs-see-all">
@@ -35,54 +37,159 @@
 							<span x-text="$store.waiting.runsTotal === 1 ? {{ __('1 process under way')|json_encode|e('html_attr') }} : {{ __(':count processes under way')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.runsTotal)"></span>
 							<span class="font-medium text-failure" x-show="$store.waiting.blockedCount > 0" x-cloak
 								x-text="'· ' + ($store.waiting.blockedCount === 1 ? {{ __('1 blocked')|json_encode|e('html_attr') }} : {{ __(':count blocked')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.blockedCount))"></span>
-							<i class="text-sm ti ti-arrow-right shrink-0" aria-hidden="true"></i>
+							<i class="text-xs ti ti-arrow-right shrink-0" aria-hidden="true"></i>
 						</button>
 					</div>
 				</div>
-				<button type="button" class="hidden sm:inline-flex button button-sm shrink-0" @click="openNewProject()" data-testid="new-project">
-					<i class="ti ti-plus"></i>
-					{{ p__('button', 'New project') }}
-					<kbd dir="ltr" x-show="shortcuts.hint('create')" x-text="shortcuts.hint('create')"></kbd>
-				</button>
-				<button type="button" class="rounded-full sm:hidden button icon-only shrink-0" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
-					<i class="ti ti-plus"></i>
-				</button>
-			</div>
 
-			{# Design system V2: the same search as the list toolbar (snippets/filters.twig). #}
-			<div class="flex flex-wrap gap-2 items-center" x-show="!firstVisit()">
-				<label class="flex relative items-center w-full sm:w-72"
-					@keydown.window="if ($event.key === '/' && !$event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); $refs.query.focus() }">
-					<i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed"></i>
-					<input type="search" x-ref="query" class="input ps-9 pe-9 peer [&::-webkit-search-cancel-button]:appearance-none" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query" @keydown.escape="query = ''">
-					<kbd class="hidden absolute end-2.5 justify-center items-center px-1.5 h-5 text-[11px] font-medium rounded-md pointer-events-none sm:flex bg-intermediate text-content-dimmed peer-focus:hidden" x-show="!query">/</kbd>
-					<button type="button" class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content" x-show="query" x-cloak @click="query = ''; $refs.query.focus()" aria-label="{{ p__('button', 'Reset') }}">
-						<i class="text-[13px] ti ti-x"></i>
-					</button>
-				</label>
-				<span class="grow"></span>
-				<div class="hidden relative sm:block" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
-					<button type="button" class="button button-sm button-ghost" @click="$refs.sortMenu.toggleAttribute('data-open')">
-						<i class="ti ti-arrows-sort"></i>
-						<span class="text-content" x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
-						<i class="ti ti-chevron-down"></i>
-					</button>
-					<div class="z-20 menu min-w-48" x-ref="sortMenu" @click="$el.removeAttribute('data-open')">
-						<ul>
-							<li><button type="button" class="menu-item" @click="changeSort('recent')"><i class="ti" :class="sort === 'recent' ? 'ti-check' : 'ti-clock'"></i>{{ p__('button', 'Recently changed') }}</button></li>
-							<li><button type="button" class="menu-item" @click="changeSort('name')"><i class="ti" :class="sort === 'name' ? 'ti-check' : 'ti-sort-a-z'"></i>{{ p__('button', 'By name') }}</button></li>
-						</ul>
+				{# Claude-style sub-row: underline tabs on the left, compact 🔍 + ↑↓ + primary create action on the right. #}
+				<div class="flex flex-wrap gap-3 justify-between items-end border-b border-line-dimmed/80">
+					<nav class="flex gap-5 items-center overflow-x-auto scrollbar-hairline -mb-px min-w-0 max-w-full" role="tablist" aria-label="{{ p__('heading', 'Projects') }}" data-testid="projects-tabs">
+						<template x-if="hasTabsBeyondMine()">
+							<button type="button" role="tab"
+								:aria-selected="(activeTab === 'all').toString()"
+								@click="setTab('all')"
+								data-testid="projects-tab-all"
+								class="inline-flex gap-1.5 items-center pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0"
+								:class="activeTab === 'all' ? 'border-content text-content font-medium' : 'border-transparent text-content-dimmed hover:text-content font-normal'">
+								{{ __('All') }}
+							</button>
+						</template>
+
+						<button type="button" role="tab"
+							:aria-selected="(activeTab === 'mine').toString()"
+							@click="setTab('mine')"
+							data-testid="projects-tab-mine"
+							class="inline-flex gap-1.5 items-center pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0"
+							:class="activeTab === 'mine' ? 'border-content text-content font-medium' : 'border-transparent text-content-dimmed hover:text-content font-normal'">
+							{{ p__('heading', 'My projects') }}
+						</button>
+
+						<template x-if="shared.length > 0">
+							<button type="button" role="tab"
+								:aria-selected="(activeTab === 'shared').toString()"
+								@click="setTab('shared')"
+								data-testid="projects-tab-shared"
+								class="inline-flex gap-1.5 items-center pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0"
+								:class="activeTab === 'shared' ? 'border-content text-content font-medium' : 'border-transparent text-content-dimmed hover:text-content font-normal'">
+								{{ p__('heading', 'Shared with me') }}
+							</button>
+						</template>
+
+						{# Direct underline tab per team (up to 4 teams); single scalable « Teams » tab beyond 4. #}
+						<template x-if="useDirectTeamTabs()">
+							<div class="contents">
+								<template x-for="team in teams" :key="team.id">
+									<button type="button" role="tab"
+										:aria-selected="(activeTab === 'team:' + team.id).toString()"
+										@click="setTab('team:' + team.id)"
+										data-testid="projects-tab-team"
+										class="inline-flex gap-1.5 items-center pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0"
+										:class="activeTab === 'team:' + team.id ? 'border-content text-content font-medium' : 'border-transparent text-content-dimmed hover:text-content font-normal'">
+										<i class="text-sm ti ti-users opacity-70" aria-hidden="true"></i>
+										<span x-text="team.name"></span>
+									</button>
+								</template>
+							</div>
+						</template>
+
+						<template x-if="teams.length > 4">
+							<button type="button" role="tab"
+								:aria-selected="(activeTab === 'teams').toString()"
+								@click="setTab('teams')"
+								data-testid="projects-tab-teams"
+								class="inline-flex gap-1.5 items-center pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer shrink-0"
+								:class="activeTab === 'teams' ? 'border-content text-content font-medium' : 'border-transparent text-content-dimmed hover:text-content font-normal'">
+								<i class="text-sm ti ti-users opacity-70" aria-hidden="true"></i>
+								{{ p__('heading', 'Teams') }}
+							</button>
+						</template>
+					</nav>
+
+					<div class="flex gap-1.5 items-center pb-2 ms-auto shrink-0">
+						{# Collapsible Claude-style search icon expanding inline on click or '/'. #}
+						<div class="flex items-center">
+							<button type="button"
+								x-show="!searchOpen && !query"
+								@click="openSearch()"
+								data-testid="projects-search-toggle"
+								class="flex justify-center items-center size-8 rounded-lg text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+								aria-label="{{ p__('placeholder', 'Search a project') }}"
+								x-tooltip.raw="{{ p__('placeholder', 'Search a project') }}">
+								<i class="text-base ti ti-search" aria-hidden="true"></i>
+							</button>
+
+							<label class="flex relative items-center w-48 sm:w-64" x-show="searchOpen || query" x-cloak>
+								<i class="absolute start-2.5 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+								<input type="search" x-ref="query"
+									class="w-full h-8 rounded-lg border border-line bg-main ps-8 pe-7 text-[13px] text-content placeholder:text-content-dimmed focus:outline-none focus:border-content/40 [&::-webkit-search-cancel-button]:appearance-none"
+									placeholder="{{ p__('placeholder', 'Search a project') }}"
+									x-model="query"
+									@keydown.escape="closeSearch()"
+									@blur="if (!query.trim()) searchOpen = false">
+								<button type="button"
+									class="flex absolute end-1.5 justify-center items-center rounded-md size-5 text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+									@mousedown.prevent="closeSearch()"
+									aria-label="{{ p__('button', 'Reset') }}">
+									<i class="text-xs ti ti-x" aria-hidden="true"></i>
+								</button>
+							</label>
+						</div>
+
+						{# Compact Claude-style sort icon menu. #}
+						<div class="relative" x-data="{ sortOpen: false }" @click.outside="sortOpen = false" @keydown.escape.window="sortOpen = false">
+							<button type="button"
+								class="flex justify-center items-center size-8 rounded-lg text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+								:class="sortOpen && 'bg-intermediate text-content'"
+								@click="sortOpen = !sortOpen"
+								:aria-expanded="sortOpen.toString()"
+								aria-label="{{ p__('label', 'Sort by') }}"
+								x-tooltip.raw="{{ p__('label', 'Sort by') }}"
+								data-testid="projects-sort-toggle">
+								<i class="text-base ti ti-arrows-sort" aria-hidden="true"></i>
+							</button>
+							<div class="z-20 end-0 start-auto menu min-w-48" :data-open="sortOpen ? '' : null" @click="sortOpen = false">
+								<ul>
+									<li><button type="button" class="menu-item" @click="changeSort('recent')"><i class="ti" :class="sort === 'recent' ? 'ti-check' : 'ti-clock'"></i>{{ p__('button', 'Recently changed') }}</button></li>
+									<li><button type="button" class="menu-item" @click="changeSort('name')"><i class="ti" :class="sort === 'name' ? 'ti-check' : 'ti-sort-a-z'"></i>{{ p__('button', 'By name') }}</button></li>
+								</ul>
+							</div>
+						</div>
+
+						{# Primary create control: unified split button (New project + New team) for workspace managers, single clean button for members. #}
+						<template x-if="canCreateTeam">
+							<div class="relative inline-flex items-center" x-data="{ createOpen: false }" @click.outside="createOpen = false" @keydown.escape.window="createOpen = false">
+								<button type="button" class="button button-sm rounded-e-none" @click="openNewProject(activeTeamId())" data-testid="new-project">
+									{{ p__('button', 'New project') }}
+								</button>
+								<button type="button"
+									class="button button-sm icon-only rounded-s-none border-s border-main/20"
+									@click="createOpen = !createOpen"
+									:aria-expanded="createOpen.toString()"
+									aria-label="{{ __('More options') }}"
+									data-testid="new-project-more">
+									<i class="text-sm ti ti-chevron-down" aria-hidden="true"></i>
+								</button>
+								<div class="z-20 end-0 start-auto menu min-w-48" :data-open="createOpen ? '' : null" @click="createOpen = false">
+									<ul>
+										<li><button type="button" class="menu-item" @click="openNewProject(activeTeamId())"><i class="ti ti-folder-plus" aria-hidden="true"></i>{{ p__('button', 'New project') }}</button></li>
+										<li><button type="button" class="menu-item" @click="openNewTeam()"><i class="ti ti-users-plus" aria-hidden="true"></i>{{ p__('button', 'New team') }}</button></li>
+									</ul>
+								</div>
+							</div>
+						</template>
+						<template x-if="!canCreateTeam">
+							<button type="button" class="button button-sm" @click="openNewProject(activeTeamId())" data-testid="new-project">
+								{{ p__('button', 'New project') }}
+							</button>
+						</template>
 					</div>
-				</div>
-				<div class="hidden tabs tabs-sm w-max sm:flex" role="radiogroup" aria-label="{{ p__('label', 'Display') }}">
-					<button type="button" role="radio" :aria-checked="view === 'cards'" :class="{ 'active': view === 'cards' }" aria-label="{{ p__('label', 'Cards') }}" @click="setView('cards')"><i class="ti ti-layout-grid"></i></button>
-					<button type="button" role="radio" :aria-checked="view === 'list'" :class="{ 'active': view === 'list' }" aria-label="{{ p__('label', 'List') }}" @click="setView('list')"><i class="ti ti-list"></i></button>
 				</div>
 			</div>
 
 			<template x-if="loading">
-				<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-					{% for i in range(1, 4) %}<div class="h-60 rounded-2xl loading"></div>{% endfor %}
+				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+					{% for i in range(1, 6) %}<div class="h-[4.25rem] rounded-xl loading"></div>{% endfor %}
 				</div>
 			</template>
 
@@ -132,77 +239,105 @@
 			</template>
 
 			<template x-if="!loading && !firstVisit()">
-				<div class="flex flex-col gap-9">
-					{# Two groups (Yves 24/11, « je cherche la logique »): whose projects, then the teams'. #}
-					<div class="flex flex-col gap-6" data-testid="projects-group-mine">
-					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'My projects') }}</div>
-					{# Mine #}
-					<section class="flex flex-col gap-3">
-						<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Mine') }} <span class="text-xs font-normal text-content-dimmed" x-text="mineShown().length"></span></h2>
-						<template x-if="mine.length === 0">
-							<button type="button" class="flex flex-col gap-2 items-center px-6 py-10 text-center rounded-2xl border border-dashed border-line hover:border-content-dimmed" @click="openNewProject()">
-								<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate"><i class="text-lg ti ti-plus"></i></span>
-								<span class="font-semibold">{{ __('Create your first project') }}</span>
-								<span class="text-sm text-content-dimmed">{{ __('A name is enough. Everything you create in it stays filed there.') }}</span>
-							</button>
-						</template>
-						{% include "/snippets/projects/list.twig" with { items: 'mineShown()' } only %}
-
-						<template x-if="unfiled > 0">
-							<a href="app/library" class="flex gap-3 items-center px-3 h-10 text-sm rounded-xl bg-intermediate text-content-dimmed hover:text-content hover:no-underline" data-testid="unfiled">
-								<i class="ti ti-inbox"></i>
-								<span class="truncate grow"><strong class="font-semibold text-content" x-text="unfiled === 1 ? `{{ __('1 creation without a project')|e('js') }}` : `{{ __(':count creations without a project')|e('js') }}`.replace(':count', unfiled)"></strong><span class="ms-2">{{ __('File them when you like') }}</span></span>
-								<i class="ti ti-arrow-right"></i>
-							</a>
-						</template>
-					</section>
-
-					{# Shared with me #}
-					<template x-if="shared.length > 0">
-						<section class="flex flex-col gap-3">
-							<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Shared with me') }} <span class="text-xs font-normal text-content-dimmed" x-text="sharedShown().length"></span></h2>
-							{% include "/snippets/projects/list.twig" with { items: 'sharedShown()' } only %}
-						</section>
+				<div class="flex flex-col gap-5">
+					{# Overflow team selector strip when user belongs to more than 4 teams. #}
+					<template x-if="activeTab === 'teams' && teams.length > 4">
+						<div class="flex flex-wrap gap-1.5 items-center" data-testid="projects-teams-pills">
+							<template x-for="team in teams" :key="team.id">
+								<button type="button"
+									@click="selectedTeamId = String(team.id)"
+									class="inline-flex gap-1.5 items-center px-3 py-1.5 rounded-full text-xs border transition-colors cursor-pointer"
+									:class="String(selectedTeamId) === String(team.id) ? 'border-content bg-content text-main font-medium' : 'border-line-dimmed bg-main text-content-dimmed hover:text-content hover:border-line'">
+									<i class="ti ti-users text-xs" aria-hidden="true"></i>
+									<span x-text="team.name"></span>
+								</button>
+							</template>
+						</div>
 					</template>
-					</div>
 
-					{# One section per team #}
-					<div class="flex flex-col gap-6" x-show="teams.length > 0" data-testid="projects-group-teams">
-					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Teams') }}</div>
-					<template x-for="team in teams" :key="team.id">
-						<section class="flex flex-col gap-3 scroll-mt-20" :id="`team-${team.id}`" data-testid="team-section">
-							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
-								<h2 class="text-sm font-semibold" x-text="team.name"></h2>
-								<span class="flex gap-1" x-show="loaded">
+					{# Calm 1-line team context strip when viewing a team tab (members + permission-aware manage/view button). #}
+					<template x-for="team in (activeTeam() ? [activeTeam()] : [])" :key="team.id">
+						<section class="flex flex-wrap gap-3 justify-between items-center px-3.5 py-2.5 rounded-xl border border-line-dimmed/75 bg-main"
+							:id="`team-${team.id}`"
+							x-data="teamMembers(team.id, team.name)"
+							data-testid="team-section">
+							<div class="flex flex-wrap gap-2.5 items-center min-w-0">
+								<span class="flex -space-x-1.5" x-show="loaded">
 									<template x-for="person in [owner, ...members].filter(Boolean).slice(0, 4)" :key="person.id">
-										<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+										<x-avatar class="size-6 ring-2 ring-main" :title="nameOf(person)"></x-avatar>
 									</template>
 								</span>
-								<span class="text-xs text-content-dimmed" x-show="loaded" x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
+								<span class="text-xs text-content-dimmed" x-show="loaded"
+									x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
 								<span class="text-xs text-content-dimmed" x-show="(teamProjects[team.id] || []).length === 0">· {{ __('No project yet') }}</span>
-								<span class="grow"></span>
-								{# An empty team is one line: its « new project » sits by « Manage the team ». #}
-								<button type="button" class="button button-sm button-ghost" x-show="(teamProjects[team.id] || []).length === 0" @click="openNewProject(team.id)" data-testid="team-new-project">
-									<i class="ti ti-plus"></i>
-									{{ __('New project in the team') }}
-								</button>
-								<button type="button" class="button button-sm button-ghost" @click="manageTeam(team)" data-testid="manage-team">
-									<i class="ti ti-users"></i>
-									{{ p__('button', 'Manage the team') }}
-								</button>
 							</div>
-							<template x-if="(teamProjects[team.id] || []).length > 0">
-								<div>{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}</div>
-							</template>
+							<button type="button"
+								class="inline-flex gap-1.5 items-center px-2.5 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+								@click="manageTeam(team)"
+								data-testid="manage-team">
+								<i class="text-sm ti ti-users" aria-hidden="true"></i>
+								<span x-text="canManage ? `{{ p__('button', 'Manage the team')|e('js') }}` : `{{ p__('label', 'Members')|e('js') }}`"></span>
+							</button>
 						</section>
 					</template>
-					</div>
 
-					<p class="py-6 text-sm text-center text-content-dimmed" x-show="nothingFound()">{{ __('No project matches this search.') }}</p>
+					{# Unified 2-column Claude-style project grid for the active tab. #}
+					<template x-if="currentProjects().length > 0">
+						<div>{% include "/snippets/projects/list.twig" with { items: 'currentProjects()' } only %}</div>
+					</template>
 
-					<div class="flex flex-wrap gap-4 justify-center pt-2 text-xs text-content-dimmed">
-						<button type="button" class="flex gap-1 items-center hover:text-content" x-show="canCreateTeam" @click="openNewTeam()"><i class="ti ti-users-plus"></i>{{ p__('button', 'New team') }}</button>
-						<a href="app/work-folders?show=trash" class="flex gap-1 items-center hover:text-content hover:no-underline"><i class="ti ti-trash"></i>{{ p__('button', 'Trash') }}</a>
+					{# Calm empty states per tab or search query. #}
+					<template x-if="currentProjects().length === 0 && query.trim()">
+						<div class="flex flex-col gap-2 items-center py-10 text-center">
+							<p class="text-sm text-content-dimmed">{{ __('No project matches this search.') }}</p>
+							<template x-if="activeTab !== 'all' && hasTabsBeyondMine() && allShown().length > 0">
+								<button type="button" class="text-xs font-medium underline text-content hover:text-content-dimmed cursor-pointer" @click="setTab('all')">
+									{{ __('All') }}
+								</button>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="currentProjects().length === 0 && !query.trim() && activeTeam()">
+						<div class="flex flex-col gap-2.5 items-center px-6 py-10 text-center rounded-xl border border-dashed border-line-dimmed">
+							<span class="flex justify-center items-center rounded-lg size-9 bg-intermediate text-content-dimmed"><i class="text-lg ti ti-folder-plus" aria-hidden="true"></i></span>
+							<p class="text-sm text-content-dimmed">{{ __('No project yet') }}</p>
+							<button type="button" class="button button-sm button-outline" @click="openNewProject(activeTeamId())" data-testid="team-new-project">
+								<i class="ti ti-plus" aria-hidden="true"></i>
+								{{ __('New project in the team') }}
+							</button>
+						</div>
+					</template>
+
+					<template x-if="currentProjects().length === 0 && !query.trim() && activeTab === 'mine'">
+						<div class="flex flex-col gap-2.5 items-center px-6 py-10 text-center rounded-xl border border-dashed border-line-dimmed">
+							<span class="flex justify-center items-center rounded-lg size-9 bg-intermediate text-content-dimmed"><i class="text-lg ti ti-folder-plus" aria-hidden="true"></i></span>
+							<p class="text-sm font-medium text-content">{{ __('Create your first project') }}</p>
+							<p class="text-xs text-content-dimmed">{{ __('A name is enough. Everything you create in it stays filed there.') }}</p>
+							<button type="button" class="mt-1 button button-sm button-outline" @click="openNewProject()">
+								<i class="ti ti-plus" aria-hidden="true"></i>
+								{{ p__('button', 'New project') }}
+							</button>
+						</div>
+					</template>
+
+					{# Discreet bottom utility strip: unfiled count (if any), quiet New team (managers), and discreet Trash link. #}
+					<div class="flex flex-wrap gap-x-4 gap-y-2 items-center justify-between pt-4 mt-2 border-t border-line-dimmed/50 text-xs text-content-dimmed">
+						<template x-if="unfiled > 0">
+							<a href="app/library" class="inline-flex gap-1.5 items-center hover:text-content hover:no-underline transition-colors" data-testid="unfiled">
+								<i class="text-sm ti ti-inbox" aria-hidden="true"></i>
+								<span x-text="unfiled === 1 ? `{{ __('1 creation without a project')|e('js') }}` : `{{ __(':count creations without a project')|e('js') }}`.replace(':count', unfiled)"></span>
+								<i class="text-xs ti ti-arrow-right" aria-hidden="true"></i>
+							</a>
+						</template>
+						<div class="flex gap-4 items-center ms-auto">
+							<button type="button" class="inline-flex gap-1 items-center hover:text-content transition-colors cursor-pointer" x-show="canCreateTeam" @click="openNewTeam()">
+								<i class="ti ti-users-plus" aria-hidden="true"></i>{{ p__('button', 'New team') }}
+							</button>
+							<a href="app/work-folders?show=trash" class="inline-flex gap-1 items-center hover:text-content hover:no-underline transition-colors" data-testid="projects-trash-link">
+								<i class="ti ti-trash" aria-hidden="true"></i>{{ p__('button', 'Trash') }}
+							</a>
+						</div>
 					</div>
 				</div>
 			</template>
@@ -396,10 +531,12 @@
 					</div>
 					{% include "snippets/modal-close.twig" %}
 				</div>
-				<div>
-					<label for="manage-team-name">{{ p__('label', 'Team name') }}</label>
-					<input id="manage-team-name" type="text" class="mt-2 input" x-model="managedName" @change="renameTeam()" @keydown.enter.prevent="renameTeam(); $el.blur()">
-				</div>
+				<template x-if="canManage">
+					<div>
+						<label for="manage-team-name">{{ p__('label', 'Team name') }}</label>
+						<input id="manage-team-name" type="text" class="mt-2 input" x-model="managedName" @change="renameTeam()" @keydown.enter.prevent="renameTeam(); $el.blur()">
+					</div>
+				</template>
 				<template x-if="canShare">
 					<form class="flex flex-col gap-2" @submit.prevent="invite()">
 						<label for="manage-team-invite">{{ p__('label', 'Invite') }}</label>
@@ -443,8 +580,10 @@
 					<p class="py-2 text-sm text-content-dimmed" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
 				</div>
 				<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
-					<button type="button" class="button button-sm button-ghost text-failure" @click="confirmTrash(managed)">{{ p__('button', 'Delete the team') }}</button>
-					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'All done') }}</button>
+					<template x-if="canTrash">
+						<button type="button" class="button button-sm button-ghost text-failure" @click="confirmTrash(managed)">{{ p__('button', 'Delete the team') }}</button>
+					</template>
+					<button type="button" class="button button-sm ms-auto" @click="modal.close()">{{ p__('button', 'All done') }}</button>
 				</div>
 			</div>
 		</template>

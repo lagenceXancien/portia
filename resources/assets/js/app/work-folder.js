@@ -356,6 +356,8 @@ export function workFolderView() {
     canInvite: false,
     wholeWorkspace: false,
     canShare: false,
+    canManage: false,
+    canTrash: false,
     loaded: false,
     inviteText: '',
     inviting: false,
@@ -381,7 +383,9 @@ export function workFolderView() {
     },
 
     apply(state) {
-      this.canShare = Boolean(state?.grants);
+      this.canShare = Boolean(state?.grants && state?.access?.capabilities?.share !== false);
+      this.canManage = Boolean(state?.access?.capabilities?.share || state?.access?.capabilities?.trash || this.canShare);
+      this.canTrash = Boolean(state?.access?.capabilities?.trash);
       // The owner's e-mail, as the workspace knows it, under their name like everyone else's.
       const ownerId = String(state?.owner?.id || '');
       this.owner = state?.owner ? {
