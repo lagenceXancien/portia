@@ -1381,9 +1381,10 @@ class ProcessSteps
                 return $label;
             }
             if (in_array($type, ['if', 'check'], true)) {
+                $cleanLabel = trim((string) preg_replace('/\{([^{}\n]{1,60})\}/u', '$1', $label));
                 $verdict = $port === 'yes' ? p__('process', 'Yes') : ($port === 'no' ? p__('process', 'No') : '');
 
-                return $verdict !== '' ? $label . ' · ' . $verdict : $label;
+                return $verdict !== '' ? $cleanLabel . ' · ' . $verdict : $cleanLabel;
             }
             if (in_array($type, ['move', 'notify', 'action'], true)) {
                 return $label;

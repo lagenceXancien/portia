@@ -1613,9 +1613,12 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['presented'] = $presented;
         $step = $run['payload']['steps'][$nodeId];
         $cleanNote = trim($note);
+        $displayDay = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $d) === 1
+            ? "{$d[3]}/{$d[2]}/{$d[1]}"
+            : $day;
         $presentText = $this->steps->localized($person, static fn (): string => __(
             'Presented in a meeting (:date)',
-            [':date' => $day],
+            [':date' => $displayDay],
         )) . ($cleanNote !== '' ? ' — ' . $cleanNote : '');
         $this->recordUserAction($run, $nodeId, $person, $presentText);
         $run = $this->advance($run);

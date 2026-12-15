@@ -341,7 +341,7 @@ TXT;
         } catch (Throwable) {
             return null;
         }
-        $taskFolder = $task->getWorkFolder();
+        $taskFolder = $task->getFolder();
         if (!$taskFolder->getWorkspace()->getId()->equals($workspace->getId())
             || !$this->may(Permission::WORK_FOLDER_READ, $user, $taskFolder)) {
             return null;
@@ -537,7 +537,7 @@ TXT;
             } catch (Throwable) {
                 return null;
             }
-            $taskFolder = $task->getWorkFolder();
+            $taskFolder = $task->getFolder();
             if (!$taskFolder->getWorkspace()->getId()->equals($workspace->getId())
                 || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $taskFolder)) {
                 return null;
