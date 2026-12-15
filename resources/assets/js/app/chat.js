@@ -3837,20 +3837,19 @@ ${edit.text}`;
         },
 
         /**
-         * Launched workflow cards whose turn is no longer the last message in the thread.
-         * Docking them at the bottom keeps the live step tracker always in view above the
-         * composer while all Agent replies, deliverables, and handoffs stay chronologically
-         * in the WhatsApp conversation flow.
+         * Latest launched workflow in the active branch, docked fixed right above the
+         * composer bar (completely outside the scrollable conversation feed) so progress
+         * is always visible while 100% of messages, validations, and deliverables stay
+         * in the chronological WhatsApp thread.
          */
         get bottomWorkflowParts() {
-            if (!Array.isArray(this.tree) || this.tree.length <= 1) {
+            if (this.embedded || this.brainstorm || !Array.isArray(this.tree) || this.tree.length === 0) {
                 return [];
             }
-            const lastIdx = this.tree.length - 1;
             const docked = [];
             const seenRunIds = new Set();
 
-            for (let i = 0; i < lastIdx; i++) {
+            for (let i = 0; i < this.tree.length; i++) {
                 const msg = this.tree[i]?.children?.[this.tree[i].index];
                 if (!msg || msg.role !== 'assistant' || !Array.isArray(msg.parts)) {
                     continue;
@@ -3870,12 +3869,16 @@ ${edit.text}`;
                 }
             }
 
-            return docked;
+            return docked.length > 0 ? [docked[docked.length - 1]] : [];
         },
 
         isWorkflowDockedToBottom(message) {
-            if (!message?.id) return false;
-            return this.bottomWorkflowParts.some(entry => entry.messageId === message.id);
+            if (this.embedded || this.brainstorm || !message?.id) return false;
+            return Array.isArray(message.parts) && message.parts.some(
+                rawPart => (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                    && rawPart.name === 'workflow'
+                    && /^\{.status.:.launched/.test(String(rawPart.result || '')),
+            );
         },
 
         /** Plain-language progress lines for the right side pane (no raw shell dump by default). */

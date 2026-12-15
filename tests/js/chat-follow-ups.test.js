@@ -149,11 +149,14 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(stepActionsTpl).toContain('data-testid="process-choice-followup"');
     expect(stepActionsTpl).toContain('data-testid="process-step-choices"');
 
-    // Bottom progress strip is strictly read-only progression (zero inline interactions).
+    // Bottom progress strip is fixed directly above the composer bar (outside the conversation) and strictly read-only.
     const chatTpl = readTemplate('templates/app/chat.twig');
     const canvasTpl = readTemplate('snippets/canvas.twig');
     expect(canvasTpl).toContain('data-testid="canvas-open-editor"');
     expect(chatTpl).toContain('data-testid="workflow-bottom-dock"');
+    expect(chatTpl.indexOf('data-testid="workflow-bottom-dock"')).toBeGreaterThan(chatTpl.indexOf('{% block footer %}'));
+    expect(chatTpl.indexOf('data-testid="workflow-bottom-dock"')).toBeLessThan(chatTpl.indexOf('snippets/chat/composer.twig'));
+    expect(chatTpl).toContain('docked: true');
     expect(msgTpl).toContain('data-testid="workflow-launch-marker"');
     expect(workflowTpl).not.toContain('process-step-actions.twig');
     expect(workflowTpl).not.toContain('workflow-compact-toggle');
