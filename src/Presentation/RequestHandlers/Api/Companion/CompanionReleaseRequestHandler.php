@@ -26,7 +26,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 #[Middleware(ExceptionMiddleware::class)]
 #[Route(path: '/api/companion/download/[s:platform]', method: RequestMethod::GET)]
-#[Route(path: '/api/companion/updates/[s:platform]/[s:arch]/[*:version]', method: RequestMethod::GET)]
+#[Route(path: '/api/companion/updates/[s:platform]/[:arch]/[*:version]', method: RequestMethod::GET)]
 final class CompanionReleaseRequestHandler implements RequestHandlerInterface
 {
     public function __construct(

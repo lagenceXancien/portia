@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionReleases;
+use Easy\Router\Dispatcher;
+use Easy\Router\Mapper\AttributeMapper;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Companion\CompanionReleaseRequestHandler;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionClass;
 
 /** The Portia app handed out from the private storage: the download, and the answer its updater reads. */
 final class CompanionReleaseRequestHandlerTest extends TestCase
@@ -109,6 +113,37 @@ final class CompanionReleaseRequestHandlerTest extends TestCase
         $this->assertSame(404, $this->download('macos')->getStatusCode());
         $update = $this->handle('/api/companion/updates/macos/x86_64/0.5.0', ['platform' => 'macos', 'arch' => 'x86_64', 'version' => '0.5.0']);
         $this->assertSame(404, $update->getStatusCode());
+    }
+
+    /** The addresses the app and the page really ask, through the router (live 15/12: « x86_64 » is not a slug). */
+    public function testTheRouterLeadsTheAppsAddressesHere(): void
+    {
+        $dispatcher = new Dispatcher(new class implements ContainerInterface {
+            public function get(string $id): object
+            {
+                return (new ReflectionClass($id))->newInstanceWithoutConstructor();
+            }
+
+            public function has(string $id): bool
+            {
+                return class_exists($id);
+            }
+        });
+        $mapper = new AttributeMapper();
+        $mapper->addPath(dirname(__DIR__, 3) . '/src/Presentation/RequestHandlers/Api/Companion');
+        $mapper->disableCaching();
+        $dispatcher->pushMapper($mapper);
+
+        $update = $dispatcher->dispatch(new ServerRequest([], [], 'https://portia.test/api/companion/updates/windows/x86_64/0.5.0', 'GET'));
+        $this->assertInstanceOf(CompanionReleaseRequestHandler::class, $update->getRequestHandler());
+        $params = [];
+        foreach ($update->getParams() as $param) {
+            $params[$param->getKey()] = $param->getValue();
+        }
+        $this->assertSame(['platform' => 'windows', 'arch' => 'x86_64', 'version' => '0.5.0'], $params);
+
+        $download = $dispatcher->dispatch(new ServerRequest([], [], 'https://portia.test/api/companion/download/windows', 'GET'));
+        $this->assertInstanceOf(CompanionReleaseRequestHandler::class, $download->getRequestHandler());
     }
 
     private function release(string $version): void
