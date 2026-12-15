@@ -40,6 +40,11 @@ describe('Claude-like Project / Folder workspace', () => {
     page.childCounts = { 'sub-1': 0, 'sub-2': 3 };
     expect(page.childMeta({ id: 'sub-1' })).toBe('No creation yet');
     expect(page.childMeta({ id: 'sub-2' })).toBe('3 creations');
+
+    expect(page.cardDisplayTitle({ title: 'devis-savonnerie.md' })).toBe('devis-savonnerie');
+    expect(page.cardTag({ title: 'devis-savonnerie.md', kind: 'text' })).toBe('MD');
+    expect(page.cardDisplayTitle({ title: 'Brief Savonnerie' })).toBe('Brief Savonnerie');
+    expect(page.cardTag({ title: 'Brief Savonnerie', kind: 'text' })).toBe('Text');
   });
 
   it('uses a 2-column Claude workspace with top-bar breadcrumb, always-on inline composer, compact doc cards and sticky context rail', () => {

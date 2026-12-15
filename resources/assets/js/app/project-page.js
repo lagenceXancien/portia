@@ -517,6 +517,26 @@ export const projectPage = () => ({
     return [label, this.cardDay(card.at)].filter(Boolean).join(' · ');
   },
 
+  /** Clean stem for Claude-style document rows: strips a trailing file extension shown separately as an inline tag. */
+  cardDisplayTitle(card) {
+    const raw = String(card?.title || '');
+    return raw.replace(/\.(md|pdf|docx?|odt|txt|html?|csv|json|xml|ya?ml)$/i, '') || raw;
+  },
+
+  /** Subtle inline uppercase tag for Claude-style document rows (e.g. MD, PDF, or concise kind fallback). */
+  cardTag(card) {
+    const ext = String(card?.title || '').match(/\.(md|pdf|docx?|odt|txt|html?|csv|json|xml|ya?ml)$/i);
+    if (ext) return ext[1].toUpperCase();
+
+    const kinds = {
+      image: __('Image'),
+      video: __('Video'),
+      text: __('Text'),
+      sound: __('Sound'),
+    };
+    return { client_presentation: p__('button', 'Presentation') }[card?.object] || kinds[card?.kind] || '';
+  },
+
   cardDay(at) {
     if (!at) return '';
     if (typeof at === 'object') at = at.timestamp ?? at.date ?? null;
