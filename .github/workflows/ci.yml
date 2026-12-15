@@ -882,6 +882,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  companion-app:
+    # The Portia app for Windows (tools/companion): its Rust tests, among
+    # them the one that refuses an update signed with another key. The
+    # runner image ships Rust; nothing is built for release or signed here.
+    name: Portia app for Windows tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/companion
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+          cache-dependency-path: tools/companion/package-lock.json
+
+      - name: Cache Rust build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tools/companion/src-tauri/target
+          key: companion-${{ runner.os }}-${{ hashFiles('tools/companion/src-tauri/Cargo.lock') }}
+          restore-keys: companion-${{ runner.os }}-
+
+      - name: Install locked app dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run the app's tests
+        run: npm test -- --locked
+
   docker-stack:
     name: Docker first start, backup and restore (production compose file)
     # C2-21 (US-005): the stack starts in one command from the template,
