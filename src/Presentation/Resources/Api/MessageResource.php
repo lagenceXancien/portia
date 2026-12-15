@@ -121,6 +121,8 @@ class MessageResource implements JsonSerializable
             'agent' => self::agentView($res->getMeta('agent')),
             'speaker' => self::speakerView($res->getMeta('speaker')),
             'deliverables' => self::deliverablesView($res->getMeta('deliverables')),
+            'timeline_event' => (bool) $res->getMeta('timeline_event'),
+            'timeline_icon' => is_string($res->getMeta('timeline_icon')) ? $res->getMeta('timeline_icon') : null,
             'input_labels' => array_values(array_filter((array) $res->getMeta('agent_input_labels'), 'is_string')),
 
             'parent_id' => $res->getParent()
@@ -211,10 +213,17 @@ class MessageResource implements JsonSerializable
             if ($id === '' || $title === '') {
                 continue;
             }
+            $rawSub = trim((string) ($entry['subtitle'] ?? ''));
+            $subtitle = match ($rawSub) {
+                '', 'Report' => __('Report'),
+                'Deliverable' => __('Deliverable'),
+                'Document' => __('Document'),
+                default => $rawSub,
+            };
             $cards[] = [
                 'id' => $id,
                 'title' => $title,
-                'subtitle' => trim((string) ($entry['subtitle'] ?? '')) ?: __('Report'),
+                'subtitle' => $subtitle,
                 'href' => trim((string) ($entry['href'] ?? '')) ?: '/app/editor/' . $id,
             ];
         }

@@ -55284,3 +55284,45 @@ msgstr "Étape suivante prête pour vous : « :step »."
 
 msgid "Your turn: :step"
 msgstr "À vous : :step"
+
+msgid "Task completed"
+msgstr "Tâche terminée"
+
+msgid "Approved and sent"
+msgstr "Approuvé et envoyé"
+
+msgid "Refused: :reason"
+msgstr "Refusé : :reason"
+
+msgid "Assigned to :name"
+msgstr "Attribué à :name"
+
+msgid "Tasks handed out: :tasks"
+msgstr "Tâches réparties : :tasks"
+
+msgid "Presented in a meeting (:date)"
+msgstr "Présenté en réunion (:date)"
+
+msgid "Step “:step” skipped"
+msgstr "Étape « :step » passée"
+
+msgid "Step “:step” reassigned to :name"
+msgstr "Étape « :step » confiée à :name"
+
+msgid "Process “:name” stopped"
+msgstr "Processus « :name » arrêté"
+
+msgid "Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”."
+msgstr "Prochaine étape pour :project : **:step**. :expected Une fois terminé, marquez la tâche comme terminée pour passer à « :next »."
+
+msgid "Next step for :project: **:step**. :expected Once done, mark the task as done to close this step."
+msgstr "Prochaine étape pour :project : **:step**. :expected Une fois terminé, marquez la tâche comme terminée pour clôturer cette étape."
+
+msgid "Prepare this step with Portia"
+msgstr "Préparer cette étape avec Portia"
+
+msgid "Help me prepare the step “:step” for :project based on the folder and the latest report."
+msgstr "Aide-moi à préparer l'étape « :step » pour :project en t'appuyant sur le dossier et le dernier compte rendu."
+
+msgid ":step · :count subfolders created"
+msgstr ":step · :count sous-dossiers créés"

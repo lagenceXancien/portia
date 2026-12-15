@@ -2227,6 +2227,12 @@ export function chat() {
                 this._onProcessThreadSync = () => this.refreshProcessThread();
                 window.addEventListener('process-run-updated', this._onProcessThreadSync);
                 window.addEventListener('process-thread-sync', this._onProcessThreadSync);
+                this._onTaskChangedSync = event => {
+                    if (event?.detail?.task?.metadata?.process_run) {
+                        setTimeout(() => this.refreshProcessThread(), 180);
+                    }
+                };
+                window.addEventListener('task-changed', this._onTaskChangedSync);
                 // Changer de conversation change ce que le panneau montre.
                 this.$watch('conversation?.id', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
                 // The head bar's "…" menu and other right panes (task, details, canvas) change #sidebar state.
@@ -2484,6 +2490,9 @@ ${edit.text}`;
             if (this._onProcessThreadSync) {
                 window.removeEventListener('process-run-updated', this._onProcessThreadSync);
                 window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+            }
+            if (this._onTaskChangedSync) {
+                window.removeEventListener('task-changed', this._onTaskChangedSync);
             }
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
             this.workspaceKnowledgeDestroyed = true;

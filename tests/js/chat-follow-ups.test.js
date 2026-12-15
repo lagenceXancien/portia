@@ -161,7 +161,14 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     // Named Agent speaker identity, in-thread Claude Artifact deliverable cards, and slim bottom evolution strip.
     expect(msgTpl).toContain('data-testid="message-agent-speaker"');
     expect(msgTpl).toContain('data-testid="agent-deliverable-card"');
+    expect(msgTpl).toContain('data-testid="chat-timeline-event"');
     expect(workflowTpl).toContain('data-testid="workflow-compact-toggle"');
     expect(chatTpl).toContain('compact: true');
+
+    // Live task-completion sync in chat.js and auto-collapse in process-runs.js.
+    const chatJs = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/chat.js'), 'utf8');
+    const runsJs = readFileSync(resolve(process.cwd(), 'resources/assets/js/app/process-runs.js'), 'utf8');
+    expect(chatJs).toContain('_onTaskChangedSync');
+    expect(runsJs).toContain('if (this.isCompact) this.actionsOpen = false');
   });
 });

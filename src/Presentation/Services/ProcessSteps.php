@@ -1128,11 +1128,15 @@ class ProcessSteps
      *     deliverables: list<array{id: string, title: string, subtitle: string, href: string}>
      * }|null
      */
-    public function missionReport(string $workspaceId, string $missionId): ?array
+    public function missionReport(string $workspaceId, string $missionId, ?UserEntity $reader = null): ?array
     {
         if ($workspaceId === '' || $missionId === '') {
             return null;
         }
+        $tr = fn (string $key): string => $reader !== null
+            ? $this->localized($reader, static fn (): string => __($key))
+            : __($key);
+
         $docId = '';
         $extraDeliverables = [];
         foreach ($this->store->all('artifact', $workspaceId, $missionId) as $artifact) {
@@ -1147,8 +1151,8 @@ class ProcessSteps
                 $name = trim((string) ($payload['path'] ?? ''));
                 $extraDeliverables[$artifactDocId] = [
                     'id' => $artifactDocId,
-                    'title' => $name !== '' ? $name : __('Document'),
-                    'subtitle' => __('Deliverable'),
+                    'title' => $name !== '' ? $name : $tr('Document'),
+                    'subtitle' => $tr('Deliverable'),
                     'href' => '/app/editor/' . $artifactDocId,
                 ];
             }
@@ -1171,14 +1175,14 @@ class ProcessSteps
         $title = trim((string) ($doc->getTitle()->value ?? ''));
         $raw = trim((string) ($doc->getContent()->value ?? ''));
         $plain = self::cleanReportMarkdown($raw);
-        $excerpt = mb_strlen($plain) > 520 ? rtrim(mb_substr($plain, 0, 517)) . '…' : $plain;
+        $excerpt = self::truncateAtWord($plain, 520);
         $summary = self::extractColleagueSummary($raw, $plain);
 
-        $resolvedTitle = $title !== '' ? $title : __('Report');
+        $resolvedTitle = $title !== '' ? $title : $tr('Report');
         $deliverables = [[
             'id' => $docId,
             'title' => $resolvedTitle,
-            'subtitle' => __('Report'),
+            'subtitle' => $tr('Report'),
             'href' => '/app/editor/' . $docId,
         ]];
         foreach ($extraDeliverables as $extraId => $card) {
@@ -1228,10 +1232,25 @@ class ProcessSteps
         return trim($plain);
     }
 
+    private static function truncateAtWord(string $text, int $limit): string
+    {
+        if (mb_strlen($text) <= $limit) {
+            return $text;
+        }
+        $slice = mb_substr($text, 0, $limit);
+        // Prefer ending cleanly at a sentence boundary or word boundary, never mid-word.
+        if (preg_match('/^(.{120,}[.!?])\s/su', $slice, $m) === 1) {
+            return trim($m[1]);
+        }
+        $clean = preg_replace('/\s+\S*$/u', '', rtrim($slice)) ?? rtrim($slice);
+
+        return rtrim($clean, " \t\n\r,;:·-") . '…';
+    }
+
     /**
      * Picks the most useful colleague-style summary from an Agent report:
-     * prefers an explicit verdict/conclusion section (Avis, Conclusion, Synthèse, Verdict,
-     * Recommandation) when present, otherwise skips meta-boilerplate intro lines.
+     * prefers an explicit verdict/conclusion section (## 5. Avis, 5. Avis, Conclusion,
+     * Synthèse, Verdict, Recommandation) when present, otherwise skips meta-boilerplate intro lines.
      */
     private static function extractColleagueSummary(string $raw, string $plain): string
     {
@@ -1239,13 +1258,13 @@ class ProcessSteps
             return '';
         }
         if (preg_match(
-            '/(?:^|\n)(?:#{1,4}\s*|\d+\.\s*)(?:Avis|Conclusion|Synthèse|Recommandation|Verdict|Summary|Recommendation)\b[^\n]*\n+(.*?)(?=\n(?:#{1,4}\s|\d+\.\s)|\z)/isu',
+            '/(?:^|\n)(?:#{1,4}\s*)?(?:\*\*)?(?:\d+\.\s*)?(?:Avis|Conclusion|Synthèse|Recommandation|Verdict|Summary|Recommendation)\b[^\n]*\n+(.*?)(?=\n(?:#{1,4}\s|\d+\.\s)|\z)/isu',
             $raw,
             $match,
         ) === 1) {
             $section = self::cleanReportMarkdown($match[1]);
             if ($section !== '') {
-                return mb_strlen($section) > 650 ? rtrim(mb_substr($section, 0, 647)) . '…' : $section;
+                return self::truncateAtWord($section, 650);
             }
         }
 
@@ -1256,17 +1275,17 @@ class ProcessSteps
         if (count($paragraphs) > 1 && preg_match('/^(?:Voici le compte rendu|Ce compte rendu|Here is the report)/iu', $paragraphs[0]) === 1) {
             array_shift($paragraphs);
         }
-        $joined = implode("\n\n", array_slice($paragraphs, 0, 3));
+        $joined = implode("\n\n", array_slice($paragraphs, 0, 2));
 
-        return mb_strlen($joined) > 650 ? rtrim(mb_substr($joined, 0, 647)) . '…' : $joined;
+        return self::truncateAtWord($joined, 560);
     }
 
     /**
      * Full details (id, title, excerpt) of the Agent report produced immediately before the current step.
      *
-     * @return array{id: string, title: string, excerpt: string}|null
+     * @return array{id: string, title: string, agent_name: string, excerpt: string, summary: string, deliverables: list<array{id: string, title: string, subtitle: string, href: string}>}|null
      */
-    public function reportDetailsBefore(array $run): ?array
+    public function reportDetailsBefore(array $run, ?UserEntity $reader = null): ?array
     {
         $steps = (array) ($run['payload']['steps'] ?? []);
         foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
@@ -1279,10 +1298,109 @@ class ProcessSteps
                 continue;
             }
 
-            return $this->missionReport((string) ($run['workspace_id'] ?? ''), $missionId);
+            return $this->missionReport((string) ($run['workspace_id'] ?? ''), $missionId, $reader);
         }
 
         return null;
+    }
+
+    /**
+     * Warm, colleague-style thread handoff message for a human step: explains what is expected
+     * for the project and the unambiguous Definition of Done (what comes next).
+     */
+    public function buildThreadHandoffText(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $reader,
+    ): string {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $filledNode = self::filled($node, $answers);
+        $stepLabel = trim((string) ($filledNode['label'] ?? ''));
+        $explicit = trim((string) ($filledNode['config']['message'] ?? $filledNode['config']['description'] ?? ''));
+        $nextLabel = $this->nextStepLabel($run, (string) ($node['id'] ?? ''));
+
+        return $this->notices->within($reader, static function () use ($explicit, $stepLabel, $folder, $nextLabel): string {
+            $expected = $explicit !== ''
+                ? rtrim($explicit, ". \t\n\r") . '.'
+                : __('Complete “:step” for :project and note any key decisions or information gathered in the folder.', [
+                    ':step' => $stepLabel !== '' ? $stepLabel : $folder->getName(),
+                    ':project' => $folder->getName(),
+                ]);
+
+            if ($nextLabel !== '') {
+                return __('Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”.', [
+                    ':project' => $folder->getName(),
+                    ':step' => $stepLabel,
+                    ':expected' => $expected,
+                    ':next' => $nextLabel,
+                ]);
+            }
+
+            return __('Next step for :project: **:step**. :expected Once done, mark the task as done to close this step.', [
+                ':project' => $folder->getName(),
+                ':step' => $stepLabel,
+                ':expected' => $expected,
+            ]);
+        });
+    }
+
+    /** Concise WhatsApp timeline line for an automatic silent step (folder creation, check, etc.). */
+    public function autoStepTimelineSummary(array $node, array $step, string $port, UserEntity $reader): ?string
+    {
+        $type = (string) ($node['type'] ?? '');
+        $label = trim((string) ($node['label'] ?? ''));
+        if ($label === '') {
+            return null;
+        }
+
+        return $this->notices->within($reader, static function () use ($type, $label, $step, $port): ?string {
+            if ($type === 'folder') {
+                $subs = array_values(array_filter((array) ($step['subfolders'] ?? []), 'is_string'));
+                if ($subs !== []) {
+                    return __(':step · :count subfolders created', [
+                        ':step' => $label,
+                        ':count' => count($subs),
+                    ]);
+                }
+
+                return $label;
+            }
+            if ($type === 'check') {
+                $verdict = $port === 'yes' ? p__('process', 'Yes') : ($port === 'no' ? p__('process', 'No') : '');
+
+                return $verdict !== '' ? $label . ' · ' . $verdict : $label;
+            }
+            if (in_array($type, ['move', 'notify', 'document'], true)) {
+                return $label;
+            }
+
+            return null;
+        });
+    }
+
+    private function nextStepLabel(array $run, string $nodeId): string
+    {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $nodes = (array) ($payload['nodes'] ?? []);
+        foreach ((array) ($payload['edges'] ?? []) as $edge) {
+            if (!is_array($edge) || (string) ($edge['from'] ?? '') !== $nodeId) {
+                continue;
+            }
+            $targetRaw = $nodes[(string) ($edge['to'] ?? '')] ?? null;
+            if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                continue;
+            }
+            $target = self::filled($targetRaw, $answers);
+            $label = trim((string) ($target['label'] ?? ''));
+            if ($label !== '') {
+                return $label;
+            }
+        }
+
+        return '';
     }
 
     /** @param UserEntity|non-empty-list<UserEntity> $assignee */

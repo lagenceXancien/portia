@@ -8,6 +8,7 @@ use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Parts\{PartCollection, TextPart, ToolPart};
+use Ai\Domain\ValueObjects\Quote;
 use Ai\Domain\ValueObjects\Title;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -167,12 +168,17 @@ class WorkflowThread
     }
 
     /**
-     * Records a user's inline process decision (e.g. clicking `↳ Incomplet`) as a concise
-     * user turn in the WhatsApp thread so the next Agent/step replies directly underneath it.
+     * Records a user's process validation (task marked done, choice picked, approval/refusal,
+     * delegation, client answer, etc.) as a permanent chronological user reply bubble in the
+     * WhatsApp thread, quoting the exact step/question it answered so nothing is lost 10 years later.
      */
-    public function userChoice(string $conversationId, UserEntity $user, string $label): void
-    {
-        $clean = trim($label);
+    public function userValidation(
+        string $conversationId,
+        UserEntity $user,
+        string $text,
+        ?string $quote = null,
+    ): void {
+        $clean = trim($text);
         if ($clean === '') {
             return;
         }
@@ -182,6 +188,7 @@ class WorkflowThread
         }
         $last = $conversation->getLastMessage();
         $model = $last?->getModel() ?? new Model('workflow');
+        $cleanQuote = $quote !== null ? trim($quote) : '';
         $message = MessageEntity::userMessage(
             $conversation,
             new PartCollection([new TextPart($clean)]),
@@ -189,8 +196,49 @@ class WorkflowThread
             $model,
             new CreditCount(0),
             $last,
+            null,
+            $cleanQuote !== '' ? new Quote($cleanQuote) : null,
         );
-        $message->addMeta('process_choice_turn', true);
+        $message->addMeta('process_user_action', true);
+        $this->em->flush();
+    }
+
+    /** Backwards-compatible alias for recording a choice answer in the conversation. */
+    public function userChoice(string $conversationId, UserEntity $user, string $label, ?string $quote = null): void
+    {
+        $this->userValidation($conversationId, $user, $label, $quote);
+    }
+
+    /**
+     * Posts a whisper-quiet WhatsApp-style chronological system event line (like a completed
+     * automatic step, subfolder creation, skipped step, reassignment, or stopped process)
+     * so the complete audit trail remains crystal clear in the conversation history.
+     */
+    public function timelineEvent(string $conversationId, string $text, string $icon = 'ti-check'): void
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $message = MessageEntity::assistantMessage(
+            $conversation,
+            new PartCollection([new TextPart($clean)]),
+            $last,
+            new CreditCount(0),
+            $model,
+        );
+        $message->addMeta('process_handoff', true);
+        $message->addMeta('timeline_event', true);
+        $message->addMeta('timeline_icon', $icon);
         $this->em->flush();
     }
 }

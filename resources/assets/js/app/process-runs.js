@@ -346,6 +346,7 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   notifyRunUpdated(run) {
+    if (this.isCompact) this.actionsOpen = false;
     if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
     window.dispatchEvent(new CustomEvent('process-run-updated', {
       detail: {
@@ -1007,11 +1008,13 @@ export const workflowCard = (part, options = {}) => {
     ...base,
     runId: launched?.id || '',
     launchedName: launched?.name || '',
+    isCompact: Boolean(options?.compact),
     actionsOpen: !options?.compact,
     menuOpen: false,
     timer: null,
     _onRunUpdated: null,
     _lastRunSignature: '',
+    _activeStepKey: '',
 
     get run() {
       return this.runs.find((run) => run.id === this.runId) || null;
@@ -1021,6 +1024,11 @@ export const workflowCard = (part, options = {}) => {
       await base.load.call(this);
       const run = this.run;
       if (!run) return;
+      const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
+      if (this.isCompact && this._activeStepKey !== '' && activeKey !== this._activeStepKey) {
+        this.actionsOpen = false;
+      }
+      this._activeStepKey = activeKey;
       const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}`).sort().join(',')}`;
       if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {

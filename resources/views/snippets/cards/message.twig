@@ -1,4 +1,19 @@
 <template x-if="{{ ref }}">
+	<div>
+	{# Whisper-quiet WhatsApp chronological timeline event (auto-completed step, subfolder
+	   creation, skipped step, reassignment, stopped run): permanent in history, zero clutter. #}
+	<template x-if="{{ ref }}.timeline_event">
+		<div class="flex items-center gap-2.5 py-1 text-xs text-content-dimmed select-none" data-testid="chat-timeline-event" :data-id="{{ ref }}.id">
+			<span class="h-px flex-1 bg-line-dimmed/70" aria-hidden="true"></span>
+			<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-intermediate/55 text-content-dimmed">
+				<i class="ti text-xs shrink-0" :class="{{ ref }}.timeline_icon || 'ti-check'" aria-hidden="true"></i>
+				<span x-text="{{ ref }}.content"></span>
+			</span>
+			<span class="h-px flex-1 bg-line-dimmed/70" aria-hidden="true"></span>
+		</div>
+	</template>
+
+	<template x-if="!{{ ref }}.timeline_event">
 	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
 
@@ -133,8 +148,8 @@
 			</template>
 
 			<template x-if="!editing && {{ ref }}.quote && !{{ ref }}.comments?.length">
-				<div class="flex gap-1 items-start text-sm text-content-dimmed avata-message-quote">
-					<i class="text-sm ti ti-corner-down-right"></i>
+				<div class="flex gap-1.5 items-start text-xs text-content-dimmed avata-message-quote">
+					<i class="text-xs mt-0.5 ti ti-corner-down-right shrink-0" aria-hidden="true"></i>
 
 					<div class="grow" x-text="{{ ref }}.quote"></div>
 				</div>
@@ -1259,5 +1274,7 @@
 				{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref, 'partExpr': 'followUpPart' } %}
 			</template>
 		</div>
+	</div>
+	</template>
 	</div>
 </template>
