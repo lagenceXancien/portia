@@ -582,27 +582,142 @@ class ProcessRuns
             return $run;
         }
 
-        $lines = [];
-        $followUps = [];
         $folderName = $taskFolder->getName();
         $folderId = (string) $taskFolder->getId();
         $runName = (string) ($payload['name'] ?? '');
+        $workspaceId = (string) ($run['workspace_id'] ?? '');
+        $messagesToPost = [];
+
+        $buildChoiceFollowUps = static function (string $nodeId, array $node, string $runId, string $folderId): array {
+            $options = array_values(array_filter(
+                array_map('strval', (array) ($node['config']['options'] ?? [])),
+                static fn (string $o): bool => trim($o) !== '',
+            ));
+            $items = [];
+            foreach (array_slice($options, 0, 4) as $optIdx => $optLabel) {
+                $items[] = [
+                    'id' => 'fu-choice-' . substr(sha1($nodeId . ':' . $optIdx), 0, 6),
+                    'label' => $optLabel,
+                    'kind' => 'process_choose',
+                    'run_id' => $runId,
+                    'node_id' => $nodeId,
+                    'option' => $optIdx,
+                    'folder_id' => $folderId,
+                    'primary' => $optIdx === 0,
+                ];
+            }
+
+            return $items;
+        };
 
         if ($previousStatus !== 'done' && $run['status'] === 'done' && !isset($known['done'])) {
             $mark('done');
-            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
-                'The process “:name” is finished! Everything produced is saved in :folder.',
-                [':name' => $runName, ':folder' => $folderName],
-            ));
-            $followUps[] = [
-                'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
-                'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
-                'kind' => 'link',
-                'href' => '/app/work-folders/' . $folderId,
-                'external' => false,
-                'primary' => true,
+            $messagesToPost[] = [
+                'text' => $this->steps->localized($launcher, static fn (): string => __(
+                    'The process “:name” is finished! Everything produced is saved in :folder.',
+                    [':name' => $runName, ':folder' => $folderName],
+                )),
+                'followUps' => [[
+                    'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
+                    'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
+                    'kind' => 'link',
+                    'href' => '/app/work-folders/' . $folderId,
+                    'external' => false,
+                    'primary' => true,
+                ]],
+                'deliverables' => [],
+                'speaker' => null,
             ];
         } else {
+            // Find the latest completed step in history so we only announce freshly finished
+            // Agent steps (never retroactively re-posting older historical steps).
+            $latestCompletedNode = '';
+            foreach (array_reverse((array) ($payload['history'] ?? [])) as $entry) {
+                if (($entry['port'] ?? '') === 'next' && !empty($entry['node'])) {
+                    $latestCompletedNode = (string) $entry['node'];
+                    break;
+                }
+            }
+
+            // First pass: if an Agent step just finished, let the Agent itself speak directly
+            // in the WhatsApp thread with its natural summary + Claude Artifact deliverable card
+            // (and seamlessly bundle the immediate next human handoff if one just opened!).
+            $bundledHumanNode = null;
+            if ($latestCompletedNode !== '') {
+                $doneStep = $steps[$latestCompletedNode] ?? null;
+                $doneRawNode = $nodes[$latestCompletedNode] ?? null;
+                if (
+                    is_array($doneStep) && is_array($doneRawNode)
+                    && ($doneRawNode['type'] ?? '') === 'agent'
+                    && ($doneStep['status'] ?? '') === 'done'
+                    && !empty($doneStep['mission_id'])
+                    && !isset($known['done:' . $latestCompletedNode])
+                ) {
+                    $mark('done:' . $latestCompletedNode);
+                    $report = $this->steps->missionReport($workspaceId, (string) $doneStep['mission_id']);
+                    if ($report !== null) {
+                        $agentSpeaker = ['name' => $report['agent_name'], 'role' => 'agent'];
+                        $parts = [];
+                        if ($report['summary'] !== '') {
+                            $parts[] = $report['summary'];
+                        }
+                        $agentFollowUps = [];
+
+                        // Check if an active human step just opened right after this Agent finished.
+                        foreach ($steps as $nextId => $nextStep) {
+                            if (!is_array($nextStep) || ($nextStep['status'] ?? '') !== 'active' || isset($known['active:' . $nextId])) {
+                                continue;
+                            }
+                            $nextRawNode = $nodes[$nextId] ?? null;
+                            if (!is_array($nextRawNode)) {
+                                continue;
+                            }
+                            $nextNode = ProcessSteps::filled($nextRawNode, $answers);
+                            $nextType = (string) ($nextNode['type'] ?? '');
+                            $nextLabel = trim((string) ($nextNode['label'] ?? ''));
+                            if ($nextLabel === '') {
+                                continue;
+                            }
+                            if ($nextType === 'choice') {
+                                $mark('active:' . $nextId);
+                                $bundledHumanNode = (string) $nextId;
+                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
+                                    'Your turn: “:step”',
+                                    [':step' => $nextLabel],
+                                ));
+                                $agentFollowUps = $buildChoiceFollowUps((string) $nextId, $nextNode, (string) $run['id'], $folderId);
+                                break;
+                            }
+                            if (in_array($nextType, ['task', 'approval', 'designate', 'ask', 'share', 'present'], true) && !empty($nextStep['task_id'])) {
+                                $mark('active:' . $nextId);
+                                $bundledHumanNode = (string) $nextId;
+                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
+                                    'Next step ready for you: “:step”.',
+                                    [':step' => $nextLabel],
+                                ));
+                                $agentFollowUps[] = [
+                                    'id' => 'fu-task-' . substr(sha1((string) $nextStep['task_id']), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
+                                    'kind' => 'open_task',
+                                    'task_id' => (string) $nextStep['task_id'],
+                                    'folder_id' => $folderId,
+                                    'primary' => true,
+                                ];
+                                break;
+                            }
+                        }
+
+                        $messagesToPost[] = [
+                            'text' => implode("\n\n", $parts),
+                            'followUps' => $agentFollowUps,
+                            'deliverables' => $report['deliverables'],
+                            'speaker' => $agentSpeaker,
+                        ];
+                    }
+                }
+            }
+
+            // Second pass: blocked Agent steps (spoken by the Agent itself!) and standalone active human steps.
             foreach ($steps as $nodeId => $step) {
                 if (!is_array($step)) {
                     continue;
@@ -625,118 +740,80 @@ class ProcessRuns
                     if (!isset($known[$key])) {
                         $mark($key);
                         if ($detail !== '') {
-                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
-                                '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
-                                [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
-                            ));
-                            $followUps = [
-                                [
-                                    'id' => 'fu-reply-' . substr(sha1($nodeId), 0, 6),
-                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Reply here')),
-                                    'kind' => 'reply',
-                                    'primary' => true,
+                            $agentSpeaker = $type === 'agent'
+                                ? ['name' => $this->steps->agentNameFor($node, $step, $workspaceId), 'role' => 'agent']
+                                : null;
+                            $messagesToPost[] = [
+                                'text' => $this->steps->localized($launcher, static fn (): string => __(
+                                    '“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step.',
+                                    [':step' => $label, ':detail' => $detail, ':folder' => $folderName],
+                                )),
+                                'followUps' => [
+                                    [
+                                        'id' => 'fu-reply-' . substr(sha1($nodeId), 0, 6),
+                                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Reply here')),
+                                        'kind' => 'reply',
+                                        'primary' => true,
+                                    ],
+                                    [
+                                        'id' => 'fu-retry-' . substr(sha1($nodeId), 0, 6),
+                                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Try again')),
+                                        'kind' => 'process_adapt',
+                                        'action' => 'retry',
+                                        'run_id' => (string) $run['id'],
+                                        'node_id' => (string) $nodeId,
+                                        'folder_id' => $folderId,
+                                        'primary' => false,
+                                    ],
+                                    [
+                                        'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
+                                        'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
+                                        'kind' => 'link',
+                                        'href' => '/app/work-folders/' . $folderId,
+                                        'external' => false,
+                                        'primary' => false,
+                                    ],
                                 ],
-                                [
-                                    'id' => 'fu-retry-' . substr(sha1($nodeId), 0, 6),
-                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Try again')),
-                                    'kind' => 'process_adapt',
-                                    'action' => 'retry',
-                                    'run_id' => (string) $run['id'],
-                                    'node_id' => (string) $nodeId,
-                                    'folder_id' => $folderId,
-                                    'primary' => false,
-                                ],
-                                [
-                                    'id' => 'fu-folder-' . substr(sha1($folderId), 0, 6),
-                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Open folder')),
-                                    'kind' => 'link',
-                                    'href' => '/app/work-folders/' . $folderId,
-                                    'external' => false,
-                                    'primary' => false,
-                                ],
+                                'deliverables' => [],
+                                'speaker' => $agentSpeaker,
                             ];
                         }
                     }
-                } elseif ($st === 'active') {
+                } elseif ($st === 'active' && (string) $nodeId !== $bundledHumanNode) {
                     $key = 'active:' . $nodeId;
                     if (!isset($known[$key])) {
                         $mark($key);
                         if ($type === 'agent') {
-                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
-                                '“:step” is now under way — the Agent is on it and I’ll let you know as soon as it’s ready.',
-                                [':step' => $label],
-                            ));
-                        } elseif ($type === 'choice') {
-                            $priorReport = $this->steps->reportDetailsBefore($run);
-                            $parts = [];
-                            if ($priorReport !== null) {
-                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
-                                    'The Agent finished its analysis (“:title”):',
-                                    [':title' => $priorReport['title']],
-                                )) . ($priorReport['excerpt'] !== '' ? "\n\n" . $priorReport['excerpt'] : '');
-                            }
-                            $parts[] = $this->steps->localized($launcher, static fn (): string => __(
-                                'Your turn: “:step”',
-                                [':step' => $label],
-                            ));
-                            $lines[] = implode("\n\n", $parts);
-
-                            $options = array_values(array_filter(array_map('strval', (array) ($node['config']['options'] ?? [])), static fn (string $o): bool => trim($o) !== ''));
-                            $choiceFollowUps = [];
-                            foreach ($options as $optIdx => $optLabel) {
-                                $choiceFollowUps[] = [
-                                    'id' => 'fu-choice-' . substr(sha1($nodeId . ':' . $optIdx), 0, 6),
-                                    'label' => $optLabel,
-                                    'kind' => 'process_choose',
-                                    'run_id' => (string) $run['id'],
-                                    'node_id' => (string) $nodeId,
-                                    'option' => $optIdx,
-                                    'folder_id' => $folderId,
-                                    'primary' => $optIdx === 0,
-                                ];
-                            }
-                            if ($priorReport !== null) {
-                                $choiceFollowUps[] = [
-                                    'id' => 'fu-report-' . substr(sha1($priorReport['id']), 0, 6),
-                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Read full report')),
-                                    'kind' => 'link',
-                                    'href' => '/app/editor/' . $priorReport['id'],
-                                    'external' => false,
-                                    'primary' => false,
-                                ];
-                            }
-                            $followUps = array_slice($choiceFollowUps, 0, 5);
+                            // Do not spam a filler "step started" system message between the user's input
+                            // and the Agent's real reply — the bottom evolution strip already shows live status.
+                            continue;
+                        }
+                        if ($type === 'choice') {
+                            $messagesToPost[] = [
+                                'text' => $this->steps->localized($launcher, static fn (): string => __(
+                                    'Your turn: “:step”',
+                                    [':step' => $label],
+                                )),
+                                'followUps' => $buildChoiceFollowUps((string) $nodeId, $node, (string) $run['id'], $folderId),
+                                'deliverables' => [],
+                                'speaker' => null,
+                            ];
                         } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present'], true) && !empty($step['task_id'])) {
-                            $priorReport = $this->steps->reportDetailsBefore($run);
-                            $parts = [];
-                            if ($priorReport !== null) {
-                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
-                                    'The Agent finished its analysis (“:title”):',
-                                    [':title' => $priorReport['title']],
-                                )) . ($priorReport['excerpt'] !== '' ? "\n\n" . $priorReport['excerpt'] : '');
-                            }
-                            $parts[] = $this->steps->localized($launcher, static fn (): string => __(
-                                'Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed.',
-                                [':step' => $label],
-                            ));
-                            $lines[] = implode("\n\n", $parts);
-                            if ($priorReport !== null) {
-                                $followUps[] = [
-                                    'id' => 'fu-report-' . substr(sha1($priorReport['id']), 0, 6),
-                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Read full report')),
-                                    'kind' => 'link',
-                                    'href' => '/app/editor/' . $priorReport['id'],
-                                    'external' => false,
+                            $messagesToPost[] = [
+                                'text' => $this->steps->localized($launcher, static fn (): string => __(
+                                    'Next step ready for you: “:step”.',
+                                    [':step' => $label],
+                                )),
+                                'followUps' => [[
+                                    'id' => 'fu-task-' . substr(sha1((string) $step['task_id']), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
+                                    'kind' => 'open_task',
+                                    'task_id' => (string) $step['task_id'],
+                                    'folder_id' => $folderId,
                                     'primary' => true,
-                                ];
-                            }
-                            $followUps[] = [
-                                'id' => 'fu-task-' . substr(sha1((string) $step['task_id']), 0, 6),
-                                'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
-                                'kind' => 'open_task',
-                                'task_id' => (string) $step['task_id'],
-                                'folder_id' => $folderId,
-                                'primary' => $priorReport === null,
+                                ]],
+                                'deliverables' => [],
+                                'speaker' => null,
                             ];
                         }
                     }
@@ -744,9 +821,15 @@ class ProcessRuns
             }
         }
 
-        if ($lines !== []) {
+        foreach (array_slice($messagesToPost, 0, 2) as $msg) {
             try {
-                $this->threads->note($conversationId, implode("\n\n", array_slice($lines, 0, 2)), $followUps);
+                $this->threads->note(
+                    $conversationId,
+                    $msg['text'],
+                    $msg['followUps'],
+                    $msg['deliverables'],
+                    $msg['speaker'],
+                );
             } catch (Throwable $error) {
                 error_log('process thread handoff ' . $run['id'] . ': ' . $error->getMessage());
             }
@@ -926,6 +1009,7 @@ class ProcessRuns
         if (!isset($run['payload']['nodes'][$nodeId]['config']['options'][$option])) {
             throw new ValidationException(__('This answer is not one of the step’s.'), 'option');
         }
+        $optionLabel = trim((string) ($run['payload']['nodes'][$nodeId]['config']['options'][$option] ?? ''));
         $metadata = (array) $task->getMetadata();
         $task->setMetadata($metadata + [
             'process_choice' => $option, 'process_reason' => mb_substr(trim($reason), 0, 1000),
@@ -933,6 +1017,15 @@ class ProcessRuns
         ])->setStatus(WorkFolderTaskStatus::DONE);
         $this->tasks->flush();
         $this->missionEvents?->taskCompleted($task);
+
+        $conversationId = (string) ($run['payload']['conversation_id'] ?? '');
+        if ($conversationId !== '' && $optionLabel !== '' && $this->threads !== null) {
+            try {
+                $this->threads->userChoice($conversationId, $user, $optionLabel);
+            } catch (Throwable $error) {
+                error_log('process choice turn ' . $run['id'] . ': ' . $error->getMessage());
+            }
+        }
 
         return $this->advance($run);
     }

@@ -157,5 +157,11 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(canvasTpl).toContain('data-testid="canvas-open-editor"');
     expect(chatTpl).toContain('data-testid="workflow-bottom-dock"');
     expect(msgTpl).toContain('data-testid="workflow-launch-marker"');
+
+    // Named Agent speaker identity, in-thread Claude Artifact deliverable cards, and slim bottom evolution strip.
+    expect(msgTpl).toContain('data-testid="message-agent-speaker"');
+    expect(msgTpl).toContain('data-testid="agent-deliverable-card"');
+    expect(workflowTpl).toContain('data-testid="workflow-compact-toggle"');
+    expect(chatTpl).toContain('compact: true');
   });
 });

@@ -55278,3 +55278,9 @@ msgstr "Compte rendu"
 
 msgid "Process started: :name"
 msgstr "Processus démarré : :name"
+
+msgid "Next step ready for you: “:step”."
+msgstr "Étape suivante prête pour vous : « :step »."
+
+msgid "Your turn: :step"
+msgstr "À vous : :step"

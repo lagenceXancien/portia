@@ -104,16 +104,24 @@ class WorkflowThread
     }
 
     /**
-     * Posts a concise, WhatsApp-style colleague handoff note into the process conversation
-     * (without a synthetic user bubble) when a step blocks, hands off to an Agent/human, or finishes.
-     * Optional server-verified follow-up actions render directly below as Claude-style `↳` rows.
+     * Posts a concise, WhatsApp-style colleague handoff or Agent deliverable message into
+     * the process conversation (without a synthetic user bubble). Optional speaker identity
+     * (e.g. `{ name: 'Lecteur de brief', role: 'agent' }`), Claude-style deliverable cards,
+     * and server-verified follow-up actions render directly inside the conversation flow.
      *
      * @param list<array<string, mixed>> $followUps
+     * @param list<array{id: string, title: string, subtitle?: string, href?: string}> $deliverables
+     * @param array{name: string, role?: string}|null $speaker
      */
-    public function note(string $conversationId, string $text, array $followUps = []): void
-    {
+    public function note(
+        string $conversationId,
+        string $text,
+        array $followUps = [],
+        array $deliverables = [],
+        ?array $speaker = null,
+    ): void {
         $clean = trim($text);
-        if ($clean === '') {
+        if ($clean === '' && $deliverables === []) {
             return;
         }
         $conversation = $this->items->ofId(new Id($conversationId));
@@ -125,7 +133,10 @@ class WorkflowThread
             return;
         }
         $model = $last->getModel() ?? new Model('workflow');
-        $parts = [new TextPart($clean)];
+        $parts = [];
+        if ($clean !== '') {
+            $parts[] = new TextPart($clean);
+        }
         if ($followUps !== []) {
             $parts[] = new ToolPart(
                 'followups-' . bin2hex(random_bytes(4)),
@@ -143,6 +154,43 @@ class WorkflowThread
             $model,
         );
         $message->addMeta('process_handoff', true);
+        if ($speaker !== null && trim((string) ($speaker['name'] ?? '')) !== '') {
+            $message->addMeta('speaker', [
+                'name' => trim((string) $speaker['name']),
+                'role' => trim((string) ($speaker['role'] ?? 'agent')) ?: 'agent',
+            ]);
+        }
+        if ($deliverables !== []) {
+            $message->addMeta('deliverables', array_values($deliverables));
+        }
+        $this->em->flush();
+    }
+
+    /**
+     * Records a user's inline process decision (e.g. clicking `↳ Incomplet`) as a concise
+     * user turn in the WhatsApp thread so the next Agent/step replies directly underneath it.
+     */
+    public function userChoice(string $conversationId, UserEntity $user, string $label): void
+    {
+        $clean = trim($label);
+        if ($clean === '') {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        $model = $last?->getModel() ?? new Model('workflow');
+        $message = MessageEntity::userMessage(
+            $conversation,
+            new PartCollection([new TextPart($clean)]),
+            $user,
+            $model,
+            new CreditCount(0),
+            $last,
+        );
+        $message->addMeta('process_choice_turn', true);
         $this->em->flush();
     }
 }

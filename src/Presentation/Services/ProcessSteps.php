@@ -1115,10 +1115,18 @@ class ProcessSteps
     }
 
     /**
-     * Reads the written report document of a completed Agent mission (id, title, clean plain excerpt)
-     * so the Chat card, Phases pane, and thread handoffs show what the Agent actually found.
+     * Reads the written report document & deliverables of a completed Agent mission
+     * (id, title, agent_name, excerpt, colleague summary, deliverables list) so the Agent
+     * can speak directly inside the Chat conversation with its Claude-style Artifact card.
      *
-     * @return array{id: string, title: string, excerpt: string}|null
+     * @return array{
+     *     id: string,
+     *     title: string,
+     *     agent_name: string,
+     *     excerpt: string,
+     *     summary: string,
+     *     deliverables: list<array{id: string, title: string, subtitle: string, href: string}>
+     * }|null
      */
     public function missionReport(string $workspaceId, string $missionId): ?array
     {
@@ -1126,9 +1134,23 @@ class ProcessSteps
             return null;
         }
         $docId = '';
+        $extraDeliverables = [];
         foreach ($this->store->all('artifact', $workspaceId, $missionId) as $artifact) {
-            if (isset($artifact['payload']['document_id']) && !isset($artifact['payload']['file_id'])) {
-                $docId = (string) $artifact['payload']['document_id'];
+            $payload = (array) ($artifact['payload'] ?? []);
+            $artifactDocId = (string) ($payload['document_id'] ?? '');
+            if ($artifactDocId === '') {
+                continue;
+            }
+            if (!isset($payload['file_id'])) {
+                $docId = $artifactDocId;
+            } else {
+                $name = trim((string) ($payload['path'] ?? ''));
+                $extraDeliverables[$artifactDocId] = [
+                    'id' => $artifactDocId,
+                    'title' => $name !== '' ? $name : __('Document'),
+                    'subtitle' => __('Deliverable'),
+                    'href' => '/app/editor/' . $artifactDocId,
+                ];
             }
         }
         if ($docId === '') {
@@ -1139,20 +1161,104 @@ class ProcessSteps
         } catch (Throwable) {
             return null;
         }
+        $agentName = '';
+        try {
+            $mission = $this->store->get($missionId, $workspaceId);
+            $agentName = trim((string) ($mission['payload']['configuration']['agent_label'] ?? ''));
+        } catch (Throwable) {
+        }
+
         $title = trim((string) ($doc->getTitle()->value ?? ''));
         $raw = trim((string) ($doc->getContent()->value ?? ''));
-        // Clean light markdown noise for a crisp readable preview without losing structure.
-        $plain = preg_replace('/^#{1,6}\s*/mu', '', $raw) ?? $raw;
-        $plain = preg_replace('/\*\*([^*]+)\*\*/u', '$1', $plain) ?? $plain;
-        $plain = preg_replace('/\n{3,}/u', "\n\n", $plain) ?? $plain;
-        $plain = trim($plain);
+        $plain = self::cleanReportMarkdown($raw);
         $excerpt = mb_strlen($plain) > 520 ? rtrim(mb_substr($plain, 0, 517)) . '…' : $plain;
+        $summary = self::extractColleagueSummary($raw, $plain);
+
+        $resolvedTitle = $title !== '' ? $title : __('Report');
+        $deliverables = [[
+            'id' => $docId,
+            'title' => $resolvedTitle,
+            'subtitle' => __('Report'),
+            'href' => '/app/editor/' . $docId,
+        ]];
+        foreach ($extraDeliverables as $extraId => $card) {
+            if ($extraId !== $docId) {
+                $deliverables[] = $card;
+            }
+        }
 
         return [
             'id' => $docId,
-            'title' => $title !== '' ? $title : __('Report'),
+            'title' => $resolvedTitle,
+            'agent_name' => $agentName !== '' ? $agentName : $resolvedTitle,
             'excerpt' => $excerpt,
+            'summary' => $summary,
+            'deliverables' => $deliverables,
         ];
+    }
+
+    /** Human-friendly name of the Agent running a process step (for WhatsApp speaker identity). */
+    public function agentNameFor(array $node, array $step, string $workspaceId): string
+    {
+        $missionId = (string) ($step['mission_id'] ?? '');
+        if ($workspaceId !== '' && $missionId !== '') {
+            try {
+                $mission = $this->store->get($missionId, $workspaceId);
+                $label = trim((string) ($mission['payload']['configuration']['agent_label'] ?? ''));
+                if ($label !== '') {
+                    return $label;
+                }
+            } catch (Throwable) {
+            }
+        }
+        $configured = trim((string) ($node['config']['agent_label'] ?? $node['config']['agent_name'] ?? ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return trim((string) ($node['label'] ?? '')) ?: __('Agent');
+    }
+
+    private static function cleanReportMarkdown(string $raw): string
+    {
+        $plain = preg_replace('/^#{1,6}\s*/mu', '', $raw) ?? $raw;
+        $plain = preg_replace('/\*\*([^*]+)\*\*/u', '$1', $plain) ?? $plain;
+        $plain = preg_replace('/\n{3,}/u', "\n\n", $plain) ?? $plain;
+
+        return trim($plain);
+    }
+
+    /**
+     * Picks the most useful colleague-style summary from an Agent report:
+     * prefers an explicit verdict/conclusion section (Avis, Conclusion, Synthèse, Verdict,
+     * Recommandation) when present, otherwise skips meta-boilerplate intro lines.
+     */
+    private static function extractColleagueSummary(string $raw, string $plain): string
+    {
+        if ($raw === '') {
+            return '';
+        }
+        if (preg_match(
+            '/(?:^|\n)(?:#{1,4}\s*|\d+\.\s*)(?:Avis|Conclusion|Synthèse|Recommandation|Verdict|Summary|Recommendation)\b[^\n]*\n+(.*?)(?=\n(?:#{1,4}\s|\d+\.\s)|\z)/isu',
+            $raw,
+            $match,
+        ) === 1) {
+            $section = self::cleanReportMarkdown($match[1]);
+            if ($section !== '') {
+                return mb_strlen($section) > 650 ? rtrim(mb_substr($section, 0, 647)) . '…' : $section;
+            }
+        }
+
+        $paragraphs = array_values(array_filter(
+            array_map('trim', preg_split('/\n{2,}/u', $plain) ?: []),
+            static fn (string $p): bool => $p !== '',
+        ));
+        if (count($paragraphs) > 1 && preg_match('/^(?:Voici le compte rendu|Ce compte rendu|Here is the report)/iu', $paragraphs[0]) === 1) {
+            array_shift($paragraphs);
+        }
+        $joined = implode("\n\n", array_slice($paragraphs, 0, 3));
+
+        return mb_strlen($joined) > 650 ? rtrim(mb_substr($joined, 0, 647)) . '…' : $joined;
     }
 
     /**

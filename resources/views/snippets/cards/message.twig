@@ -1,5 +1,5 @@
 <template x-if="{{ ref }}">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant)) ? '1' : null" x-data="{
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
 
 		/* Generations no media card already draws (history written before the
@@ -60,7 +60,11 @@
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
 			</template>
 
-			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && {{ ref }}.speaker">
+				<x-avatar class="avatar-sm transition-all duration-300" :title="{{ ref }}.speaker.name" icon="sparkles"></x-avatar>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && !{{ ref }}.speaker">
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 			</template>
 
@@ -88,7 +92,14 @@
 				<div class="avata-message-author font-medium text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
 			</template>
 
-			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && {{ ref }}.speaker">
+				<div class="avata-message-author flex items-center gap-1.5 font-medium text-sm text-content" data-testid="message-agent-speaker">
+					<span x-text="{{ ref }}.speaker.name"></span>
+					<span class="text-[11px] font-normal text-content-dimmed">{{ __('Agent') }}</span>
+				</div>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && !{{ ref }}.speaker">
 				<div class="avata-message-author font-medium text-sm">
 					{{ option.features.chat.name ?? 'AI' }}
 				</div>
@@ -1099,6 +1110,31 @@
 					<span>·</span>
 					<button type="button" class="link hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
 				</p>
+			</template>
+
+			{# Agent deliverables stay permanently inside the Agent's WhatsApp message at the exact
+			   chronological moment they were produced, opening in the right Claude Artifact pane. #}
+			<template x-if="!editing && ({{ ref }}.deliverables || []).length > 0">
+				<div class="flex flex-wrap gap-2 mt-1" data-testid="agent-deliverables">
+					<template x-for="doc in ({{ ref }}.deliverables || [])" :key="doc.id">
+						<a :href="doc.href || `/app/editor/${doc.id}`"
+							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }"
+							class="flex grow basis-72 max-w-[26rem] gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main text-start cursor-pointer hover:border-line hover:bg-intermediate/40 transition-colors group/artifact"
+							data-testid="agent-deliverable-card">
+							<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/artifact:text-content shrink-0 transition-colors">
+								<i class="text-lg ti ti-file-text" aria-hidden="true"></i>
+							</span>
+							<span class="min-w-0 grow">
+								<span class="block text-[13.5px] font-medium text-content truncate" x-text="doc.title"></span>
+								<span class="block mt-0.5 text-xs text-content-dimmed truncate" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
+							</span>
+							<span class="hidden sm:inline-flex items-center px-2.5 h-7 rounded-lg bg-intermediate/75 group-hover/artifact:bg-intermediate text-xs font-medium text-content-dimmed group-hover/artifact:text-content transition-colors shrink-0">
+								{{ p__('button', 'Open') }}
+							</span>
+							<i class="sm:hidden text-base ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+						</a>
+					</template>
+				</div>
 			</template>
 
 			{# Mobilisé par le chat, l'Agent porte ses demandes et ses suites dans son bloc. #}

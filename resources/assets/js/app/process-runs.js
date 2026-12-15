@@ -994,7 +994,7 @@ export const folderProcesses = (initialFolderId) => ({
  * A workflow launched from the Chat (lot 11.1 of « Projets », unified UX PR 2): speaks as a peer participant with one
  * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
-export const workflowCard = (part) => {
+export const workflowCard = (part, options = {}) => {
   let launched = null;
   try {
     launched = JSON.parse(part?.result || '{}').run || null;
@@ -1007,6 +1007,7 @@ export const workflowCard = (part) => {
     ...base,
     runId: launched?.id || '',
     launchedName: launched?.name || '',
+    actionsOpen: !options?.compact,
     menuOpen: false,
     timer: null,
     _onRunUpdated: null,
