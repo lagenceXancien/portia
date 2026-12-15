@@ -412,6 +412,20 @@ export const projectPage = () => ({
     return this.visibleCards().filter((card) => card.object !== 'conversation');
   },
 
+  /** Visual media creations that carry an actual image or video thumbnail. */
+  visualCreationCards() {
+    return this.creationCards().filter((card) => Boolean(card.image || card.video));
+  },
+
+  /** Documents, texts, audio, presentations and links rendered as compact horizontal Claude-style cards. */
+  documentCreationCards() {
+    return this.creationCards().filter((card) => !card.image && !card.video);
+  },
+
+  creationCount() {
+    return this.projectCards().filter((card) => card.object !== 'conversation').length;
+  },
+
   conversationCards() {
     return this.visibleCards().filter((card) => card.object === 'conversation');
   },

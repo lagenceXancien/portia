@@ -1,30 +1,83 @@
-{# « Tout » (lot 3 of « Projets », 18/11): the project's folders (a row of chips on a phone, mockup « Mobile — Projet »), then what it holds, the latest first, whatever made
-   it. A creation dragged onto a folder (or a folder of the path) is filed there; the move says first who would gain
-   or lose access. ⇧ + click, or a tile's box, picks several: « Ranger dans… », « Télécharger », « Supprimer ». #}
-<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'all'" data-testid="project-all" @keydown.escape.window="selected = []">
-	<template x-if="!projectIsEmpty() || inSubfolder()">
-		<div class="flex flex-wrap gap-3 items-center">
-			<template x-if="inSubfolder()">
-				<nav class="flex flex-wrap gap-1 items-center min-w-0 text-sm" aria-label="{{ p__('label', 'Location') }}">
-					<a :href="`app/work-folders/${rootProject().id}`" class="px-1.5 py-1 rounded-lg text-content-dimmed hover:text-content"
-						:class="dropTarget === rootProject().id ? 'bg-intermediate text-content' : ''"
-						@dragover="dragOver(rootProject(), $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(rootProject())">{{ p__('folder-tab', 'All') }}</a>
-					<template x-for="step in projectTrail()" :key="step.id">
-						<span class="flex gap-1 items-center min-w-0">
-							<i class="ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i>
-							<a :href="`app/work-folders/${step.id}`" class="px-1.5 py-1 rounded-lg truncate max-w-48 text-content-dimmed hover:text-content"
-								:class="dropTarget === step.id ? 'bg-intermediate text-content' : ''"
-								@dragover="dragOver(step, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(step)" x-text="step.name"></a>
-						</span>
-					</template>
-					<i class="ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i>
-					<span class="px-1.5 py-1 font-semibold truncate max-w-48" x-text="folder.name"></span>
-				</nav>
+{# « Tout » — Claude-inspired project workspace:
+   1. Inline chat composer always ready at the top (when can_create & chat enabled), pinned directly to this folder.
+   2. Subfolder trail (when nested) + compact horizontal folder chips + local computer folders.
+   3. Visual media gallery (only when cards have real image/video thumbnails) + sleek horizontal document/file cards
+      (eliminating giant empty grey rectangles).
+   4. Clean Claude-like « Conversations » list with 1px hairlines and relative dates. #}
+{% set chat_types = [] %}
+{% if workspace.subscription.plan.config.tools.embedding_search|default(false) %}
+	{% set chat_types = ['.pdf', '.json', 'text/*', '.doc', '.docx', '.odt', '.xml', '.yml', '.yaml', '.csv'] %}
+{% endif %}
+
+<section class="flex flex-col gap-6 min-w-0" x-show="activePanel === 'all'" data-testid="project-all" @keydown.escape.window="selected = []">
+	{# Subfolder navigation trail (with drag-to-file support onto parent levels). #}
+	<template x-if="inSubfolder()">
+		<nav class="flex flex-wrap gap-1 items-center min-w-0 text-xs text-content-dimmed" aria-label="{{ p__('label', 'Location') }}">
+			<a :href="`app/work-folders/${rootProject().id}`" class="px-1.5 py-1 rounded-lg hover:bg-intermediate hover:text-content transition-colors"
+				:class="dropTarget === rootProject().id ? 'bg-intermediate text-content' : ''"
+				@dragover="dragOver(rootProject(), $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(rootProject())">{{ p__('folder-tab', 'All') }}</a>
+			<template x-for="step in projectTrail()" :key="step.id">
+				<span class="flex gap-1 items-center min-w-0">
+					<span class="text-content-dimmed/45 select-none" aria-hidden="true">/</span>
+					<a :href="`app/work-folders/${step.id}`" class="px-1.5 py-1 rounded-lg truncate max-w-48 hover:bg-intermediate hover:text-content transition-colors"
+						:class="dropTarget === step.id ? 'bg-intermediate text-content' : ''"
+						@dragover="dragOver(step, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(step)" x-text="step.name"></a>
+				</span>
 			</template>
+			<span class="text-content-dimmed/45 select-none" aria-hidden="true">/</span>
+			<span class="px-1.5 py-1 font-medium truncate max-w-48 text-content" x-text="folder.name"></span>
+		</nav>
+	</template>
 
-			<span class="grow"></span>
+	{# Inline Chat Composer — ALWAYS present at the top of the project, just like Claude.ai Projects. #}
+	{% if can_create and chat_services|default([]) is not empty %}
+		<div class="flex flex-col gap-1.5" data-testid="project-composer">
+			{% include "snippets/chat/composer-host.twig" with {
+				chat_services: chat_services,
+				chat_file_types: chat_types,
+				chat_handoff: true,
+				chat_work_folder_id: folder.id,
+				chat_hide_folder_line: true,
+				chat_placeholder: __('Ask anything: Portia files what it makes in this project'),
+			} %}
+		</div>
+	{% endif %}
 
-			<div class="tabs tabs-sm w-max" role="radiogroup" aria-label="{{ p__('label', 'Filter') }}" x-show="!projectIsEmpty()">
+	{# My computers' folders filed in this project (personal). #}
+	{% include "/snippets/project/local-folders.twig" %}
+
+	{# Empty state onboarding & file drop zone. #}
+	<template x-if="!loading.links && projectIsEmpty()">
+		{% include "/snippets/project/empty.twig" %}
+	</template>
+
+	{# Subfolders strip: compact horizontal Claude-style pills/cards with drag-to-file target. #}
+	<div class="flex flex-col gap-2" x-show="children.length > 0">
+		<h3 class="text-xs font-medium text-content-dimmed">{{ p__('button', 'Folders') }}</h3>
+		<ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+			<template x-for="child in children" :key="child.id">
+				<li>
+					<a :href="child.href || `app/work-folders/${child.id}`"
+						class="flex gap-2.5 items-center px-3 h-10 text-sm rounded-xl border border-line-dimmed/80 bg-main transition-colors hover:border-line hover:bg-intermediate/40 hover:no-underline"
+						data-testid="project-folder"
+						:class="dropTarget === child.id ? 'border-content bg-intermediate' : ''"
+						@dragover="dragOver(child, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(child)">
+						<i class="text-base ti ti-folder text-content-dimmed shrink-0" aria-hidden="true"></i>
+						<span class="font-medium truncate grow text-content" x-text="child.name"></span>
+						<i class="ti ti-lock text-xs text-content-dimmed shrink-0" x-show="child.restricted" x-tooltip.raw="{{ __('Reserved to certain people') }}"></i>
+						<span class="text-xs text-content-dimmed shrink-0" x-show="childCounts[child.id] !== undefined" x-text="childCounts[child.id]"></span>
+					</a>
+				</li>
+			</template>
+		</ul>
+	</div>
+
+	{# Creations & Documents section: calm heading + discreet filter pills on the same row. #}
+	<div class="flex flex-col gap-3" x-show="creationCount() > 0">
+		<div class="flex flex-wrap gap-2 items-center justify-between">
+			<h3 class="text-xs font-medium text-content-dimmed">{{ p__('heading', 'Creations') }}</h3>
+
+			<div class="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-intermediate/70" role="radiogroup" aria-label="{{ p__('label', 'Filter') }}">
 				{% for filter in [
 					{ value: 'all', label: p__('filter', 'All') },
 					{ value: 'image', label: p__('filter', 'Images') },
@@ -32,103 +85,113 @@
 					{ value: 'text', label: p__('filter', 'Texts') },
 					{ value: 'sound', label: p__('filter', 'Sounds') },
 				] %}
-					<button type="button" role="radio" :aria-checked="contentFilter === '{{ filter.value }}'" :class="{ 'active': contentFilter === '{{ filter.value }}' }" @click="contentFilter = '{{ filter.value }}'">{{ filter.label }}</button>
+					<button type="button" role="radio"
+						class="px-2 py-1 text-xs rounded-md transition-colors cursor-pointer"
+						:aria-checked="contentFilter === '{{ filter.value }}'"
+						:class="contentFilter === '{{ filter.value }}' ? 'bg-main text-content font-medium shadow-2xs active' : 'text-content-dimmed hover:text-content'"
+						@click="contentFilter = '{{ filter.value }}'">{{ filter.label }}</button>
 				{% endfor %}
 			</div>
-
 		</div>
-	</template>
 
-	{# My computers' folders filed in this project, personal (24/11); above the empty project's picture, else unseen (25/11). #}
-	{% include "/snippets/project/local-folders.twig" %}
+		{# Visual media cards (images & videos with real previews). #}
+		<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" x-show="visualCreationCards().length > 0">
+			<template x-for="card in visualCreationCards()" :key="card.key">
+				<li class="relative group" x-data>
+					<a :href="card.href || null"
+						class="flex flex-col p-1.5 h-full rounded-xl border border-line-dimmed/80 bg-main transition-colors hover:border-line hover:no-underline"
+						data-testid="project-card"
+						:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
+						:class="[isSelected(card) ? 'border-content ring-1 ring-content' : '', dragging?.key === card.key ? 'opacity-50' : '']"
+						@mouseenter="$refs.clip?.play()" @mouseleave="$refs.clip?.pause()">
+						<span class="flex overflow-hidden relative justify-center items-center aspect-[16/10] rounded-lg bg-intermediate">
+							<template x-if="card.image">
+								<img :src="card.image" alt="" class="object-cover w-full h-full" loading="lazy" draggable="false">
+							</template>
+							<template x-if="!card.image && card.video">
+								<video :src="card.video" x-ref="clip" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
+							</template>
+							<template x-if="card.length">
+								<span class="absolute bottom-1.5 end-1.5 px-1.5 py-0.5 text-[11px] font-medium text-white rounded bg-black/55" x-text="card.length"></span>
+							</template>
+						</span>
+						<span class="px-1.5 pt-2 text-sm font-medium truncate text-content" x-text="card.title"></span>
+						<span class="px-1.5 pb-0.5 text-xs truncate text-content-dimmed" x-text="cardMeta(card)"></span>
+					</a>
 
-	<template x-if="!loading.links && projectIsEmpty()">
-		{% include "/snippets/project/empty.twig" %}
-	</template>
+					<template x-if="card.movable">
+						<button type="button" role="checkbox"
+							class="hidden absolute top-3 start-3 z-10 cursor-pointer group-hover:block"
+							:class="selected.length ? '!block' : null"
+							:aria-checked="isSelected(card) ? 'true' : 'false'"
+							aria-label="{{ __('Select') }}"
+							@click.stop.prevent="toggleSelect(card)">
+							<i class="text-xl ti text-white drop-shadow-xs" :class="isSelected(card) ? 'ti-square-rounded-check-filled' : 'ti-square-rounded'"></i>
+						</button>
+					</template>
+				</li>
+			</template>
+		</ul>
 
-	<ul class="flex overflow-x-auto gap-2 no-scrollbar md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4" x-show="children.length > 0">
-		<template x-for="child in children" :key="child.id">
-			<li class="shrink-0 md:shrink">
-				<a :href="child.href || `app/work-folders/${child.id}`" class="flex gap-2 items-center px-3 h-9 text-sm rounded-xl md:gap-3 md:h-11 box hover:border-line" data-testid="project-folder"
-					:class="dropTarget === child.id ? 'border-content bg-intermediate' : ''"
-					@dragover="dragOver(child, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(child)">
-					<i class="text-base md:text-lg ti ti-folder text-content-dimmed"></i>
-					<span class="font-semibold truncate max-w-40 md:max-w-none md:grow" x-text="child.name"></span>
-					<i class="ti ti-lock text-content-dimmed" x-show="child.restricted" x-tooltip.raw="{{ __('Reserved to certain people') }}"></i>
-					<span class="text-xs text-content-dimmed" x-show="childCounts[child.id] !== undefined" x-text="childCounts[child.id]"></span>
-				</a>
-			</li>
-		</template>
-	</ul>
+		{# Documents, texts, audio, presentations & links: compact horizontal Claude-style cards (no giant grey tiles). #}
+		<ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" x-show="documentCreationCards().length > 0">
+			<template x-for="card in documentCreationCards()" :key="card.key">
+				<li class="relative group" x-data>
+					<a :href="card.href || null"
+						class="flex gap-3 items-center px-3.5 py-3 min-h-[4rem] rounded-xl border border-line-dimmed/80 bg-main transition-colors hover:border-line hover:bg-intermediate/35 hover:no-underline"
+						data-testid="project-card"
+						:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
+						:class="[isSelected(card) ? 'border-content ring-1 ring-content' : '', dragging?.key === card.key ? 'opacity-50' : '', card.movable ? 'pe-10' : '']">
+						<span class="flex justify-center items-center rounded-lg size-9 shrink-0 bg-intermediate/80 text-content-dimmed">
+							<i class="text-lg ti" :class="`ti-${card.icon}`" aria-hidden="true"></i>
+						</span>
+						<span class="flex flex-col min-w-0 grow">
+							<span class="text-sm font-medium truncate text-content" x-text="card.title" :title="card.title"></span>
+							<span class="text-xs truncate text-content-dimmed mt-0.5" x-text="cardMeta(card)"></span>
+						</span>
+					</a>
 
+					<template x-if="card.movable">
+						<button type="button" role="checkbox"
+							class="hidden absolute top-1/2 -translate-y-1/2 end-2.5 z-10 p-1 rounded-lg text-content-dimmed hover:text-content cursor-pointer group-hover:flex items-center justify-center"
+							:class="selected.length ? '!flex' : null"
+							:aria-checked="isSelected(card) ? 'true' : 'false'"
+							aria-label="{{ __('Select') }}"
+							@click.stop.prevent="toggleSelect(card)">
+							<i class="text-xl ti" :class="isSelected(card) ? 'ti-square-rounded-check-filled text-content' : 'ti-square-rounded'"></i>
+						</button>
+					</template>
+				</li>
+			</template>
+		</ul>
 
-	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="creationCards().length > 0">
-		<template x-for="card in creationCards()" :key="card.key">
-			<li class="relative group" x-data>
-				<a :href="card.href || null" class="flex flex-col p-1 h-full box hover:border-line" data-testid="project-card"
-					:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
-					:class="[isSelected(card) ? 'border-content ring-1 ring-content' : '', dragging?.key === card.key ? 'opacity-50' : '']"
-					@mouseenter="$refs.clip?.play()" @mouseleave="$refs.clip?.pause()">
-					<span class="flex overflow-hidden relative justify-center items-center h-28 rounded-xl bg-intermediate">
-						<template x-if="card.image">
-							<img :src="card.image" alt="" class="object-cover w-full h-full" loading="lazy" draggable="false">
-						</template>
-						<template x-if="!card.image && card.video">
-							<video :src="card.video" x-ref="clip" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
-						</template>
-						<template x-if="!card.image && !card.video">
-							{% include "/snippets/creation-cover.twig" with { card: 'card' } only %}
-						</template>
-						<template x-if="card.length">
-							<span class="absolute bottom-1.5 end-1.5 px-1 text-xs font-semibold text-white rounded bg-black/50" x-text="card.length"></span>
-						</template>
-					</span>
-					<span class="px-1.5 pt-2 text-sm font-semibold truncate" x-text="card.title"></span>
-					<span class="px-1.5 pb-1 text-xs truncate text-content-dimmed" x-text="cardMeta(card)"></span>
-				</a>
+		<p class="py-2 text-sm text-content-dimmed" x-show="creationCount() > 0 && creationCards().length === 0 && contentFilter !== 'all'">
+			{{ __('Nothing of this kind in this project yet.') }}
+		</p>
+	</div>
 
-				{# Picked as a tile is picked for a montage (snippets/montage-pick.twig). #}
-				<template x-if="card.movable">
-					<button type="button" role="checkbox" class="hidden absolute top-2.5 start-2.5 z-10 group-hover:block"
-						:class="selected.length ? '!block' : null"
-						:aria-checked="isSelected(card) ? 'true' : 'false'"
-						aria-label="{{ __('Select') }}"
-						@click.stop.prevent="toggleSelect(card)">
-						<i class="text-2xl ti" :class="[isSelected(card) ? 'ti-square-rounded-check-filled' : 'ti-square-rounded', card.image || card.video ? 'text-white' : 'text-content']"></i>
-					</button>
-				</template>
-			</li>
-		</template>
-	</ul>
-
-	{# The conversations of the project: a compact list under what was made, not grey tiles among the creations. #}
-	<section class="flex flex-col gap-1" x-show="conversationCards().length > 0" data-testid="project-conversations">
-		<h3 class="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Conversations') }} · <span x-text="conversationCards().length"></span></h3>
-		<ul class="flex flex-col gap-0.5">
+	{# Conversations list: modeled directly on Claude.ai's « Récents » hairline list. #}
+	<section class="flex flex-col gap-2" x-show="conversationCards().length > 0" data-testid="project-conversations">
+		<h3 class="text-xs font-medium text-content-dimmed">{{ p__('heading', 'Conversations') }}</h3>
+		<ul class="divide-y divide-line-dimmed/60 border-t border-b border-line-dimmed/60">
 			<template x-for="card in conversationCards()" :key="card.key">
 				<li>
-					<a :href="card.href || null" class="flex gap-3 items-center px-2.5 h-11 rounded-[10px] hover:bg-intermediate" data-testid="project-conversation"
+					<a :href="card.href || null"
+						class="flex gap-3 items-center px-2 py-3 min-h-[48px] transition-colors hover:bg-intermediate/40 hover:no-underline"
+						data-testid="project-conversation"
 						:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
-						:class="isSelected(card) ? 'bg-intermediate' : ''">
-						<i class="text-base ti ti-message-dots text-content-dimmed"></i>
-						<span class="text-sm font-medium truncate grow" x-text="card.title"></span>
-						<span class="text-xs whitespace-nowrap text-content-dimmed" x-text="cardDay(card.at)"></span>
+						:class="isSelected(card) ? 'bg-intermediate/70' : ''">
+						<span class="text-sm font-medium truncate grow text-content" x-text="card.title"></span>
+						<span class="text-xs whitespace-nowrap text-content-dimmed shrink-0" x-text="cardDay(card.at)"></span>
 					</a>
 				</li>
 			</template>
 		</ul>
 	</section>
 
-	<p class="py-2 text-sm text-content-dimmed" x-show="!projectIsEmpty() && projectCards().length > 0 && visibleCards().length === 0">{{ __('Nothing of this kind in this project yet.') }}</p>
-
-	<p class="text-xs text-content-dimmed" x-show="projectCards().some((card) => card.movable)">
-		<span x-show="children.length > 0">{{ __('Drag a creation onto a folder to file it there.') }}</span>
-		{{ __('Hold :key to pick several.')|replace({':key': '<kbd>⇧</kbd>'})|raw }}
-	</p>
-
-	{# What is picked, and what to do with it: the montage bar's look (snippets/montage-pick-bar.twig). #}
+	{# Floating multi-select action bar (triggered via ⇧ + click or card hover checkbox). #}
 	<div class="sticky bottom-6 z-40 mx-auto w-fit" x-show="selected.length > 0" x-cloak x-transition.opacity data-testid="project-selection">
-		<div class="flex gap-2 items-center py-2 shadow-lg box ps-4 pe-2 bg-main">
+		<div class="flex gap-2 items-center py-2 shadow-sm box ps-4 pe-2 bg-main">
 			<span class="text-sm whitespace-nowrap pe-1" x-text="selectionText()"></span>
 			<button type="button" class="button button-sm" @click="openRanger()">
 				<i class="ti ti-folder-symlink"></i>
@@ -142,7 +205,7 @@
 				<i class="ti ti-trash"></i>
 				{{ p__('button', 'Delete') }}
 			</button>
-			<button type="button" class="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate" aria-label="{{ p__('button', 'Clear the selection') }}" x-tooltip.raw="{{ p__('button', 'Clear the selection') }}" @click="selected = []">
+			<button type="button" class="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate cursor-pointer" aria-label="{{ p__('button', 'Clear the selection') }}" x-tooltip.raw="{{ p__('button', 'Clear the selection') }}" @click="selected = []">
 				<i class="ti ti-x"></i>
 			</button>
 		</div>

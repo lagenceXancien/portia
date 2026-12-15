@@ -523,6 +523,7 @@
 
 		{# Claude-style footer strip beneath the bar: compact Project selector / folder badge (or calm disclaimer in active thread) on left, Model + Effort on right. #}
 		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
+			{% if not hide_folder_line|default(false) %}
 			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
 				<div class="min-w-0">
 					<template x-if="!conversation && typeof $data.openWorkFolderPicker === 'function'">
@@ -558,6 +559,7 @@
 					<i class="ti ti-chevron-down text-xs opacity-70 shrink-0" aria-hidden="true"></i>
 				</button>
 			</template>
+			{% endif %}
 
 			{% if show_disclaimer|default(false) %}
 				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed"
