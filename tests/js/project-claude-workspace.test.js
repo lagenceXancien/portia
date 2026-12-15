@@ -36,6 +36,10 @@ describe('Claude-like Project / Folder workspace', () => {
     expect(page.visualCreationCards().map((c) => c.id)).toEqual(['img-1', 'vid-1']);
     expect(page.documentCreationCards().map((c) => c.id)).toEqual(['doc-1', 'snd-1']);
     expect(page.conversationCards().map((c) => c.id)).toEqual(['conv-1']);
+
+    page.childCounts = { 'sub-1': 0, 'sub-2': 3 };
+    expect(page.childMeta({ id: 'sub-1' })).toBe('No creation yet');
+    expect(page.childMeta({ id: 'sub-2' })).toBe('3 creations');
   });
 
   it('uses a 2-column Claude workspace with top-bar breadcrumb, always-on inline composer, compact doc cards and sticky context rail', () => {

@@ -447,6 +447,18 @@ export const projectPage = () => ({
     return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);
   },
 
+  childMeta(child) {
+    const raw = this.childCounts[child.id];
+    const countText = raw === undefined
+      ? ''
+      : (raw === 0
+        ? __('No creation yet')
+        : (raw === 1 ? __('1 creation') : __(':count creations').replace(':count', raw)));
+    const day = this.cardDay(child?.updated_at || child?.created_at);
+
+    return [countText, day].filter(Boolean).join(' · ');
+  },
+
   creditsText() {
     const value = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(this.projectCredits || 0);
 

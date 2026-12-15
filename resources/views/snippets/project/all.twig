@@ -51,21 +51,28 @@
 		{% include "/snippets/project/empty.twig" %}
 	</template>
 
-	{# Subfolders strip: compact horizontal Claude-style pills/cards with drag-to-file target. #}
-	<div class="flex flex-col gap-2" x-show="children.length > 0">
+	{# Subfolders grid: Claude-style horizontal cards matching /app/work-folders (2 columns, icon tile + 2 lines, drag-to-file target). #}
+	<div class="flex flex-col gap-2.5" x-show="children.length > 0">
 		<h3 class="text-xs font-medium text-content-dimmed">{{ p__('button', 'Folders') }}</h3>
-		<ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+		<ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 			<template x-for="child in children" :key="child.id">
-				<li>
+				<li class="group">
 					<a :href="child.href || `app/work-folders/${child.id}`"
-						class="flex gap-2.5 items-center px-3 h-10 text-sm rounded-xl border border-line-dimmed/80 bg-main transition-colors hover:border-line hover:bg-intermediate/40 hover:no-underline"
+						class="flex gap-3.5 items-center px-3.5 py-3 min-h-[4.25rem] rounded-xl border border-line-dimmed/85 bg-intermediate/35 transition-colors hover:bg-intermediate/75 hover:border-line hover:no-underline"
 						data-testid="project-folder"
-						:class="dropTarget === child.id ? 'border-content bg-intermediate' : ''"
+						:class="dropTarget === child.id ? '!border-content !bg-intermediate' : ''"
 						@dragover="dragOver(child, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(child)">
-						<i class="text-base ti ti-folder text-content-dimmed shrink-0" aria-hidden="true"></i>
-						<span class="font-medium truncate grow text-content" x-text="child.name"></span>
-						<i class="ti ti-lock text-xs text-content-dimmed shrink-0" x-show="child.restricted" x-tooltip.raw="{{ __('Reserved to certain people') }}"></i>
-						<span class="text-xs text-content-dimmed shrink-0" x-show="childCounts[child.id] !== undefined" x-text="childCounts[child.id]"></span>
+						<span class="flex justify-center items-center size-9 rounded-lg bg-main border border-line-dimmed/70 text-content-dimmed group-hover:text-content transition-colors shrink-0">
+							<i class="text-lg ti ti-folder" aria-hidden="true"></i>
+						</span>
+						<span class="flex flex-col gap-0.5 min-w-0 grow">
+							<span class="flex items-center gap-1.5 min-w-0">
+								<span class="text-[14px] font-medium text-content truncate leading-snug" x-text="child.name" :title="child.name"></span>
+								<i class="ti ti-lock text-xs text-content-dimmed shrink-0" x-show="child.restricted" x-tooltip.raw="{{ __('Reserved to certain people') }}"></i>
+							</span>
+							<span class="text-xs text-content-dimmed truncate" x-show="childMeta(child)" x-text="childMeta(child)"></span>
+						</span>
+						<i class="text-sm ti ti-chevron-right text-content-dimmed opacity-0 group-hover:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
 					</a>
 				</li>
 			</template>
