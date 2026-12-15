@@ -1114,6 +1114,71 @@ class ProcessSteps
         return [];
     }
 
+    /**
+     * Reads the written report document of a completed Agent mission (id, title, clean plain excerpt)
+     * so the Chat card, Phases pane, and thread handoffs show what the Agent actually found.
+     *
+     * @return array{id: string, title: string, excerpt: string}|null
+     */
+    public function missionReport(string $workspaceId, string $missionId): ?array
+    {
+        if ($workspaceId === '' || $missionId === '') {
+            return null;
+        }
+        $docId = '';
+        foreach ($this->store->all('artifact', $workspaceId, $missionId) as $artifact) {
+            if (isset($artifact['payload']['document_id']) && !isset($artifact['payload']['file_id'])) {
+                $docId = (string) $artifact['payload']['document_id'];
+            }
+        }
+        if ($docId === '') {
+            return null;
+        }
+        try {
+            $doc = $this->documents->ofId(new Id($docId));
+        } catch (Throwable) {
+            return null;
+        }
+        $title = trim((string) ($doc->getTitle()->value ?? ''));
+        $raw = trim((string) ($doc->getContent()->value ?? ''));
+        // Clean light markdown noise for a crisp readable preview without losing structure.
+        $plain = preg_replace('/^#{1,6}\s*/mu', '', $raw) ?? $raw;
+        $plain = preg_replace('/\*\*([^*]+)\*\*/u', '$1', $plain) ?? $plain;
+        $plain = preg_replace('/\n{3,}/u', "\n\n", $plain) ?? $plain;
+        $plain = trim($plain);
+        $excerpt = mb_strlen($plain) > 520 ? rtrim(mb_substr($plain, 0, 517)) . '…' : $plain;
+
+        return [
+            'id' => $docId,
+            'title' => $title !== '' ? $title : __('Report'),
+            'excerpt' => $excerpt,
+        ];
+    }
+
+    /**
+     * Full details (id, title, excerpt) of the Agent report produced immediately before the current step.
+     *
+     * @return array{id: string, title: string, excerpt: string}|null
+     */
+    public function reportDetailsBefore(array $run): ?array
+    {
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
+            if (isset($step['task_id']) || isset($step['task_ids'])) {
+                return null;
+            }
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if (($entry['port'] ?? '') !== 'next' || $missionId === '') {
+                continue;
+            }
+
+            return $this->missionReport((string) ($run['workspace_id'] ?? ''), $missionId);
+        }
+
+        return null;
+    }
+
     /** @param UserEntity|non-empty-list<UserEntity> $assignee */
     private function giveTask(
         array $run,

@@ -75,6 +75,26 @@
 							</template>
 						</div>
 
+						<template x-if="item.step?.prior_report">
+							<div class="p-3 rounded-xl bg-intermediate/60 flex flex-col gap-2" data-testid="process-step-prior-report">
+								<div class="flex items-center justify-between gap-2 min-w-0">
+									<span class="inline-flex items-center gap-1.5 text-xs font-medium text-content min-w-0">
+										<i class="ti ti-file-text text-sm text-content-dimmed shrink-0" aria-hidden="true"></i>
+										<span class="truncate" x-text="item.step.prior_report.title"></span>
+									</span>
+									<a class="inline-flex items-center gap-1 text-xs font-medium text-content-dimmed hover:text-content shrink-0 transition-colors"
+										:href="`/app/editor/${item.step.prior_report.id}`"
+										data-testid="process-step-prior-report-link">
+										<span>{{ __('Read full report') }}</span>
+										<i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i>
+									</a>
+								</div>
+								<template x-if="item.step.prior_report.excerpt">
+									<p class="text-xs leading-relaxed text-content/90 whitespace-pre-line line-clamp-6" x-text="item.step.prior_report.excerpt"></p>
+								</template>
+							</div>
+						</template>
+
 						<template x-if="actionable(item)">
 							<div class="flex flex-col gap-3">
 								{% include "/snippets/process-step-actions.twig" %}

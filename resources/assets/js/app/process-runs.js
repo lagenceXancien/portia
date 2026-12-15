@@ -1010,9 +1010,23 @@ export const workflowCard = (part) => {
     menuOpen: false,
     timer: null,
     _onRunUpdated: null,
+    _lastRunSignature: '',
 
     get run() {
       return this.runs.find((run) => run.id === this.runId) || null;
+    },
+
+    async load() {
+      await base.load.call(this);
+      const run = this.run;
+      if (!run) return;
+      const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}`).sort().join(',')}`;
+      if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('process-thread-sync', { detail: { runId: this.runId } }));
+        }
+      }
+      this._lastRunSignature = sig;
     },
 
     init() {
@@ -1028,7 +1042,7 @@ export const workflowCard = (part) => {
       // Read again while it runs and the page is looked at: a step done elsewhere shows here.
       this.timer = setInterval(() => {
         if (document.visibilityState === 'visible' && this.run && !this.isPast(this.run)) this.load();
-      }, 20000);
+      }, 10000);
     },
 
     destroy() {

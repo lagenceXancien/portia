@@ -2224,6 +2224,9 @@ export function chat() {
             if (!this.embedded && !this.brainstorm) {
                 this._onAgentThread = event => this.followAgentThread(event.detail || {});
                 window.addEventListener('agent-thread-refreshed', this._onAgentThread);
+                this._onProcessThreadSync = () => this.refreshProcessThread();
+                window.addEventListener('process-run-updated', this._onProcessThreadSync);
+                window.addEventListener('process-thread-sync', this._onProcessThreadSync);
                 // Changer de conversation change ce que le panneau montre.
                 this.$watch('conversation?.id', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
                 // The head bar's "…" menu and other right panes (task, details, canvas) change #sidebar state.
@@ -2478,6 +2481,10 @@ ${edit.text}`;
 
         destroy() {
             window.removeEventListener('agent-thread-refreshed', this._onAgentThread);
+            if (this._onProcessThreadSync) {
+                window.removeEventListener('process-run-updated', this._onProcessThreadSync);
+                window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+            }
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
             this.workspaceKnowledgeDestroyed = true;
             clearTimeout(this.workspaceKnowledgeTimer);
@@ -4098,6 +4105,36 @@ ${edit.text}`;
                 this.generateTree(loaded.meta?.last_message_id || null);
             } catch {
                 // La prochaine vérification réessaiera.
+            }
+        },
+
+        /**
+         * Appends newly posted WhatsApp-style process handoff messages (e.g. an Agent finished
+         * its analysis or a human chose an option) live without touching the draft or model.
+         */
+        async refreshProcessThread() {
+            const id = this.conversation?.id;
+            if (!id || String(id).startsWith('tmp-') || this.conversation.is_temporary
+                || this.hasActiveGeneration || this.isProcessing || this._refreshingProcessThread) {
+                return;
+            }
+            this._refreshingProcessThread = true;
+            try {
+                const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
+                if (this.conversation?.id !== id || this.hasActiveGeneration || !Array.isArray(loaded?.messages)) {
+                    return;
+                }
+                const fresh = loaded.messages.filter(message => !this.map.has(message.id));
+                if (!fresh.length) {
+                    return;
+                }
+                fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
+                this.conversation.meta = loaded.meta ?? this.conversation.meta;
+                this.generateTree(loaded.meta?.last_message_id || null);
+            } catch {
+                // Next run event or poll will retry quietly.
+            } finally {
+                this._refreshingProcessThread = false;
             }
         },
 

@@ -347,6 +347,15 @@
 														x-show="Boolean(item.step || item.node.config?.on_demand || item.node.added)"
 														:class="stepDot(item) === 'blocked' ? 'text-failure' : (mine(item) ? 'font-medium text-content' : 'text-content-dimmed')"
 														x-text="meta(item)"></p>
+													<template x-if="item.step?.report?.id">
+														<a :href="`/app/editor/${item.step.report.id}`"
+															class="inline-flex items-center gap-1 mt-1 text-xs font-medium text-content-dimmed hover:text-content transition-colors"
+															data-testid="work-process-step-report">
+															<i class="ti ti-file-text text-xs" aria-hidden="true"></i>
+															<span>{{ __('Read report') }}</span>
+															<i class="ti ti-arrow-up-right text-[11px] opacity-75" aria-hidden="true"></i>
+														</a>
+													</template>
 													<template x-if="item.node.type === 'client' && item.step?.answer?.note">
 														<p class="mt-0.5 text-xs text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
 													</template>

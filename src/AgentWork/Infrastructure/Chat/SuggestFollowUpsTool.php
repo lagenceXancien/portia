@@ -82,6 +82,7 @@ final class SuggestFollowUpsTool implements ToolInterface
                                     'open_task',
                                     'open_document',
                                     'open_process',
+                                    'choose_option',
                                     'retry_step',
                                     'skip_step',
                                     'stop_process',
@@ -116,7 +117,11 @@ final class SuggestFollowUpsTool implements ToolInterface
                             ],
                             'node_id' => [
                                 'type' => 'string',
-                                'description' => 'For retry_step / skip_step: optional step node ID (defaults to the currently blocked/active step).',
+                                'description' => 'For retry_step / skip_step / choose_option: optional step node ID (defaults to the currently blocked/active step).',
+                            ],
+                            'option_index' => [
+                                'type' => 'integer',
+                                'description' => 'For kind="choose_option": 0-based index of the choice option to select on the active choice step.',
                             ],
                             'target_type' => [
                                 'type' => 'string',
@@ -223,6 +228,7 @@ TXT;
                 'open_task' => $this->buildOpenTask($raw, $label, $project, $workspace, $user),
                 'open_document' => $this->buildOpenDocument($raw, $label, $workspace),
                 'open_process' => $this->buildOpenProcess($raw, $label, $project, $workspace, $user),
+                'choose_option' => $this->buildChooseOption($raw, $label, $project, $workspace, $user),
                 'retry_step' => $this->buildProcessAdapt($raw, $label, 'retry', $project, $workspace, $user),
                 'skip_step' => $this->buildProcessAdapt($raw, $label, 'pass', $project, $workspace, $user),
                 'stop_process' => $this->buildStopProcess($raw, $label, $project, $workspace, $user),
@@ -392,6 +398,52 @@ TXT;
             'run_id' => (string) $run['id'],
             'folder_id' => (string) ($run['payload']['folder_id'] ?? $project->getId()),
             'name' => (string) ($run['payload']['name'] ?? ''),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function buildChooseOption(
+        array $raw,
+        string $label,
+        ?WorkFolderEntity $project,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+    ): ?array {
+        if ($project === null || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return null;
+        }
+        $run = $this->resolveRun($raw, $project, $workspace, ['active']);
+        if ($run === null) {
+            return null;
+        }
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        $nodes = (array) ($run['payload']['nodes'] ?? []);
+        $nodeId = trim((string) ($raw['node_id'] ?? ''));
+        if ($nodeId === '') {
+            foreach ($steps as $id => $step) {
+                $node = (array) ($nodes[$id] ?? []);
+                if (is_array($step) && ($step['status'] ?? '') === 'active' && ($node['type'] ?? '') === 'choice') {
+                    $nodeId = (string) $id;
+                    break;
+                }
+            }
+        }
+        if ($nodeId === '') {
+            return null;
+        }
+        $node = (array) ($nodes[$nodeId] ?? []);
+        $options = (array) ($node['config']['options'] ?? []);
+        $index = isset($raw['option_index']) ? (int) $raw['option_index'] : -1;
+        if ($index < 0 || !array_key_exists($index, $options)) {
+            return null;
+        }
+
+        return [
+            'kind' => 'process_choose',
+            'run_id' => (string) $run['id'],
+            'node_id' => $nodeId,
+            'option' => $index,
+            'folder_id' => (string) ($run['payload']['folder_id'] ?? $project->getId()),
         ];
     }
 

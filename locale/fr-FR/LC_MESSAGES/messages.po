@@ -55257,3 +55257,21 @@ msgstr "Supprimé."
 
 msgid "Unable to delete this item."
 msgstr "Impossible de supprimer cet élément."
+
+msgid "Read full report"
+msgstr "Lire le compte rendu complet"
+
+msgid "Read report"
+msgstr "Lire le compte rendu"
+
+msgid "Answer recorded."
+msgstr "Réponse enregistrée."
+
+msgid "The Agent finished its analysis (“:title”):"
+msgstr "L'agent a terminé son analyse (« :title ») :"
+
+msgid "Your turn: “:step”"
+msgstr "À vous de jouer : « :step »"
+
+msgid "Report"
+msgstr "Compte rendu"

@@ -51,12 +51,13 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
           { id: 'fu-5', label: 'Réessayer l’analyse', kind: 'process_adapt', action: 'retry', run_id: 'run-1', node_id: 'n-3', folder_id: 'wf-1' },
           { id: 'fu-6', label: 'Arrêter le processus', kind: 'stop_process', run_id: 'run-1', folder_id: 'wf-1', name: 'Intro prospect' },
           { id: 'fu-7', label: 'Supprimer le brouillon', kind: 'delete_item', target_type: 'document', target_id: 'doc-9', target_title: 'Brouillon' },
+          { id: 'fu-8', label: 'Complet', kind: 'process_choose', run_id: 'run-1', node_id: 'n-4', option: 0, folder_id: 'wf-1', primary: true },
         ],
       }),
     };
 
     const items = mod.parseFollowUpItems(part);
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(8);
 
     const host = {
       prompt: '',
@@ -111,17 +112,40 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     await host.executeFollowUp(items[6]);
     expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ danger: true }));
     expect(mocks.delete).toHaveBeenCalledWith('/library/doc-9', { errorHandler: false });
+
+    // 8. process_choose -> posts choice option to /processes/runs/:id/choose and syncs run
+    const chooseSpy = vi.fn();
+    window.addEventListener('process-run-updated', chooseSpy, { once: true });
+    await host.executeFollowUp(items[7]);
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/choose', { node: 'n-4', option: 0 }, { errorHandler: false });
+    expect(chooseSpy).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Answer recorded.');
   });
 
-  it('wires suggest_follow_ups cleanly in message.twig and follow-ups.twig with Claude-style corner arrows', () => {
+  it('wires follow-ups below message footer, shows Agent report previews, and renders choice options as follow-up rows', () => {
     const msgTpl = readTemplate('snippets/cards/message.twig');
     const followUpsTpl = readTemplate('snippets/chat/follow-ups.twig');
+    const workflowTpl = readTemplate('snippets/chat/workflow-card.twig');
+    const stepActionsTpl = readTemplate('snippets/process-step-actions.twig');
+    const sidePanelTpl = readTemplate('snippets/chat/side-panel.twig');
 
     expect(msgTpl).toContain("part.name === 'suggest_follow_ups'");
     expect(msgTpl).toContain('snippets/chat/follow-ups.twig');
+    // Follow-up rows must render below the message action bar (.avata-message-footer), like Claude.ai.
+    expect(msgTpl.indexOf('snippets/chat/follow-ups.twig')).toBeGreaterThan(msgTpl.indexOf('avata-message-footer'));
+
     expect(followUpsTpl).toContain('data-testid="chat-follow-ups"');
     expect(followUpsTpl).toContain('data-testid="chat-follow-up-item"');
     expect(followUpsTpl).toContain('ti-corner-down-right');
     expect(followUpsTpl).toContain('executeFollowUp(item)');
+
+    // Agent report visibility in Chat workflow card and right Phases pane.
+    expect(workflowTpl).toContain('data-testid="process-step-prior-report"');
+    expect(workflowTpl).toContain('data-testid="process-step-prior-report-link"');
+    expect(sidePanelTpl).toContain('data-testid="work-process-step-report"');
+
+    // Choice options render as calm Claude-style follow-up rows (↳), not boxy bordered buttons.
+    expect(stepActionsTpl).toContain('data-testid="process-choice-followup"');
+    expect(stepActionsTpl).toContain('data-testid="process-step-choices"');
   });
 });

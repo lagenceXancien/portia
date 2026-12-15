@@ -95,6 +95,26 @@ export function followUpsMixin() {
                 return;
             }
 
+            if (item.kind === 'process_choose' && item.run_id && item.node_id && Number.isInteger(Number(item.option))) {
+                this.followUpBusy = item.id;
+                try {
+                    await api.post(
+                        `/processes/runs/${item.run_id}/choose`,
+                        { node: item.node_id, option: Number(item.option) },
+                        { errorHandler: false },
+                    );
+                    window.dispatchEvent(new CustomEvent('process-run-updated', {
+                        detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
+                    }));
+                    toast.success(__('Answer recorded.'));
+                } catch (error) {
+                    toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+                } finally {
+                    this.followUpBusy = null;
+                }
+                return;
+            }
+
             if (item.kind === 'stop_process' && item.run_id) {
                 const ok = await confirmWindow({
                     heading: p__('heading', 'Stop the process'),

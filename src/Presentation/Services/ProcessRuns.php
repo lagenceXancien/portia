@@ -666,18 +666,77 @@ class ProcessRuns
                                 '“:step” is now under way — the Agent is on it and I’ll let you know as soon as it’s ready.',
                                 [':step' => $label],
                             ));
-                        } elseif ($type === 'task' && !empty($step['task_id'])) {
-                            $lines[] = $this->steps->localized($launcher, static fn (): string => __(
+                        } elseif ($type === 'choice') {
+                            $priorReport = $this->steps->reportDetailsBefore($run);
+                            $parts = [];
+                            if ($priorReport !== null) {
+                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
+                                    'The Agent finished its analysis (“:title”):',
+                                    [':title' => $priorReport['title']],
+                                )) . ($priorReport['excerpt'] !== '' ? "\n\n" . $priorReport['excerpt'] : '');
+                            }
+                            $parts[] = $this->steps->localized($launcher, static fn (): string => __(
+                                'Your turn: “:step”',
+                                [':step' => $label],
+                            ));
+                            $lines[] = implode("\n\n", $parts);
+
+                            $options = array_values(array_filter(array_map('strval', (array) ($node['config']['options'] ?? [])), static fn (string $o): bool => trim($o) !== ''));
+                            $choiceFollowUps = [];
+                            foreach ($options as $optIdx => $optLabel) {
+                                $choiceFollowUps[] = [
+                                    'id' => 'fu-choice-' . substr(sha1($nodeId . ':' . $optIdx), 0, 6),
+                                    'label' => $optLabel,
+                                    'kind' => 'process_choose',
+                                    'run_id' => (string) $run['id'],
+                                    'node_id' => (string) $nodeId,
+                                    'option' => $optIdx,
+                                    'folder_id' => $folderId,
+                                    'primary' => $optIdx === 0,
+                                ];
+                            }
+                            if ($priorReport !== null) {
+                                $choiceFollowUps[] = [
+                                    'id' => 'fu-report-' . substr(sha1($priorReport['id']), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Read full report')),
+                                    'kind' => 'link',
+                                    'href' => '/app/editor/' . $priorReport['id'],
+                                    'external' => false,
+                                    'primary' => false,
+                                ];
+                            }
+                            $followUps = array_slice($choiceFollowUps, 0, 5);
+                        } elseif (in_array($type, ['task', 'approval', 'designate', 'ask', 'share', 'present'], true) && !empty($step['task_id'])) {
+                            $priorReport = $this->steps->reportDetailsBefore($run);
+                            $parts = [];
+                            if ($priorReport !== null) {
+                                $parts[] = $this->steps->localized($launcher, static fn (): string => __(
+                                    'The Agent finished its analysis (“:title”):',
+                                    [':title' => $priorReport['title']],
+                                )) . ($priorReport['excerpt'] !== '' ? "\n\n" . $priorReport['excerpt'] : '');
+                            }
+                            $parts[] = $this->steps->localized($launcher, static fn (): string => __(
                                 'Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed.',
                                 [':step' => $label],
                             ));
+                            $lines[] = implode("\n\n", $parts);
+                            if ($priorReport !== null) {
+                                $followUps[] = [
+                                    'id' => 'fu-report-' . substr(sha1($priorReport['id']), 0, 6),
+                                    'label' => $this->steps->localized($launcher, static fn (): string => __('Read full report')),
+                                    'kind' => 'link',
+                                    'href' => '/app/editor/' . $priorReport['id'],
+                                    'external' => false,
+                                    'primary' => true,
+                                ];
+                            }
                             $followUps[] = [
                                 'id' => 'fu-task-' . substr(sha1((string) $step['task_id']), 0, 6),
                                 'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Open task')),
                                 'kind' => 'open_task',
                                 'task_id' => (string) $step['task_id'],
                                 'folder_id' => $folderId,
-                                'primary' => true,
+                                'primary' => $priorReport === null,
                             ];
                         }
                     }
@@ -1109,7 +1168,7 @@ class ProcessRuns
      * A stopped step (verrou 6, 08/12): tried again from scratch, or passed so the process goes on its usual
      * way. Cancelling the whole process was the only way out before.
      */
-    public function unblock(array $run, string $nodeId, UserEntity $person, bool $retry): array
+    public function unblock(array $run, string $nodeId, UserEntity $person, bool $retry, bool $silentChatStart = false): array
     {
         $step = $run['payload']['steps'][$nodeId] ?? [];
         if ($run['status'] !== 'blocked' || ($step['status'] ?? '') !== 'blocked') {
@@ -1125,6 +1184,13 @@ class ProcessRuns
         unset($run['payload']['steps'][$nodeId]['missing_access'], $run['payload']['steps'][$nodeId]['access_task_id']);
         if ($retry) {
             $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
+            if ($silentChatStart) {
+                $announced = array_values(array_filter((array) ($run['payload']['thread_announced'] ?? []), 'is_string'));
+                if (!in_array('active:' . $nodeId, $announced, true)) {
+                    $announced[] = 'active:' . $nodeId;
+                    $run['payload']['thread_announced'] = array_slice($announced, -60);
+                }
+            }
             $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
         } else {
             $run['payload']['steps'][$nodeId]['status'] = 'active';
@@ -1616,17 +1682,48 @@ class ProcessRuns
         return array_map(fn (array $run): array => $this->viewFor($run, $viewer), $runs);
     }
 
-    /** A run's view, with the mail of each approval that waits for the viewer. */
+    /** A run's view, with approval mails and completed Agent reports attached to their steps. */
     private function viewFor(array $run, ?UserEntity $viewer): array
     {
         $view = $this->view($run);
-        if ($viewer === null || $run['status'] !== 'active') {
-            return $view;
-        }
         $steps = (array) $view['steps'];
+        $workspaceId = (string) ($run['workspace_id'] ?? '');
+        $priorReport = null;
+        $priorReportChecked = false;
+
         foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
-            $node = $run['payload']['nodes'][$nodeId] ?? [];
-            if (($node['type'] ?? '') !== 'approval' || ($step['status'] ?? '') !== 'active') {
+            if (!is_array($step)) {
+                continue;
+            }
+            $node = (array) ($run['payload']['nodes'][$nodeId] ?? []);
+            $type = (string) ($node['type'] ?? '');
+            $status = (string) ($step['status'] ?? '');
+
+            // Attach completed Agent step's report so the Phases pane links straight to it.
+            if ($type === 'agent' && $status === 'done' && !empty($step['mission_id'])) {
+                $report = $this->steps->missionReport($workspaceId, (string) $step['mission_id']);
+                if ($report !== null) {
+                    $steps[$nodeId] = (array) $steps[$nodeId] + ['report' => $report];
+                }
+            }
+
+            if ($run['status'] !== 'active' || $status !== 'active') {
+                continue;
+            }
+
+            // Attach the preceding Agent's report onto the active human decision/task step so
+            // nobody has to decide ("Complet / Incomplet / Très flou") blind.
+            if (in_array($type, ['choice', 'approval', 'task', 'designate', 'ask', 'share', 'present'], true)) {
+                if (!$priorReportChecked) {
+                    $priorReport = $this->steps->reportDetailsBefore($run);
+                    $priorReportChecked = true;
+                }
+                if ($priorReport !== null) {
+                    $steps[$nodeId] = (array) $steps[$nodeId] + ['prior_report' => $priorReport];
+                }
+            }
+
+            if ($viewer === null || $type !== 'approval') {
                 continue;
             }
             try {

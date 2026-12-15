@@ -20,6 +20,11 @@
 			return ({{ ref }}.items || []).filter(i => !claimed.has(i.id));
 		},
 
+		get followUpPart() {
+			const parts = ({{ ref }}.parts || []).filter(p => (p.type === 'tool' || p.type === 'tool_call') && p.name === 'suggest_follow_ups' && p.result);
+			return parts.length > 0 ? parts[parts.length - 1] : null;
+		},
+
 		isMediaFile(file) {
 			return ['mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'wav', 'webm']
 				.includes((file.extension || '').toLowerCase());
@@ -581,11 +586,8 @@
 								flush();
 								result.push({ type: 'agent_sheet', part });
 							} else if (type === 'tool' && part.name === 'suggest_follow_ups') {
-								// LLM-proposed, server-verified follow-up actions: never fold into the tool activity pill.
-								if (part.result) {
-									flush();
-									result.push({ type: 'follow_ups', part });
-								}
+								// LLM-proposed, server-verified follow-up actions: rendered cleanly below
+								// .avata-message-footer, never folded into the tool activity pill.
 							} else if (type === 'tool' && part.name === 'call_agent' && part.result) {
 								// L'Agent mobilisé par le chat : sa propre carte, avec l'accord
 								// à donner puis le suivi du travail.
@@ -660,8 +662,6 @@
 						if (agentCall) { result.splice(result.indexOf(agentCall), 1); result.push(agentCall); }
 						const workflows = result.filter(g => g.type === 'workflow');
 						workflows.forEach(w => { result.splice(result.indexOf(w), 1); result.push(w); });
-						const followUps = result.filter(g => g.type === 'follow_ups');
-						followUps.forEach(f => { result.splice(result.indexOf(f), 1); result.push(f); });
 
 						// A group can be emptied by a later revision claiming its
 						// only card. Canvas cards split by where they are read.
@@ -921,10 +921,6 @@
 
 							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/workflow-card.twig" %}
-							</template>
-
-							<template x-if="group.type === 'follow_ups' && {{ ref }}.role == 'assistant'">
-								{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref } %}
 							</template>
 
 							<template x-if="group.type === 'computer_waiting'">
@@ -1209,6 +1205,11 @@
 						</div>
 					</template>
 				</div>
+			</template>
+
+			{# Claude-style dynamic follow-up actions sit cleanly below the message footer (Copier · Régénérer). #}
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && followUpPart">
+				{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref, 'partExpr': 'followUpPart' } %}
 			</template>
 		</div>
 	</div>

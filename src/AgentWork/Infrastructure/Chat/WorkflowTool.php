@@ -353,7 +353,7 @@ TXT;
             $savedDocument = $this->runs->saveDocument($run, $docTitle, $docContent, $user);
         }
 
-        $run = $this->runs->unblock($run, $nodeId, $user, true);
+        $run = $this->runs->unblock($run, $nodeId, $user, true, true);
 
         return array_filter([
             'status' => 'retried',
