@@ -1562,16 +1562,14 @@ class ProcessSteps
 
     /**
      * Saves a note or brief provided in Chat directly into the process's project folder
-     * so a blocked Agent step can read it on retry.
-     *
-     * @return array{id: string, title: string, folder: string}
+     * so a blocked Agent step or awaiting Document step can read it immediately.
      */
-    public function saveFolderDocument(
+    public function saveFolderDocumentEntity(
         WorkFolderEntity $folder,
         UserEntity $author,
         string $title,
         string $content,
-    ): array {
+    ): DocumentEntity {
         $cleanTitle = mb_substr(trim($title) !== '' ? trim($title) : $folder->getName(), 0, 255);
         $document = new DocumentEntity($folder->getWorkspace(), $author, new Model(null), new Title($cleanTitle));
         $document->setContent(new Content(trim($content)));
@@ -1582,9 +1580,26 @@ class ProcessSteps
         $this->documents->add($document);
         $this->tasks->flush();
 
+        return $document;
+    }
+
+    /**
+     * Saves a note or brief provided in Chat directly into the process's project folder
+     * so a blocked Agent step can read it on retry.
+     *
+     * @return array{id: string, title: string, folder: string}
+     */
+    public function saveFolderDocument(
+        WorkFolderEntity $folder,
+        UserEntity $author,
+        string $title,
+        string $content,
+    ): array {
+        $document = $this->saveFolderDocumentEntity($folder, $author, $title, $content);
+
         return [
             'id' => (string) $document->getId(),
-            'title' => $cleanTitle,
+            'title' => (string) $document->getTitle()->value,
             'folder' => $folder->getName(),
         ];
     }

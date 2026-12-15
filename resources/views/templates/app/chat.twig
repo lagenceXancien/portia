@@ -247,7 +247,7 @@ chat(
 						</div>
 					</template>
 
-					<div class="flex flex-col gap-3 md:gap-4 mt-4"
+					<div class="flex flex-col gap-3 md:gap-4 mt-4 pb-10"
 						@connector-view:message.window="sendFromInterface($event.detail)">
 						<template x-for="node in tree" :key="node.children[node.index]?.id">
 							{# Le dernier échange réserve une hauteur d'écran pendant la

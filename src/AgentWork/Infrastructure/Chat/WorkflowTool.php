@@ -47,6 +47,7 @@ final class WorkflowTool implements ToolInterface
             . 'questions (like a prospect name, email, date, or custom brief), pass options=[] with allow_other=true instead of '
             . 'inventing dummy radio options; for categorical questions, provide 2 to 6 concrete options with allow_other=true). action "status": where the runs of the project stand. '
             . 'action "retry": retries a blocked step (run_id, optional node_id, and optional document_title + document_content to save a brief or missing information the person just provided in Chat straight into the project folder before restarting the step). '
+            . 'action "save_document": saves a drafted document directly into the active process project folder (document_title + document_content, optional run_id) and immediately advances any waiting "document" step without leaving Chat. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
             . 'box, then « Projet » (recette 08/12: name no other button, there is none). After "launch", the progress bar in the chat is strictly read-only progression: always end your reply by calling suggest_follow_ups with the active step\'s action (open_task with task_id, or choose_option with node_id + option_index) so the person can act straight from the conversation. When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
@@ -58,17 +59,17 @@ final class WorkflowTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'retry', 'stop']],
+                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'retry', 'save_document', 'stop']],
                 'process_id' => ['type' => 'string', 'description' => 'For "launch": the workflow\'s id, as "list" gives it.'],
                 'answers' => [
                     'type' => 'object',
                     'description' => 'For "launch": the answers to its launch questions, by question label.',
                     'additionalProperties' => ['type' => 'string'],
                 ],
-                'run_id' => ['type' => 'string', 'description' => 'For "stop" or "retry": the run id, as "status" gives it (optional for "retry" when one run is blocked).'],
+                'run_id' => ['type' => 'string', 'description' => 'For "stop", "retry", or "save_document": the run id, as "status" gives it (optional for "retry"/"save_document" when one run is active/blocked).'],
                 'node_id' => ['type' => 'string', 'description' => 'For "retry": optional blocked step id (defaults to the run\'s currently blocked step).'],
-                'document_title' => ['type' => 'string', 'description' => 'For "retry": optional title for a brief or note to save into the project folder before restarting the blocked step.'],
-                'document_content' => ['type' => 'string', 'description' => 'For "retry": optional full text of the brief or missing details provided by the person, saved into the project folder before restarting the blocked step.'],
+                'document_title' => ['type' => 'string', 'description' => 'For "retry" or "save_document": title for the document to save into the project folder.'],
+                'document_content' => ['type' => 'string', 'description' => 'For "retry" or "save_document": full Markdown text of the document or brief saved into the project folder.'],
             ],
             'required' => ['action'],
         ];
@@ -90,6 +91,7 @@ final class WorkflowTool implements ToolInterface
                 'launch' => $this->launch($project, $conversation, $workspace, $user, $params ?? []),
                 'status' => $this->status($project, $user),
                 'retry' => $this->retry($params ?? [], $project, $workspace, $user),
+                'save_document' => $this->saveDocument($params ?? [], $project, $workspace, $user),
                 'stop' => $this->stop((string) ($params['run_id'] ?? ''), $project, $workspace, $user),
                 default => $this->list($project, $workspace, $user),
             };
@@ -120,6 +122,7 @@ When you launch a process or report its progress with the `workflow` tool:
 - If a task was created for a teammate (`assigned_to_user: false` with `assignee_name`): tell the person clearly who received the task, what that colleague will handle, and that things will continue automatically once they finish.
 - If an AI Agent is taking over right now (`type: "agent"`): explain warmly and concretely what the Agent is starting on for this project, like a teammate taking the baton in a group chat.
 - If a process step is blocked asking for missing information (such as a brief or client details) and the person provides that information in the Chat: call `workflow(action="retry", run_id=..., document_title=..., document_content=...)` to file their brief/details directly into the project folder and restart the blocked step automatically, then confirm warmly like a colleague that it is saved and back under way!
+- If an active process step is waiting for a document (`type: "document"`) and the person asks you to draft, structure, or file it in the project folder: call `workflow(action="save_document", document_title=..., document_content=...)` to file the complete Markdown document straight into the project folder and automatically advance the process, then call `suggest_follow_ups` with `open_document` (using `saved_document.id`) plus the next active step's action (`open_task` or `choose_option`)!
 - Keep it concise, human, and reassuring (a short paragraph or a few crisp lines — no robotic templates, no raw technical IDs). Mention the process name naturally so it stays clickable.
 TXT;
     }
@@ -371,6 +374,61 @@ TXT;
             ],
             'saved_document' => $savedDocument,
         ], static fn (mixed $v): bool => $v !== null) + $this->describeActiveState($run, $user);
+    }
+
+    /**
+     * Files a drafted document directly into the active process's project folder and advances any waiting document step.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    private function saveDocument(array $params, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($project === null || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'You cannot save a document into this project from this conversation.'];
+        }
+
+        $docContent = trim((string) ($params['document_content'] ?? ''));
+        if ($docContent === '') {
+            return ['error' => 'Provide document_content to save the document into the project folder.'];
+        }
+
+        $runId = trim((string) ($params['run_id'] ?? ''));
+        if ($runId === '') {
+            foreach ($this->runs->ofFolder($project) as $candidate) {
+                if (in_array($candidate['status'] ?? '', ['active', 'blocked'], true)) {
+                    $runId = (string) $candidate['id'];
+                    break;
+                }
+            }
+        }
+        if ($runId === '') {
+            return ['error' => 'No active process was found in this project.'];
+        }
+
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ((string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()) {
+            return ['error' => 'This run does not belong to the current project.'];
+        }
+
+        $docTitle = trim((string) ($params['document_title'] ?? ''));
+        if ($docTitle === '') {
+            $docTitle = $project->getName();
+        }
+
+        $result = $this->runs->saveDocumentAndAdvance($run, $docTitle, $docContent, $user, true);
+        $advanced = $result['run'];
+
+        return [
+            'status' => 'saved_document',
+            'run' => [
+                'id' => $advanced['id'],
+                'name' => $advanced['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+            'saved_document' => $result['document'],
+        ] + $this->describeActiveState($advanced, $user);
     }
 
     /** @return array<string, mixed> */

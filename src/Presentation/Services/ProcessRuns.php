@@ -438,7 +438,7 @@ class ProcessRuns
     }
 
     /** Moves the run as far as it can go now, then saves it. */
-    public function advance(array $run): array
+    public function advance(array $run, bool $silentChatAdvance = false): array
     {
         // A run with no step yet is still being launched (09/11): its launch moves it, never the cron.
         if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
@@ -461,7 +461,7 @@ class ProcessRuns
                 return $this->cancel($run);
             }
 
-            return $this->move($run);
+            return $this->move($run, $silentChatAdvance);
         } finally {
             $this->store->release($run['id'], $lease);
         }
@@ -526,15 +526,41 @@ class ProcessRuns
     }
 
     /**
-     * Saves a document/brief supplied in Chat into the run's project folder (before retrying a blocked step).
+     * Saves a document/brief supplied in Chat into the run's project folder (before retrying a blocked step)
+     * and emits the folder document event so awaiting document steps recognize it immediately.
      *
      * @return array{id: string, title: string, folder: string}
      */
     public function saveDocument(array $run, string $title, string $content, UserEntity $author): array
     {
         [, $taskFolder] = $this->context($run);
+        $document = $this->steps->saveFolderDocumentEntity($taskFolder, $author, $title, $content);
+        $this->missionEvents?->documentAdded($taskFolder, $document);
 
-        return $this->steps->saveFolderDocument($taskFolder, $author, $title, $content);
+        return [
+            'id' => (string) $document->getId(),
+            'title' => (string) $document->getTitle()->value,
+            'folder' => $taskFolder->getName(),
+        ];
+    }
+
+    /**
+     * Saves a document drafted in Chat into the run's project folder, emits `documentAdded`,
+     * and advances the run right away (completing an active `document` step without leaving Chat).
+     *
+     * @return array{document: array{id: string, title: string, folder: string}, run: array<string, mixed>}
+     */
+    public function saveDocumentAndAdvance(
+        array $run,
+        string $title,
+        string $content,
+        UserEntity $author,
+        bool $silentChatAdvance = true,
+    ): array {
+        $saved = $this->saveDocument($run, $title, $content, $author);
+        $advanced = $this->advance($run, $silentChatAdvance);
+
+        return ['document' => $saved, 'run' => $advanced];
     }
 
     /**

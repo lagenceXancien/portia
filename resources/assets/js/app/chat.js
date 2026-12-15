@@ -1982,6 +1982,22 @@ export function chat() {
                     assistantMessage.generation_failed = true;
                 } else if (!failed) {
                     assistantMessage.status_label = null;
+                    if (Array.isArray(assistantMessage.parts)) {
+                        for (const p of assistantMessage.parts) {
+                            if ((p?.type === 'tool' || p?.type === 'tool_call') && p?.name === 'workflow' && typeof p?.result === 'string') {
+                                try {
+                                    const parsed = JSON.parse(p.result);
+                                    if (parsed?.run?.id && ['saved_document', 'retried', 'stopped'].includes(parsed?.status)) {
+                                        window.dispatchEvent(new CustomEvent('process-run-updated', {
+                                            detail: { runId: parsed.run.id, folderId: parsed.run.folder_id || this.selectedWorkFolderId || '' },
+                                        }));
+                                    }
+                                } catch {
+                                    // Non-JSON workflow output ignored.
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
