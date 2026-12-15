@@ -72,5 +72,11 @@ describe('Claude-like Project / Folder workspace', () => {
     expect(railTpl).toContain('data-testid="project-rail-style"');
     expect(railTpl).toContain('data-testid="project-rail-todo"');
     expect(railTpl).toContain('data-testid="project-rail-access"');
+
+    // Composer popovers (+ menu, model, effort) adaptively flip downwards when near top of viewport.
+    const composerTpl = readView('snippets/chat/composer.twig');
+    expect(composerTpl).toContain('placeMenu(');
+    expect(composerTpl).toContain("menuDown ? 'menu-bl' : 'menu-tl'");
+    expect(composerTpl).toContain("menuDown ? '' : 'menu-tr'");
   });
 });

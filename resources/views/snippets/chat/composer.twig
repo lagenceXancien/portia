@@ -81,9 +81,22 @@
 		</x-dropzone>
 	</template>
 
-	<div class="relative" x-data="{ panel: null, agentQuery: '' }"
+	<div class="relative" x-data="{
+		panel: null,
+		agentQuery: '',
+		menuDown: false,
+		menuMaxH: 360,
+		placeMenu(anchor) {
+			const rect = (anchor || $el).getBoundingClientRect();
+			const above = rect.top - 56;
+			const below = window.innerHeight - rect.bottom - 16;
+			this.menuDown = above < 320 && below > above;
+			this.menuMaxH = Math.max(180, Math.floor(Math.min(this.menuDown ? below : above, window.innerHeight * 0.7)));
+		}
+	}"
 		x-effect="panel !== 'agent' && (agentQuery = '')"
 		@click.outside="panel = null"
+		@resize.window="panel && placeMenu()"
 		@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 
 		<div class="bg-main dark:bg-(--surface-2) relative rounded-[1.375rem] border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/5 flex flex-col shadow-(--shadow-float) transition-all duration-200"
@@ -256,12 +269,13 @@
 			<div class="relative flex items-end gap-1.5 cursor-text [&>*]:cursor-auto"
 				@click.self="panel = null; $refs.prompt.focus()">
 				<div class="relative shrink-0 avata-composer-popover-anchor">
-					{# Primary Claude-style + menu: single-line entries, subtle dividers, desktop flyout submenus. #}
+					{# Primary Claude-style + menu: single-line entries, subtle dividers, desktop flyout submenus.
+					   Adaptively flips downwards (menu-bl) when the composer sits near the top of the viewport (e.g. inside a Project). #}
 					<div data-testid="{{ composer_testid }}-plus-menu"
-						class="w-64 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal"
-						:class="['agent', 'studio'].includes(panel) && 'max-md:!hidden avata-narrow-more-open'"
-						:data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null"
-						x-effect="['root', 'agent', 'studio'].includes(panel) && ($el.style.maxHeight = Math.max(200, $el.parentElement.getBoundingClientRect().top - 64) + 'px')">
+						class="w-64 max-w-[calc(100vw-2rem)] menu overflow-y-auto whitespace-normal"
+						:class="[menuDown ? 'menu-bl' : 'menu-tl', ['agent', 'studio'].includes(panel) && 'max-md:!hidden avata-narrow-more-open']"
+						:style="{ maxHeight: menuMaxH + 'px' }"
+						:data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
 						<ul>
 							<template x-if="adapter && adapter.file_types.length > 0">
 								<li>
@@ -380,7 +394,9 @@
 
 					{# Flyout sub-menu for Agent & Studio mode (beside + menu on desktop, in-place with Back on mobile/narrow). #}
 					<div data-testid="{{ composer_testid }}-plus-submenu"
-						class="w-64 max-w-[calc(100vw-2rem)] menu menu-tl md:start-[16.5rem] max-h-[min(65vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal"
+						class="w-64 max-w-[calc(100vw-2rem)] menu md:start-[16.5rem] overflow-y-auto whitespace-normal"
+						:class="menuDown ? 'menu-bl' : 'menu-tl'"
+						:style="{ maxHeight: menuMaxH + 'px' }"
 						:data-open="['agent', 'studio'].includes(panel) ? '' : null">
 						<template x-if="panel === 'agent'">
 							<div data-testid="{{ composer_testid }}-agent-menu">
@@ -451,7 +467,7 @@
 
 					<button type="button" class="{{ composer_icon_button }}" data-testid="{{ composer_testid }}-plus"
 						:class="['root', 'agent', 'studio'].includes(panel) && 'bg-line-dimmed text-content'"
-						@click="panel = ['root', 'agent', 'studio'].includes(panel) ? null : 'root'"
+						@click="placeMenu($el.parentElement); panel = ['root', 'agent', 'studio'].includes(panel) ? null : 'root'"
 						:aria-expanded="['root', 'agent', 'studio'].includes(panel).toString()"
 						aria-label="{{ __('Add and choose') }}" x-tooltip.raw="{{ __('Add and choose') }}">
 						<i class="text-xl ti ti-plus"></i>
@@ -573,7 +589,7 @@
 			<div class="flex gap-0.5 items-center ms-auto shrink-0">
 				<template x-if="adapter && !attachmentsExpanded">
 					<div class="relative min-w-0 avata-composer-popover-anchor" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
-						<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu menu-tr whitespace-normal overflow-visible" :class="more && 'max-md:!hidden avata-narrow-more-open'" :data-open="panel === 'model' ? '' : null">
+						<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu whitespace-normal overflow-visible" :class="[menuDown ? '' : 'menu-tr', more && 'max-md:!hidden avata-narrow-more-open']" :data-open="panel === 'model' ? '' : null">
 							<ul>
 								<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
 									<li>
@@ -610,7 +626,7 @@
 							{% endif %}
 						</div>
 
-						<div data-testid="{{ composer_testid }}-model-more-menu" class="w-60 menu menu-tr md:end-[20.25rem] max-h-[60vh] overflow-y-auto whitespace-normal" :data-open="panel === 'model' && more ? '' : null">
+						<div data-testid="{{ composer_testid }}-model-more-menu" class="w-60 menu md:end-[20.25rem] overflow-y-auto whitespace-normal" :class="menuDown ? '' : 'menu-tr'" :style="{ maxHeight: menuMaxH + 'px' }" :data-open="panel === 'model' && more ? '' : null">
 							<button type="button" class="menu-item md:hidden text-content-dimmed" @click="more = false">
 								<i class="ti ti-chevron-left rtl:rotate-180"></i>
 								<span>{{ __('Back') }}</span>
@@ -637,7 +653,7 @@
 						<button type="button" data-testid="{{ composer_testid }}-model-picker-open" class="flex items-center gap-1 text-xs font-medium h-7 rounded-lg hover:bg-intermediate justify-center px-2 text-content/85 hover:text-content min-w-0 transition-colors duration-150"
 							:class="panel === 'model' && 'bg-intermediate text-content'"
 							:aria-expanded="(panel === 'model').toString()"
-							@click="panel = panel === 'model' ? null : 'model'">
+							@click="placeMenu($el.parentElement); panel = panel === 'model' ? null : 'model'">
 							<span class="truncate max-w-40" x-text="adapter.model.name"></span>
 							<i class="ti ti-chevron-down text-xs text-content-dimmed shrink-0 transition-transform duration-150" :class="panel === 'model' && 'rotate-180'" aria-hidden="true"></i>
 						</button>
@@ -646,7 +662,7 @@
 
 				<template x-if="adapter && !attachmentsExpanded && effortStops(adapter.model).length > 1">
 					<div class="relative shrink-0 avata-composer-popover-anchor">
-						<div data-testid="{{ composer_testid }}-effort-menu" class="w-72 menu menu-tr whitespace-normal" :data-open="panel === 'effort' ? '' : null">
+						<div data-testid="{{ composer_testid }}-effort-menu" class="w-72 menu whitespace-normal" :class="menuDown ? '' : 'menu-tr'" :data-open="panel === 'effort' ? '' : null">
 							<div class="flex flex-col gap-3 px-3 pt-2 pb-3">
 								<p class="flex gap-2 items-center">
 									<span class="text-content-dimmed">{{ __('Effort') }}</span>
@@ -696,7 +712,7 @@
 						<button type="button" data-testid="{{ composer_testid }}-effort-toggle" class="flex items-center gap-1 text-xs h-7 rounded-lg hover:bg-intermediate justify-center px-2 text-content-dimmed hover:text-content transition-colors duration-150"
 							:class="panel === 'effort' && 'bg-intermediate text-content'"
 							:aria-expanded="(panel === 'effort').toString()"
-							@click="panel = panel === 'effort' ? null : 'effort'">
+							@click="placeMenu($el.parentElement); panel = panel === 'effort' ? null : 'effort'">
 							<span x-text="formatEffortLabel(reasoning)"></span>
 							<i class="ti ti-chevron-down text-xs shrink-0 transition-transform duration-150" :class="panel === 'effort' && 'rotate-180'" aria-hidden="true"></i>
 						</button>
