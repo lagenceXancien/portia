@@ -2,8 +2,8 @@
    The breadcrumb (« Projets / … ») and inline « … » menu now sit once in the top bar (head.twig), eliminating
    triple title repetition. #}
 <div class="flex flex-col gap-4 min-w-0" data-testid="project-header">
-	<div class="flex flex-wrap gap-3 justify-between items-start min-w-0">
-		<div class="flex flex-col gap-1 min-w-0">
+	<div class="flex flex-wrap sm:flex-nowrap gap-3 justify-between items-start min-w-0">
+		<div class="flex flex-col flex-1 gap-1 min-w-0">
 			<h1 class="heading-editorial text-[1.75rem] leading-[1.2] tracking-[-0.015em] text-content break-words" x-text="projectName()">{{ folder.name }}</h1>
 
 			<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="project-meta">

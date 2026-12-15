@@ -58,8 +58,9 @@
 
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
 
-{# Claude-inspired 2-column project workspace (max 1150px: main left column + sticky right context rail). #}
-{% set main_content_max_width = 'max-w-[71.875rem]' %}
+{# Claude-inspired 2-column project workspace: generous fluid padding (bypassing Tailwind .container squeeze) + 1152px max width. #}
+{% set main_container_class = 'w-full px-4 sm:px-6 lg:px-10' %}
+{% set main_content_max_width = 'max-w-[72rem]' %}
 
 {% block title folder.name %}
 
