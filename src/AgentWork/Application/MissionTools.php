@@ -505,6 +505,9 @@ final class MissionTools implements MissionToolRegistryInterface
                 . 'C\'est le seul moyen de lui livrer un fichier : un fichier écrit ailleurs ne lui parvient pas. '
                 . 'Formats texte : ' . implode(', ', self::DELIVERABLE_TYPES) . ' (Markdown de préférence). '
                 . 'Appelle-la une fois par livrable, avec le contenu complet, avant ta réponse finale. '
+                // Essai 15/12: a quote redone became « devis-v2-16M.md » next to « devis.md ».
+                . 'Une nouvelle version d\'un livrable déjà remis (une révision, un chiffrage refait) garde exactement le même nom de fichier, sans « -v2 » : '
+                . 'le document est mis à jour et sa version d\'avant reste dans son historique. '
                 // The chat turns a file name into a tag that opens it; a tool name means nothing to the person.
                 . 'Dans ta réponse, désigne le livrable par son nom de fichier exact, sans jamais nommer cette action ni aucun outil. '
                 . 'Pour une image, une vidéo, une voix off ou une musique produite dans ce travail, donne son take_id au lieu du contenu.',

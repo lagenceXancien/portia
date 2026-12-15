@@ -90,7 +90,8 @@ final class MissionArtifacts
                 new Content($content), ArtifactKind::DOCUMENT, conversation: $conversation);
             $canvas->addMeta('agent_mission_id', $mission['id']);
             $canvas->addMeta('agent_artifact_id', $row['id']);
-            (new \Ai\Application\Services\ChatCreationFiler($this->em))->file($conversation, $canvas, $owner);
+            // The deliverable is already in the work's folder: its chat copy stays in the conversation (essai 15/12, two items).
+            if ($this->folder($mission) === null) { (new \Ai\Application\Services\ChatCreationFiler($this->em))->file($conversation, $canvas, $owner); }
             $this->em->persist($canvas);
         }
         $this->em->flush();
@@ -330,6 +331,16 @@ final class MissionArtifacts
      * Le dossier du travail, s'il y en a un : un livrable y est rangé avec
      * ses autres pièces, au lieu de ne vivre que dans la bibliothèque.
      */
+    /** An Agent's text deliverable already in this folder under this exact name, still in use. */
+    private function sameDeliverable(?\WorkFolder\Domain\Entities\WorkFolderEntity $folder, string $name): ?DocumentEntity
+    {
+        if ($folder === null) { return null; }
+        foreach ($this->em->getRepository(DocumentEntity::class)->findBy(['workFolder' => $folder, 'title.value' => $name], ['createdAt' => 'DESC'], 5) as $doc) {
+            if ($doc instanceof DocumentEntity && !$doc->isTrashed() && $doc->getMeta('agent_mission_id') !== null) { return $doc; }
+        }
+        return null;
+    }
+
     private function folder(array $mission): ?\WorkFolder\Domain\Entities\WorkFolderEntity
     {
         foreach ($mission['payload']['sources'] ?? [] as $source) {
@@ -381,11 +392,19 @@ final class MissionArtifacts
             $this->storage->write($path, $bytes);
             [$workspace, $owner] = $this->access->identities($mission, false);
             $file = new FileEntity(new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey($path), new Url(), new Size(strlen($bytes)));
-            $doc = new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title($name));
             $editable = in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['md', 'txt'], true)
                 && mb_check_encoding($bytes, 'UTF-8') && !str_contains($bytes, "\0");
+            $folder = $this->folder($mission);
+            // Essai 15/12: the same file deposited again in the folder is its new version, not a second item;
+            // the one before stays in the document's history.
+            $doc = $editable ? $this->sameDeliverable($folder, $name) : null;
+            $revisions = new \Ai\Application\Services\EditorDocumentRevisionService($this->em);
+            if ($doc !== null) { $revisions->record($doc, $owner, 'agent'); }
+            $doc ??= new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title($name));
             $doc->setContent(new Content($editable ? $bytes : 'Livrable : ' . $name));
-            $doc->attachFile($file); $doc->addMeta('agent_mission_id', $mission['id']); (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($this->folder($mission), $doc, $owner); $this->em->persist($file); $this->em->persist($doc); $this->em->flush();
+            $doc->attachFile($file); $doc->addMeta('agent_mission_id', $mission['id']); (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($folder, $doc, $owner); $this->em->persist($file); $this->em->persist($doc);
+            if ($editable) { $revisions->record($doc, $owner, 'agent'); }
+            $this->em->flush();
             $row['payload'] = ['document_id' => (string) $doc->getId(), 'file_id' => (string) $file->getId(), 'path' => $name,
                 'object_key' => $path, 'sha256' => $sha256, 'size_bytes' => strlen($bytes),
                 'url' => '/api/library/documents/' . $doc->getId() . '/files/' . $file->getId() . '/content', 'editable' => $editable];

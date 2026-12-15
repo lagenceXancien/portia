@@ -877,7 +877,8 @@ export function chat() {
          * A paused job still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus?.()));
+            // An Agent waiting for the person's answer still works for them (essai 15/12): what they type goes to it.
+            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation', 'waiting_user'].includes(thread.executionStatus?.()));
         },
 
         /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
@@ -2286,7 +2287,8 @@ export function chat() {
             this.$watch(() => [this.agentWorking, this.agentMissionUnsettled, this.hasActiveGeneration, this.queuePaused, this.queue.length].join(), () => this.flushQueue());
             this.$watch(() => JSON.stringify(this.queue), () => this.saveQueue());
             // While an Agent works, the next message waits for it by default (as in Atoms).
-            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'queue' : 'chat'; });
+            // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
+            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
             this.$watch('conversation?.id', () => this.restoreQueue());
             if (!this.embedded) {
                 const microsoftReturnUrl = new URL(window.location.href);
@@ -4550,7 +4552,24 @@ ${edit.text}`;
                     this.prompt = '';
                     return;
                 }
-                const thread = this.activeAgentThreads[0];
+                const threads = this.activeAgentThreads;
+                const asking = threads.find(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
+                if (asking) {
+                    // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
+                    const text = this.prompt.trim();
+                    const [operation] = asking.pendingQuestions();
+                    const more = (operation.arguments?.more_questions || []).map(() => ({ selected: [], text }));
+                    this.prompt = '';
+                    this.sendingAgentMessage = true;
+                    try {
+                        await asking.answer(operation, [], text, more);
+                    } finally {
+                        this.sendingAgentMessage = false;
+                    }
+                    if (asking.error) this.prompt = text;
+                    return;
+                }
+                const thread = threads[0];
                 if (!thread) return;
                 this.sendingAgentMessage = true;
                 try {

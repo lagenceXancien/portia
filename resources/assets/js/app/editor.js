@@ -4854,6 +4854,8 @@ export function editorView() {
             const anchor = document.createElement('a');
             const name = String(this.document.title || 'document')
                 .trim()
+                // An Agent's title often ends in « .md » already: no « devis.md.md » (essai 15/12).
+                .replace(/\.(md|markdown|txt)$/i, '')
                 .replace(/[^\p{L}\p{N}._-]+/gu, '-')
                 .replace(/-+/g, '-')
                 .replace(/^[-._]+|[-._]+$/g, '') || 'document';
@@ -4864,6 +4866,27 @@ export function editorView() {
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 250);
+        },
+
+        /** The page as a file to send: Word or PDF, built from its saved text (essai 15/12). */
+        async downloadAs(format) {
+            if (!this.document?.id) return;
+            await this.save();
+            try {
+                const response = await api.get(`/editor/documents/${this.document.id}/export/${format}`, {});
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+                const url = URL.createObjectURL(await response.blob());
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = encoded ? decodeURIComponent(encoded) : `document.${format}`;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 250);
+            } catch {
+                toast.error(__('The file could not be prepared. Try again.'));
+            }
         },
     }));
 }
