@@ -472,6 +472,10 @@ async fn session(app: AppHandle, generation: u64) {
         }
         let started = Instant::now();
         let gate = c.gate.lock().await;
+        // A relink may have started a new loop while this one waited.
+        if !c.current(generation) {
+            return;
+        }
         match api::next_action(&c.http, &base, &token).await {
             Ok(None) => {
                 drop(gate);

@@ -17,6 +17,7 @@ lui-même : la personne la télécharge depuis « Mes ordinateurs », puis l'app
   - Une version signée avec une autre clé, ou annoncée sous un autre numéro, est refusée (tests Rust dans `src-tauri/src/update.rs`).
 - **Installation.**
   - Elle a lieu seulement entre deux actions : la boucle des actions tient un verrou pendant qu'elle demande et exécute une action, et l'installation attend ce verrou.
+  - Une action qui attend un accord garde le verrou, au plus 2 min (le temps qu'elle attend la décision) : la mise à jour passe juste après.
   - L'installateur NSIS tourne en mode `passive` : une barre de progression s'affiche, sans un clic à faire.
 - **Le PC reste relié.** L'identifiant de l'app (`com.avatawork.portia.companion`) et le nom du coffre du jeton (`store.rs`) ne changent jamais. Les changer obligerait chaque PC à être relié à nouveau.
 - **Où sont les fichiers.**

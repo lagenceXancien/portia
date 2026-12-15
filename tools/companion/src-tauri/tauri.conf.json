@@ -27,9 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis"
-    ],
+    "targets": ["nsis"],
     "publisher": "Avatawork",
     "copyright": "Avatawork",
     "category": "Productivity",
@@ -44,9 +42,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": [
-          "French"
-        ],
+        "languages": ["French"],
         "displayLanguageSelector": false
       }
     },

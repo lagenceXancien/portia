@@ -52,11 +52,13 @@ final class CompanionReleaseRequestHandler implements RequestHandlerInterface
 
         $version = $request->getQueryParams()['version'] ?? null;
         $installer = $this->releases->installer($platform, is_string($version) ? $version : null);
-        if ($installer === null) {
+        // A release swapped meanwhile may be gone between the listing and the read.
+        $file = $installer !== null && is_readable($installer['path']) ? fopen($installer['path'], 'rb') : false;
+        if ($installer === null || $file === false) {
             return new JsonResponse(['error' => 'No version of the app to download.'], StatusCode::NOT_FOUND, ['Cache-Control' => 'no-store']);
         }
 
-        return new PrivateFileResponse(fopen($installer['path'], 'rb'), $installer['name'], false);
+        return new PrivateFileResponse($file, $installer['name'], false);
     }
 
     /** What the app's updater reads: nothing (204) when it is up to date. */
