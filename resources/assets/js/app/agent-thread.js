@@ -103,8 +103,8 @@ export function agentThread() {
       // celle-ci telle quelle et on ajoute le travail à la suite.
       this.embedded = agent.embedded === true;
       if (changed && this.embedded) {
-        this.baseParts = [...(message.parts || [])];
-        this.baseFiles = [...(message.files || [])];
+        this.baseParts = [...(message.parts || [])].filter(part => !part?.agent);
+        this.baseFiles = [...(message.files || [])].filter(file => !file?.agent);
       }
       this.boundMessage = message;
       this.messageId = message.id;

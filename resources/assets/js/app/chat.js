@@ -1101,6 +1101,19 @@ export function chat() {
         },
 
         /**
+         * True while an Agent attached to this message is running, loading, or waiting on
+         * an approval/question card, keeping footer actions and ↳ follow-ups out of the way.
+         */
+        hasPendingAgentWork(message) {
+            if (!message) return false;
+            if (this.messageRequests(message).length > 0) return true;
+            const thread = this.messageController(message);
+            if (!thread) return false;
+            if (thread.isRunning()) return true;
+            return Boolean(thread.missionId && !thread.mission && !thread.gone && !thread.error && thread.state !== 'unavailable' && thread.state !== 'continued');
+        },
+
+        /**
          * An agent's questions in the shape of an ask_questions tool part, so
          * V5's questions card (cards/questions.twig) renders and pages them.
          * Nothing is preselected, and an answer of one's own is always possible.

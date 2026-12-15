@@ -2,7 +2,7 @@
    Rendered only on the latest assistant message once streaming finishes and no interactive card is pending,
    cleanly below the message action bar (.avata-message-footer). #}
 {% set partExpr = partExpr|default('group.part') %}
-<template x-if="followUpItems({{ partExpr }}).length > 0 && isLatestMessage({{ ref }}) && !{{ ref }}.isProcessing && !isAnswerable({{ ref }})">
+<template x-if="followUpItems({{ partExpr }}).length > 0 && isLatestMessage({{ ref }}) && !{{ ref }}.isProcessing && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }}))">
 	<div class="flex flex-col gap-0.5 max-w-2xl"
 		:class="{{ ref }}.process_handoff ? 'mt-0.5' : 'mt-1.5 pt-2 border-t border-line-dimmed/60'"
 		data-testid="chat-follow-ups">

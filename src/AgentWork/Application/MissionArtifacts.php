@@ -125,14 +125,27 @@ final class MissionArtifacts
         });
     }
 
+    /** Reuse an already-captured deliverable of the same mission with identical filename and content hash. */
+    private function existingDeliverable(array $mission, string $name, string $sha256): ?array
+    {
+        $needle = mb_strtolower($name);
+        foreach ($this->store->all('artifact', $mission['workspace_id'], $mission['id']) as $candidate) {
+            if (($candidate['status'] ?? '') !== 'done') { continue; }
+            $payload = $candidate['payload'] ?? [];
+            if (empty($payload['url']) || ($payload['sha256'] ?? '') !== $sha256) { continue; }
+            $existingName = basename(str_replace('\\', '/', (string) ($payload['path'] ?? '')));
+            if (mb_strtolower($existingName) === $needle) { return $candidate; }
+        }
+        return null;
+    }
+
     public function capture(array $mission, array $artifact): array
     {
         $id = $this->client->id($artifact['id']);
         // Un fichier que l'Agent a gardé pour la suite (keep_output) est déjà une prise : pas un livrable.
         if ($this->store->byKey('kept_output', $mission['workspace_id'], $mission['id'] . ':' . $id)) { return []; }
-        $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $id,
-            ['provider_id' => $id, 'path' => (string) $artifact['path'], 'turn_id' => $artifact['turn_id'] ?? null], $mission['id']);
-        if ($row['status'] === 'done') { return $row; }
+        $existingByKey = $this->store->byKey('artifact', $mission['workspace_id'], $mission['id'] . ':' . $id);
+        if ($existingByKey && ($existingByKey['status'] ?? '') === 'done') { return $existingByKey; }
         // Une minute de film en 4K dépasse 200 Mo (t15, 30/09) : les workers lisent le fichier en mémoire, sans limite côté CLI.
         if ((int) ($artifact['size_bytes'] ?? -1) < 0 || $artifact['size_bytes'] > self::MAX_BYTES) { throw new MissionException('artifact_size_unsupported'); }
         if (\AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC && !$this->providers) { throw new MissionException('provider_adapter_unavailable'); }
@@ -142,6 +155,13 @@ final class MissionArtifacts
         if ($size !== (int) $artifact['size_bytes']) { fclose($stream); throw new MissionException('artifact_size_mismatch'); }
         $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $sha256 = hash_final($hash); rewind($stream);
         $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename(str_replace('\\', '/', (string) $artifact['path']))) ?: 'artifact.bin';
+        if (($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) {
+            fclose($stream);
+            return $duplicate;
+        }
+        $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $id,
+            ['provider_id' => $id, 'path' => (string) $artifact['path'], 'turn_id' => $artifact['turn_id'] ?? null], $mission['id']);
+        if ($row['status'] === 'done') { fclose($stream); return $row; }
         // Un film, une image ou un son monté dans le bac à sable devient une prise de la
         // Bibliothèque, comme celles du Studio : il se regarde dans le fil (CDN, sans jeton),
         // se reprend au Studio et se choisit plus tard dans le chat (23/09).
@@ -350,9 +370,13 @@ final class MissionArtifacts
     public function rendered(array $mission, string $key, string $name, string $bytes): array
     {
         return $this->store->transaction(function () use ($mission, $key, $name, $bytes) {
+            $existingByKey = $this->store->byKey('artifact', $mission['workspace_id'], $mission['id'] . ':render:' . $key);
+            if ($existingByKey && ($existingByKey['status'] ?? '') === 'done') { return $existingByKey; }
+            $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename($name)) ?: 'document';
+            $sha256 = hash('sha256', $bytes);
+            if (($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) { return $duplicate; }
             $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':render:' . $key, [], $mission['id']);
             if ($row['status'] === 'done') { return $row; }
-            $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename($name)) ?: 'document';
             $path = 'missions/' . $mission['workspace_id'] . '/' . $row['id'] . '/' . self::objectName($name, 'document');
             $this->storage->write($path, $bytes);
             [$workspace, $owner] = $this->access->identities($mission, false);
@@ -363,7 +387,7 @@ final class MissionArtifacts
             $doc->setContent(new Content($editable ? $bytes : 'Livrable : ' . $name));
             $doc->attachFile($file); $doc->addMeta('agent_mission_id', $mission['id']); (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($this->folder($mission), $doc, $owner); $this->em->persist($file); $this->em->persist($doc); $this->em->flush();
             $row['payload'] = ['document_id' => (string) $doc->getId(), 'file_id' => (string) $file->getId(), 'path' => $name,
-                'object_key' => $path, 'sha256' => hash('sha256', $bytes), 'size_bytes' => strlen($bytes),
+                'object_key' => $path, 'sha256' => $sha256, 'size_bytes' => strlen($bytes),
                 'url' => '/api/library/documents/' . $doc->getId() . '/files/' . $file->getId() . '/content', 'editable' => $editable];
             $provenance = self::provenance($this->store, $mission, $row, $name);
             $row['payload'] += $provenance;
