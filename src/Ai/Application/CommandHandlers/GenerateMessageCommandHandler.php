@@ -10,6 +10,7 @@ use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Application\Services\AnnouncedHandover;
 use Ai\Application\Services\ChatCreationFiler;
 use Ai\Application\Services\PrivateModeContext;
+use Ai\Application\Services\StoredMessageParts;
 use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateMessageCommand;
 use Ai\Application\Services\AudioTranscriptionService;
@@ -1266,8 +1267,9 @@ class GenerateMessageCommandHandler
     private function startDeferredWork(MessageEntity $entity, WorkspaceEntity $ws, UserEntity $user, string $runId): void
     {
         try {
-            $reload = function () use ($entity): void {
-                $this->em->refresh($entity);
+            $stored = new StoredMessageParts($this->em);
+            $reload = static function () use ($stored, $entity): void {
+                $stored->reload($entity);
             };
             $started = $this->resolver?->startDeferred($entity, $ws, $user, $reload);
             if ($started === QuestionAnswerResolver::START_RESOLVED) {

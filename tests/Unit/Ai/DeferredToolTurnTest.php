@@ -28,6 +28,7 @@ use Ai\Infrastructure\Services\Tools\DeferredToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use Billing\Domain\ValueObjects\CreditCount;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -296,11 +297,27 @@ final class DeferredToolTurnTest extends TestCase
         $em->method('flush')->willReturnCallback(function (): void {
             $this->flushes++;
         });
-        $em->method('refresh')->willReturnCallback(function (object $entity) use ($refresh): void {
-            if ($refresh !== null && $entity instanceof MessageEntity) {
-                $refresh($entity);
+        // Doctrine cannot refresh a message whose parts changed since it loaded them (live 15/12): the turn reads
+        // the stored parts itself.
+        $em->method('refresh')->willThrowException(new \LogicException('Attempting to change readonly property Ai\Domain\ValueObjects\Parts::$data.'));
+        $stored = [];
+        $connection = $this->createMock(Connection::class);
+        $connection->method('fetchOne')->willReturnCallback(function (string $sql, array $params) use ($conversation, $refresh, &$stored): string|false {
+            foreach ($conversation->getMessages() as $message) {
+                $id = $message->getId()->getValue()->getBytes();
+                if ($id === $params[0]) {
+                    $stored[$id] ??= clone $message;
+                    if ($refresh !== null) {
+                        $refresh($stored[$id]);
+                    }
+
+                    return json_encode($stored[$id]->getParts()->toArray());
+                }
             }
+
+            return false;
         });
+        $em->method('getConnection')->willReturn($connection);
         $access = $this->createMock(WorkspaceModelAccessService::class);
         $access->method('isAccessible')->willReturn(true);
 
