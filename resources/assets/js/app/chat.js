@@ -2001,7 +2001,7 @@ export function chat() {
                             if ((p?.type === 'tool' || p?.type === 'tool_call') && p?.name === 'workflow' && typeof p?.result === 'string') {
                                 try {
                                     const parsed = JSON.parse(p.result);
-                                    if (parsed?.run?.id && ['saved_document', 'retried', 'stopped'].includes(parsed?.status)) {
+                                    if (parsed?.run?.id && ['saved_document', 'retried', 'stopped', 'answered'].includes(parsed?.status)) {
                                         window.dispatchEvent(new CustomEvent('process-run-updated', {
                                             detail: { runId: parsed.run.id, folderId: parsed.run.folder_id || this.selectedWorkFolderId || '' },
                                         }));
