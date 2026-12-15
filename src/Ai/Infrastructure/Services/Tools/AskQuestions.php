@@ -9,7 +9,9 @@ use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Easy\Container\Attributes\Inject;
+use Locale;
 use Override;
+use Symfony\Component\Intl\Languages;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -152,9 +154,16 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         ?MessageEntity $message = null
     ): ?string
     {
+        $language = self::resolveLanguageName($message);
+        $langRule = $language !== null
+            ? "LANGUAGE: Default to {$language} (the user's selected interface language) unless the user clearly writes in another language. Every word you write — including the short intro sentence before calling ask_questions, the preamble, every question, and every option — MUST be in that language (never slip into English when the user's language is {$language})."
+            : "LANGUAGE: Write the intro sentence, preamble, every question, and every option in the language of the conversation.";
+
         return <<<TXT
         CLARIFYING QUESTIONS: You can pause your reply to ask the user
-        multiple-choice questions, and continue once they have answered.
+        clarifying questions, and continue once they have answered.
+
+        {$langRule}
 
         Ask only when the request is genuinely ambiguous and your answer would
         be materially different depending on how the ambiguity resolves. If you
@@ -180,11 +189,11 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         have already asked once in this conversation, strongly prefer
         answering.
 
-        Write a short sentence before the call — say what you are about to do
-        and that you need a detail or two first. Do not list the questions
-        there; the user sees them in their own panel. Never call call_agent in
-        the same turn as ask_questions: either ask the user first, or hand off
-        to the Agent.
+        Write a short, warm sentence in the user's language before the call —
+        say what you are about to do and that you need a detail or two first.
+        Do not list the questions there; the user sees them in their own panel.
+        Never call call_agent in the same turn as ask_questions: either ask the
+        user first, or hand off to the Agent.
 
         For each question:
 
@@ -212,6 +221,21 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         Once the answers arrive, answer the original request directly. Do not
         thank the user for answering and do not recap what they picked.
         TXT;
+    }
+
+    private static function resolveLanguageName(?MessageEntity $message): ?string
+    {
+        $code = $message?->getUser()?->getLanguage()?->value
+            ?? $message?->getConversation()?->getUser()?->getLanguage()?->value;
+        if (!is_string($code) || $code === '') {
+            return null;
+        }
+        $primary = Locale::getPrimaryLanguage($code);
+        if (!$primary || !Languages::exists($primary)) {
+            return null;
+        }
+
+        return Languages::getName($primary, 'en');
     }
 
     /**

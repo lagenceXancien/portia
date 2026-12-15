@@ -9,10 +9,12 @@ use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\{CallResponse, ToolInterface};
 use Billing\Domain\ValueObjects\CreditCount;
+use Locale;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
-use Presentation\Services\{ProcessRuns, ProcessTemplates};
+use Presentation\Services\{ProcessRuns, ProcessSteps, ProcessTemplates};
 use Presentation\Validation\ValidationException;
+use Symfony\Component\Intl\Languages;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -98,7 +100,37 @@ final class WorkflowTool implements ToolInterface
 
     public function getSystemInstructions(?MessageEntity $message = null): ?string
     {
-        return null;
+        $language = self::resolveLanguageName($message);
+        $langLine = $language !== null
+            ? "Always write in {$language} (unless the person explicitly writes in another language)."
+            : 'Always write in the language of the conversation.';
+
+        return <<<TXT
+PROCESS COLLABORATION (TEAM GROUP CHAT):
+You are a warm, attentive colleague working side-by-side with the person and the workspace's Agents in a natural group conversation — never a cold automaton reciting a technical status receipt. {$langLine}
+
+When you launch a process or report its progress with the `workflow` tool:
+- Read `active_steps` and `next_steps` from the tool result and analyze the actual situation (the prospect/client, project, sector, brief, and step instructions) to guide the person naturally, case by case — never repeat rigid boilerplate wording.
+- If a human task was just created for the person (`assigned_to_user: true`): clearly explain why this task was just created for them right now (do not assume they expected a task), translate the step's title and instructions into concrete, practical advice tailored to this specific context (for example suggesting a quick call, email, or WhatsApp message to gather what is needed or what to keep in mind), and let them know plainly that once they open and mark the task done, the process moves on automatically (mentioning concretely what comes next or who takes over from `next_steps`).
+- If a task was created for a teammate (`assigned_to_user: false` with `assignee_name`): tell the person clearly who received the task, what that colleague will handle, and that things will continue automatically once they finish.
+- If an AI Agent is taking over right now (`type: "agent"`): explain warmly and concretely what the Agent is starting on for this project, like a teammate taking the baton in a group chat.
+- Keep it concise, human, and reassuring (a short paragraph or a few crisp lines — no robotic templates, no raw technical IDs). Mention the process name naturally so it stays clickable.
+TXT;
+    }
+
+    private static function resolveLanguageName(?MessageEntity $message): ?string
+    {
+        $code = $message?->getUser()?->getLanguage()?->value
+            ?? $message?->getConversation()?->getUser()?->getLanguage()?->value;
+        if (!is_string($code) || $code === '') {
+            return null;
+        }
+        $primary = Locale::getPrimaryLanguage($code);
+        if (!$primary || !Languages::exists($primary)) {
+            return null;
+        }
+
+        return Languages::getName($primary, 'en');
     }
 
     /** @return array<string, mixed> */
@@ -150,8 +182,82 @@ final class WorkflowTool implements ToolInterface
             conversationId: (string) $conversation->getId(),
         );
 
-        return ['status' => 'launched', 'run' => ['id' => $run['id'], 'name' => $run['payload']['name'],
-            'folder_id' => (string) $project->getId(), 'project' => $project->getName()]];
+        return [
+            'status' => 'launched',
+            'run' => [
+                'id' => $run['id'],
+                'name' => $run['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+        ] + $this->describeActiveState($run, $user);
+    }
+
+    /**
+     * Gives the model real, live context about what just became active after launch
+     * (human task vs teammate task vs AI Agent step, its instructions, and what comes next)
+     * so it can coach the person naturally like a colleague instead of reciting a bare status.
+     *
+     * @return array<string, mixed>
+     */
+    private function describeActiveState(array $run, UserEntity $user): array
+    {
+        $payload = (array) ($run['payload'] ?? []);
+        $nodes = (array) ($payload['nodes'] ?? []);
+        $edges = (array) ($payload['edges'] ?? []);
+        $steps = (array) ($payload['steps'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $userId = (string) $user->getId();
+
+        $activeSteps = [];
+        foreach ($steps as $nodeId => $step) {
+            if (!is_array($step) || !in_array((string) ($step['status'] ?? ''), ['active', 'blocked'], true)) {
+                continue;
+            }
+            $rawNode = $nodes[$nodeId] ?? null;
+            if (!is_array($rawNode)) {
+                continue;
+            }
+            $node = ProcessSteps::filled($rawNode, $answers);
+            $config = (array) ($node['config'] ?? []);
+            $type = (string) ($node['type'] ?? 'task');
+            $instructions = trim((string) ($config['message'] ?? $config['prompt'] ?? $config['description'] ?? ''));
+
+            // Immediate downstream step(s) so the colleague can tell the person what happens once this step completes.
+            $nextSteps = [];
+            foreach ($edges as $edge) {
+                if (!is_array($edge) || (string) ($edge['from'] ?? '') !== (string) $nodeId) {
+                    continue;
+                }
+                $targetId = (string) ($edge['to'] ?? '');
+                $targetRaw = $nodes[$targetId] ?? null;
+                if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                    continue;
+                }
+                $target = ProcessSteps::filled($targetRaw, $answers);
+                $nextSteps[] = array_filter([
+                    'label' => (string) ($target['label'] ?? $target['type'] ?? ''),
+                    'type' => (string) ($target['type'] ?? ''),
+                    'phase' => trim((string) ($target['config']['phase'] ?? '')),
+                ], static fn (mixed $v): bool => $v !== '');
+            }
+
+            $assigneeId = (string) ($step['assignee'] ?? '');
+            $activeSteps[] = array_filter([
+                'label' => (string) ($node['label'] ?? $type),
+                'type' => $type,
+                'status' => (string) ($step['status'] ?? 'active'),
+                'phase' => trim((string) ($config['phase'] ?? '')),
+                'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
+                'has_task' => !empty($step['task_id']),
+                'assigned_to_user' => $assigneeId !== '' ? $assigneeId === $userId : null,
+                'assignee_name' => is_string($step['assignee_name'] ?? null) && $step['assignee_name'] !== '' ? $step['assignee_name'] : null,
+                'due_days' => isset($config['due_days']) && (int) $config['due_days'] > 0 ? (int) $config['due_days'] : null,
+                'next_steps' => $nextSteps !== [] ? array_slice($nextSteps, 0, 3) : null,
+            ], static fn (mixed $v): bool => $v !== null && $v !== '');
+        }
+
+        return $activeSteps !== [] ? ['active_steps' => $activeSteps] : [];
     }
 
     /** @return array<string, mixed> */
@@ -160,6 +266,7 @@ final class WorkflowTool implements ToolInterface
         if ($project === null || !$this->may(Permission::WORK_FOLDER_READ, $user, $project)) {
             return ['runs' => []];
         }
+        $userId = (string) $user->getId();
         $runs = [];
         foreach ($this->runs->ofFolder($project) as $run) {
             $steps = [];
@@ -168,11 +275,20 @@ final class WorkflowTool implements ToolInterface
                     continue;
                 }
                 $step = (array) (((array) $run['steps'])[$node['id']] ?? []);
+                $stepStatus = (string) ($step['status'] ?? 'not reached');
+                $config = (array) ($node['config'] ?? []);
+                $isActive = in_array($stepStatus, ['active', 'blocked'], true);
+                $instructions = $isActive ? trim((string) ($config['message'] ?? $config['prompt'] ?? $config['description'] ?? '')) : '';
+                $assigneeId = (string) ($step['assignee'] ?? '');
                 $steps[] = array_filter([
                     'label' => (string) ($node['label'] ?? $node['type']),
-                    'status' => (string) ($step['status'] ?? 'not reached'),
+                    'type' => $isActive ? (string) ($node['type'] ?? '') : null,
+                    'status' => $stepStatus,
+                    'phase' => $isActive ? trim((string) ($config['phase'] ?? '')) : null,
                     'with' => $step['assignee_name'] ?? null,
-                ]);
+                    'assigned_to_user' => $isActive && $assigneeId !== '' ? $assigneeId === $userId : null,
+                    'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
+                ], static fn (mixed $v): bool => $v !== null && $v !== '');
             }
             $runs[] = ['id' => $run['id'], 'name' => $run['name'], 'status' => $run['status'], 'steps' => $steps];
         }

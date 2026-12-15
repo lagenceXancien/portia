@@ -352,6 +352,7 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       // Peer WhatsApp participant geometry aligned flush with Chat & Agents.
       expect(tpl).toContain('-ms-8');
       expect(tpl).toContain('data-testid="workflow-card"');
+      expect(tpl).toContain('data-testid="workflow-unified-card"');
       expect(tpl).toContain('data-testid="workflow-step-yours"');
       expect(tpl).toContain('focusProcessRun(');
       expect(tpl).toContain('progress(run).percent');
