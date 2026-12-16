@@ -358,16 +358,19 @@ class LibraryItemRepository extends AbstractRepository implements
     {
         // Meta is a JSON blob, so this is the same LIKE scan excludeMetaKey
         // already relies on — narrow enough because every caller also filters
-        // by user, workspace and type first.
-        $needle = sprintf(
-            '"%s":"%s"',
-            addcslashes($key, '"\\'),
-            addcslashes($value, '"\\')
-        );
+        // by user, workspace and type first. MySQL keeps a JSON column in its
+        // own spelling, a space after the colon; SQLite keeps it as written
+        // (16/12: on MySQL no project found its pages).
+        $key = addcslashes($key, '"\\');
+        $value = addcslashes($value, '"\\');
 
-        return $this->filter(static function (QueryBuilder $qb) use ($needle) {
-            $qb->andWhere(self::ALIAS . '.meta.data LIKE :metaValue')
-                ->setParameter(':metaValue', '%' . $needle . '%', Types::STRING);
+        return $this->filter(static function (QueryBuilder $qb) use ($key, $value) {
+            $qb->andWhere($qb->expr()->orX(
+                self::ALIAS . '.meta.data LIKE :metaValue',
+                self::ALIAS . '.meta.data LIKE :metaValueSpaced'
+            ))
+                ->setParameter(':metaValue', sprintf('%%"%s":"%s"%%', $key, $value), Types::STRING)
+                ->setParameter(':metaValueSpaced', sprintf('%%"%s": "%s"%%', $key, $value), Types::STRING);
         });
     }
 
