@@ -470,7 +470,7 @@ chat(
 							<div class="flex flex-col gap-0.5 min-w-0">
 								<span class="text-[13px] font-medium text-content leading-snug line-clamp-2" x-text="proc.name"></span>
 								<span class="text-xs text-content-dimmed truncate"
-									x-text="proc.description || (proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
+									x-text="proc.description || (proc.step_count === 1 ? `{{ __('1 step')|e('js') }}` : proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
 							</div>
 						</button>
 					</template>
