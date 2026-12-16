@@ -72,9 +72,12 @@ class Client
                 'timeout' => $timeout,
             ]);
         }
+        // Every status read first (16/12): a refused part's error unwound past the others, and each of those still
+        // unread threw its own « HTTP 400 » on the way out, burying OpenAI's reason under ten generic errors (a 500).
+        $codes = array_map(static fn ($response): int => $response->getStatusCode(), $responses);
         $answers = [];
         foreach ($responses as $i => $response) {
-            $answers[] = $response->getStatusCode() === 200 ? $response->getContent() : $alone($bodies[$i]);
+            $answers[] = $codes[$i] === 200 ? $response->getContent() : $alone($bodies[$i]);
         }
 
         return $answers;
