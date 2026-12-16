@@ -1845,11 +1845,11 @@ export function chat() {
         },
 
         generationPhaseLabel(phase, fallback = null) {
-            if (fallback && String(fallback).trim() !== '') {
-                return fallback;
-            }
             if (this.launchingProcess && ['accepted', 'preparing', 'context', 'model', 'reasoning', 'tool'].includes(phase)) {
                 return __('Preparing « :name »…', { ':name': this.launchingProcess.name });
+            }
+            if (fallback && String(fallback).trim() !== '') {
+                return fallback;
             }
 
             const labels = {
@@ -2988,7 +2988,9 @@ ${edit.text}`;
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
             // After the modal's own focus on the search field.
-            if (this.workFolderCreateOpen) setTimeout(() => this.$refs.workFolderQuickCreateInput?.focus(), 150);
+            if (this.workFolderCreateOpen) {
+                setTimeout(() => document.querySelector('[data-testid="work-folder-quick-create-form"] input')?.focus(), 200);
+            }
         },
 
         workFolderCategory(folder) {
