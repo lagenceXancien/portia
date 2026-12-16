@@ -115,7 +115,7 @@ try {
   ok(credentialExists(), "token stored in Windows Credential Manager");
   if (hello) {
     const b = hello.body;
-    ok(b.platform === "windows" && b.version === "0.6.0" && !!b.name, "hello carries name, platform, version", b.name);
+    ok(b.platform === "windows" && b.version === "0.7.0" && !!b.name, "hello carries name, platform, version", b.name);
     ok(b.folders.length === 1 && b.folders[0].label === "Clients", "hello carries the authorized folder", b.folders[0]?.path);
   }
 
@@ -176,6 +176,19 @@ try {
   fs.writeFileSync(path.join(allowed, "gros.txt"), '"\\'.repeat(200000));
   await run("read_file", { path: path.join(allowed, "gros.txt") }, "read_file body under 300 KB", (r) =>
     r.status === "done" && r.bytes <= 300000 && r.output.truncated === true);
+
+  // import_file (PR 3): checked against the folders and the cap, then sent whole to its own route
+  fs.writeFileSync(path.join(allowed, "Devis.pdf"), Buffer.alloc(300000, 7));
+  const asked = { name: "Devis.pdf", target: "document", work_folder_id: "p1" };
+  const imported = await run("import_file", { ...asked, path: path.join(allowed, "Devis.pdf"), max_bytes: 10485760 }, "import_file sends the file", (r) => r.status === "done" && r.output.id === "mock-doc");
+  const sent = (await get("/dev/files"))[imported?.id];
+  ok(sent?.name === "Devis.pdf" && sent?.bytes === 300000, "import_file: the file's own bytes, past the 300 KB of a result", JSON.stringify(sent));
+  const heavy = await run("import_file", { ...asked, path: path.join(allowed, "Devis.pdf"), max_bytes: 1000 }, "import_file over its cap refused", (r) =>
+    r.status === "failed" && r.error.startsWith("Ce fichier est trop volumineux"));
+  ok(!(await get("/dev/files"))[heavy?.id], "import_file over its cap sends nothing");
+  const away = await run("import_file", { ...asked, name: "secret.txt", path: path.join(outside, "secret.txt"), max_bytes: 10485760 }, "import_file outside refused", (r) =>
+    r.status === "failed" && r.error === notAllowed);
+  ok(!(await get("/dev/files"))[away?.id], "import_file outside sends nothing");
 
   // activity file written
   const activity = JSON.parse(fs.readFileSync(path.join(dataDir, "activity.json"), "utf8"));

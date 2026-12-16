@@ -5,6 +5,7 @@
 // Protocol routes: see the companion brief. Extra test routes:
 //   POST /dev/push     {kind, params, conversation?}  -> queues an action, returns {id}
 //   GET  /dev/results                                  -> every result received, by action id
+//   GET  /dev/files                                    -> every import file received, by action id (name, bytes)
 //   GET  /dev/state                                    -> hellos, live tokens, counters
 //   POST /dev/revoke                                   -> forgets every token (next call gets 401)
 //   POST /dev/refuse-next-pairing                      -> the next pairing ends with 410 refused
@@ -28,6 +29,7 @@ const tokens = new Map(); // token -> device
 const queue = [];
 const waiters = new Set();
 const results = {};
+const files = {}; // action id -> { name, bytes } of the file an import sent
 const hellos = [];
 const decisions = {}; // action id -> null | approved | refused
 const decisionPolls = {}; // action id -> GET /actions/{id} count
@@ -137,6 +139,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true });
   }
   if (req.method === "GET" && p === "/dev/results") return send(res, 200, results);
+  if (req.method === "GET" && p === "/dev/files") return send(res, 200, files);
   if (req.method === "GET" && p === "/dev/state")
     return send(res, 200, { hellos, tokens: tokens.size, queue: queue.length, waiting: waiters.size, next_polls: nextPolls, decision_polls: decisionPolls });
   if (req.method === "POST" && p === "/dev/revoke") {
@@ -203,6 +206,19 @@ const server = http.createServer(async (req, res) => {
       const preview = JSON.stringify(body);
       log("RESULT", match[1], `${buf.length} B`, preview.length > 400 ? preview.slice(0, 400) + "…" : preview);
       return send(res, 200, { ok: true });
+    }
+    // PR 3: the file of an import, multipart. Portia files it and ends the action itself.
+    if (req.method === "POST" && (match = m(/^\/api\/companion\/actions\/([^/]+)\/file$/))) {
+      const raw = [];
+      for await (const c of req) raw.push(c);
+      const buf = Buffer.concat(raw);
+      const head = buf.subarray(0, 1024).toString("utf8");
+      const name = (head.match(/filename="([^"]*)"/) || [])[1] || "";
+      const start = buf.indexOf("\r\n\r\n") + 4;
+      const end = buf.lastIndexOf("\r\n--");
+      files[match[1]] = { name, bytes: Math.max(0, end - start) };
+      log("FILE", match[1], name, `${files[match[1]].bytes} B`);
+      return send(res, 201, { target: "document", id: "mock-doc", name });
     }
     if (req.method === "DELETE" && p === "/api/companion/device") {
       tokens.delete(token);
