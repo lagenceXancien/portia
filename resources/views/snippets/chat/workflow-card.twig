@@ -1,9 +1,9 @@
 {# A process followed in the Chat: identity, progress bar and status open the right Phases pane; the steps waiting
    for whoever reads render under it with their gestures (approve or refuse, choose, answer, open the task). Docked
-   above the composer (`docked: true`), the waiting step shows as one line that opens those gestures on demand.
+   above the composer (`docked: true`), the waiting step's line folds or unfolds them.
    43f12b912 (15/12) had removed the gestures: nothing else showed a choice step, so the card is their place again. #}
 {% set isDocked = docked|default(false) %}
-<div x-data="workflowCard(group.part, { compact: {{ isDocked ? 'true' : 'false' }} })" class="{{ isDocked ? 'mx-6 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mx-6 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
 	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
 			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
@@ -58,7 +58,7 @@
 				</button>
 
 				{% if isDocked %}
-					{# Docked: one line names the waiting step and opens its gestures without repeating the conversation. #}
+					{# Docked: one line names the waiting step and folds its gestures to give the conversation room. #}
 					<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
 						<button type="button"
 							class="flex gap-2 items-center px-4 py-2 w-full min-w-0 text-xs text-start text-content hover:bg-intermediate/80 border-t border-line-dimmed transition-colors cursor-pointer"

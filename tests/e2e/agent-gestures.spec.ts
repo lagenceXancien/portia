@@ -38,12 +38,15 @@ test('An approval asked by an Agent is answered from My tasks', async ({ page, b
   expect(closed.status()).toBe(400);
 
   await page.goto('/app/tasks');
-  const approval = page.locator('li', { hasText: subject });
-  await expect(approval.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30_000 });
+  // « My tasks » (UX PR 4, 09/12): the row opens the task in the pane on the right, where it is answered.
+  const approval = page.getByTestId('my-tasks-row').filter({ hasText: subject });
+  await approval.getByText(subject, { exact: true }).first().click({ timeout: 30_000 });
+  const pane = page.getByTestId('task-pane');
+  await expect(pane.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/agent-gestes/2-mes-taches.png', fullPage: true });
-  await approval.getByRole('button', { name: 'Refuser' }).click();
+  await pane.getByRole('button', { name: 'Refuser' }).click();
   await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
-  await approval.getByRole('button', { name: 'Approuver' }).click();
+  await pane.getByTestId('task-pane-approve').click();
   await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30_000 });
   await expect(approval).toHaveCount(0);
 

@@ -368,7 +368,6 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   notifyRunUpdated(run) {
-    if (this.isCompact) this.actionsOpen = false;
     if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
     window.dispatchEvent(new CustomEvent('process-run-updated', {
       detail: {
@@ -1018,7 +1017,7 @@ export const folderProcesses = (initialFolderId) => ({
  * A workflow launched from the Chat (lot 11.1 of « Projets », unified UX PR 2): speaks as a peer participant with one
  * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
-export const workflowCard = (part, options = {}) => {
+export const workflowCard = (part) => {
   let launched = null;
   try {
     launched = JSON.parse(part?.result || '{}').run || null;
@@ -1031,9 +1030,8 @@ export const workflowCard = (part, options = {}) => {
     ...base,
     runId: launched?.id || '',
     launchedName: launched?.name || '',
-    // Docked above the composer, the waiting step's gestures open on demand; in the thread they show at once.
-    isCompact: Boolean(options?.compact),
-    actionsOpen: !options?.compact,
+    // The waiting step's gestures show at once; docked above the composer, its line can fold them.
+    actionsOpen: true,
     _activeStepKey: '',
     menuOpen: false,
     timer: null,
@@ -1048,9 +1046,9 @@ export const workflowCard = (part, options = {}) => {
       await base.load.call(this);
       const run = this.run;
       if (!run) return;
-      // Another step now waits: the docked card folds again so its line names the new one.
+      // Another step now waits: its gestures show again even if the previous ones were folded.
       const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
-      if (this.isCompact && this._activeStepKey !== '' && activeKey !== this._activeStepKey) this.actionsOpen = false;
+      if (activeKey !== this._activeStepKey) this.actionsOpen = true;
       this._activeStepKey = activeKey;
       const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}`).sort().join(',')}`;
       if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {

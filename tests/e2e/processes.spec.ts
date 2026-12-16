@@ -23,6 +23,13 @@ const openProcesses = async (page: Page) => {
   await page.getByTestId('workflow-card').first().waitFor({ timeout: 30000 });
 };
 
+// « My tasks » (UX PR 4, 09/12): a row opens its task in the pane on the right, where it is answered.
+const openMine = async (page: Page, label: string, name: string) => {
+  const row = page.getByTestId('my-tasks-row').filter({ hasText: label }).filter({ hasText: name });
+  await row.getByText(label, { exact: true }).first().click({ timeout: 30000 });
+  return { row, pane: page.getByTestId('task-pane') };
+};
+
 // A workflow launched on a folder, as the Chat launches it (the project page launches nothing since lot 11.4).
 const launchWorkflow = async (page: Page, baseURL: string | undefined, folderId: string, name: string, answers: Record<string, string> = {}) => {
   const all = (await (await page.request.get('/api/processes')).json()).data;
@@ -74,7 +81,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'project' });
   await launchWorkflow(page, baseURL, client.id, name);
   const run = page.getByTestId('workflow').first();
-  await expect(run.getByText('Rédiger la proposition')).toBeVisible({ timeout: 30000 });
+  await expect(run.getByText('Rédiger la proposition').first()).toBeVisible({ timeout: 30000 });
   await expect(run).toContainText('À vous, maintenant');
   await page.screenshot({ path: 'test-results/processes/3-lance.png', fullPage: true });
 
@@ -97,18 +104,18 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
 
   // The approval answered from « My tasks » this time, as from the folder's tab (26/10).
   await page.goto('/app/tasks');
-  const approval = page.locator('li', { hasText: 'Valider la proposition' }).filter({ hasText: name });
-  await expect(approval.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30000 });
+  const { row: approval, pane } = await openMine(page, 'Valider la proposition', name);
+  await expect(pane.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/4b-mes-taches.png', fullPage: true });
-  await approval.getByRole('button', { name: 'Refuser' }).click();
+  await pane.getByRole('button', { name: 'Refuser' }).click();
   await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
-  await approval.getByRole('button', { name: 'Approuver' }).click();
+  await pane.getByTestId('task-pane-approve').click();
   await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30000 });
   await expect(approval).toHaveCount(0);
 
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
+  await expect(run.getByText('Terminé').first()).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/5-termine.png', fullPage: true });
 
   state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
@@ -165,8 +172,8 @@ test('A choice is answered with one button per answer, and the process follows t
   });
   expect(launched.ok()).toBe(true);
   await page.goto('/app/tasks');
-  const mine = page.locator('li', { hasText: 'Quelle BU ?' }).filter({ hasText: name });
-  await expect(mine.getByRole('button', { name: 'Pas de suite' })).toBeVisible({ timeout: 30000 });
+  const { pane: choicePane } = await openMine(page, 'Quelle BU ?', name);
+  await expect(choicePane.getByRole('button', { name: 'Pas de suite' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/11-choix-mes-taches.png', fullPage: true });
 
   // Answered from the folder's tab: « Pas de suite » goes straight to the end.
@@ -176,7 +183,7 @@ test('A choice is answered with one button per answer, and the process follows t
   await expect(run.getByRole('button', { name: 'Corporate' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/12-choix-dossier.png', fullPage: true });
   await run.getByRole('button', { name: 'Pas de suite' }).click();
-  await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
+  await expect(run.getByText('Terminé').first()).toBeVisible({ timeout: 30000 });
 
   const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(state.history.map((entry: { node: string; port: string }) => `${entry.node}:${entry.port}`)).toEqual([
@@ -190,9 +197,9 @@ test('A choice is answered with one button per answer, and the process follows t
   });
   expect(again.ok()).toBe(true);
   await page.goto('/app/tasks');
-  await page.locator('li', { hasText: 'Quelle BU ?' }).filter({ hasText: name })
-    .getByRole('button', { name: 'Corporate' }).click({ timeout: 30000 });
-  await expect(page.locator('li', { hasText: 'Lire le brief' }).filter({ hasText: name })).toBeVisible({ timeout: 30000 });
+  const { pane: againPane } = await openMine(page, 'Quelle BU ?', name);
+  await againPane.getByRole('button', { name: 'Corporate' }).click({ timeout: 30000 });
+  await expect(page.getByTestId('my-tasks-row').filter({ hasText: 'Lire le brief' }).filter({ hasText: name })).toBeVisible({ timeout: 30000 });
   expect(errors).toEqual([]);
 });
 
@@ -260,8 +267,8 @@ test('An approval by everyone is set in the drawing and answered from « My task
   });
   expect(launched.ok()).toBe(true);
   await page.goto('/app/tasks');
-  const approval = page.locator('li', { hasText: 'Les visuels' }).filter({ hasText: name });
-  await approval.getByRole('button', { name: 'Approuver' }).click({ timeout: 30000 });
+  const { row: approval, pane } = await openMine(page, 'Les visuels', name);
+  await pane.getByTestId('task-pane-approve').click({ timeout: 30000 });
   await expect(approval).toBeHidden();
 
   const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
