@@ -69,6 +69,8 @@ final class CompanionImportTest extends TestCase
     /** @var list<ServerRequestInterface> what reached the handlers that file a document or an image */
     private array $filed = [];
     private ResponseInterface $answer;
+    /** The workspace Portia reads for the person who clicked. */
+    private ?WorkspaceEntity $readWorkspace = null;
     /** An import given up by Portia while its file is being filed. */
     private ?string $expireWhileFiling = null;
 
@@ -112,6 +114,26 @@ final class CompanionImportTest extends TestCase
             $this->assertSame('outside', $this->store->requestImport($this->workspace, $this->yves, $this->project, $this->local, $path, self::IMPORT), $path);
         }
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
+    }
+
+    public function testAFolderFiledOnSomeoneElsesComputerAsksNothing(): void
+    {
+        $lea = new UserEntity(new Email('lea@example.test'), new FirstName('Léa'), new LastName('Roux'));
+        $this->insertPerson($this->db, $lea);
+        [, $theirs] = $this->linkComputer($lea);
+        $this->store->hello($theirs, 'PC-LEA', '0.7.0', [['path' => 'C:\\Devis', 'label' => 'Devis']]);
+        $row = Uuid::uuid4();
+        $this->db->insert('companion_project_folder', [
+            'id' => $row->getBytes(),
+            'work_folder_id' => Uuid::fromString($this->project)->getBytes(),
+            'device_id' => $theirs['id'],
+            'user_id' => $this->yves->getId()->getValue()->getBytes(),
+            'path' => 'C:\\Devis',
+            'label' => 'Devis',
+            'created_at' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+        ], ['id' => ParameterType::BINARY, 'work_folder_id' => ParameterType::BINARY, 'device_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+
+        $this->assertSame('not_found', $this->store->requestImport($this->workspace, $this->yves, $this->project, $row->toString(), 'C:\\Devis\\a.pdf', self::IMPORT));
     }
 
     public function testAFolderNoLongerAuthorizedOnTheComputerIsRefusedHere(): void
@@ -199,6 +221,37 @@ final class CompanionImportTest extends TestCase
 
         $this->assertSame(403, $response->getStatusCode());
         $this->assertSame(['status' => 'failed', 'output' => null, 'error' => 'Interdit.'], $this->outcome($id));
+    }
+
+    public function testWhoLeftTheWorkspaceSinceTheClickImportsNothing(): void
+    {
+        $id = $this->askAndClaim('C:\\Devis\\a.pdf');
+        $lea = new UserEntity(new Email('lea@example.test'), new FirstName('Léa'), new LastName('Roux'));
+        $this->readWorkspace = new WorkspaceEntity($lea, new Name('Autre agence'));
+
+        $this->assertSame(403, $this->send($id, 'a.pdf', 'x')->getStatusCode());
+        $this->assertSame([], $this->filed);
+        $this->assertSame('failed', $this->outcome($id)['status']);
+    }
+
+    public function testAFileOfExactlyItsCapIsTakenAndOneByteMoreIsNot(): void
+    {
+        $id = $this->askAndClaim('C:\\Devis\\a.pdf', ['target' => 'document', 'max_bytes' => 5]);
+        $this->assertSame(201, $this->send($id, 'a.pdf', 'cinq.')->getStatusCode());
+
+        $over = $this->askAndClaim('C:\\Devis\\b.pdf', ['target' => 'document', 'max_bytes' => 5]);
+        $this->assertSame(413, $this->send($over, 'b.pdf', 'six b.')->getStatusCode());
+    }
+
+    public function testAnImportWithoutACapTakesNothing(): void
+    {
+        $id = $this->store->enqueue($this->device, $this->workspace, $this->yves, 'Portia', 'import_file', [
+            'path' => 'C:\\Devis\\a.pdf', 'name' => 'a.pdf', 'work_folder_id' => $this->project, 'target' => 'document',
+        ]);
+        $this->store->claimNext($this->device);
+
+        $this->assertSame(413, $this->send($id, 'a.pdf', 'x')->getStatusCode());
+        $this->assertSame([], $this->filed);
     }
 
     public function testWhoWasSuspendedSinceTheClickImportsNothing(): void
@@ -327,6 +380,18 @@ final class CompanionImportTest extends TestCase
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
     }
 
+    public function testThePageAsksNothingForAProjectOfAnotherWorkspace(): void
+    {
+        $folder = $this->createMock(WorkFolderEntity::class);
+        $folder->method('getWorkspace')->willReturn(new WorkspaceEntity($this->yves, new Name('Autre')));
+        $folders = $this->createMock(WorkFolderRepositoryInterface::class);
+        $folders->method('ofId')->willReturn($folder);
+        $handler = new CompanionProjectFoldersRequestHandler($this->store, $folders, $this->createMock(WorkFolderAccessControl::class));
+
+        $this->assertSame(404, $handler->handle($this->pageRequest('C:\\Devis\\a.pdf'))->getStatusCode());
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
+    }
+
     public function testThePageAsksForAFileTheProjectTakes(): void
     {
         $folder = $this->createMock(WorkFolderEntity::class);
@@ -390,7 +455,7 @@ final class CompanionImportTest extends TestCase
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->method('dispatch')->willReturnCallback(fn (object $command): object => match (true) {
             $command instanceof ReadUserCommand => $this->yves,
-            $command instanceof ReadWorkspaceCommand => $this->workspace,
+            $command instanceof ReadWorkspaceCommand => $this->readWorkspace ?? $this->workspace,
         });
         $recorder = function (ServerRequestInterface $request): ResponseInterface {
             $this->filed[] = $request;

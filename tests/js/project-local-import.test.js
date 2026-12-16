@@ -109,6 +109,28 @@ describe('« Importer » on a file of a computer folder', () => {
         expect(toast.success).toHaveBeenCalledWith('« &lt;b onmouseover=x&gt;.png » is in the project.');
     });
 
+    it('reads again on reconnection, and no more once the import ended', async () => {
+        get.mockResolvedValue({ data: { status: 'claimed' } });
+        const importing = opened().importFile({ kind: 'file', name: 'a.pdf' });
+        await vi.advanceTimersByTimeAsync(0);
+        get.mockClear();
+
+        get.mockResolvedValue({ data: { status: 'done', output: {} } });
+        window.dispatchEvent(new Event('realtime:connected'));
+        await importing;
+        expect(get).toHaveBeenCalledTimes(1);
+
+        window.dispatchEvent(new Event('realtime:jobs'));
+        window.dispatchEvent(new Event('realtime:connected'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('never imports a folder', async () => {
+        await opened().importFile({ kind: 'folder', name: '2026' });
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('imports one file at a time, and never a folder', async () => {
         get.mockResolvedValue({ data: { status: 'claimed' } });
         const folders = opened();

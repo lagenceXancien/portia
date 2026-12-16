@@ -466,7 +466,9 @@ mod tests {
 
         let heavy = ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 2047).err().unwrap();
         assert!(heavy.starts_with("Ce fichier est trop volumineux"), "{heavy}");
-        assert!(ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 0).is_err(), "no cap given: nothing goes");
+        assert!(ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 0).is_err(), "a cap of nothing: nothing goes");
+        let uncapped = json!({"path": format!("{root_s}\\Devis.pdf"), "name": "Devis.pdf"});
+        assert!(prepare_import(&g, &uncapped).is_err(), "no cap given: nothing goes");
         assert_eq!(ask(format!("{root_s}\\..\\secret.pdf"), "secret.pdf", 4096).err().unwrap(), crate::guard::NOT_ALLOWED);
         assert_eq!(ask(format!("{root_s}\\Devis.pdf"), "autre.pdf", 4096).err().unwrap(), NOT_THE_FILE);
         assert_eq!(ask(root_s.clone(), "r", 4096).err().unwrap(), "Ce chemin n'est pas un fichier.");
