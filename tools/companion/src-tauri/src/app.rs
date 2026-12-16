@@ -989,6 +989,7 @@ async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
         "remove_rule" => (param("path"), remove_rule(app, &param("path")).await.into()),
         "undo" => (param("action_id"), from_result(undo(app, &param("action_id")).await).into()),
         "reveal" => (param("path"), from_result(reveal(app, &guard, &param("path"))).into()),
+        "import_file" => (param("path"), import_file(app, generation, &action, &guard).await.into()),
         _ => (action.kind.clone(), Outcome::Failed(MSG_UNKNOWN.into()).into()),
     };
 
@@ -1003,6 +1004,36 @@ async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
         body = json!({ "status": "failed", "error": "Le résultat est trop volumineux pour être envoyé." });
     }
     deliver(app, generation, &action.id, &body).await;
+}
+
+/// « Importer » clicked in a project (PR 3): the click was the approval. The
+/// file is checked here, then sent to Portia, which files it and ends the
+/// action itself; the result posted afterwards only finds it finished. One
+/// at a time like every action: a long send holds the others back.
+async fn import_file(app: &AppHandle, generation: u64, action: &api::Action, guard: &Guard) -> Outcome {
+    let (g, p) = (guard.clone(), action.params.clone());
+    let prep = match tauri::async_runtime::spawn_blocking(move || actions::prepare_import(&g, &p)).await {
+        Ok(Ok(prep)) => prep,
+        Ok(Err(e)) => return Outcome::Failed(e),
+        Err(_) => return Outcome::Failed("Une erreur inattendue est survenue sur l'ordinateur.".into()),
+    };
+    let (base, token) = {
+        let c = core(app);
+        let i = c.inner.lock().unwrap();
+        match &i.token {
+            Some(t) => (i.config.server_url.clone(), t.clone()),
+            None => return Outcome::Failed("Cet ordinateur n'est plus relié.".into()),
+        }
+    };
+    match api::send_file(&base, &token, &action.id, &prep).await {
+        Ok(output) => Outcome::Done(output),
+        Err(api::SendError::Refused(why)) => Outcome::Failed(why),
+        Err(api::SendError::Unauthorized) => {
+            AppUi(app.clone()).revoked(generation);
+            Outcome::Failed("Cet ordinateur n'est plus relié.".into())
+        }
+        Err(api::SendError::Failed) => Outcome::Failed("L'envoi du fichier à Portia a échoué.".into()),
+    }
 }
 
 async fn run_write(app: &AppHandle, generation: u64, action: &api::Action, guard: &Guard, folders: &[String]) -> Record {

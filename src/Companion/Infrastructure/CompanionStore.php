@@ -445,7 +445,7 @@ final class CompanionStore
         ) === 1;
         if ($finished) {
             $row = $this->db->fetchAssociative('SELECT user_id, kind, message_id FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
-            if ($row !== false && ($row['message_id'] !== null || in_array($row['kind'], self::GATED, true))) {
+            if ($row !== false && (self::followed($row) || in_array($row['kind'], self::GATED, true))) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }
@@ -456,7 +456,8 @@ final class CompanionStore
     /**
      * Gives up the actions nobody finished: waiting for the computer longer than PENDING_SECONDS, or taken by it longer
      * than CLAIMED_SECONDS ago. Each is changed only if it is still in the state it was read in, so two passes at once
-     * give up each action once; a Chat turn parked on one is rung awake. At most EXPIRE_BATCH per pass.
+     * give up each action once; whoever follows one (a parked Chat turn, a page importing a file) is rung awake. At
+     * most EXPIRE_BATCH per pass.
      *
      * @param null|string $deviceBytes only this computer's actions
      * @param null|string $messageId only the action this Chat message is parked on
@@ -464,7 +465,7 @@ final class CompanionStore
      */
     public function expireStale(?string $deviceBytes = null, ?string $messageId = null): int
     {
-        $sql = 'SELECT id, user_id, message_id, status FROM companion_action'
+        $sql = 'SELECT id, user_id, message_id, kind, status FROM companion_action'
             . " WHERE ((status = 'pending' AND created_at < ?) OR (status = 'claimed' AND COALESCE(claimed_at, created_at) < ?))";
         $params = [self::now(-self::PENDING_SECONDS), self::now(-self::CLAIMED_SECONDS)];
         $types = [ParameterType::STRING, ParameterType::STRING];
@@ -491,12 +492,23 @@ final class CompanionStore
                 continue;
             }
             $expired++;
-            if ($row['message_id'] !== null) {
+            if (self::followed($row)) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }
 
         return $expired;
+    }
+
+    /**
+     * Whether someone waits for this action to end and is rung when it does: a Chat turn parked on it, or the project
+     * page that asked for a file (PR 3). A card waiting for an approval is rung by finish() alone.
+     *
+     * @param array<string,mixed> $row
+     */
+    private static function followed(array $row): bool
+    {
+        return $row['message_id'] !== null || $row['kind'] === 'import_file';
     }
 
     /**
@@ -509,7 +521,7 @@ final class CompanionStore
      */
     private function endCutOff(?string $deviceBytes, ?string $messageId): int
     {
-        $sql = 'SELECT a.id, a.user_id, a.message_id, a.device_id, d.last_seen_at FROM companion_action a'
+        $sql = 'SELECT a.id, a.user_id, a.message_id, a.kind, a.device_id, d.last_seen_at FROM companion_action a'
             . ' JOIN companion_device d ON d.id = a.device_id'
             . " WHERE a.status = 'claimed' AND ("
             . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
@@ -550,7 +562,7 @@ final class CompanionStore
                 continue;
             }
             $ended++;
-            if ($row['message_id'] !== null) {
+            if (self::followed($row)) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }

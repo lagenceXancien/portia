@@ -58,6 +58,7 @@ final class CompanionImportTest extends TestCase
 
     private Connection $db;
     private CompanionStore $store;
+    private RecordingSignal $signal;
     private UserEntity $yves;
     private WorkspaceEntity $workspace;
     private string $token;
@@ -72,7 +73,8 @@ final class CompanionImportTest extends TestCase
     protected function setUp(): void
     {
         $this->db = $this->companionDatabase();
-        $this->store = new CompanionStore($this->db, new RecordingSignal(), new FakePresence(), new NullLogger());
+        $this->signal = new RecordingSignal();
+        $this->store = new CompanionStore($this->db, $this->signal, new FakePresence(), new NullLogger());
         $this->yves = new UserEntity(new Email('yves@example.test'), new FirstName('Yves'), new LastName('Sieni'));
         $this->insertPerson($this->db, $this->yves);
         $this->workspace = new WorkspaceEntity($this->yves, new Name('Agence'));
@@ -164,6 +166,7 @@ final class CompanionImportTest extends TestCase
 
         $this->assertSame(201, $this->send($id, 'logo.png', 'png')->getStatusCode());
         $this->assertSame('images', $this->filed[0]->getAttribute('type'));
+        $this->assertSame('image/png', $this->filed[0]->getUploadedFiles()['file']->getClientMediaType(), 'said by Portia, not by the computer');
         $this->assertSame(['work_folder_id' => $this->project], $this->filed[0]->getParsedBody());
     }
 
@@ -207,6 +210,38 @@ final class CompanionImportTest extends TestCase
         $this->assertSame('claimed', $this->outcome($id)['status'], 'a stranger ends nothing');
         $this->assertSame(422, $this->send($id, 'b.pdf', 'x')->getStatusCode());
         $this->assertSame([], $this->filed);
+    }
+
+    /** The page follows its import on the event server: it is rung when the import ends, however it ends. */
+    public function testThePageIsRungWhenItsImportEnds(): void
+    {
+        $person = 'user:' . $this->yves->getId()->getValue()->toString();
+        $rings = fn (): array => array_values(array_filter($this->signal->calls, fn (array $call): bool => $call[0] === 'ring' && $call[1] === $person));
+
+        $sent = $this->askAndClaim('C:\\Devis\\a.pdf');
+        $this->signal->calls = [];
+        $this->send($sent, 'a.pdf', 'x');
+        $this->assertCount(1, $rings(), 'filed');
+
+        $refused = $this->askAndClaim('C:\\Devis\\b.pdf');
+        $this->signal->calls = [];
+        $this->assertTrue($this->store->finish($this->device, $refused, 'failed', null, 'Trop gros.'));
+        $this->assertCount(1, $rings(), 'refused by the computer');
+
+        $lost = $this->askAndClaim('C:\\Devis\\c.pdf', claim: false);
+        $this->db->executeStatement('UPDATE companion_action SET created_at = ? WHERE id = ?', [
+            (new \DateTimeImmutable('-10 minutes'))->format('Y-m-d H:i:s'),
+            Uuid::fromString($lost)->getBytes(),
+        ], [ParameterType::STRING, ParameterType::BINARY]);
+        $this->signal->calls = [];
+        $this->assertSame(1, $this->store->expireStale());
+        $this->assertCount(1, $rings(), 'never taken by the computer');
+
+        $listing = $this->store->request($this->device, $this->workspace, $this->yves, 'list_folder', ['path' => 'C:\\Devis']);
+        $this->store->claimNext($this->device);
+        $this->signal->calls = [];
+        $this->store->finish($this->device, $listing, 'done', [], null);
+        $this->assertSame([], $rings(), 'a listing the page reads at once rings nobody, as before');
     }
 
     public function testADocumentKeepsThePagesCapAndMediaTakeWhatTheServerAccepts(): void
@@ -331,7 +366,7 @@ final class CompanionImportTest extends TestCase
         $stream = new Stream('php://memory', 'w+');
         $stream->write($content);
         $stream->rewind();
-        $request = (new ServerRequest([], ['file' => new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $name)], "https://portia.test/api/companion/actions/{$id}/file", 'POST'))
+        $request = (new ServerRequest([], ['file' => new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $name, 'application/x-msdownload')], "https://portia.test/api/companion/actions/{$id}/file", 'POST'))
             ->withHeader('Authorization', 'Bearer ' . ($token ?? $this->token))
             ->withAttribute('id', $id);
 

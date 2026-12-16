@@ -118,6 +118,44 @@ pub fn read_file(guard: &Guard, params: &Value) -> Result<Value, String> {
     Ok(json!({ "path": display(&path), "size": size, "content": text, "truncated": truncated }))
 }
 
+// ---------------------------------------------------------------- import_file
+
+/// A file Portia asked for, to import into a project: checked here, sent by
+/// `api::send_file` without ever being read whole into memory.
+pub struct PreparedImport {
+    pub path: PathBuf,
+    pub name: String,
+    pub size: u64,
+}
+
+/// The file must be inside an authorized folder, a file, of the name Portia
+/// asked for, and no heavier than the cap Portia gave: a heavier one is
+/// refused here, before a single byte is sent.
+pub fn prepare_import(guard: &Guard, params: &Value) -> Result<PreparedImport, String> {
+    let path = guard.resolve(&str_param(params, "path")?)?;
+    let meta = fs::metadata(&path).map_err(|_| "Ce fichier n'existe pas.".to_string())?;
+    if !meta.is_file() {
+        return Err("Ce chemin n'est pas un fichier.".into());
+    }
+    let max = params.get("max_bytes").and_then(Value::as_u64).unwrap_or(0);
+    if meta.len() > max {
+        return Err(format!("Ce fichier est trop volumineux pour être importé ({} au plus).", megabytes(max)));
+    }
+    // The name Portia asked for, as Portia wrote it: the server checks it.
+    let name = str_param(params, "name")?;
+    let on_disk = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if on_disk != name.to_lowercase() {
+        return Err(NOT_THE_FILE.into());
+    }
+    Ok(PreparedImport { path, name, size: meta.len() })
+}
+
+pub const NOT_THE_FILE: &str = "Ce n'est pas le fichier demandé.";
+
+fn megabytes(bytes: u64) -> String {
+    format!("{} Mo", bytes / (1024 * 1024))
+}
+
 // ----------------------------------------------------------------- write_file
 
 pub struct PreparedWrite {
@@ -409,5 +447,28 @@ mod tests {
         );
         let l = list_folder(&g, &json!({"path": root})).unwrap();
         assert_eq!(l["entries"][0]["kind"], "folder");
+    }
+
+    #[test]
+    fn an_import_is_checked_before_anything_is_sent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("r");
+        fs::create_dir_all(&root).unwrap();
+        let root_s = root.to_string_lossy().into_owned();
+        let g = Guard::new(&[root_s.clone()]);
+        fs::write(root.join("Devis.pdf"), vec![7u8; 2048]).unwrap();
+        fs::write(tmp.path().join("secret.pdf"), "x").unwrap();
+        let ask = |path: String, name: &str, max: u64| prepare_import(&g, &json!({"path": path, "name": name, "max_bytes": max}));
+
+        let ok = ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 2048).ok().unwrap();
+        assert_eq!((ok.name.as_str(), ok.size), ("Devis.pdf", 2048));
+        assert_eq!(ask(format!("{root_s}\\DEVIS.PDF"), "Devis.pdf", 4096).ok().unwrap().size, 2048, "Windows names");
+
+        let heavy = ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 2047).err().unwrap();
+        assert!(heavy.starts_with("Ce fichier est trop volumineux"), "{heavy}");
+        assert!(ask(format!("{root_s}\\Devis.pdf"), "Devis.pdf", 0).is_err(), "no cap given: nothing goes");
+        assert_eq!(ask(format!("{root_s}\\..\\secret.pdf"), "secret.pdf", 4096).err().unwrap(), crate::guard::NOT_ALLOWED);
+        assert_eq!(ask(format!("{root_s}\\Devis.pdf"), "autre.pdf", 4096).err().unwrap(), NOT_THE_FILE);
+        assert_eq!(ask(root_s.clone(), "r", 4096).err().unwrap(), "Ce chemin n'est pas un fichier.");
     }
 }

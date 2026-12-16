@@ -15,6 +15,7 @@ use Presentation\RequestHandlers\Api\Library\CreateImageRequestHandler;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\EditorFileImport;
 use Psr\Http\Message\ResponseInterface;
+use Laminas\Diactoros\UploadedFile;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -40,6 +41,17 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
 {
     public const IMAGES = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
     public const VIDEOS = ['mp4', 'mov', 'webm', 'm4v', 'avi', 'mkv'];
+
+    /** The type a browser gives each file a project takes. */
+    private const TYPES = [
+        'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif',
+        'mp4' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm', 'm4v' => 'video/x-m4v',
+        'avi' => 'video/x-msvideo', 'mkv' => 'video/x-matroska',
+        'pdf' => 'application/pdf', 'doc' => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'odt' => 'application/vnd.oasis.opendocument.text', 'txt' => 'text/plain', 'md' => 'text/markdown',
+        'markdown' => 'text/markdown', 'html' => 'text/html', 'htm' => 'text/html',
+    ];
 
     /** Room left in the request for the multipart envelope around the file. */
     private const ENVELOPE_BYTES = 64 * 1024;
@@ -144,7 +156,14 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         $filed = $request
             ->withAttribute(UserEntity::class, $user)
             ->withAttribute(WorkspaceEntity::class, $workspace)
-            ->withUploadedFiles(['file' => $file]);
+            // Its type said by Portia from its name, as a browser says it: what the computer claims is not read.
+            ->withUploadedFiles(['file' => new UploadedFile(
+                $file->getStream(),
+                $file->getSize(),
+                UPLOAD_ERR_OK,
+                $name,
+                self::TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
+            )]);
         $response = $target === 'document'
             ? $this->errors->process($filed->withParsedBody([
                 'title' => (string) preg_replace('/\.[^.]+$/', '', $name),
