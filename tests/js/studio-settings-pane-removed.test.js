@@ -94,7 +94,7 @@ describe('a right panel remembered as « settings »', () => {
 
     it('does not open on a page that has no such pane any more', async () => {
         // What layouts/base.twig does before paint, from the same key.
-        localStorage.setItem('sidebar', 'settings');
+        localStorage.setItem('sidebar:' + location.pathname.split('/').filter(Boolean).slice(0, 2).join('/'), 'settings');
         document.documentElement.dataset.sidebar = 'true';
         document.body.innerHTML = '<aside id="sidebar"><div data-pane="details"></div></aside>';
 
@@ -104,11 +104,11 @@ describe('a right panel remembered as « settings »', () => {
         expect(sidebar.key).toBeNull();
         expect(sidebar.isOpen()).toBe(false);
         // The preference itself survives for the pages that still have the pane (the timeline).
-        expect(localStorage.getItem('sidebar')).toBe('settings');
+        expect(localStorage.getItem('sidebar:' + location.pathname.split('/').filter(Boolean).slice(0, 2).join('/'))).toBe('settings');
     });
 
     it('still opens the pane a page does have', async () => {
-        localStorage.setItem('sidebar', 'details');
+        localStorage.setItem('sidebar:' + location.pathname.split('/').filter(Boolean).slice(0, 2).join('/'), 'details');
         document.documentElement.dataset.sidebar = 'true';
         document.body.innerHTML = '<aside id="sidebar"><div data-pane="details"></div></aside>';
 

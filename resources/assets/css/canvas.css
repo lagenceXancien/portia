@@ -109,6 +109,22 @@ aside#sidebar[data-resizable] {
     margin-inline-start: 0;
   }
 
+  /* The chat column folded away by its panel button: the same 200 ms ease-out as the side menu. */
+  .avata-editor {
+    transition: grid-template-columns 200ms ease-out;
+  }
+
+  .avata-editor.is-chat-hidden,
+  [data-sidebar] .avata-editor.is-chat-hidden {
+    grid-template-columns: minmax(0, 1fr) 0;
+  }
+
+  .avata-editor.is-chat-hidden > .avata-editor-chat {
+    visibility: hidden;
+    border-inline-start-width: 0;
+    transition: visibility 0s linear 200ms;
+  }
+
   /* An open panel takes the room from both: the document never falls below half of what is left. */
   [data-sidebar] .avata-editor {
     grid-template-columns: minmax(0, 1fr) min(var(--editor-chat-width, min(32rem, 40%)), 50%);

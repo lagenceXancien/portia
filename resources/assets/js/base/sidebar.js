@@ -18,11 +18,13 @@
  * panel never shows on a page that has nothing to put in it — while the
  * preference survives, and the panel comes back on the next tool page.
  */
+import { screenKey } from './screen-key.js';
+
 export class SidebarController {
     constructor() {
         this.sidebar = document.getElementById('sidebar');
 
-        const restored = localStorage.getItem('sidebar');
+        const restored = localStorage.getItem(screenKey('sidebar'));
 
         // Deliberately does not clear the stored key: this page simply has
         // nothing to show, which is not the same as the user closing the panel.
@@ -79,7 +81,7 @@ export class SidebarController {
         document.documentElement.dataset.sidebar = true;
         this.sidebar.dataset.key = key;
         this.reflectResizable(key);
-        localStorage.setItem('sidebar', key);
+        localStorage.setItem(screenKey('sidebar'), key);
 
         this.announce();
     }
@@ -92,7 +94,7 @@ export class SidebarController {
             delete this.sidebar.dataset.resizable;
         }
 
-        localStorage.removeItem('sidebar');
+        localStorage.removeItem(screenKey('sidebar'));
 
         this.announce();
     }
