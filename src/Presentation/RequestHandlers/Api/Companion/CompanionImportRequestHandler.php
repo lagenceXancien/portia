@@ -35,6 +35,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * document becomes a page of the project, an image or a video goes to its library.
  *
  * Portia ends the action itself, done or failed: the result the computer posts afterwards finds it finished.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the device's token, the person, and the two handlers a project files with
  */
 #[Route(path: '/api/companion/actions/[uuid:id]/file', method: RequestMethod::POST)]
 final class CompanionImportRequestHandler implements RequestHandlerInterface
@@ -62,7 +64,7 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         private CreateEditorDocumentRequestHandler $documents,
         private CreateImageRequestHandler $media,
         private ExceptionMiddleware $errors,
-        private EntityManagerInterface $em,
+        private EntityManagerInterface $entities,
     ) {
     }
 
@@ -121,15 +123,14 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         $actionId = (string) $request->getAttribute('id');
         $file = $request->getUploadedFiles()['file'] ?? null;
         $name = $file instanceof UploadedFileInterface ? (string) $file->getClientFilename() : '';
-        $action = $this->store->takeImport($device, $actionId, $name);
-        if ($action === 'not_found') {
-            return new JsonResponse(['message' => 'Import not found.'], StatusCode::NOT_FOUND, $noStore);
-        }
-        if ($action === 'not_waiting') {
-            return new JsonResponse(['message' => 'This import is not waiting for a file.'], StatusCode::CONFLICT, $noStore);
-        }
-        if ($action === 'wrong_name') {
-            return $this->fail($device, $actionId, StatusCode::UNPROCESSABLE_ENTITY, 'Ce n\'est pas le fichier demandé.');
+        $action = match ($taken = $this->store->takeImport($device, $actionId, $name)) {
+            'not_found' => new JsonResponse(['message' => 'Import not found.'], StatusCode::NOT_FOUND, $noStore),
+            'not_waiting' => new JsonResponse(['message' => 'This import is not waiting for a file.'], StatusCode::CONFLICT, $noStore),
+            'wrong_name' => $this->fail($device, $actionId, StatusCode::UNPROCESSABLE_ENTITY, 'Ce n\'est pas le fichier demandé.'),
+            default => $taken,
+        };
+        if ($action instanceof ResponseInterface) {
+            return $action;
         }
         if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
             return $this->fail($device, $actionId, StatusCode::UNPROCESSABLE_ENTITY, 'Le fichier n\'est pas arrivé en entier.');
@@ -137,41 +138,12 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         if ((int) $file->getSize() > (int) ($action['params']['max_bytes'] ?? 0)) {
             return $this->fail($device, $actionId, StatusCode::PAYLOAD_TOO_LARGE, 'Ce fichier est trop volumineux pour être importé.');
         }
-
-        try {
-            $user = $this->dispatcher->dispatch(new ReadUserCommand(Uuid::fromBytes($action['user_id'])->toString()));
-            $workspace = $this->dispatcher->dispatch(new ReadWorkspaceCommand(Uuid::fromBytes($action['workspace_id'])->toString()));
-        } catch (Throwable) {
-            $user = $workspace = null;
-        }
-        // Who left the workspace or was suspended since the click imports nothing.
-        if (
-            !$user instanceof UserEntity || !$workspace instanceof WorkspaceEntity
-            || $user->getStatus() !== Status::ACTIVE || !$workspace->hasUser($user)
-        ) {
+        $person = $this->person($action);
+        if ($person === null) {
             return $this->fail($device, $actionId, StatusCode::FORBIDDEN, 'Ce compte ne peut plus importer dans ce projet.');
         }
 
-        $target = (string) ($action['params']['target'] ?? '');
-        $filed = $request
-            ->withAttribute(UserEntity::class, $user)
-            ->withAttribute(WorkspaceEntity::class, $workspace)
-            // Its type said by Portia from its name, as a browser says it: what the computer claims is not read.
-            ->withUploadedFiles(['file' => new UploadedFile(
-                $file->getStream(),
-                $file->getSize(),
-                UPLOAD_ERR_OK,
-                $name,
-                self::TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
-            )]);
-        $response = $target === 'document'
-            ? $this->errors->process($filed->withParsedBody([
-                'title' => (string) preg_replace('/\.[^.]+$/', '', $name),
-                'work_folder_id' => (string) ($action['params']['work_folder_id'] ?? ''),
-            ]), $this->documents)
-            : $this->errors->process($filed->withAttribute('type', $target)->withParsedBody([
-                'work_folder_id' => (string) ($action['params']['work_folder_id'] ?? ''),
-            ]), $this->media);
+        $response = $this->file($request, $person, $action['params'], $file, $name);
         $data = json_decode((string) $response->getBody(), true);
         if ($response->getStatusCode() >= 400 || !is_array($data)) {
             $why = is_array($data) && is_string($data['message'] ?? null) ? $data['message'] : 'Portia n\'a pas pu ranger ce fichier.';
@@ -180,11 +152,60 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         }
 
         // Stored before the action says done: the page reads the project's items as soon as it learns it.
-        $this->em->flush();
-        $output = ['target' => $target, 'id' => is_string($data['id'] ?? null) ? $data['id'] : null, 'name' => $name];
+        $this->entities->flush();
+        $output = ['target' => $action['params']['target'], 'id' => is_string($data['id'] ?? null) ? $data['id'] : null, 'name' => $name];
         $this->store->finish($device, $actionId, 'done', $output, null);
 
         return new JsonResponse($output, StatusCode::CREATED, $noStore);
+    }
+
+    /**
+     * Who clicked « Importer », and in which workspace; null when they can no longer import there (suspended, or no
+     * longer a member).
+     *
+     * @param array{user_id:string,workspace_id:string} $action
+     * @return null|array{0:UserEntity,1:WorkspaceEntity}
+     */
+    private function person(array $action): ?array
+    {
+        try {
+            $user = $this->dispatcher->dispatch(new ReadUserCommand(Uuid::fromBytes($action['user_id'])->toString()));
+            $workspace = $this->dispatcher->dispatch(new ReadWorkspaceCommand(Uuid::fromBytes($action['workspace_id'])->toString()));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $user instanceof UserEntity && $workspace instanceof WorkspaceEntity
+            && $user->getStatus() === Status::ACTIVE && $workspace->hasUser($user)
+            ? [$user, $workspace]
+            : null;
+    }
+
+    /**
+     * Files it the way a file dropped on the project is, through the same handler and its checks, as that person.
+     *
+     * @param array{0:UserEntity,1:WorkspaceEntity} $person
+     * @param array<string,mixed> $params the import's
+     */
+    private function file(ServerRequestInterface $request, array $person, array $params, UploadedFileInterface $file, string $name): ResponseInterface
+    {
+        $target = (string) ($params['target'] ?? '');
+        $filed = $request
+            ->withAttribute(UserEntity::class, $person[0])
+            ->withAttribute(WorkspaceEntity::class, $person[1])
+            // Its type said by Portia from its name, as a browser says it: what the computer claims is not read.
+            ->withUploadedFiles(['file' => new UploadedFile(
+                $file->getStream(),
+                $file->getSize(),
+                UPLOAD_ERR_OK,
+                $name,
+                self::TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
+            )]);
+        $project = ['work_folder_id' => (string) ($params['work_folder_id'] ?? '')];
+
+        return $target === 'document'
+            ? $this->errors->process($filed->withParsedBody(['title' => (string) preg_replace('/\.[^.]+$/', '', $name)] + $project), $this->documents)
+            : $this->errors->process($filed->withAttribute('type', $target)->withParsedBody($project), $this->media);
     }
 
     /** The import ends failed, with why: the page says it, and the computer's own result finds it finished. */
