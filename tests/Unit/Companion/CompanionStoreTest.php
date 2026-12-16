@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Companion;
 
+use Companion\Infrastructure\Chat\ComputerTool;
 use Companion\Infrastructure\CompanionStore;
 use Companion\Infrastructure\Listeners\ExpireComputerActions;
 use Cron\Domain\Events\CronEvent;
@@ -896,6 +897,58 @@ final class CompanionStoreTest extends TestCase
         $this->stale($device);
         $this->store->decide($this->yves, $folder, 'refused');
         $this->assertSame('refused', $this->store->outcome($folder)['status'], 'a folder is only ever added on an approval');
+    }
+
+    /**
+     * Past the approval's two minutes, a computer that went away will not answer: its action ends as « connection
+     * cut » at the next pass, not CLAIMED_SECONDS after it was taken (Sana, 16/12).
+     */
+    public function testAnActionWhoseComputerWentAwayEndsPastTheApprovalsTwoMinutes(): void
+    {
+        $device = $this->link();
+        $gone = $this->parkedWrite($this->store, $device);
+        $this->age($gone, 140, 140);
+        $early = $this->parkedWrite($this->store, $device, 'm-2');
+        $this->age($early, 100, 100);
+        $command = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command', ['command' => 'dir'], null, 'm-3', 'call-1');
+        $this->store->claimNext($device);
+        $this->age($command, 140, 140);
+        $this->stale($device);
+        $this->signal->calls = [];
+
+        $this->assertSame(1, $this->store->expireStale());
+
+        $outcome = $this->store->outcome($gone);
+        $this->assertSame(['expired', CompanionStore::CONNECTION_LOST], [$outcome['status'], $outcome['error']]);
+        $this->assertSame(ComputerTool::CONNECTION_LOST, ComputerTool::outcomeText($outcome), 'the model is told the connection was cut');
+        $this->assertSame(['user:' . $this->yves->getId()->getValue()->toString()], array_column($this->signal->calls, 1), 'the parked turn is rung');
+        $this->assertSame('claimed', $this->store->outcome($early)['status'], 'the two minutes are not over');
+        $this->assertSame('claimed', $this->store->outcome($command)['status'], 'an approved command may still run its own two minutes');
+        $this->assertFalse($this->store->finish($device, $gone, 'done', [], null), 'a result coming back later is refused');
+
+        $this->age($command, 260, 260);
+        $this->assertSame(1, $this->store->expireStale());
+        $this->assertSame(CompanionStore::CONNECTION_LOST, $this->store->outcome($command)['error']);
+    }
+
+    /** A computer still there past the two minutes answers on its own (« nobody answered »): it is left to it. */
+    public function testAnActionOfAComputerStillThereIsLeftToIt(): void
+    {
+        $device = $this->link();
+        $seen = $this->parkedWrite($this->store, $device);
+        $this->age($seen, 140, 140);
+        $this->assertSame(0, $this->store->expireStale(), 'it asked for work lately');
+
+        $this->stale($device);
+        $this->presence->present = ['device:' . Uuid::fromBytes($device['id'])->toString()];
+        $this->assertSame(0, $this->store->expireStale(), 'it listens on the event server');
+        $this->assertSame('claimed', $this->store->outcome($seen)['status']);
+
+        // Gone: a page that reads its own parked message ends it, and only that one.
+        $this->presence->present = [];
+        $this->assertSame(0, $this->store->expireStale(null, 'm-other'));
+        $this->assertSame(1, $this->store->expireStale(null, 'm-1'));
+        $this->assertSame(CompanionStore::CONNECTION_LOST, $this->store->outcome($seen)['error']);
     }
 
     /** A computer still there reads the refusal and answers it itself, as before. */

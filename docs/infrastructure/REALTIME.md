@@ -649,6 +649,17 @@ par l'ordinateur depuis plus de 7 minutes (`claimed_at`), 200 au plus par
 passage, chacune une seule fois. La route de la page fait de même pour l'action
 qu'elle lit.
 
+Connexion coupée (décidé par Sana le 16/12/2026) : passé les 2 minutes de
+l'accord, plus 15 s de marge (`CUT_GRACE_SECONDS`) pour que l'application
+envoie elle-même « Personne n'a répondu », une action prise par un ordinateur
+qui n'est plus en ligne (ni vu depuis 90 s, ni présent sur le serveur
+d'événements) est close aussitôt, avec l'erreur `connection_lost`. Le modèle lit
+que la connexion avec l'ordinateur est coupée et que rien ne confirme que
+l'action est faite (`ComputerTool::CONNECTION_LOST`) : l'ordinateur a pu la
+faire juste avant de partir, son résultat tardif est alors refusé (409). Une
+commande garde aussi ses propres 2 minutes : elle n'est close ainsi qu'après
+4 minutes 15. Un ordinateur toujours en ligne garde les 7 minutes.
+
 ## 9 ter. Une action au plus une fois
 
 Décidé par Sana le 14/12/2026 (PR 8, « Action exécutée une seule fois ») : pas
@@ -661,7 +672,7 @@ et côté application `api.rs` / `app.rs`).
 | Une action n'est prise qu'une fois | `claimNext` lit la plus ancienne action `pending` de l'ordinateur, puis la passe à `claimed` seulement si elle l'est encore (`... AND status = 'pending'`) : deux demandes à la fois (le flux et l'ancienne attente longue, ou deux copies de l'application sur un même jeton) ont un seul gagnant. Une action appartient à un seul ordinateur. |
 | Jamais redonnée, même après un redémarrage | `claimNext` ne lit que `pending` : une action prise ne revient jamais, ni après un nouveau `hello`. L'application ne garde aucune action à faire sur le disque (seulement sa configuration, son historique et les copies d'avant écriture), elle ne lit son travail que par `/actions/next`. |
 | Un seul résultat | `finish` n'écrit que sur une action `claimed` de cet ordinateur (`... AND status = 'claimed'`) : un deuxième résultat, ou un résultat arrivé après l'abandon, est refusé (409) et ne sonne personne. L'application lit tout 4xx sauf 401, 408 et 429 comme `ResultError::Gone` et cesse d'envoyer ; un 5xx ou une coupure est réessayé (8 essais, 121 s d'attente entre eux, plus la durée de chaque essai). |
-| Abandon borné | Le cron (`ExpireComputerActions`) abandonne une action `pending` après 300 s (`PENDING_SECONDS`) et une action `claimed` après 420 s depuis `claimed_at` (`CLAIMED_SECONDS`), demandes du Chat comme de « Mes ordinateurs ». Chaque abandon ne change l'action que si elle est encore dans l'état lu : un résultat arrivé entre-temps reste. |
+| Abandon borné | Le cron (`ExpireComputerActions`) abandonne une action `pending` après 300 s (`PENDING_SECONDS`) et une action `claimed` après 420 s depuis `claimed_at` (`CLAIMED_SECONDS`), demandes du Chat comme de « Mes ordinateurs ». Si l'ordinateur n'est plus en ligne, une action `claimed` est close dès 135 s (255 s pour une commande), avec `connection_lost`. Chaque abandon ne change l'action que si elle est encore dans l'état lu : un résultat arrivé entre-temps reste. |
 
 Pourquoi 420 s : l'accord demandé dans Portia (120 s au plus, puis
 l'ordinateur refuse seul, `APPROVAL_TIMEOUT`), plus une commande (120 s au

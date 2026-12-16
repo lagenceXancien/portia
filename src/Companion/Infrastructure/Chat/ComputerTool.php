@@ -36,6 +36,13 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
         . 'it may have been done, and its result is unknown. Say so, and do not retry unless the user asks.';
 
     /**
+     * When the computer went away past the approval's two minutes (Sana, 16/12): the connection is cut, and nothing
+     * says the action was done.
+     */
+    public const CONNECTION_LOST = 'The connection with the user\'s computer was cut: the Portia app was closed, or the computer '
+        . 'is off or offline. Nothing confirms the action was done. Tell the user, and do not retry unless they ask.';
+
+    /**
      * What the model is told of everything the computer hands back, like a web page or a connector's result: a file
      * or a command's output is anybody's text, and may well hold instructions aimed at the model.
      */
@@ -212,7 +219,11 @@ abstract class ComputerTool extends AbstractTool implements ToolInterface
                 . self::untrusted(['error' => $outcome['error'] ?? 'the user said no.']),
             'failed' => 'Failed on the computer. ' . self::untrusted(['error' => $outcome['error'] ?? 'unknown error.']),
             'pending', 'claimed' => null,
-            'expired' => ($outcome['taken'] ?? false) === true ? self::MAY_HAVE_RUN : self::NO_ANSWER,
+            'expired' => match (true) {
+                ($outcome['error'] ?? null) === CompanionStore::CONNECTION_LOST => self::CONNECTION_LOST,
+                ($outcome['taken'] ?? false) === true => self::MAY_HAVE_RUN,
+                default => self::NO_ANSWER,
+            },
             default => self::NO_ANSWER,
         };
     }

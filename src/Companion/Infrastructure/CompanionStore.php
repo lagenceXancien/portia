@@ -57,6 +57,16 @@ final class CompanionStore
      */
     public const CLAIMED_SECONDS = 420;
 
+    /**
+     * Past the approval's two minutes, a computer that is no longer there will not answer: the action ends as « the
+     * connection was cut » instead of waiting CLAIMED_SECONDS (Sana, 16/12). The margin leaves the app time to send
+     * its own « nobody answered ». A command may still run its own two minutes after the approval, so it gets them.
+     */
+    public const CUT_GRACE_SECONDS = 15;
+
+    /** The error stored on an action ended because its computer was gone; the Chat tells the model so. */
+    public const CONNECTION_LOST = 'connection_lost';
+
     /** The most actions one expiry pass gives up, so a pass stays short whatever was left behind. */
     public const EXPIRE_BATCH = 200;
 
@@ -470,7 +480,7 @@ final class CompanionStore
         }
         $rows = $this->db->fetchAllAssociative($sql . ' ORDER BY created_at ASC LIMIT ' . self::EXPIRE_BATCH, $params, $types);
 
-        $expired = 0;
+        $expired = $this->endCutOff($deviceBytes, $messageId);
         foreach ($rows as $row) {
             $changed = $this->db->executeStatement(
                 "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ? AND status = ?",
@@ -487,6 +497,62 @@ final class CompanionStore
         }
 
         return $expired;
+    }
+
+    /**
+     * Ends the actions taken by a computer that went away: past the approval's two minutes (a command: plus its own
+     * two minutes) and no longer online, it will not answer. Same guard as expireStale(): changed only while still
+     * claimed, and a parked turn is rung awake.
+     *
+     * @param null|string $deviceBytes only this computer's actions
+     * @param null|string $messageId only the action this Chat message is parked on
+     */
+    private function endCutOff(?string $deviceBytes, ?string $messageId): int
+    {
+        $sql = 'SELECT a.id, a.user_id, a.message_id, a.device_id, d.last_seen_at FROM companion_action a'
+            . ' JOIN companion_device d ON d.id = a.device_id'
+            . " WHERE a.status = 'claimed' AND ("
+            . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
+            . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))";
+        $params = [
+            self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
+            self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
+        ];
+        $types = [ParameterType::STRING, ParameterType::STRING];
+        if ($deviceBytes !== null) {
+            $sql .= ' AND a.device_id = ?';
+            $params[] = $deviceBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($messageId !== null) {
+            $sql .= ' AND a.message_id = ?';
+            $params[] = $messageId;
+            $types[] = ParameterType::STRING;
+        }
+        $rows = $this->db->fetchAllAssociative($sql . ' ORDER BY a.created_at ASC LIMIT ' . self::EXPIRE_BATCH, $params, $types);
+
+        $online = [];
+        $ended = 0;
+        foreach ($rows as $row) {
+            $online[$row['device_id']] ??= $this->isOnline($row);
+            if ($online[$row['device_id']]) {
+                continue;
+            }
+            $changed = $this->db->executeStatement(
+                "UPDATE companion_action SET status = 'expired', result = ?, finished_at = ? WHERE id = ? AND status = 'claimed'",
+                [json_encode(['output' => null, 'error' => self::CONNECTION_LOST]), self::now(), $row['id']],
+                [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+            );
+            if ($changed !== 1) {
+                continue;
+            }
+            $ended++;
+            if ($row['message_id'] !== null) {
+                $this->ringPerson((string) $row['user_id']);
+            }
+        }
+
+        return $ended;
     }
 
     /**
