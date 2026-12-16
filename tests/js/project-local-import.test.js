@@ -99,6 +99,16 @@ describe('« Importer » on a file of a computer folder', () => {
         expect(get.mock.calls.length).toBe(calls); // stopped reading
     });
 
+    it('shows what the computer wrote as text, never as HTML', async () => {
+        get.mockResolvedValue({ data: { status: 'failed', error: '<img src=x onerror=alert(1)>' } });
+        await opened().importFile({ kind: 'file', name: 'a.pdf' });
+        expect(toast.error).toHaveBeenCalledWith('&lt;img src=x onerror=alert(1)&gt;');
+
+        get.mockResolvedValue({ data: { status: 'done', output: {} } });
+        await opened().importFile({ kind: 'file', name: '<b onmouseover=x>.png' });
+        expect(toast.success).toHaveBeenCalledWith('« &lt;b onmouseover=x&gt;.png » is in the project.');
+    });
+
     it('imports one file at a time, and never a folder', async () => {
         get.mockResolvedValue({ data: { status: 'claimed' } });
         const folders = opened();

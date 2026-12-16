@@ -114,6 +114,13 @@ final class CompanionImportTest extends TestCase
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
     }
 
+    public function testAFolderNoLongerAuthorizedOnTheComputerIsRefusedHere(): void
+    {
+        $this->store->hello($this->device, 'PC', '0.7.0', [['path' => 'C:\\Autre', 'label' => 'Autre']]);
+
+        $this->assertSame('outside', $this->store->requestImport($this->workspace, $this->yves, $this->project, $this->local, 'C:\\Devis\\a.pdf', self::IMPORT));
+    }
+
     public function testOnlyItsOwnerCanAskThroughAFiledFolderAndOnlyInItsProject(): void
     {
         $lea = new UserEntity(new Email('lea@example.test'), new FirstName('Léa'), new LastName('Roux'));
@@ -214,18 +221,18 @@ final class CompanionImportTest extends TestCase
         $this->assertSame([], $this->filed);
     }
 
-    /** A file still being sent is the computer at work: a cut-off pass leaves it, only the 7 minutes end it. */
-    public function testAnImportBeingSentIsNotCutOffWhileItsComputerSeemsAway(): void
+    /** An import's file may be on its way before Portia sees it: a cut-off pass leaves it, only the 7 minutes end it. */
+    public function testAnImportIsNotCutOffWhileItsComputerSeemsAway(): void
     {
         $sending = $this->askAndClaim('C:\\Devis\\a.pdf');
-        $this->assertIsArray($this->store->takeImport($this->device, $sending, 'a.pdf'));
-        $waiting = $this->askAndClaim('C:\\Devis\\b.pdf');
+        $waiting = $this->store->enqueue($this->device, $this->workspace, $this->yves, 'Chat', 'list_folder', ['path' => 'C:\\Devis']);
+        $this->store->claimNext($this->device);
         $this->db->executeStatement('UPDATE companion_action SET claimed_at = ?', [(new \DateTimeImmutable('-3 minutes'))->format('Y-m-d H:i:s')]);
         $this->db->executeStatement('UPDATE companion_device SET last_seen_at = ?', [(new \DateTimeImmutable('-3 minutes'))->format('Y-m-d H:i:s')]);
 
         $this->assertSame(1, $this->store->expireStale());
         $this->assertSame('claimed', $this->store->outcome($sending)['status']);
-        $this->assertSame('expired', $this->store->outcome($waiting)['status'], 'one not being sent is cut as before');
+        $this->assertSame('expired', $this->store->outcome($waiting)['status'], 'another action is cut as before');
     }
 
     public function testAFileFiledAfterItsImportWasGivenUpIsSaid(): void
@@ -290,8 +297,9 @@ final class CompanionImportTest extends TestCase
         $this->assertSame(100 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('100M', '100M'));
         $this->assertSame(200 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('1G', '200M'));
         $this->assertSame(512 * 1024, CompanionImportRequestHandler::serverLimit('512K', '2G'));
-        $this->assertSame(100 * 1024 ** 2, CompanionImportRequestHandler::serverLimit('100M', '0'), 'post_max_size 0: no limit');
+        $this->assertSame(100 * 1024 ** 2, CompanionImportRequestHandler::serverLimit('100M', '0'), 'post_max_size 0: no limit of its own');
         $this->assertSame(100 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('-1', '100M'));
+        $this->assertSame(200 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('0', '0'), 'never unbounded');
     }
 
     public function testThePageAsksOnlyForAProjectItMayAddTo(): void

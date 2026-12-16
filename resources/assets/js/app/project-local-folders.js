@@ -5,6 +5,9 @@ import { __ } from '../base/translate';
 /** Longest an import is followed: the computer has 5 min to take it, then Portia gives it up 7 min after (PR 8). */
 export const IMPORT_FOLLOW_MS = 12.5 * 60 * 1000;
 
+/** A toast shows its message as HTML: a file name or an error from the computer is anybody's text. */
+const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 /**
  * The project's folders on the person's computers (Yves 24/11: « les dossiers de l'ordinateur dans les projets »).
  * Personal: each member sees only the folders of their own computers. One is opened here, inside Portia: its
@@ -124,12 +127,12 @@ export function projectLocalFolders(projectId) {
             }
             this.importing = null;
             if (outcome?.status === 'done') {
-                window.toast?.success(__('« :name » is in the project.').replace(':name', entry.name));
+                window.toast?.success(__('« :name » is in the project.').replace(':name', escape(entry.name)));
                 this.fetchFiledItems?.();
                 this.fetchLinks?.();
                 return;
             }
-            window.toast?.error(refusal || outcome?.error || __('Your computer did not answer. Is it on?'));
+            window.toast?.error(refusal || outcome?.error ? escape(refusal || outcome.error) : __('Your computer did not answer. Is it on?'));
         },
 
         /**

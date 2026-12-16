@@ -8,8 +8,10 @@ use Companion\Infrastructure\CompanionStore;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ExceptionMiddleware;
+use Presentation\Middlewares\LocaleMiddleware;
 use Presentation\RequestHandlers\Api\Editor\CreateEditorDocumentRequestHandler;
 use Presentation\RequestHandlers\Api\Library\CreateImageRequestHandler;
 use Presentation\Response\JsonResponse;
@@ -39,6 +41,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the device's token, the person, and the two handlers a project files with
  */
+#[Middleware(ExceptionMiddleware::class)]
+#[Middleware(LocaleMiddleware::class)]
 #[Route(path: '/api/companion/actions/[uuid:id]/file', method: RequestMethod::POST)]
 final class CompanionImportRequestHandler implements RequestHandlerInterface
 {
@@ -55,6 +59,9 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         'odt' => 'application/vnd.oasis.opendocument.text', 'txt' => 'text/plain', 'md' => 'text/markdown',
         'markdown' => 'text/markdown', 'html' => 'text/html', 'htm' => 'text/html',
     ];
+
+    /** The cap when PHP sets none: the recette's, since a project's library reads a file whole into memory. */
+    private const UNLIMITED_BYTES = 200 * 1024 * 1024;
 
     /** Room left in the request for the multipart envelope around the file. */
     private const ENVELOPE_BYTES = 64 * 1024;
@@ -98,14 +105,14 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         return max(0, min($upload, $post));
     }
 
-    /** `100M`, `2G`, `512K` or a plain number of bytes, as php.ini writes them; 0 or less is no limit. */
+    /** `100M`, `2G`, `512K` or a plain number of bytes, as php.ini writes them; 0 or less (no limit) is 200 MB. */
     private static function bytes(string $value): int
     {
         $value = trim($value);
         $number = (int) $value;
         $unit = strtolower(substr($value, -1));
         if ($number <= 0) {
-            return PHP_INT_MAX;
+            return self::UNLIMITED_BYTES;
         }
 
         return match ($unit) {

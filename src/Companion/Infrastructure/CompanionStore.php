@@ -528,8 +528,8 @@ final class CompanionStore
             . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))"
             // Only computers not seen lately count toward the batch; whether they listen is asked below.
             . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)'
-            // A file being sent (PR 3) is the computer at work, whatever the event server says: only the 7 minutes end it.
-            . " AND NOT (a.kind = 'import_file' AND a.result IS NOT NULL)";
+            // An import's file may be on its way (PR 3), before Portia sees a byte of it: only the 7 minutes end it.
+            . " AND a.kind <> 'import_file'";
         $params = [
             self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
             self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
@@ -928,7 +928,7 @@ final class CompanionStore
             return 'not_found';
         }
         $filed = $this->db->fetchAssociative(
-            'SELECT p.path, p.device_id FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id'
+            'SELECT p.path, p.device_id, d.folders FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id'
             . ' WHERE p.id = ? AND p.work_folder_id = ? AND p.user_id = ? AND d.user_id = ?',
             [Uuid::fromString($localFolderId)->getBytes(), Uuid::fromString($workFolderId)->getBytes(), self::bytes($user), self::bytes($user)],
             [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY]
@@ -943,6 +943,7 @@ final class CompanionStore
         if (
             in_array('..', $segments, true) || in_array('.', $segments, true) || $name === ''
             || !self::covers(['folders' => json_encode([['path' => $root, 'label' => '']])], $path)
+            || !self::covers(['folders' => $filed['folders']], $path)
             || strcasecmp(rtrim(str_replace('/', '\\', $path), '\\'), rtrim(str_replace('/', '\\', $root), '\\')) === 0
         ) {
             return 'outside';
@@ -960,7 +961,7 @@ final class CompanionStore
     /**
      * The computer starts sending the file of an import it took: the action must be this computer's, taken, an import,
      * of a file of that name (null: no file arrived, the name is not checked), and not sent yet. It is marked as being
-     * sent in the same statement, so a second sending finds it taken, and no cut-off pass ends it while it is sent.
+     * sent in the same statement, so a second sending finds it taken.
      *
      * @return array{params:array<string,mixed>,user_id:string,workspace_id:string}|string the action, or why the file is
      *   not wanted: `not_found` (not this computer's import), `not_waiting` (finished, given up or already sent) or
