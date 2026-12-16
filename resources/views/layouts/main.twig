@@ -19,6 +19,14 @@
 		{% if not embedded|default(false) %}
 		{% include "/sections/aside.twig" %}
 
+		{# The panel button's twin at the very same spot, for when the menu is
+		   folded away (lg and up), level with the head bar (snippets/head.twig
+		   makes room for it); below lg the drawer's scrim. #}
+		<div class="hidden lg:group-data-collapsed/html:block fixed top-1.5 start-2.5 z-30">
+			{% include "/snippets/panel-toggle.twig" with { class: 'bg-main' } only %}
+		</div>
+		<div class="fixed inset-0 z-40 bg-scrim/80 opacity-0 pointer-events-none transition-opacity duration-200 ease-out group-data-[mobile-menu=nav]/html:opacity-100 group-data-[mobile-menu=nav]/html:pointer-events-auto lg:hidden" aria-hidden="true" x-data @click="delete window.document.documentElement.dataset.mobileMenu"></div>
+
 		<div class="sticky top-0 z-30 block lg:hidden bg-main group-data-mobile-menu/html:border-0">
 			<div class="mx-auto w-full max-w-4xl">
 				{% include "/sections/mobile-nav.twig" %}
@@ -38,7 +46,7 @@
 			{% block head %}{% endblock %}
 
 			<div class="{{ main_container_class|default('container') }} mt-4 lg:mt-0 grow flex flex-col">
-				<div class="flex flex-col lg:pt-10 grow group-data-mobile-menu/html:hidden lg:group-data-mobile-menu/html:flex w-full mx-auto {{ main_content_max_width|default('max-w-4xl') }}">
+				<div class="flex flex-col lg:pt-10 grow group-data-[mobile-menu=account]/html:hidden lg:group-data-[mobile-menu=account]/html:flex w-full mx-auto {{ main_content_max_width|default('max-w-4xl') }}">
 					<main class="flex flex-col gap-5 pb-5 grow md:gap-8 md:pb-8">
 						{% block template %}{% endblock %}
 					</main>
@@ -65,7 +73,7 @@
 		   has-[modal-element.open]:z-50 — a pane's modal (Details' delete one)
 		   is trapped in this aside's stacking context, so the head bar and
 		   composer would paint over its scrim. Lift the host while it is open. #}
-		<aside id="sidebar" class="bg-main group/sidebar flex-col fixed inset-y-0 end-0 z-40 w-panel max-w-full hidden group-data-sidebar/html:flex border-s border-line dark:border-line-dimmed lg:sticky lg:top-0 lg:z-10 has-[modal-element.open]:z-50 lg:flex lg:h-screen lg:shrink-0 lg:inset-auto lg:-me-panel lg:group-data-sidebar/html:me-0 transition-all ease-in">
+		<aside id="sidebar" class="bg-main group/sidebar flex-col fixed inset-y-0 end-0 z-40 w-panel max-w-full hidden group-data-sidebar/html:flex border-s border-line dark:border-line-dimmed lg:sticky lg:top-0 lg:z-10 has-[modal-element.open]:z-50 lg:flex lg:h-screen lg:shrink-0 lg:inset-auto lg:-me-panel lg:group-data-sidebar/html:me-0 transition-[margin] duration-200 ease-out">
 			{# Drag handle for panes that opt in with `data-resizable`; the
 			   controller mirrors that onto the host, and the handle is hidden
 			   otherwise. Its behaviour is attached by whichever pane owns the
@@ -84,7 +92,7 @@
 		   the check as a fallback. #}
 		<script>
 			(function () {
-				var key = localStorage.getItem('sidebar');
+				var key = localStorage.getItem('sidebar:' + location.pathname.split('/').filter(Boolean).slice(0, 2).join('/'));
 				var el = document.getElementById('sidebar');
 
 				var pane = el ? el.querySelector('[data-pane="' + key + '"]') : null;

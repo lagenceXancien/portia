@@ -7,9 +7,13 @@
 {# has-[modal-element.open]:z-50 — a modal in here (the Recents delete one) is
    trapped in this z-10 stacking context, so the head bar and composer in
    #content would paint over its scrim. Lift the aside while it is open. #}
-<aside id="nav-sidebar" class="sticky z-10 has-[modal-element.open]:z-50 has-[.menu[data-open]]:z-50 py-4 top-0 hidden lg:flex flex-col gap-4 h-screen shrink-0 w-64 bg-intermediate text-intermediate-content group-data-collapsed/html:-ms-64 border-e border-line dark:border-line-dimmed transition-[margin] ease-in" x-data>
+{# Below lg the same aside is the phone's drawer: it slides in over the page
+   from the start edge (html[data-mobile-menu=nav]), over the scrim in main.twig,
+   and a link picked in it closes it, as in Claude (some open in place). #}
+<aside id="nav-sidebar" class="fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] -translate-x-full rtl:translate-x-full group-data-[mobile-menu=nav]/html:translate-x-0 shadow-xl lg:shadow-none lg:translate-x-0 rtl:lg:translate-x-0 lg:sticky lg:inset-auto lg:z-10 has-[modal-element.open]:z-50 has-[.menu[data-open]]:z-50 pt-1.5 pb-4 lg:top-0 flex flex-col gap-4 h-dvh lg:h-screen shrink-0 lg:w-64 bg-intermediate text-intermediate-content lg:group-data-collapsed/html:-ms-64 border-e border-line dark:border-line-dimmed transition-[margin,translate] duration-200 ease-out" x-data @click="$event.target.closest('a[href]') && delete window.document.documentElement.dataset.mobileMenu">
 	<div class="relative flex items-center justify-between gap-2 px-4">
-		<a href="{{ view_namespace }}" data-prefetch class="min-w-0 shrink">
+		{% include "/snippets/panel-toggle.twig" with { class: '-ms-1.5' } only %}
+		<a href="{{ view_namespace }}" data-prefetch class="min-w-0 shrink me-auto">
 			<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden dark:block max-w-full w-auto max-h-6 h-6 object-contain object-left">
 			<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block dark:hidden max-w-full w-auto max-h-6 h-6 object-contain object-left">
 		</a>
@@ -53,6 +57,4 @@
 	{# Bounded resize handle on the menu seam (228–360 px; double-click resets to 256 px). #}
 	<button type="button" id="nav-sidebar-resizer" class="sidebar-resizer sidebar-resizer-end" aria-label="{{ p__('label', 'Resize panel') }}"></button>
 
-	{# window.document: the page's component may have a "document" of its own (the editor's). #}
-	<button type="button" aria-label="{{ __('Toggle sidebar') }}" class="absolute top-1/2 start-full ms-3 w-1.5 h-12 bg-line-dimmed/80 opacity-50 hover:opacity-100 group-data-collapsed/html:opacity-100 rounded-full -translate-y-1/2 transition-all duration-150 hover:scale-y-110 hover:bg-content-dimmed group-data-collapsed/html:bg-line" x-tooltip.placement.right="{ content: '', allowHTML: true, onShow: (tip) => tip.setContent(shortcuts.tooltip(window.document.documentElement.dataset.collapsed ? `{{ __('Open sidebar') }}` : `{{ __('Close sidebar') }}`, 'toggle_sidebar')) }" @click="window.document.documentElement.dataset.collapsed ? (delete window.document.documentElement.dataset.collapsed, delete localStorage.collapsed) : (window.document.documentElement.dataset.collapsed = localStorage.collapsed = true)"></button>
 </aside>

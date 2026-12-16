@@ -108,7 +108,7 @@ test.describe.serial('parcours mobile authentifié', () => {
     // Le panneau de droite de la coque (Details) est masqué sous `lg`.
     await expect(page.locator('#sidebar')).toBeHidden();
 
-    // Le menu mobile de V5, où les lancements sont les Recents.
+    // Le menu en tiroir, où les lancements sont les Recents.
     await page.getByTestId('mobile-nav-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-mobile-menu', 'nav', { timeout: 30_000 });
 
@@ -134,9 +134,11 @@ test.describe.serial('parcours mobile authentifié', () => {
     expect(state.right).toBeLessThanOrEqual(state.width + 1);
 
     await page.evaluate(() => { document.documentElement.dataset.mobileMenu = 'nav'; });
-    const menu = page.locator('nav [class*="mobile-menu=nav"]').first();
-    await expect(menu).toBeVisible();
-    expect(await menu.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto');
+    // The side menu is a drawer over the page now, as in Claude (16/12).
+    const menu = page.locator('#nav-sidebar');
+    await expect(menu).toBeInViewport();
+    expect(await menu.evaluate(el => [...el.querySelectorAll('*')]
+      .some(n => getComputedStyle(n).overflowY === 'auto'))).toBe(true);
     await page.screenshot({ path: 'test-results/mobile-vues/chat-menu.png' });
   });
 
