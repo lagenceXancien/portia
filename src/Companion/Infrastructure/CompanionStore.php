@@ -892,6 +892,95 @@ final class CompanionStore
 
     public const REQUESTS = ['pick_folder', 'browse', 'add_folder', 'list_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
 
+    /**
+     * Portia asks the computer for a file of a folder this person filed in a project, to import it there: the click
+     * on « Importer » is the approval, as for add_folder. Only a file inside that filed folder, on its own computer, can
+     * be asked; the computer still refuses on its own whatever lies outside its authorized folders. Whether the person
+     * may add to the project is the caller's to check.
+     *
+     * @param array{target:string,max_bytes:int} $import where the file goes (document, images, videos) and its cap
+     * @return array{id:string}|string the action, or why it cannot be asked: `not_found` (no such filed folder of this
+     *   person in this project) or `outside` (the path is not a file inside it)
+     */
+    public function requestImport(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $workFolderId,
+        string $localFolderId,
+        string $path,
+        array $import,
+    ): array|string {
+        if (!Uuid::isValid($workFolderId) || !Uuid::isValid($localFolderId)) {
+            return 'not_found';
+        }
+        $filed = $this->db->fetchAssociative(
+            'SELECT p.path, p.device_id FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id'
+            . ' WHERE p.id = ? AND p.work_folder_id = ? AND p.user_id = ? AND d.user_id = ?',
+            [Uuid::fromString($localFolderId)->getBytes(), Uuid::fromString($workFolderId)->getBytes(), self::bytes($user), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($filed === false) {
+            return 'not_found';
+        }
+        $root = (string) $filed['path'];
+        $path = trim($path);
+        $segments = preg_split('/[\\\\\/]/', $path) ?: [];
+        $name = (string) end($segments);
+        if (
+            in_array('..', $segments, true) || in_array('.', $segments, true) || $name === ''
+            || !self::covers(['folders' => json_encode([['path' => $root, 'label' => '']])], $path)
+            || strcasecmp(rtrim(str_replace('/', '\\', $path), '\\'), rtrim(str_replace('/', '\\', $root), '\\')) === 0
+        ) {
+            return 'outside';
+        }
+
+        return ['id' => $this->enqueue(['id' => $filed['device_id']], $workspace, $user, 'Portia', 'import_file', [
+            'path' => $path,
+            'name' => $name,
+            'work_folder_id' => strtolower($workFolderId),
+            'target' => $import['target'],
+            'max_bytes' => $import['max_bytes'],
+        ])];
+    }
+
+    /**
+     * The computer starts sending the file of an import it took: the action must be this computer's, taken, an import,
+     * of a file of that name, and not sent yet. It is marked as being sent in the same statement, so a second sending
+     * finds it taken.
+     *
+     * @return array{params:array<string,mixed>,user_id:string,workspace_id:string}|string the action, or why the file is
+     *   not wanted: `not_found` (not this computer's import), `not_waiting` (finished, given up or already sent) or
+     *   `wrong_name` (another file than the one asked)
+     */
+    public function takeImport(array $device, string $actionId, string $fileName): array|string
+    {
+        if (!Uuid::isValid($actionId)) {
+            return 'not_found';
+        }
+        $id = Uuid::fromString($actionId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            "SELECT params, user_id, workspace_id FROM companion_action WHERE id = ? AND device_id = ? AND kind = 'import_file'",
+            [$id, $device['id']],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($row === false) {
+            return 'not_found';
+        }
+        $params = json_decode((string) $row['params'], true) ?: [];
+        if (strcasecmp((string) ($params['name'] ?? ''), $fileName) !== 0) {
+            return 'wrong_name';
+        }
+        $taken = $this->db->executeStatement(
+            "UPDATE companion_action SET result = ? WHERE id = ? AND status = 'claimed' AND result IS NULL",
+            [json_encode(['output' => null, 'error' => null, 'sending' => true]), $id],
+            [ParameterType::STRING, ParameterType::BINARY]
+        );
+
+        return $taken === 1
+            ? ['params' => $params, 'user_id' => (string) $row['user_id'], 'workspace_id' => (string) $row['workspace_id']]
+            : 'not_waiting';
+    }
+
     /** What came back from an action this person asked for; null when it is not theirs. */
     public function outcomeFor(UserEntity $user, string $actionId): ?array
     {
