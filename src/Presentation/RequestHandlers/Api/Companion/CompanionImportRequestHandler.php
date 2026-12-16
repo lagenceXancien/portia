@@ -19,6 +19,7 @@ use Laminas\Diactoros\UploadedFile;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Throwable;
@@ -65,6 +66,7 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         private CreateImageRequestHandler $media,
         private ExceptionMiddleware $errors,
         private EntityManagerInterface $entities,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -96,12 +98,15 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         return max(0, min($upload, $post));
     }
 
-    /** `100M`, `2G`, `512K` or a plain number of bytes, as php.ini writes them. */
+    /** `100M`, `2G`, `512K` or a plain number of bytes, as php.ini writes them; 0 or less is no limit. */
     private static function bytes(string $value): int
     {
         $value = trim($value);
         $number = (int) $value;
         $unit = strtolower(substr($value, -1));
+        if ($number <= 0) {
+            return PHP_INT_MAX;
+        }
 
         return match ($unit) {
             'g' => $number * 1024 ** 3,
@@ -122,7 +127,8 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
 
         $actionId = (string) $request->getAttribute('id');
         $file = $request->getUploadedFiles()['file'] ?? null;
-        $name = $file instanceof UploadedFileInterface ? (string) $file->getClientFilename() : '';
+        // No file at all: the request was larger than this server takes (PHP then drops the whole body).
+        $name = $file instanceof UploadedFileInterface ? (string) $file->getClientFilename() : null;
         $action = match ($taken = $this->store->takeImport($device, $actionId, $name)) {
             'not_found' => new JsonResponse(['message' => 'Import not found.'], StatusCode::NOT_FOUND, $noStore),
             'not_waiting' => new JsonResponse(['message' => 'This import is not waiting for a file.'], StatusCode::CONFLICT, $noStore),
@@ -133,8 +139,9 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
             return $action;
         }
         if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
-            return $this->fail($device, $actionId, StatusCode::UNPROCESSABLE_ENTITY, 'Le fichier n\'est pas arrivé en entier.');
+            return $this->fail($device, $actionId, StatusCode::PAYLOAD_TOO_LARGE, 'Le fichier n\'est pas arrivé en entier : il dépasse peut-être ce que ce serveur accepte.');
         }
+        $name = (string) $name;
         if ((int) $file->getSize() > (int) ($action['params']['max_bytes'] ?? 0)) {
             return $this->fail($device, $actionId, StatusCode::PAYLOAD_TOO_LARGE, 'Ce fichier est trop volumineux pour être importé.');
         }
@@ -154,7 +161,12 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
         // Stored before the action says done: the page reads the project's items as soon as it learns it.
         $this->entities->flush();
         $output = ['target' => $action['params']['target'], 'id' => is_string($data['id'] ?? null) ? $data['id'] : null, 'name' => $name];
-        $this->store->finish($device, $actionId, 'done', $output, null);
+        if (!$this->store->finish($device, $actionId, 'done', $output, null)) {
+            // Given up meanwhile (past its 7 minutes): the page was told it failed, yet the file is in the project.
+            $this->logger->warning('Companion import filed after it was given up', ['action' => $actionId, 'item' => $output['id']]);
+
+            return new JsonResponse(['message' => 'This import was given up before it was filed.'], StatusCode::CONFLICT, $noStore);
+        }
 
         return new JsonResponse($output, StatusCode::CREATED, $noStore);
     }

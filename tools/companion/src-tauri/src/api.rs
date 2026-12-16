@@ -274,8 +274,9 @@ pub enum SendError {
 }
 
 /// Longest an import may take to send: under the 7 minutes after which
-/// Portia gives up an action the computer took (PR 8).
-pub const SEND_LIMIT: Duration = Duration::from_secs(390);
+/// Portia gives up an action the computer took (PR 8), with room left for
+/// Portia to file a large video once it has it.
+pub const SEND_LIMIT: Duration = Duration::from_secs(330);
 
 /// Sends the file of an import, read from disk as it goes, never whole in
 /// memory. Portia files it in the project and ends the action itself; what

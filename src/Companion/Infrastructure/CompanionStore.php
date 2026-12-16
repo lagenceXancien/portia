@@ -527,7 +527,9 @@ final class CompanionStore
             . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
             . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))"
             // Only computers not seen lately count toward the batch; whether they listen is asked below.
-            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)';
+            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)'
+            // A file being sent (PR 3) is the computer at work, whatever the event server says: only the 7 minutes end it.
+            . " AND NOT (a.kind = 'import_file' AND a.result IS NOT NULL)";
         $params = [
             self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
             self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
@@ -957,14 +959,14 @@ final class CompanionStore
 
     /**
      * The computer starts sending the file of an import it took: the action must be this computer's, taken, an import,
-     * of a file of that name, and not sent yet. It is marked as being sent in the same statement, so a second sending
-     * finds it taken.
+     * of a file of that name (null: no file arrived, the name is not checked), and not sent yet. It is marked as being
+     * sent in the same statement, so a second sending finds it taken, and no cut-off pass ends it while it is sent.
      *
      * @return array{params:array<string,mixed>,user_id:string,workspace_id:string}|string the action, or why the file is
      *   not wanted: `not_found` (not this computer's import), `not_waiting` (finished, given up or already sent) or
      *   `wrong_name` (another file than the one asked)
      */
-    public function takeImport(array $device, string $actionId, string $fileName): array|string
+    public function takeImport(array $device, string $actionId, ?string $fileName): array|string
     {
         if (!Uuid::isValid($actionId)) {
             return 'not_found';
@@ -979,7 +981,7 @@ final class CompanionStore
             return 'not_found';
         }
         $params = json_decode((string) $row['params'], true) ?: [];
-        if (strcasecmp((string) ($params['name'] ?? ''), $fileName) !== 0) {
+        if ($fileName !== null && strcasecmp((string) ($params['name'] ?? ''), $fileName) !== 0) {
             return 'wrong_name';
         }
         $taken = $this->db->executeStatement(

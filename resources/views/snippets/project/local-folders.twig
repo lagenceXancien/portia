@@ -65,7 +65,7 @@
 							<i class="ti ti-chevron-right text-content-dimmed" x-show="entry.kind === 'folder'"></i>
 						</button>
 						{# PR 3: the file comes into the project, as if dropped on the page. Only for who may add to it. #}
-						{% if can_edit ?? true %}
+						{% if can_edit ?? false %}
 						<button type="button" class="flex gap-1.5 items-center px-2 py-1 text-xs font-medium rounded-md shrink-0 me-1 hover:bg-main disabled:opacity-50"
 							x-show="entry.kind === 'file'" :disabled="importing !== null"
 							@click="importFile(entry)" data-testid="project-local-import">

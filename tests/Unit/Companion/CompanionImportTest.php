@@ -69,6 +69,8 @@ final class CompanionImportTest extends TestCase
     /** @var list<ServerRequestInterface> what reached the handlers that file a document or an image */
     private array $filed = [];
     private ResponseInterface $answer;
+    /** An import given up by Portia while its file is being filed. */
+    private ?string $expireWhileFiling = null;
 
     protected function setUp(): void
     {
@@ -212,6 +214,38 @@ final class CompanionImportTest extends TestCase
         $this->assertSame([], $this->filed);
     }
 
+    /** A file still being sent is the computer at work: a cut-off pass leaves it, only the 7 minutes end it. */
+    public function testAnImportBeingSentIsNotCutOffWhileItsComputerSeemsAway(): void
+    {
+        $sending = $this->askAndClaim('C:\\Devis\\a.pdf');
+        $this->assertIsArray($this->store->takeImport($this->device, $sending, 'a.pdf'));
+        $waiting = $this->askAndClaim('C:\\Devis\\b.pdf');
+        $this->db->executeStatement('UPDATE companion_action SET claimed_at = ?', [(new \DateTimeImmutable('-3 minutes'))->format('Y-m-d H:i:s')]);
+        $this->db->executeStatement('UPDATE companion_device SET last_seen_at = ?', [(new \DateTimeImmutable('-3 minutes'))->format('Y-m-d H:i:s')]);
+
+        $this->assertSame(1, $this->store->expireStale());
+        $this->assertSame('claimed', $this->store->outcome($sending)['status']);
+        $this->assertSame('expired', $this->store->outcome($waiting)['status'], 'one not being sent is cut as before');
+    }
+
+    public function testAFileFiledAfterItsImportWasGivenUpIsSaid(): void
+    {
+        $id = $this->askAndClaim('C:\\Devis\\a.pdf');
+        $this->answer = new JsonResponse(['id' => 'doc-1'], \Easy\Http\Message\StatusCode::CREATED);
+        $this->expireWhileFiling = $id;
+
+        $this->assertSame(409, $this->send($id, 'a.pdf', 'x')->getStatusCode());
+        $this->assertSame('expired', $this->outcome($id)['status']);
+    }
+
+    public function testNoFileAtAllSaysTheServerMayNotTakeItsSize(): void
+    {
+        $id = $this->askAndClaim('C:\\Devis\\a.pdf');
+
+        $this->assertSame(413, $this->send($id, null, '')->getStatusCode());
+        $this->assertSame('failed', $this->outcome($id)['status']);
+    }
+
     /** The page follows its import on the event server: it is rung when the import ends, however it ends. */
     public function testThePageIsRungWhenItsImportEnds(): void
     {
@@ -256,6 +290,8 @@ final class CompanionImportTest extends TestCase
         $this->assertSame(100 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('100M', '100M'));
         $this->assertSame(200 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('1G', '200M'));
         $this->assertSame(512 * 1024, CompanionImportRequestHandler::serverLimit('512K', '2G'));
+        $this->assertSame(100 * 1024 ** 2, CompanionImportRequestHandler::serverLimit('100M', '0'), 'post_max_size 0: no limit');
+        $this->assertSame(100 * 1024 ** 2 - $envelope, CompanionImportRequestHandler::serverLimit('-1', '100M'));
     }
 
     public function testThePageAsksOnlyForAProjectItMayAddTo(): void
@@ -341,7 +377,7 @@ final class CompanionImportTest extends TestCase
         return $asked['id'];
     }
 
-    private function send(string $id, string $name, string $content, ?string $token = null): ResponseInterface
+    private function send(string $id, ?string $name, string $content, ?string $token = null): ResponseInterface
     {
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->method('dispatch')->willReturnCallback(fn (object $command): object => match (true) {
@@ -350,6 +386,9 @@ final class CompanionImportTest extends TestCase
         });
         $recorder = function (ServerRequestInterface $request): ResponseInterface {
             $this->filed[] = $request;
+            if ($this->expireWhileFiling !== null) {
+                $this->db->executeStatement("UPDATE companion_action SET status = 'expired'");
+            }
 
             return $this->answer;
         };
@@ -361,12 +400,13 @@ final class CompanionImportTest extends TestCase
         $errors->method('process')->willReturnCallback(
             fn (ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface => $handler->handle($request)
         );
-        $handler = new CompanionImportRequestHandler($this->store, $dispatcher, $documents, $media, $errors, $this->createMock(EntityManagerInterface::class));
+        $handler = new CompanionImportRequestHandler($this->store, $dispatcher, $documents, $media, $errors, $this->createMock(EntityManagerInterface::class), new NullLogger());
 
         $stream = new Stream('php://memory', 'w+');
         $stream->write($content);
         $stream->rewind();
-        $request = (new ServerRequest([], ['file' => new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $name, 'application/x-msdownload')], "https://portia.test/api/companion/actions/{$id}/file", 'POST'))
+        $files = $name === null ? [] : ['file' => new UploadedFile($stream, strlen($content), UPLOAD_ERR_OK, $name, 'application/x-msdownload')];
+        $request = (new ServerRequest([], $files, "https://portia.test/api/companion/actions/{$id}/file", 'POST'))
             ->withHeader('Authorization', 'Bearer ' . ($token ?? $this->token))
             ->withAttribute('id', $id);
 
