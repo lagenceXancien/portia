@@ -49,7 +49,8 @@ export function linkedConversation() {
                     const child = response.data || {};
                     this.state = child.state;
                     this.title = child.title || this.title;
-                    this.note = child.preview || '';
+                    // Plain words: the preview is the answer's markdown, cut short.
+                    this.note = String(child.preview || '').replace(/[#*_`>|]+/g, '').replace(/\s+/g, ' ').trim();
                     // The sidebar row, when listed, follows the same reading.
                     if (this.$store.recents?.find(child.id)) {
                         this.$store.recents.upsert(child);
