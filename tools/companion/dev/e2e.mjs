@@ -115,7 +115,7 @@ try {
   ok(credentialExists(), "token stored in Windows Credential Manager");
   if (hello) {
     const b = hello.body;
-    ok(b.platform === "windows" && b.version === "0.4.0" && !!b.name, "hello carries name, platform, version", b.name);
+    ok(b.platform === "windows" && b.version === "0.5.0" && !!b.name, "hello carries name, platform, version", b.name);
     ok(b.folders.length === 1 && b.folders[0].label === "Clients", "hello carries the authorized folder", b.folders[0]?.path);
   }
 

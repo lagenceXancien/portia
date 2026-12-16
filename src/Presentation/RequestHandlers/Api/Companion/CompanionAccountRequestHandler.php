@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Companion;
 
+use Companion\Infrastructure\CompanionReleases;
 use Companion\Infrastructure\CompanionStore;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -32,7 +33,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/requests/[uuid:id]', method: RequestMethod::GET)]
 final class CompanionAccountRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private CompanionStore $store)
+    public function __construct(private CompanionStore $store, private CompanionReleases $releases)
     {
     }
 
@@ -107,7 +108,7 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         }
 
         if ($request->getMethod() === 'GET') {
-            return new JsonResponse(['data' => $this->store->devicesOf($user)], StatusCode::OK, ['Cache-Control' => 'no-store']);
+            return new JsonResponse($this->devices($user), StatusCode::OK, ['Cache-Control' => 'no-store']);
         }
 
         if ($request->getMethod() === 'DELETE') {
@@ -130,5 +131,22 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         return $decided
             ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
             : new JsonResponse(['message' => __('This code is unknown or has expired. Start again from the Portia app on your computer.')], StatusCode::NOT_FOUND);
+    }
+
+    /**
+     * « My computers »: each computer with its version against the newest one handed out, and whether there is an
+     * app to download.
+     *
+     * @return array{data:list<array<string,mixed>>,download:bool}
+     */
+    private function devices(UserEntity $user): array
+    {
+        return [
+            'data' => array_map(
+                fn (array $device): array => $device + ['up_to_date' => $this->releases->isCurrent($device['platform'], $device['version'])],
+                $this->store->devicesOf($user)
+            ),
+            'download' => $this->releases->installer('windows') !== null,
+        ];
     }
 }

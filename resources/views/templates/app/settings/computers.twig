@@ -17,7 +17,15 @@
 	undone: __('The write is undone.'),
 } %}
 
+{% macro download_button() %}
+	<a href="api/companion/download/windows" class="self-start button" download data-testid="companion-download">
+		<i class="ti ti-download"></i>
+		{{ p__('button', 'Download Portia for Windows') }}
+	</a>
+{% endmacro %}
+
 {% block template %}
+	{% import _self as computers %}
 	<div class="flex flex-col gap-2 items-start">
 		<a href="app/settings" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
 			<span>{{ p__('button', 'Settings') }}</span>
@@ -65,6 +73,7 @@
 				<p class="text-sm text-content-dimmed">
 					{{ __('No computer linked yet. Install the Portia app on your Windows computer, then choose « Relier à Portia » in it.') }}
 				</p>
+				<template x-if="download">{{ computers.download_button() }}</template>
 			</section>
 		</template>
 
@@ -80,6 +89,8 @@
 								<span class="inline-block w-2 h-2 rounded-full" :class="device.online ? 'bg-success' : 'bg-line'"></span>
 								<span x-text="device.online ? '{{ __('Online')|e('js') }}' : '{{ __('Not connected')|e('js') }}'"></span>
 							</span>
+							<span class="block text-xs text-content-dimmed" data-testid="companion-version"
+								x-text="`{{ __('Version :version')|e('js') }}`.replace(':version', device.version) + ' · ' + (device.up_to_date ? '{{ __('Up to date')|e('js') }}' : '{{ __('Update pending')|e('js') }}')"></span>
 						</div>
 					</div>
 					<button type="button" class="shrink-0 button button-outline button-sm text-failure" @click="unlink(device)">
@@ -190,7 +201,9 @@
 				<li class="flex gap-2"><i class="mt-0.5 ti ti-folder"></i><span>{{ __('Only the folders you pick on the computer. Nothing else on it can be reached.') }}</span></li>
 				<li class="flex gap-2"><i class="mt-0.5 ti ti-hand-stop"></i><span>{{ __('Every write and every command waits for your approval in the Chat, unless you allowed it here.') }}</span></li>
 				<li class="flex gap-2"><i class="mt-0.5 ti ti-plug-connected-x"></i><span>{{ __('Unlinking here, or in the app, stops everything at once.') }}</span></li>
+				<li class="flex gap-2"><i class="mt-0.5 ti ti-refresh"></i><span>{{ __('The app updates itself, between two actions: nothing under way is cut.') }}</span></li>
 			</ul>
+			<template x-if="download">{{ computers.download_button() }}</template>
 		</section>
 	</div>
 

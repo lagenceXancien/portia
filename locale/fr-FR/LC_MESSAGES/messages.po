@@ -55359,3 +55359,16 @@ msgstr "Télécharger en Markdown"
 
 msgid "The file could not be prepared. Try again."
 msgstr "Le fichier n’a pas pu être préparé. Réessayez."
+
+msgctxt "button"
+msgid "Download Portia for Windows"
+msgstr "Télécharger Portia pour Windows"
+
+msgid "Up to date"
+msgstr "À jour"
+
+msgid "Update pending"
+msgstr "Mise à jour en attente"
+
+msgid "The app updates itself, between two actions: nothing under way is cut."
+msgstr "L’application se met à jour seule, entre deux actions : rien de ce qui est en cours n’est coupé."
