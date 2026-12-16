@@ -589,6 +589,10 @@
 								// this is the turn's live surface.
 								flush();
 								result.push({ type: 'questions', part });
+							} else if (type === 'tool' && part.name === 'propose_conversation') {
+								// « New conversation » or « Continue here », then the child's card.
+								flush();
+								result.push({ type: 'linked_conversation', part });
 							} else if (type === 'tool' && part.name === 'pick_voice') {
 								flush();
 								result.push({ type: 'voices', part });
@@ -987,6 +991,12 @@
 								<div class="flex gap-2 items-center text-sm text-content-dimmed">
 									<i class="ti ti-plug-connected-x"></i>
 									<span>{{ __('A step here waited on a tool that is no longer available, so it was skipped.') }}</span>
+								</div>
+							</template>
+
+							<template x-if="group.type === 'linked_conversation'">
+								<div @questions:submit.stop="submitAnswers($event.detail)" @linked:new.stop="startLinkedConversation($event.detail)">
+									{% include "/snippets/cards/linked-conversation.twig" with { 'ref': ref } %}
 								</div>
 							</template>
 

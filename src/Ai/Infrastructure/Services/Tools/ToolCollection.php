@@ -420,6 +420,17 @@ class ToolCollection implements IteratorAggregate
                 }
             }
 
+            // Offered wherever the clarifying questions are: the same plan
+            // right, the same kind of card (linked conversations, 16/12).
+            if (
+                $key === ProposeConversation::LOOKUP_KEY
+                && isset($yielded[AskQuestions::LOOKUP_KEY])
+                && !isset($yielded[$key])
+            ) {
+                $yielded[$key] = true;
+                yield $key => $tool;
+            }
+
             if ($key === KeyFacts::LOOKUP_KEY && !isset($yielded[$key])) {
                 // Key facts is always enabled internally
                 $yielded[$key] = true;

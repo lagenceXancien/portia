@@ -55359,3 +55359,29 @@ msgstr "Télécharger en Markdown"
 
 msgid "The file could not be prepared. Try again."
 msgstr "Le fichier n’a pas pu être préparé. Réessayez."
+
+msgid "This looks like a new subject"
+msgstr "Cela ressemble à un nouveau sujet"
+
+msgid "Open it in its own conversation, linked to this one?"
+msgstr "L’ouvrir dans sa propre conversation, liée à celle-ci ?"
+
+msgctxt "button"
+msgid "Continue here"
+msgstr "Continuer ici"
+
+msgctxt "button"
+msgid "New conversation"
+msgstr "Nouvelle conversation"
+
+msgid "Continued in this conversation"
+msgstr "Poursuivi dans cette conversation"
+
+msgid "Stopped before the end"
+msgstr "Arrêtée avant la fin"
+
+msgid "Show linked conversations"
+msgstr "Afficher les conversations liées"
+
+msgid "Hide linked conversations"
+msgstr "Masquer les conversations liées"

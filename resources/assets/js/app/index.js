@@ -117,6 +117,10 @@ const alpineComponentLoaders = [
         load: () => import('./shortcuts-settings.js').then(({ shortcutsSettings }) => shortcutsSettings()),
     },
     {
+        names: ['linkedConversation'],
+        load: () => import('./linked-conversation.js').then(({ linkedConversation }) => linkedConversation()),
+    },
+    {
         names: ['voicePicker'],
         load: () => import('./voice-picker.js').then(({ voicePicker }) => voicePicker()),
     },
