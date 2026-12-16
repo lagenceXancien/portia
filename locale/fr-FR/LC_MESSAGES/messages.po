@@ -55394,3 +55394,6 @@ msgstr "Afficher le chat"
 
 msgid "Hide chat"
 msgstr "Masquer le chat"
+
+msgid "Preparing « :name »…"
+msgstr "Je prépare « :name »…"
