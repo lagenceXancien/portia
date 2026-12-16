@@ -10,7 +10,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 
 | Écosystème | Périmètre | Paquets |
 | --- | --- | --- |
-| composer | production | 160 |
+| composer | production | 161 |
 | composer | développement | 35 |
 | npm | production | 122 |
 | npm | développement | 225 |
@@ -29,7 +29,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | LGPL-3.0 | 1 | 0 |
 | LGPL-3.0-only | 1 | 0 |
 | LGPL-3.0-or-later | 0 | 1 |
-| MIT | 234 | 194 |
+| MIT | 235 | 194 |
 | MIT-0 | 0 | 2 |
 | MPL-2.0 | 0 | 12 |
 | Python-2.0 | 1 | 0 |
@@ -47,12 +47,12 @@ multi-licences, licences de données, paquets internes, licence absente.
 | avatawork/default | 2.1.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/loops | 1.0.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/paystack | 3.0.2 | composer | production | proprietary | paquet interne du dépôt (packages/) |
-| nette/php-generator | v4.1.8 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
-| nette/schema | v1.3.6 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
-| nette/utils | v4.1.5 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/php-generator | v4.2.5 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/schema | v1.4.0 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/utils | v4.1.6 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | phpcompatibility/php-compatibility | 9.3.5 | composer | développement | LGPL-3.0-or-later | LGPL : outil de développement, absent de la production |
 | phpoffice/phpword | 1.4.0 | composer | production | LGPL-3.0-only | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
-| smalot/pdfparser | v2.12.0 | composer | production | LGPL-3.0 | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
+| smalot/pdfparser | v2.15.0 | composer | production | LGPL-3.0 | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
 | argparse | 2.0.1 | npm | production | Python-2.0 | Python-2.0 (licence PSF, permissive) : sert à la seule ligne de commande de remarkable, absent des écrans construits |
 | caniuse-lite | 1.0.30001815 | npm | développement | CC-BY-4.0 | CC-BY-4.0 : données, outil de construction, absent de la production |
 | lightningcss | 1.32.0 | npm | développement | MPL-2.0 | copyleft par fichier : paquets de construction non modifiés, absents de la production |
@@ -88,15 +88,15 @@ multi-licences, licences de données, paquets internes, licence absente.
 | aws/aws-crt-php | v1.2.7 | production | Apache-2.0 |
 | aws/aws-sdk-php | 3.388.12 | production | Apache-2.0 |
 | brick/math | 0.18.0 | production | MIT |
-| carbonphp/carbon-doctrine-types | 3.2.0 | production | MIT |
-| composer/ca-bundle | 1.5.14 | production | MIT |
-| composer/class-map-generator | 1.8.0 | production | MIT |
-| composer/composer | 2.10.3 | production | MIT |
+| carbonphp/carbon-doctrine-types | 3.2.1 | production | MIT |
+| composer/ca-bundle | 1.6.2 | production | MIT |
+| composer/class-map-generator | 1.9.1 | production | MIT |
+| composer/composer | 2.11.4 | production | MIT |
 | composer/metadata-minifier | 1.0.1 | production | MIT |
 | composer/pcre | 3.3.2 | production | MIT |
-| composer/semver | 3.6.0 | production | MIT |
+| composer/semver | 3.6.2 | production | MIT |
 | composer/spdx-licenses | 1.6.0 | production | MIT |
-| composer/xdebug-handler | 3.0.5 | production | MIT |
+| composer/xdebug-handler | 3.1.1 | production | MIT |
 | dflydev/dot-access-data | v3.0.3 | production | MIT |
 | doctrine/collections | 2.3.0 | production | MIT |
 | doctrine/dbal | 4.2.3 | production | MIT |
@@ -123,11 +123,11 @@ multi-licences, licences de données, paquets internes, licence absente.
 | google/grpc-gcp | v0.4.1 | production | Apache-2.0 |
 | google/longrunning | 0.4.7 | production | Apache-2.0 |
 | google/protobuf | v4.33.6 | production | BSD-3-Clause |
-| graham-campbell/result-type | v1.1.3 | production | MIT |
+| graham-campbell/result-type | v1.2.0 | production | MIT |
 | grpc/grpc | 1.85.4 | production | Apache-2.0 |
-| guzzlehttp/guzzle | 7.15.2 | production | MIT |
-| guzzlehttp/promises | 2.5.1 | production | MIT |
-| guzzlehttp/psr7 | 2.13.0 | production | MIT |
+| guzzlehttp/guzzle | 7.19.0 | production | MIT |
+| guzzlehttp/promises | 2.6.2 | production | MIT |
+| guzzlehttp/psr7 | 2.13.8 | production | MIT |
 | internal/destroy | 1.0.0 | production | BSD-3-Clause |
 | internal/promise | 3.4.1 | production | MIT |
 | iziphp/autoloader | v1.0.0 | production | MIT |
@@ -140,11 +140,11 @@ multi-licences, licences de données, paquets internes, licence absente.
 | iziphp/http-server-handler | v1.0.0 | production | MIT |
 | iziphp/menv | v2.0.0 | production | MIT |
 | iziphp/router | v1.2.1 | production | MIT |
-| justinrainbow/json-schema | 6.13.1 | production | MIT |
+| justinrainbow/json-schema | 6.16.0 | production | MIT |
 | kint-php/kint | 5.1.1 | développement | MIT |
 | kornrunner/blurhash | v1.2.2 | production | MIT |
-| laminas/laminas-diactoros | 3.6.0 | production | BSD-3-Clause |
-| league/commonmark | 2.10.3 | production | BSD-3-Clause |
+| laminas/laminas-diactoros | 3.9.1 | production | BSD-3-Clause |
+| league/commonmark | 2.10.13 | production | BSD-3-Clause |
 | league/config | v1.2.0 | production | BSD-3-Clause |
 | league/flysystem | 3.36.0 | production | MIT |
 | league/flysystem-aws-s3-v3 | 3.35.2 | production | MIT |
@@ -158,10 +158,10 @@ multi-licences, licences de données, paquets internes, licence absente.
 | monolog/monolog | 3.9.0 | production | MIT |
 | mtdowling/jmespath.php | 2.9.2 | production | MIT |
 | myclabs/deep-copy | 1.13.4 | développement | MIT |
-| nesbot/carbon | 3.13.1 | production | MIT |
-| nette/php-generator | v4.1.8 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
-| nette/schema | v1.3.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
-| nette/utils | v4.1.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nesbot/carbon | 3.15.2 | production | MIT |
+| nette/php-generator | v4.2.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nette/schema | v1.4.0 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nette/utils | v4.1.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nikic/php-parser | v5.9.0 | production | BSD-3-Clause |
 | pdepend/pdepend | 2.16.2 | développement | BSD-3-Clause |
 | phar-io/manifest | 2.0.4 | développement | BSD-3-Clause |
@@ -173,7 +173,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | phpoffice/math | 0.3.0 | production | MIT |
 | phpoffice/phpspreadsheet | 5.10.0 | production | MIT |
 | phpoffice/phpword | 1.4.0 | production | LGPL-3.0-only |
-| phpoption/phpoption | 1.9.3 | production | Apache-2.0 |
+| phpoption/phpoption | 1.10.0 | production | Apache-2.0 |
 | phpstan/phpstan | 1.12.26 | développement | MIT |
 | phpunit/php-code-coverage | 9.2.32 | développement | BSD-3-Clause |
 | phpunit/php-file-iterator | 3.0.6 | développement | BSD-3-Clause |
@@ -214,10 +214,10 @@ multi-licences, licences de données, paquets internes, licence absente.
 | sebastian/resource-operations | 3.0.4 | développement | BSD-3-Clause |
 | sebastian/type | 3.2.1 | développement | BSD-3-Clause |
 | sebastian/version | 3.0.2 | développement | BSD-3-Clause |
-| seld/jsonlint | 1.12.1 | production | MIT |
+| seld/jsonlint | 1.12.4 | production | MIT |
 | seld/phar-utils | 1.2.3 | production | MIT |
 | seld/signal-handler | 2.0.2 | production | MIT |
-| smalot/pdfparser | v2.12.0 | production | LGPL-3.0 |
+| smalot/pdfparser | v2.15.0 | production | LGPL-3.0 |
 | somnambulist/validation | 1.12.2 | production | MIT |
 | spiral/attributes | v3.1.8 | production | MIT |
 | spiral/core | 3.17.1 | production | MIT |
@@ -233,47 +233,48 @@ multi-licences, licences de données, paquets internes, licence absente.
 | spiral/tokenizer | 3.17.1 | production | MIT |
 | squizlabs/php_codesniffer | 3.13.6 | développement | BSD-3-Clause |
 | stripe/stripe-php | v16.6.0 | production | MIT |
-| symfony/cache | v7.4.14 | production | MIT |
-| symfony/cache-contracts | v3.7.1 | production | MIT |
-| symfony/clock | v7.4.8 | production | MIT |
-| symfony/config | v7.4.23 | développement | MIT |
-| symfony/console | v7.4.14 | production | MIT |
-| symfony/dependency-injection | v7.2.6 | développement | MIT |
+| symfony/cache | v7.4.27 | production | MIT |
+| symfony/cache-contracts | v3.8.1 | production | MIT |
+| symfony/clock | v7.4.21 | production | MIT |
+| symfony/config | v7.4.27 | développement | MIT |
+| symfony/console | v7.4.27 | production | MIT |
+| symfony/dependency-injection | v7.4.27 | développement | MIT |
 | symfony/deprecation-contracts | v3.8.1 | production | MIT |
 | symfony/event-dispatcher | v7.4.17 | production | MIT |
 | symfony/event-dispatcher-contracts | v3.8.1 | production | MIT |
-| symfony/filesystem | v7.4.23 | production | MIT |
-| symfony/finder | v7.4.20 | production | MIT |
-| symfony/http-client | v7.4.25 | production | MIT |
+| symfony/filesystem | v7.4.27 | production | MIT |
+| symfony/finder | v7.4.27 | production | MIT |
+| symfony/http-client | v7.4.27 | production | MIT |
 | symfony/http-client-contracts | v3.8.1 | production | MIT |
-| symfony/intl | v7.2.6 | production | MIT |
-| symfony/mailer | v7.4.24 | production | MIT |
-| symfony/mime | v7.4.24 | production | MIT |
+| symfony/intl | v7.4.27 | production | MIT |
+| symfony/mailer | v7.4.27 | production | MIT |
+| symfony/mime | v7.4.27 | production | MIT |
 | symfony/polyfill-ctype | v1.37.0 | production | MIT |
-| symfony/polyfill-intl-grapheme | v1.38.1 | production | MIT |
+| symfony/polyfill-intl-grapheme | v1.44.1 | production | MIT |
 | symfony/polyfill-intl-idn | v1.43.0 | production | MIT |
 | symfony/polyfill-intl-normalizer | v1.43.0 | production | MIT |
-| symfony/polyfill-mbstring | v1.43.3 | production | MIT |
+| symfony/polyfill-mbstring | v1.44.1 | production | MIT |
 | symfony/polyfill-php73 | v1.37.0 | production | MIT |
 | symfony/polyfill-php80 | v1.43.0 | production | MIT |
 | symfony/polyfill-php81 | v1.38.1 | production | MIT |
-| symfony/polyfill-php83 | v1.43.0 | production | MIT |
+| symfony/polyfill-php83 | v1.44.1 | production | MIT |
 | symfony/polyfill-php84 | v1.43.0 | production | MIT |
-| symfony/process | v7.4.22 | production | MIT |
+| symfony/polyfill-time | v1.42.0 | production | MIT |
+| symfony/process | v7.4.27 | production | MIT |
 | symfony/service-contracts | v3.8.1 | production | MIT |
-| symfony/stopwatch | v7.2.4 | production | MIT |
-| symfony/string | v7.4.13 | production | MIT |
-| symfony/translation | v7.4.14 | production | MIT |
-| symfony/translation-contracts | v3.7.1 | production | MIT |
-| symfony/var-dumper | v6.4.21 | développement | MIT |
-| symfony/var-exporter | v7.2.6 | production | MIT |
-| symfony/yaml | v7.4.23 | production | MIT |
+| symfony/stopwatch | v7.4.25 | production | MIT |
+| symfony/string | v7.4.27 | production | MIT |
+| symfony/translation | v7.4.27 | production | MIT |
+| symfony/translation-contracts | v3.8.1 | production | MIT |
+| symfony/var-dumper | v6.4.51 | développement | MIT |
+| symfony/var-exporter | v7.4.27 | production | MIT |
+| symfony/yaml | v7.4.27 | production | MIT |
 | temporal/sdk | v2.17.1 | production | MIT |
 | theseer/tokenizer | 1.2.3 | développement | BSD-3-Clause |
 | twig/intl-extra | v3.26.0 | production | MIT |
 | twig/markdown-extra | v3.31.1 | production | MIT |
 | twig/twig | v3.31.1 | production | BSD-3-Clause |
-| vlucas/phpdotenv | v5.6.2 | production | BSD-3-Clause |
+| vlucas/phpdotenv | v5.8.1 | production | BSD-3-Clause |
 
 ## Paquets JavaScript (npm)
 

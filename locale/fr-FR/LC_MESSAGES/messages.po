@@ -55359,3 +55359,10 @@ msgstr "Télécharger en Markdown"
 
 msgid "The file could not be prepared. Try again."
 msgstr "Le fichier n’a pas pu être préparé. Réessayez."
+
+msgctxt "button"
+msgid "Play"
+msgstr "Lire"
+
+msgid "Toggle sidebar"
+msgstr "Basculer la barre latérale"
