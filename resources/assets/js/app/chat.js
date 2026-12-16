@@ -5402,8 +5402,9 @@ ${edit.text}`;
             const launchTitle = this.launchTitle;
             this.launchTitle = null;
             if (launchTitle && resp.data?.id) {
-                resp = await api.post(`/library/conversations/${resp.data.id}`, { title: launchTitle.substring(0, 255) }, { errorHandler: false })
-                    .catch(() => resp);
+                await api.post(`/library/conversations/${resp.data.id}`, { title: launchTitle.substring(0, 255) }, { errorHandler: false })
+                    .then(() => { resp.data.title = launchTitle.substring(0, 255); })
+                    .catch(() => {});
             }
             let conversation = this.normalizeConversation(resp.data);
 
