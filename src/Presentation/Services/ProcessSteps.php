@@ -1384,7 +1384,13 @@ class ProcessSteps
                 $cleanLabel = trim((string) preg_replace('/\{([^{}\n]{1,60})\}/u', '$1', $label));
                 $verdict = $port === 'yes' ? p__('process', 'Yes') : ($port === 'no' ? p__('process', 'No') : '');
 
-                return $verdict !== '' ? $cleanLabel . ' · ' . $verdict : $cleanLabel;
+                if ($verdict === '') {
+                    return $cleanLabel;
+                }
+                // « Brief reçu = oui · Non » read as a contradiction (essai 16/12): the condition as a question, then its answer.
+                $question = trim((string) preg_replace('/\s*=\s*(oui|yes|vrai|true)\s*$/iu', '', $cleanLabel));
+
+                return rtrim($question, ' ?') . ' ? → ' . $verdict;
             }
             if (in_array($type, ['move', 'notify', 'action'], true)) {
                 return $label;
@@ -1517,10 +1523,11 @@ class ProcessSteps
             if ($phase !== '') {
                 $contextParts[] = $phase;
             }
-            $contextParts = array_merge($contextParts, array_slice(self::answerFacts($answers, $folder->getName()), 0, 7 - count($contextParts)));
+            $contextParts = array_merge($contextParts, array_slice(self::answerFacts($answers, $folder->getName()), 0, 12 - count($contextParts)));
 
+            // One fact a line (essai 16/12: a « · » run was hard to read, and the cap dropped answers).
             $lines = [];
-            $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
+            $lines[] = __('Context') . " :\n" . implode("\n", array_map(static fn (string $part): string => '• ' . $part, $contextParts));
 
             $safeStep = str_replace(['« ', ' »', '«', '»'], ['“', '”', '“', '”'], $stepLabel);
             $expected = $explicit !== ''
