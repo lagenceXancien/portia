@@ -951,6 +951,29 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame(CompanionStore::CONNECTION_LOST, $this->store->outcome($seen)['error']);
     }
 
+    /**
+     * A computer's own pass ends only its actions; an action asked from « Mes ordinateurs » rings no Chat; one past the
+     * seven minutes keeps « connection cut ».
+     */
+    public function testACutOffActionIsEndedOnceForItsOwnComputer(): void
+    {
+        $device = $this->link();
+        $fromPage = $this->store->enqueue($device, $this->workspace, $this->yves, 'Mes ordinateurs', 'write_file', ['path' => 'C:\a.txt', 'content' => 'a']);
+        $this->store->claimNext($device);
+        $this->age($fromPage, 140, 140);
+        $late = $this->parkedWrite($this->store, $device, 'm-2');
+        $this->age($late, 500, 500);
+        $this->stale($device);
+        $this->signal->calls = [];
+
+        $this->assertSame(0, $this->store->expireStale(random_bytes(16)), 'another computer has nothing to end');
+        $this->assertSame(2, $this->store->expireStale($device['id']));
+
+        $this->assertSame(CompanionStore::CONNECTION_LOST, $this->store->outcome($fromPage)['error']);
+        $this->assertSame(CompanionStore::CONNECTION_LOST, $this->store->outcome($late)['error'], 'ended once, as « connection cut »');
+        $this->assertSame(['user:' . $this->yves->getId()->getValue()->toString()], array_column($this->signal->calls, 1), 'only the parked turn is rung');
+    }
+
     /** A computer still there reads the refusal and answers it itself, as before. */
     public function testARefusalAnOnlineComputerReadsIsLeftToIt(): void
     {

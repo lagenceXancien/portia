@@ -513,12 +513,15 @@ final class CompanionStore
             . ' JOIN companion_device d ON d.id = a.device_id'
             . " WHERE a.status = 'claimed' AND ("
             . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
-            . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))";
+            . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))"
+            // Only computers not seen lately count toward the batch; whether they listen is asked below.
+            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)';
         $params = [
             self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
             self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
+            self::now(-self::ONLINE_SECONDS),
         ];
-        $types = [ParameterType::STRING, ParameterType::STRING];
+        $types = [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING];
         if ($deviceBytes !== null) {
             $sql .= ' AND a.device_id = ?';
             $params[] = $deviceBytes;
