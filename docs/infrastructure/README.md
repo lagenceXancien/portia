@@ -18,6 +18,8 @@ Docker, le [README](../../README.md).
 | npm | fourni avec Node 24 | `npm ci` | — |
 | MySQL | 8.4.10 (`mysql:8.4.10`, épinglé par digest) | 8.4.10, même image (job `mysql-migrations`) ; tests unitaires sur SQLite en mémoire | MySQL 8.4 en production ; SQLite pour dev, tests et installation fraîche |
 | Supervisor | 4.2.5 (Debian) | — | tout superviseur de processus |
+| RoadRunner (serveur d'événements uniquement) | 2025.1.15, binaire repris de `ghcr.io/roadrunner-server/roadrunner:2025.1.15`, épinglé par digest | — | celle que `roadrunner-php/centrifugo` 2.4 sait servir |
+| Centrifugo (serveur d'événements uniquement) | 6.10.4 (`centrifugo/centrifugo:v6.10.4`, épinglé par digest), profil Compose `realtime` | — | Centrifugo 6 |
 | phpMyAdmin (recette uniquement) | 5.2.3 | — | — |
 | Stockage S3 (recette et CI uniquement) | SeaweedFS 4.48, profil Compose `s3` | 4.48, même image ; absent de la CI fusionnée (reporté après l'ouverture du 28/10) | tout fournisseur compatible S3 en production |
 | Trivy (scan CVE) | 0.74.0 | 0.74.0 | — |
@@ -73,8 +75,12 @@ tests (`bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip`).
 client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI──► php-fpm :9000 (www-data)
                                                           │
                      cron-runner (www-data, cron.php toutes les 60 s)
+                     realtime (www-data, RoadRunner : endormi tant que REALTIME_ENABLED est éteint)
                      supervisord (www-data, PID 1)
 ```
+
+Le serveur d'événements (Centrifugo, RoadRunner) est décrit dans
+[REALTIME.md](REALTIME.md).
 
 - **Aucun processus root en fonctionnement** (US-051) : `supervisord`,
   `nginx`, `php-fpm` et le lanceur cron tournent sous `www-data` (uid 33),
@@ -97,7 +103,7 @@ client ──► :8000 (hôte) ──► nginx :8080 (www-data) ──FastCGI─
   à blanc : `DEBUG`, `CACHE`, secret JWT, trousseaux, pilote de base de
   données), migrations bloquantes, administrateur initial, puis supervisor.
 - **Arrêt** : `SIGTERM` est reçu par `supervisord` (PID 1), qui arrête
-  proprement les trois programmes ; code de sortie 0.
+  proprement les quatre programmes ; code de sortie 0.
 - **Web** : seul `/index.php` est exécuté par PHP ; tout autre fichier
   `.php` répond 404. Sous `/uploads/`, le contenu actif (PHP, HTML, SVG,
   JavaScript) répond 403.

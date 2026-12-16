@@ -13,6 +13,7 @@ import api from './api.js';
 import { navSectionView } from '../base/nav-section.js';
 import { registerAnchored } from '../base/anchored.js';
 import { initPerformanceMonitoring } from './performance.js';
+import { startRealtime } from './realtime.js';
 import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
@@ -69,6 +70,8 @@ initGenerationClock();
 initStudioHandoff();
 initInsights();
 navSectionView();
+// Signed-in pages listen on the event server when it is on (the layout names the stream only then).
+startRealtime();
 
 // The canvas store is read by chat as well as by the canvas pane, so both
 // loaders share one registration: a second canvasView() would reset the store.

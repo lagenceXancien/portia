@@ -10,7 +10,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 
 | Écosystème | Périmètre | Paquets |
 | --- | --- | --- |
-| composer | production | 160 |
+| composer | production | 161 |
 | composer | développement | 35 |
 | npm | production | 122 |
 | npm | développement | 225 |
@@ -29,7 +29,7 @@ sont expliqués dans [OPEN_SOURCE.md](OPEN_SOURCE.md).
 | LGPL-3.0 | 1 | 0 |
 | LGPL-3.0-only | 1 | 0 |
 | LGPL-3.0-or-later | 0 | 1 |
-| MIT | 234 | 194 |
+| MIT | 235 | 194 |
 | MIT-0 | 0 | 2 |
 | MPL-2.0 | 0 | 12 |
 | Python-2.0 | 1 | 0 |
@@ -196,6 +196,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | ramsey/collection | 2.1.1 | production | MIT |
 | ramsey/uuid | 4.9.3 | production | MIT |
 | ramsey/uuid-doctrine | 2.1.0 | production | MIT |
+| roadrunner-php/centrifugo | 2.4.0 | production | MIT |
 | roadrunner-php/roadrunner-api-dto | v1.14.1 | production | MIT |
 | roadrunner-php/version-checker | v1.1.0 | production | MIT |
 | sebastian/cli-parser | 1.0.2 | développement | BSD-3-Clause |

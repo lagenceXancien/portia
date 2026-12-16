@@ -7,7 +7,14 @@ namespace Companion\Infrastructure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
+use Realtime\Application\PresenceInterface;
+use Realtime\Application\SignalInterface;
+use Realtime\Domain\Channel;
+use Realtime\Domain\ChannelNamespace;
+use Realtime\Domain\SignalKind;
+use Realtime\Domain\Subject;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -15,21 +22,68 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Portia on the person's computer: pairings, computers and the actions the Chat sends them.
  *
  * Plain SQL rather than entities: the computer's long poll and the Chat's wait both read rows another process
- * just wrote, and an entity manager would hand back its own stale copy.
+ * just wrote, and an entity manager would hand back its own stale copy. Each statement is committed as it runs: no
+ * caller holds a transaction around this store, which is what lets the doorbell ring right after an insert. Should one
+ * ever do so, the ring may come before the commit: a warning says so in the log.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the module's one way to its tables, its doorbell and its log
  */
 final class CompanionStore
 {
-    /** A computer that has not asked for work for this long is not offered to the Chat. */
+    /**
+     * A computer that has not asked for work for this long is not offered to the Chat, unless it listens on the event
+     * server: such a computer asks only when it is rung.
+     */
     public const ONLINE_SECONDS = 90;
 
     /** How long the computer waits for an answer in Portia before refusing. */
     public const APPROVAL_SECONDS = 120;
 
+    /** How long a command's « for this conversation » answer lasts on the computer (the app's GRANT_MS). */
+    public const GRANT_SECONDS = 3600;
+
+    /** What the computer says of a refusal (the app's MSG_REFUSED), said for it when it cannot read one. */
+    public const REFUSED_IN_PORTIA = 'La personne a refusé dans Portia.';
+
+    /** The kinds of action the person approves in Portia before the computer does them. */
+    public const GATED = ['write_file', 'run_command', 'add_folder'];
+
+    /** What nobody collected in this long is no longer awaited by any Chat. */
+    public const PENDING_SECONDS = 300;
+
+    /**
+     * What the computer took and did not finish in this long is given up: the approval's two minutes plus a command's
+     * own two minutes, with room to spare.
+     */
+    public const CLAIMED_SECONDS = 420;
+
+    /**
+     * Past the approval's two minutes, a computer that is no longer there will not answer: the action ends as « the
+     * connection was cut » instead of waiting CLAIMED_SECONDS (Sana, 16/12). The margin leaves the app time to send
+     * its own « nobody answered ». A command may still run its own two minutes after the approval, so it gets them.
+     */
+    public const CUT_GRACE_SECONDS = 15;
+
+    /** The error stored on an action ended because its computer was gone; the Chat tells the model so. */
+    public const CONNECTION_LOST = 'connection_lost';
+
+    /** The most actions one expiry pass gives up, so a pass stays short whatever was left behind. */
+    public const EXPIRE_BATCH = 200;
+
+    /** What stopWaiting() made of an action: dropped before the computer took it, left to the computer, or finished. */
+    public const STOP_DROPPED = 'dropped';
+    public const STOP_TAKEN = 'taken';
+    public const STOP_FINISHED = 'finished';
+
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     private const PAIRING_MINUTES = 10;
 
-    public function __construct(private Connection $db)
-    {
+    public function __construct(
+        private Connection $db,
+        private SignalInterface $signal,
+        private PresenceInterface $presence,
+        private LoggerInterface $logger,
+    ) {
     }
 
     /** @return array{id:string,code:string,secret:string,expires_in:int} */
@@ -154,6 +208,42 @@ final class CompanionStore
     }
 
     /**
+     * The id of the computer a token belongs to, for the event server; null when unknown, unlinked or its owner is no
+     * longer active. Reads only: listening is not asking for work, so the computer is not marked as seen.
+     */
+    public function linkedDeviceId(string $token): ?string
+    {
+        if ($token === '') {
+            return null;
+        }
+        $deviceId = $this->db->fetchOne(
+            'SELECT d.id FROM companion_device d JOIN user u ON u.id = d.user_id'
+            . ' WHERE d.token_hash = ? AND u.status = 1',
+            [hash('sha256', $token)]
+        );
+
+        return is_string($deviceId) ? Uuid::fromBytes($deviceId)->toString() : null;
+    }
+
+    /**
+     * Whether this computer is still linked to an active person.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) a Uuid is only made through its static constructors
+     */
+    public function isLinked(string $deviceId): bool
+    {
+        if (!Uuid::isValid($deviceId)) {
+            return false;
+        }
+
+        return $this->db->fetchOne(
+            'SELECT 1 FROM companion_device d JOIN user u ON u.id = d.user_id WHERE d.id = ? AND u.status = 1',
+            [Uuid::fromString($deviceId)->getBytes()],
+            [ParameterType::BINARY]
+        ) !== false;
+    }
+
+    /**
      * @param list<array{path:string,label:string}> $folders
      * @param list<array{path:string,label:string}> $rules
      */
@@ -196,7 +286,7 @@ final class CompanionStore
         );
 
         return array_map(function (array $row) use ($filed): array {
-            $device = self::present($row);
+            $device = $this->present($row);
             foreach ($device['folders'] as $i => $folder) {
                 $device['folders'][$i]['projects'] = [];
                 foreach ($filed as $f) {
@@ -210,7 +300,10 @@ final class CompanionStore
         }, $rows);
     }
 
-    /** The computer the Chat may use for this person: the one that asked for work most recently, if it is online. */
+    /**
+     * The computer the Chat may use for this person: the one that asked for work most recently, if it is online. The
+     * event server is asked only when no computer asked lately.
+     */
     public function onlineDeviceOf(UserEntity $user): ?array
     {
         $row = $this->db->fetchAssociative(
@@ -218,8 +311,22 @@ final class CompanionStore
             [self::bytes($user), self::now(-self::ONLINE_SECONDS)],
             [ParameterType::BINARY]
         );
+        if ($row !== false) {
+            return $row;
+        }
 
-        return $row === false ? null : $row;
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT * FROM companion_device WHERE user_id = ? ORDER BY last_seen_at DESC',
+            [self::bytes($user)],
+            [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            if ($this->presence->isPresent(self::channel($row['id']))) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     public function deviceOf(UserEntity $user, string $deviceId): ?array
@@ -236,14 +343,23 @@ final class CompanionStore
         return $row === false ? null : $row;
     }
 
-    /** Unlinking forgets the computer: its token stops working and its waiting actions go with it. */
+    /**
+     * Unlinking forgets the computer: its token stops working and its waiting actions go with it. A computer that
+     * listens on the event server is cut off once it is gone, and told not to come back with that token.
+     */
     public function forget(string $deviceBytes): void
     {
         $this->db->executeStatement('DELETE FROM companion_action WHERE device_id = ?', [$deviceBytes], [ParameterType::BINARY]);
         $this->db->executeStatement('DELETE FROM companion_device WHERE id = ?', [$deviceBytes], [ParameterType::BINARY]);
+        $device = self::channel($deviceBytes);
+        $this->signal->disconnect(new Subject($device->namespace->value, $device->identifier));
     }
 
-    /** @param array<string,mixed> $params */
+    /**
+     * @param array<string,mixed> $params
+     * @param null|string $messageId the Chat's message parked on this action, when the turn waits for it
+     * @param null|string $callId the call of that message the action answers
+     */
     public function enqueue(
         array $device,
         WorkspaceEntity $workspace,
@@ -252,6 +368,8 @@ final class CompanionStore
         string $kind,
         array $params,
         ?string $conversationId = null,
+        ?string $messageId = null,
+        ?string $callId = null,
     ): string {
         $id = Uuid::uuid4();
         $this->db->insert('companion_action', [
@@ -260,6 +378,8 @@ final class CompanionStore
             'workspace_id' => $workspace->getId()->getValue()->getBytes(),
             'user_id' => self::bytes($user),
             'conversation_id' => $conversationId,
+            'message_id' => $messageId,
+            'call_id' => $callId === null ? null : mb_substr($callId, 0, 100),
             'conversation_title' => self::clip($title, 255, 'Chat'),
             'kind' => $kind,
             'params' => json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -267,18 +387,20 @@ final class CompanionStore
             'created_at' => self::now(),
         ], ['id' => ParameterType::BINARY, 'device_id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
 
+        // Not held until the request ends: the Chat and « My computers » wait for the answer inside this very request.
+        // The insert above is already committed, so the computer finds the action when it comes to read.
+        $this->ring($device['id']);
+
         return $id->toString();
     }
 
-    /** The oldest action waiting for this computer, now marked as taken; null when there is none. */
+    /**
+     * The oldest action waiting for this computer, now marked as taken; null when there is none. Taking one that
+     * needs an approval rings its person: their Chat shows the card.
+     */
     public function claimNext(array $device): ?array
     {
-        // What nobody collected in five minutes is no longer awaited by any Chat.
-        $this->db->executeStatement(
-            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE device_id = ? AND status = 'pending' AND created_at < ?",
-            [self::now(), $device['id'], self::now(-300)],
-            [ParameterType::STRING, ParameterType::BINARY]
-        );
+        $this->expireStale($device['id']);
         $row = $this->db->fetchAssociative(
             "SELECT * FROM companion_action WHERE device_id = ? AND status = 'pending' ORDER BY created_at ASC",
             [$device['id']],
@@ -288,35 +410,298 @@ final class CompanionStore
             return null;
         }
         $taken = $this->db->executeStatement(
-            "UPDATE companion_action SET status = 'claimed' WHERE id = ? AND status = 'pending'",
-            [$row['id']],
-            [ParameterType::BINARY]
+            "UPDATE companion_action SET status = 'claimed', claimed_at = ? WHERE id = ? AND status = 'pending'",
+            [self::now(), $row['id']],
+            [ParameterType::STRING, ParameterType::BINARY]
         );
+        if ($taken !== 1) {
+            return null;
+        }
+        if (in_array($row['kind'], self::GATED, true)) {
+            $this->ringPerson((string) $row['user_id']);
+        }
 
-        return $taken === 1 ? $row : null;
+        return $row;
     }
 
-    /** @param array<string,mixed>|null $output */
+    /**
+     * The computer hands back a result, once. A Chat turn parked on it, or a card waiting for it, learns it from the
+     * ring on its person's channel, sent once the result is stored.
+     *
+     * @param array<string,mixed>|null $output
+     */
     public function finish(array $device, string $actionId, string $status, ?array $output, ?string $error): bool
     {
         if (!Uuid::isValid($actionId) || !in_array($status, ['done', 'refused', 'failed'], true)) {
             return false;
         }
         $result = json_encode(['output' => $output, 'error' => $error], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        $id = Uuid::fromString($actionId)->getBytes();
 
-        return $this->db->executeStatement(
+        $finished = $this->db->executeStatement(
             "UPDATE companion_action SET status = ?, result = ?, finished_at = ? WHERE id = ? AND device_id = ? AND status = 'claimed'",
-            [$status, $result, self::now(), Uuid::fromString($actionId)->getBytes(), $device['id']],
+            [$status, $result, self::now(), $id, $device['id']],
             [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
         ) === 1;
+        if ($finished) {
+            $row = $this->db->fetchAssociative('SELECT user_id, kind, message_id FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
+            if ($row !== false && ($row['message_id'] !== null || in_array($row['kind'], self::GATED, true))) {
+                $this->ringPerson((string) $row['user_id']);
+            }
+        }
+
+        return $finished;
     }
 
-    /** @return array{status:string,output:?array,error:?string} */
+    /**
+     * Gives up the actions nobody finished: waiting for the computer longer than PENDING_SECONDS, or taken by it longer
+     * than CLAIMED_SECONDS ago. Each is changed only if it is still in the state it was read in, so two passes at once
+     * give up each action once; a Chat turn parked on one is rung awake. At most EXPIRE_BATCH per pass.
+     *
+     * @param null|string $deviceBytes only this computer's actions
+     * @param null|string $messageId only the action this Chat message is parked on
+     * @return int how many were given up
+     */
+    public function expireStale(?string $deviceBytes = null, ?string $messageId = null): int
+    {
+        $sql = 'SELECT id, user_id, message_id, status FROM companion_action'
+            . " WHERE ((status = 'pending' AND created_at < ?) OR (status = 'claimed' AND COALESCE(claimed_at, created_at) < ?))";
+        $params = [self::now(-self::PENDING_SECONDS), self::now(-self::CLAIMED_SECONDS)];
+        $types = [ParameterType::STRING, ParameterType::STRING];
+        if ($deviceBytes !== null) {
+            $sql .= ' AND device_id = ?';
+            $params[] = $deviceBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($messageId !== null) {
+            $sql .= ' AND message_id = ?';
+            $params[] = $messageId;
+            $types[] = ParameterType::STRING;
+        }
+        $rows = $this->db->fetchAllAssociative($sql . ' ORDER BY created_at ASC LIMIT ' . self::EXPIRE_BATCH, $params, $types);
+
+        $expired = $this->endCutOff($deviceBytes, $messageId);
+        foreach ($rows as $row) {
+            $changed = $this->db->executeStatement(
+                "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ? AND status = ?",
+                [self::now(), $row['id'], $row['status']],
+                [ParameterType::STRING, ParameterType::BINARY, ParameterType::STRING]
+            );
+            if ($changed !== 1) {
+                continue;
+            }
+            $expired++;
+            if ($row['message_id'] !== null) {
+                $this->ringPerson((string) $row['user_id']);
+            }
+        }
+
+        return $expired;
+    }
+
+    /**
+     * Ends the actions taken by a computer that went away: past the approval's two minutes (a command: plus its own
+     * two minutes) and no longer online, it will not answer. Same guard as expireStale(): changed only while still
+     * claimed, and a parked turn is rung awake.
+     *
+     * @param null|string $deviceBytes only this computer's actions
+     * @param null|string $messageId only the action this Chat message is parked on
+     */
+    private function endCutOff(?string $deviceBytes, ?string $messageId): int
+    {
+        $sql = 'SELECT a.id, a.user_id, a.message_id, a.device_id, d.last_seen_at FROM companion_action a'
+            . ' JOIN companion_device d ON d.id = a.device_id'
+            . " WHERE a.status = 'claimed' AND ("
+            . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
+            . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))"
+            // Only computers not seen lately count toward the batch; whether they listen is asked below.
+            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)';
+        $params = [
+            self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
+            self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
+            self::now(-self::ONLINE_SECONDS),
+        ];
+        $types = [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING];
+        if ($deviceBytes !== null) {
+            $sql .= ' AND a.device_id = ?';
+            $params[] = $deviceBytes;
+            $types[] = ParameterType::BINARY;
+        }
+        if ($messageId !== null) {
+            $sql .= ' AND a.message_id = ?';
+            $params[] = $messageId;
+            $types[] = ParameterType::STRING;
+        }
+        $rows = $this->db->fetchAllAssociative($sql . ' ORDER BY a.created_at ASC LIMIT ' . self::EXPIRE_BATCH, $params, $types);
+
+        $online = [];
+        $ended = 0;
+        foreach ($rows as $row) {
+            $online[$row['device_id']] ??= $this->isOnline($row);
+            if ($online[$row['device_id']]) {
+                continue;
+            }
+            $changed = $this->db->executeStatement(
+                "UPDATE companion_action SET status = 'expired', result = ?, finished_at = ? WHERE id = ? AND status = 'claimed'",
+                [json_encode(['output' => null, 'error' => self::CONNECTION_LOST]), self::now(), $row['id']],
+                [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+            );
+            if ($changed !== 1) {
+                continue;
+            }
+            $ended++;
+            if ($row['message_id'] !== null) {
+                $this->ringPerson((string) $row['user_id']);
+            }
+        }
+
+        return $ended;
+    }
+
+    /**
+     * Where the action a Chat message is parked on stands, for that person in that workspace; null when there is none.
+     * An action nobody finished in time is given up first, so a page that reads it never waits on it forever.
+     *
+     * @return null|array{id:string,kind:string,status:string,decision:?string}
+     */
+    public function actionOfMessage(UserEntity $user, WorkspaceEntity $workspace, string $messageId): ?array
+    {
+        if (!Uuid::isValid($messageId)) {
+            return null;
+        }
+        $this->expireStale(null, $messageId);
+        $row = $this->db->fetchAssociative(
+            'SELECT id, kind, status, decision FROM companion_action WHERE message_id = ? AND user_id = ? AND workspace_id = ?'
+            . ' ORDER BY created_at DESC',
+            [$messageId, self::bytes($user), $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return $row === false ? null : [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'kind' => (string) $row['kind'],
+            'status' => (string) $row['status'],
+            'decision' => is_string($row['decision']) ? $row['decision'] : null,
+        ];
+    }
+
+    /**
+     * The action a parked call of a Chat message waits for, as stored: whoever reads it checks it belongs to the
+     * conversation and workspace in hand.
+     *
+     * @return null|array{id:string,workspace_id:string,conversation_id:?string,status:string,decision:?string,output:?array,error:?string,taken:bool}
+     */
+    public function actionForCall(string $messageId, string $callId): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT id, workspace_id, conversation_id, status, decision, result, claimed_at FROM companion_action'
+            . ' WHERE message_id = ? AND call_id = ? ORDER BY created_at DESC',
+            [$messageId, mb_substr($callId, 0, 100)]
+        );
+        if ($row === false) {
+            return null;
+        }
+        $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'workspace_id' => Uuid::fromBytes($row['workspace_id'])->toString(),
+            'conversation_id' => is_string($row['conversation_id']) ? $row['conversation_id'] : null,
+            'status' => (string) $row['status'],
+            'decision' => is_string($row['decision']) ? $row['decision'] : null,
+            'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
+            'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+            'taken' => self::taken($row),
+        ];
+    }
+
+    /**
+     * The person stopped waiting in the Chat, or the turn moved on without this action.
+     *
+     * What the computer had not taken yet is dropped (STOP_DROPPED). What it took stays taken, so its result still
+     * lands (review of 14/12: a write covered by one of the person's rules runs without any decision, and dropping it
+     * made the Chat say it was not done while the computer did it); an approval it still waits for is refused, so
+     * nothing is allowed after the turn moved on (STOP_TAKEN). A refused one is dropped like one not taken. Nothing
+     * changes once the computer finished (STOP_FINISHED). The computer is rung whenever something changed.
+     *
+     * @return self::STOP_* what became of the action
+     */
+    public function stopWaiting(string $actionId): string
+    {
+        if (!Uuid::isValid($actionId)) {
+            return self::STOP_FINISHED;
+        }
+        $id = Uuid::fromString($actionId)->getBytes();
+        $dropped = $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ?"
+            . " AND (status = 'pending' OR (status = 'claimed' AND decision = 'refused'))",
+            [self::now(), $id],
+            [ParameterType::STRING, ParameterType::BINARY]
+        ) === 1;
+        $refused = !$dropped && $this->db->executeStatement(
+            "UPDATE companion_action SET decision = 'refused' WHERE id = ? AND status = 'claimed' AND decision IS NULL",
+            [$id],
+            [ParameterType::BINARY]
+        ) === 1;
+        if ($dropped || $refused) {
+            $device = $this->db->fetchOne('SELECT device_id FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
+            if (is_string($device)) {
+                $this->ring($device);
+            }
+        }
+        if ($dropped) {
+            return self::STOP_DROPPED;
+        }
+        $status = $this->db->fetchOne('SELECT status FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
+
+        return self::stoppedAs($status, $refused);
+    }
+
+    /**
+     * What stopping made of an action the computer had taken: still taken, or given up by the cron right after it
+     * was told no (review of 14/12), so it may still have run; otherwise finished.
+     *
+     * @return self::STOP_TAKEN|self::STOP_FINISHED
+     */
+    private static function stoppedAs(mixed $status, bool $refused): string
+    {
+        $takenThenExpired = $refused && $status === 'expired';
+
+        return $status === 'claimed' || $takenThenExpired ? self::STOP_TAKEN : self::STOP_FINISHED;
+    }
+
+    /**
+     * Whether this computer took another action it has not finished: it is busy with it, not gone. It takes its
+     * actions one at a time, oldest first, so that one came before this.
+     */
+    public function busyWithAnother(array $device, string $actionId): bool
+    {
+        if (!Uuid::isValid($actionId)) {
+            return false;
+        }
+
+        return $this->db->fetchOne(
+            "SELECT 1 FROM companion_action WHERE device_id = ? AND status = 'claimed' AND id <> ?",
+            [$device['id'], Uuid::fromString($actionId)->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        ) !== false;
+    }
+
+    /**
+     * `taken`: the computer took the action and was not told no, so it may have done it whatever its status says now:
+     * an action given up while taken (a laptop asleep in the middle of a command) may have run (Sana, 14/12).
+     *
+     * @return array{status:string,output:?array,error:?string,taken:bool}
+     */
     public function outcome(string $actionId): array
     {
-        $row = $this->db->fetchAssociative('SELECT status, result FROM companion_action WHERE id = ?', [Uuid::fromString($actionId)->getBytes()], [ParameterType::BINARY]);
+        $row = $this->db->fetchAssociative(
+            'SELECT status, result, claimed_at, decision FROM companion_action WHERE id = ?',
+            [Uuid::fromString($actionId)->getBytes()],
+            [ParameterType::BINARY]
+        );
         if ($row === false) {
-            return ['status' => 'expired', 'output' => null, 'error' => null];
+            return ['status' => 'expired', 'output' => null, 'error' => null, 'taken' => false];
         }
         $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
 
@@ -324,7 +709,19 @@ final class CompanionStore
             'status' => (string) $row['status'],
             'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
             'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+            'taken' => self::taken($row),
         ];
+    }
+
+    /**
+     * Whether the computer took this action and was not told no: claimed_at is set when it takes it and never
+     * cleared, `decision = refused` means it was told not to.
+     *
+     * @param array<string,mixed> $row
+     */
+    private static function taken(array $row): bool
+    {
+        return $row['claimed_at'] !== null && $row['decision'] !== 'refused';
     }
 
     /**
@@ -387,7 +784,8 @@ final class CompanionStore
             return false;
         }
         $row = $this->db->fetchAssociative(
-            "SELECT kind, conversation_id FROM companion_action WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            'SELECT kind, conversation_id, device_id FROM companion_action'
+            . " WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
             [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
             [ParameterType::BINARY, ParameterType::BINARY]
         );
@@ -395,11 +793,81 @@ final class CompanionStore
             return false;
         }
 
-        return $this->db->executeStatement(
+        $decided = $this->db->executeStatement(
             "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
             [$decision, Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
             [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
         ) === 1;
+        if ($decided) {
+            if ($decision === 'refused') {
+                $this->endUnreadRefusal(Uuid::fromString($actionId)->getBytes(), $row);
+            }
+            // The computer waits for this answer: it reads it when rung, as it reads its work (same reason as enqueue).
+            $this->ring($row['device_id']);
+            // The person's other screens fold the card, and a parked turn shows the action running.
+            $this->ringPerson(self::bytes($user));
+        }
+
+        return $decided;
+    }
+
+    /**
+     * A refusal the computer will not read: it went offline while it waited for this approval (closed, asleep). It
+     * makes a change only once approved, so nothing ran: the action ends refused now, and a turn parked on it resumes
+     * at once instead of waiting CLAIMED_SECONDS for the cron (Sana, 15/12).
+     *
+     * Not when the change may have run without an approval -- a write on a computer that keeps folder rules, a
+     * command in a conversation given an hour -- since the card shows those too: they still wait for the computer or
+     * the cron, which says they may have run.
+     *
+     * @param array<string,mixed> $row the action: kind, conversation_id, device_id
+     */
+    private function endUnreadRefusal(string $actionId, array $row): void
+    {
+        $device = $this->db->fetchAssociative(
+            'SELECT * FROM companion_device WHERE id = ?',
+            [$row['device_id']],
+            [ParameterType::BINARY]
+        );
+        if ($device === false || $this->isOnline($device) || $this->mayRunUnapproved($row, $device)) {
+            return;
+        }
+
+        $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'refused', result = ?, finished_at = ? WHERE id = ? AND status = 'claimed'"
+            . " AND decision = 'refused'",
+            [json_encode(['output' => null, 'error' => self::REFUSED_IN_PORTIA], JSON_UNESCAPED_UNICODE), self::now(), $actionId],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+        );
+    }
+
+    /**
+     * Whether the computer may run this change without an approval: a write when it keeps folder rules (as it last
+     * reported them, or as given since in Portia), a command when its conversation was given an hour.
+     *
+     * @param array<string,mixed> $row the action
+     * @param array<string,mixed> $device its computer
+     */
+    private function mayRunUnapproved(array $row, array $device): bool
+    {
+        if ($row['kind'] === 'write_file') {
+            return self::rules($device) !== [] || $this->db->fetchOne(
+                "SELECT 1 FROM companion_action WHERE device_id = ? AND decision = 'always_folder'",
+                [$device['id']],
+                [ParameterType::BINARY]
+            ) !== false;
+        }
+        if ($row['kind'] === 'run_command' && $row['conversation_id'] !== null) {
+            // The hour runs from the answer, given at most APPROVAL_SECONDS after the computer took the action.
+            return $this->db->fetchOne(
+                "SELECT 1 FROM companion_action WHERE device_id = ? AND conversation_id = ? AND decision = 'conversation_hour'"
+                . ' AND COALESCE(claimed_at, created_at) > ?',
+                [$device['id'], $row['conversation_id'], self::now(-(self::GRANT_SECONDS + self::APPROVAL_SECONDS))],
+                [ParameterType::BINARY, ParameterType::STRING, ParameterType::STRING]
+            ) !== false;
+        }
+
+        return false;
     }
 
     /**
@@ -511,7 +979,14 @@ final class CompanionStore
             [ParameterType::BINARY, ParameterType::BINARY]
         );
 
-        return array_map(fn (array $row): array => self::presentProjectFolder($row), $rows);
+        $online = [];
+
+        return array_map(function (array $row) use (&$online): array {
+            // Several folders of one computer: the event server is asked once.
+            $online[$row['device_id']] ??= $this->isOnline($row);
+
+            return $this->presentProjectFolder($row, $online[$row['device_id']]);
+        }, $rows);
     }
 
     /**
@@ -577,13 +1052,13 @@ final class CompanionStore
             [ParameterType::BINARY]
         );
 
-        return self::presentProjectFolder((array) $row);
+        $row = (array) $row;
+
+        return $this->presentProjectFolder($row, $this->isOnline($row));
     }
 
-    private static function presentProjectFolder(array $row): array
+    private function presentProjectFolder(array $row, bool $online): array
     {
-        $online = $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS);
-
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
             'device_id' => Uuid::fromBytes($row['device_id'])->toString(),
@@ -671,7 +1146,7 @@ final class CompanionStore
         return array_values(array_filter($list, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
     }
 
-    public static function present(array $row): array
+    public function present(array $row): array
     {
         return [
             'id' => Uuid::fromBytes($row['id'])->toString(),
@@ -683,8 +1158,54 @@ final class CompanionStore
             'places' => self::places($row),
             'created_at' => (string) $row['created_at'],
             'last_seen_at' => $row['last_seen_at'] !== null ? (string) $row['last_seen_at'] : null,
-            'online' => $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS),
+            'online' => $this->isOnline($row),
         ];
+    }
+
+    /**
+     * Online: it asked for work lately (the long poll of the older apps), or it listens on its channel of the event
+     * server. The event server is not asked about a computer that asked lately.
+     *
+     * @param array<string,mixed> $row a computer, or a project folder's row that names its computer device_id
+     */
+    private function isOnline(array $row): bool
+    {
+        if ($row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS)) {
+            return true;
+        }
+
+        return $this->presence->isPresent(self::channel((string) ($row['device_id'] ?? $row['id'])));
+    }
+
+    /**
+     * Tells the computer there is something for it to read. What it reads must already be committed: this store
+     * commits each statement as it runs, so a transaction open here was opened by a caller, and the ring may then
+     * come before the commit (the computer reads too early and finds nothing new until the next ring).
+     */
+    private function ring(string $deviceBytes): void
+    {
+        if ($this->db->isTransactionActive()) {
+            $this->logger->warning('Computers: a computer is rung inside a transaction, before what it reads is committed.');
+        }
+        $this->signal->ring(self::channel($deviceBytes), SignalKind::Jobs);
+    }
+
+    /**
+     * Tells the person's open pages that an action of theirs moved: a card to show or fold, a parked turn to resume.
+     * Same rule as ring(): what they read is already committed.
+     */
+    private function ringPerson(string $userBytes): void
+    {
+        if ($this->db->isTransactionActive()) {
+            $this->logger->warning('Computers: a person is rung inside a transaction, before what they read is committed.');
+        }
+        $this->signal->ring(new Channel(ChannelNamespace::User, Uuid::fromBytes($userBytes)->toString()), SignalKind::Jobs);
+    }
+
+    /** The computer's own channel on the event server. */
+    private static function channel(string $deviceBytes): Channel
+    {
+        return new Channel(ChannelNamespace::Device, Uuid::fromBytes($deviceBytes)->toString());
     }
 
     public static function normalizeCode(string $code): string

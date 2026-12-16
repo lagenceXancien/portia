@@ -81,5 +81,8 @@ systemctl reload php8.3-fpm.service && echo '[OPCACHE_VIDE]'
 systemctl restart avatawork-missions.service avatawork-missions-events.service
 # Le rendu des montages (t15) : installé, il redémarre avec le reste ; sinon les montages se rendent sur place.
 if [[ -f /etc/systemd/system/avatawork-missions-renders.service ]]; then systemctl restart avatawork-missions-renders.service; fi
+# Le serveur d'événements : ses workers PHP redémarrent pour charger le nouveau code. Centrifugo ne redémarre
+# jamais ici : chaque abonné connecté serait coupé (docs/infrastructure/REALTIME.md).
+if [[ -f /etc/systemd/system/avatawork-realtime.service ]]; then systemctl restart avatawork-realtime.service; fi
 systemctl is-active avatawork-missions.service avatawork-missions-events.service
 REMOTE

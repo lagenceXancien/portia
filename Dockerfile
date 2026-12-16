@@ -66,6 +66,10 @@ RUN toolchain="$(dpkg-query -W -f='${db:Status-Abbrev}${Package}\n' \
 # Install Composer
 COPY --from=composer:2.10.3@sha256:9715c7f69044da2a212a5fbde29ee7da24e364d426560ae6367b060236f847d7 /usr/bin/composer /usr/bin/composer
 
+# RoadRunner keeps the PHP workers of the event server alive (deploy/realtime);
+# same version as the VPS (scripts/provision-vps.sh).
+COPY --from=ghcr.io/roadrunner-server/roadrunner:2025.1.15@sha256:18378c1313a71ce1c3cfc493c99e75c189ef5fb2eaf85290b8a99080fcb0f64f /usr/bin/rr /usr/local/bin/rr
+
 WORKDIR /var/www/html
 
 # Copy application source code
@@ -84,9 +88,10 @@ COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/custom.ini
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/cron-runner.sh /usr/local/bin/cron-runner.sh
+COPY docker/realtime-runner.sh /usr/local/bin/realtime-runner.sh
 
 # Set executable permissions
-RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/cron-runner.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/cron-runner.sh /usr/local/bin/realtime-runner.sh
 
 # php-fpm's master runs as www-data (US-051): the pool's user/group switch only
 # applies to a root master and would otherwise log a warning at every start.

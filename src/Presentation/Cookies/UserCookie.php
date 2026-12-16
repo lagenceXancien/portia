@@ -48,13 +48,19 @@ class UserCookie extends Cookie
         ServerRequestInterface $req
     ): ?UserCookie {
         $cookies = $req->getCookieParams();
-        $prefix = env('COOKIE_PREFIX', '');
+        $name = self::name();
 
-        if (isset($cookies[$prefix . self::NAME])) {
+        if (isset($cookies[$name])) {
             // Expiry is irrelevant when reading; placeholder is never serialized.
-            return new UserCookie($cookies[$prefix . self::NAME], new DateTime('@1'));
+            return new UserCookie($cookies[$name], new DateTime('@1'));
         }
 
         return null;
+    }
+
+    /** The name the session cookie is sent under, prefix included. */
+    public static function name(): string
+    {
+        return env('COOKIE_PREFIX', '') . self::NAME;
     }
 }

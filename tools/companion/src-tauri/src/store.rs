@@ -108,16 +108,26 @@ pub fn save_activity(paths: &Paths, list: &[Activity]) {
 // ------------------------------------------------------------------- token
 
 fn service() -> &'static str {
-    // Debug builds use their own entry so tests never touch a real link.
-    if cfg!(debug_assertions) {
+    // Tests have an entry of their own: no test can remove a link, not even a debug build's.
+    if cfg!(test) {
+        "com.avatawork.portia.companion.test"
+    } else if cfg!(debug_assertions) {
+        // Debug builds use their own entry so a test run never touches the installed app's link.
         "com.avatawork.portia.companion.dev"
     } else {
         "com.avatawork.portia.companion"
     }
 }
 
+/// The only way into the vault. Under test, anything but a `.test` entry
+/// stops the test before the vault is touched: a test never reads, writes or
+/// removes the link of a debug build or of the installed app.
 fn entry() -> Option<keyring::Entry> {
-    keyring::Entry::new(service(), "device-token").ok()
+    let service = service();
+    if cfg!(test) {
+        assert!(service.ends_with(".test"), "a test reached the vault entry {service}: only a .test entry may be used");
+    }
+    keyring::Entry::new(service, "device-token").ok()
 }
 
 pub fn load_token() -> Option<String> {
@@ -148,5 +158,13 @@ pub fn normalize_server_url(raw: &str) -> Result<String, String> {
         "http" if host == "127.0.0.1" || host == "localhost" || host == "[::1]" => Ok(url),
         "http" => Err("Utilisez une adresse sécurisée, qui commence par https://".into()),
         _ => Err(bad()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tests_use_a_vault_entry_of_their_own() {
+        assert_eq!(super::service(), "com.avatawork.portia.companion.test");
     }
 }

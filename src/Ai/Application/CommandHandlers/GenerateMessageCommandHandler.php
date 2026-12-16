@@ -10,6 +10,7 @@ use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Application\Services\AnnouncedHandover;
 use Ai\Application\Services\ChatCreationFiler;
 use Ai\Application\Services\PrivateModeContext;
+use Ai\Application\Services\StoredMessageParts;
 use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateMessageCommand;
 use Ai\Application\Services\AudioTranscriptionService;
@@ -662,7 +663,10 @@ class GenerateMessageCommandHandler
             // release that call first, or the history sent to the model
             // would hold a call with no result, which every provider
             // refuses. Answering goes through the resolver, which does the
-            // same.
+            // same. A call whose work is done elsewhere (the person's
+            // computer) is released first, which also stops that work: for
+            // a new turn under it as for its answer generated again.
+            $this->resolver?->releaseDeferred($parent);
             $this->resolver?->repairOrphans($parent);
         }
 
@@ -752,6 +756,8 @@ class GenerateMessageCommandHandler
                     );
                 }
             }
+            // Answered again: no earlier answer to it waits for work done elsewhere any more (lot 5b).
+            $this->resolver?->releaseDeferredAnswersTo($message);
             $assistant = $assistant ?: $message->getAssistant();
         } else {
             throw new \InvalidArgumentException('Prompt or parent message is required');
@@ -1259,8 +1265,43 @@ class GenerateMessageCommandHandler
             throw $streamError;
         }
 
+        if ($suspended) {
+            $this->startDeferredWork($entity, $ws, $user, $runId);
+        }
+
         yield $entity;
         return $entity;
+    }
+
+    /**
+     * The turn parked on a call whose work is done elsewhere (DeferredToolInterface, the person's computer): that work
+     * starts only now, with the parked message and AWAITING_INPUT stored, so it can never answer a turn not yet saved.
+     * When it cannot go out, its result is written at once and the turn ends on it instead of waiting.
+     */
+    private function startDeferredWork(MessageEntity $entity, WorkspaceEntity $ws, UserEntity $user, string $runId): void
+    {
+        try {
+            $stored = new StoredMessageParts($this->em);
+            $reload = static function () use ($stored, $entity): void {
+                $stored->reload($entity);
+            };
+            $started = $this->resolver?->startDeferred($entity, $ws, $user, $reload);
+            if ($started === QuestionAnswerResolver::START_RESOLVED) {
+                $entity->getConversation()->markCompleted();
+            }
+            $toSave = [QuestionAnswerResolver::START_RESOLVED, QuestionAnswerResolver::START_REWRITTEN];
+            if (in_array($started, $toSave, true)) {
+                // Its result, or what a release found once a dismiss had answered the call meanwhile.
+                $this->em->flush();
+            }
+        } catch (Throwable $th) {
+            // The turn stays parked: the person can still stop waiting from its card.
+            $this->logger?->warning('A parked call could not start its work.', [
+                'run_id' => $runId,
+                'conversation_id' => (string) $entity->getConversation()->getId(),
+                'exception' => $th,
+            ]);
+        }
     }
 
     private function persistPartialFailure(

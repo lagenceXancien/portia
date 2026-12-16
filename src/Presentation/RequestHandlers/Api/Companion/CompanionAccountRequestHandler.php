@@ -16,9 +16,11 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * The signed-in person's side: confirm or refuse a computer's code, see the linked computers, unlink one.
+ * The signed-in person's side: confirm or refuse a computer's code, see the linked computers, unlink one, answer
+ * what the computer asks, and learn where the action a parked Chat turn waits for stands.
  */
 #[Path('/companion')]
 #[Route(path: '/pairings/lookup', method: RequestMethod::GET)]
@@ -30,6 +32,7 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/devices/[uuid:id]/activity', method: RequestMethod::GET)]
 #[Route(path: '/devices/[uuid:id]/requests', method: RequestMethod::POST)]
 #[Route(path: '/requests/[uuid:id]', method: RequestMethod::GET)]
+#[Route(path: '/messages/[uuid:id]/action', method: RequestMethod::GET)]
 final class CompanionAccountRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(private CompanionStore $store)
@@ -44,6 +47,10 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         $path = $request->getUri()->getPath();
         $id = (string) $request->getAttribute('id');
         $noStore = ['Cache-Control' => 'no-store'];
+
+        if (str_ends_with($path, '/action') && str_contains($path, '/messages/')) {
+            return $this->parkedAction($request, $user, $id);
+        }
 
         // The Chat's card: what waits for this person's approval on their computer.
         if (str_ends_with($path, '/pending')) {
@@ -130,5 +137,17 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         return $decided
             ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
             : new JsonResponse(['message' => __('This code is unknown or has expired. Start again from the Portia app on your computer.')], StatusCode::NOT_FOUND);
+    }
+
+    /** The Chat: where the action a parked turn waits for stands. Only the person's own, in the request's workspace. */
+    private function parkedAction(ServerRequestInterface $request, UserEntity $user, string $messageId): ResponseInterface
+    {
+        $noStore = ['Cache-Control' => 'no-store'];
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $action = $workspace instanceof WorkspaceEntity ? $this->store->actionOfMessage($user, $workspace, $messageId) : null;
+
+        return $action === null
+            ? new JsonResponse(['message' => 'Action not found.'], StatusCode::NOT_FOUND, $noStore)
+            : new JsonResponse($action, StatusCode::OK, $noStore);
     }
 }

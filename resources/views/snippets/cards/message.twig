@@ -352,6 +352,16 @@
 							try { return JSON.parse(part.result)?.unavailable === true; } catch (e) { return false; }
 						};
 
+						// A change on the computer that could not go out (lot 5b): the turn ended on it without the
+						// model saying a word, so the card says why. offline, failed or invalid; null otherwise.
+						const computerUnsent = (part) => {
+							if (part.name !== 'on_my_computer_change' || !part.result) { return null; }
+							try {
+								const status = JSON.parse(part.result)?.status;
+								return ['offline', 'failed', 'invalid'].includes(status) ? status : null;
+							} catch (e) { return null; }
+						};
+
 						const mediaTools = {
 							generate_image: 'image',
 							generate_video: 'video',
@@ -584,6 +594,15 @@
 								// asked and lets a write be approved here, while the turn waits.
 								flush();
 								result.push({ type: 'computer_waiting', part });
+							} else if (type === 'tool' && computerUnsent(part)) {
+								flush();
+								result.push({ type: 'computer_unsent', part, reason: computerUnsent(part) });
+							} else if (type === 'tool' && part.name === 'on_my_computer_change' && !part.result) {
+								// A change on the person's computer (lot 5b, 14/12). While the turn streams, it holds the
+								// request as before (the page does not listen); once the stream ended on it, the turn is
+								// parked and this card holds it until the computer is done.
+								flush();
+								result.push({ type: 'computer_waiting', part, parked: !{{ ref }}.isProcessing });
 							} else if (type === 'tool' && part.name === 'ask_questions') {
 								// Its own card, never folded into the activity row:
 								// this is the turn's live surface.
@@ -949,6 +968,17 @@
 								{% include "/snippets/chat/workflow-card.twig" %}
 							</template>
 
+							<template x-if="group.type === 'computer_unsent'">
+								<div class="flex gap-2 items-center text-sm text-content-dimmed" data-testid="computer-unsent">
+									<i class="ti ti-device-laptop-off"></i>
+									<span x-text="{
+										offline: '{{ __('Your computer is not connected, so nothing was done on it.')|e('js') }}',
+										failed: '{{ __('The request could not reach your computer, so nothing was done on it.')|e('js') }}',
+										invalid: '{{ __('This request could not be sent to your computer, so nothing was done on it.')|e('js') }}',
+									}[group.reason]"></span>
+								</div>
+							</template>
+
 							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }})">
 								<button type="button"
 									class="inline-flex items-center gap-2 mt-1 px-2.5 py-1 rounded-lg bg-intermediate/55 hover:bg-intermediate text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer max-w-full"
@@ -961,7 +991,9 @@
 							</template>
 
 							<template x-if="group.type === 'computer_waiting'">
-								{% include "/snippets/chat/computer-approval.twig" %}
+								<div @questions:dismiss.stop="dismissQuestions($event.detail)">
+									{% include "/snippets/chat/computer-approval.twig" %}
+								</div>
 							</template>
 
 							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">

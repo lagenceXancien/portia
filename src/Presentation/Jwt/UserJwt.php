@@ -53,8 +53,7 @@ class UserJwt
      */
     public static function createFromJwtString(string $jwt): UserJwt
     {
-        $key = new Key(env('JWT_TOKEN'), 'HS256');
-        $payload = JWT::decode($jwt, $key);
+        $payload = self::decodeSigned($jwt);
 
         if (!isset($payload->exp) || !is_numeric($payload->exp)) {
             throw new UnexpectedValueException('JWT expiration claim is required.');
@@ -137,6 +136,16 @@ class UserJwt
             microsoftContext: $microsoftContext,
             issuedAt: (int) $payload->iat,
         );
+    }
+
+    /**
+     * The claims of a JWT signed with this site's key, read without touching anything else: no user is
+     * loaded. Throws when the token is malformed, forged, expired or not yet valid; a crafted header can
+     * make the JWT library throw an Error (TypeError) as well as an exception.
+     */
+    public static function decodeSigned(string $jwt): object
+    {
+        return JWT::decode($jwt, new Key(env('JWT_TOKEN'), 'HS256'));
     }
 
     /**

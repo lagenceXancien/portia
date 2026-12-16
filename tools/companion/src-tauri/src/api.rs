@@ -61,6 +61,31 @@ pub fn client() -> reqwest::Client {
         .expect("http client")
 }
 
+/// For the event server's stream only: no overall time limit, the
+/// connection is meant to stay open (silence is watched by the caller).
+/// The token goes nowhere else: no redirect is followed, and with a Portia
+/// reached over HTTPS (not on this computer), nothing but HTTPS is spoken.
+pub fn stream_client(server: &str) -> reqwest::Client {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(https_only(server))
+        .user_agent(concat!("Portia-Companion/", env!("CARGO_PKG_VERSION"), " (Windows)"))
+        .build()
+        .expect("stream client")
+}
+
+/// Whether the stream must be reached over HTTPS: Portia is, and it is not
+/// this computer (a local server for development speaks plain HTTP).
+pub fn https_only(server: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(server) else {
+        return true;
+    };
+    let host = url.host_str().unwrap_or("").trim_start_matches('[').trim_end_matches(']');
+    let local = host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    url.scheme() == "https" && !local
+}
+
 fn net(e: reqwest::Error) -> ApiError {
     ApiError::Retry(e.to_string())
 }
@@ -105,7 +130,18 @@ pub async fn poll_pairing(http: &reqwest::Client, base: &str, id: &str, secret: 
     }
 }
 
-pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value) -> Result<Option<String>, ApiError> {
+/// What Portia answers to hello.
+pub struct HelloReply {
+    pub account: Option<String>,
+    /// Where to listen instead of asking for work; absent: keep the long poll.
+    pub stream: Option<String>,
+}
+
+fn stream_url(v: &Value) -> Option<String> {
+    v.get("stream")?.get("url")?.as_str().filter(|u| !u.is_empty()).map(str::to_string)
+}
+
+pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value) -> Result<HelloReply, ApiError> {
     let res = http
         .post(format!("{base}/api/companion/hello"))
         .bearer_auth(token)
@@ -117,7 +153,7 @@ pub async fn hello(http: &reqwest::Client, base: &str, token: &str, body: &Value
         401 => Err(ApiError::Unauthorized),
         200..=299 => {
             let v: Value = res.json().await.unwrap_or(Value::Null);
-            Ok(account_name(&v))
+            Ok(HelloReply { account: account_name(&v), stream: stream_url(&v) })
         }
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
     }
@@ -135,6 +171,51 @@ pub async fn next_action(http: &reqwest::Client, base: &str, token: &str) -> Res
         401 => Err(ApiError::Unauthorized),
         200 => res.json::<Action>().await.map(Some).map_err(net),
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
+    }
+}
+
+/// The oldest action waiting, answered at once (rung, or just connected):
+/// None when there is none.
+pub async fn take_action(http: &reqwest::Client, base: &str, token: &str) -> Result<Option<Action>, ApiError> {
+    let res = http
+        .get(format!("{base}/api/companion/actions/next?wait=0"))
+        .bearer_auth(token)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(net)?;
+    match res.status().as_u16() {
+        204 => Ok(None),
+        401 => Err(ApiError::Unauthorized),
+        200 => res.json::<Action>().await.map(Some).map_err(net),
+        s => Err(ApiError::Retry(format!("HTTP {s}"))),
+    }
+}
+
+/// Why the stream did not open.
+#[derive(Debug, PartialEq)]
+pub enum StreamError {
+    /// Something else than a stream answered there (404, 502, a redirect…).
+    Status(u16),
+    /// Network trouble.
+    Net(String),
+}
+
+/// Opens the event server's stream with the token. The server answers 200
+/// and says in the stream itself whether it admits us (a refused token is
+/// a disconnect in the stream, never a 401).
+pub async fn open_stream(http: &reqwest::Client, url: &str, token: &str) -> Result<reqwest::Response, StreamError> {
+    let res = http
+        .post(url)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body("{}")
+        .send()
+        .await
+        .map_err(|e| StreamError::Net(e.to_string()))?;
+    match res.status().as_u16() {
+        200 => Ok(res),
+        s => Err(StreamError::Status(s)),
     }
 }
 
@@ -188,4 +269,141 @@ pub async fn delete_device(http: &reqwest::Client, base: &str, token: &str) {
         .timeout(Duration::from_secs(10))
         .send()
         .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testhttp::within;
+    use crate::testhttp::serve_once;
+    use crate::testhttp::serve_routes;
+
+    fn request_line(request: &str) -> &str {
+        request.lines().next().unwrap_or("")
+    }
+
+    fn has_header(request: &str, header: &str) -> bool {
+        request.lines().any(|l| l.eq_ignore_ascii_case(header))
+    }
+
+    #[tokio::test]
+    async fn rung_the_app_reads_at_once_and_never_long_polls() {
+        within(async move {
+            let (base, seen) = serve_once("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
+            let taken = take_action(&client(), &base, "pc_tok").await;
+            assert!(matches!(taken, Ok(None)), "204: nothing waits");
+            let request = seen.recv().unwrap();
+            assert_eq!(request_line(&request), "GET /api/companion/actions/next?wait=0 HTTP/1.1");
+            assert!(has_header(&request, "authorization: Bearer pc_tok"));
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn an_action_waiting_is_read_and_a_revoked_token_is_told() {
+        within(async move {
+            let body = r#"{"id":"a1","kind":"list_folder","params":{"path":"C:\\"}}"#;
+            let reply: &'static str =
+                Box::leak(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_boxed_str());
+            let (base, _) = serve_once(reply);
+            match take_action(&client(), &base, "pc_tok").await {
+                Ok(Some(action)) => assert_eq!((action.id.as_str(), action.kind.as_str()), ("a1", "list_folder")),
+                _ => panic!("the waiting action is read"),
+            }
+
+            let (base, _) = serve_once("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+            assert!(matches!(take_action(&client(), &base, "pc_tok").await, Err(ApiError::Unauthorized)));
+        })
+        .await
+    }
+
+    /// At most once (PR 8): Portia answers 409 to a result it no longer waits for (the action was given up); the app
+    /// must take that as Gone and stop, not as a failure to try again.
+    #[tokio::test]
+    async fn a_result_portia_no_longer_waits_for_is_gone_not_retried() {
+        within(async move {
+            for (status, expected) in [
+                (200u16, "ok"),
+                (401, "unauthorized"),
+                (404, "gone"),
+                (409, "gone"),
+                (410, "gone"),
+                (408, "retry"),
+                (429, "retry"),
+                (503, "retry"),
+            ] {
+                let (base, _) = serve_routes(move |_| (status, "application/json", "{}".to_string()));
+                let got = match post_result(&client(), &base, "pc_tok", "a1", &json!({ "status": "done" })).await {
+                    Ok(()) => "ok",
+                    Err(ResultError::Unauthorized) => "unauthorized",
+                    Err(ResultError::Gone) => "gone",
+                    Err(ResultError::Retry) => "retry",
+                };
+                assert_eq!(got, expected, "HTTP {status}");
+            }
+        })
+        .await
+    }
+
+    #[test]
+    fn hello_names_a_stream_only_with_a_url() {
+        assert_eq!(stream_url(&json!({"stream": {"url": "https://p.example/connection/uni_sse"}})).as_deref(), Some("https://p.example/connection/uni_sse"));
+        assert_eq!(stream_url(&json!({"stream": {"url": ""}})), None, "an empty url is no stream");
+        assert_eq!(stream_url(&json!({"stream": {}})), None);
+        assert_eq!(stream_url(&json!({"device": {}})), None);
+        assert_eq!(stream_url(&json!({"stream": {"url": 42}})), None);
+    }
+
+    #[tokio::test]
+    async fn the_stream_is_opened_with_the_token() {
+        within(async move {
+            let (base, seen) = serve_once("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert!(open_stream(&stream_client(&base), &url, "pc_tok").await.is_ok());
+            let request = seen.recv().unwrap();
+            assert_eq!(request_line(&request), "POST /connection/uni_sse HTTP/1.1");
+            assert!(has_header(&request, "authorization: Bearer pc_tok"));
+            assert!(request.ends_with("\r\n\r\n{}"), "an empty connect command");
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_stream_follows_no_redirect_and_says_what_answered_instead() {
+        within(async move {
+            let (base, _) = serve_once("HTTP/1.1 302 Found\r\nLocation: https://evil.example.net/steal\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(302)));
+
+            let (base, _) = serve_once("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            assert_eq!(open_stream(&stream_client(&base), &url, "pc_tok").await.err(), Some(StreamError::Status(404)));
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn for_a_portia_reached_over_https_the_stream_speaks_nothing_else() {
+        within(async move {
+            let (base, _) = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+            let url = format!("{base}/connection/uni_sse");
+            let opened = open_stream(&stream_client("https://app.example.com"), &url, "pc_tok").await;
+            assert!(matches!(opened, Err(StreamError::Net(_))), "plain HTTP refused before anything is sent");
+        })
+        .await
+    }
+
+    #[test]
+    fn https_is_required_unless_portia_runs_on_this_computer() {
+        assert!(https_only("https://app.example.com"));
+        assert!(https_only("https://app.example.com:8443/"));
+        assert!(!https_only("http://app.example.com"), "an http Portia: the stream is accepted on its address only");
+        assert!(!https_only("https://localhost:8000"));
+        assert!(!https_only("https://LOCALHOST"));
+        assert!(!https_only("https://127.0.0.1:8000"));
+        assert!(!https_only("https://127.8.9.10"));
+        assert!(!https_only("https://[::1]:8000"));
+        assert!(https_only("https://localhost.example.com"));
+        assert!(https_only("not a url"));
+    }
 }

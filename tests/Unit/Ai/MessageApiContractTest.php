@@ -272,6 +272,25 @@ final class MessageApiContractTest extends TestCase
                 'studio' => json_encode(['kind' => 'image', 'model' => 'fal-ai/nano-banana-pro', 'params' => ['aspect_ratio' => '9:16', 'images' => ['x']], 'style' => '#wax'])]));
     }
 
+    public function testOnlyAPageThatSaysItListensIsTakenAsListening(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        foreach ([[[], false], [['page_listens' => '0'], false], [['page_listens' => '1'], true], [['page_listens' => 'true'], true]] as [$field, $listens]) {
+            $page = new \Realtime\Application\RequestingPage();
+            $repository = new InMemoryLibraryItemRepository();
+            $repository->add($conversation);
+            $api = new MessageApi($this->createMock(AssistantAccessControl::class), $this->createMock(Validator::class), $this->dispatcher(function (): void {}),
+                $this->createMock(Streamer::class), $repository, new BrainstormFeatureGate(new ChatFeatureGate(true), true), page: $page);
+
+            $api->handle($this->request($workspace, $user, (string) $conversation->getId())
+                ->withParsedBody((object) (['model' => 'test-chat-model', 'content' => 'Écris le devis'] + $field)));
+
+            self::assertSame($listens, $page->listens(), json_encode($field));
+            self::assertSame($user->getId()->getValue()->toString(), $page->senderId(), 'the request is the signed-in person\'s');
+        }
+    }
+
     public function testMessageApiKeepsWorkFolderIdInCommand(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

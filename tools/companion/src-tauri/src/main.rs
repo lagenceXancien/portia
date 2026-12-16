@@ -7,6 +7,9 @@ mod app;
 mod guard;
 mod places;
 mod store;
+mod stream;
+#[cfg(test)]
+mod testhttp;
 
 fn main() {
     app::run()

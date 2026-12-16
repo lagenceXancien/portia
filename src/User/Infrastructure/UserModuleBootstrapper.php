@@ -7,10 +7,13 @@ namespace User\Infrastructure;
 use Application;
 use Easy\Container\Attributes\Inject;
 use Override;
+use Realtime\Application\ConnectionAuthenticatorInterface;
 use Shared\Infrastructure\BootstrapperInterface;
+use Shared\Infrastructure\Collections\ServiceCollectionInterface;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
 use User\Application\Privacy\PrivacyErasureOrchestratorInterface;
+use User\Infrastructure\Realtime\SessionAuthenticator;
 use User\Infrastructure\Repositories\DoctrineOrm\UserRepository;
 use User\Infrastructure\SSO\IdentityProviderFactory;
 use User\Infrastructure\SSO\IdentityProviderFactoryInterface;
@@ -20,11 +23,16 @@ use User\Infrastructure\SSO\IdentityProviders\GithubIdentityProvider;
 use User\Infrastructure\SSO\IdentityProviders\GoogleIdentityProvider;
 use User\Infrastructure\SSO\IdentityProviders\LinkedInIdentityProvider;
 
+/**
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) wires every service of the module: repositories, sign-in
+ * providers and the way a signed-in browser listens on the event server
+ */
 class UserModuleBootstrapper implements BootstrapperInterface
 {
     public function __construct(
         private Application $app,
         private IdentityProviderFactory $factory,
+        private ServiceCollectionInterface $services,
         #[Inject('option.google.is_sso_enabled')]
         private bool $isGoogleSSOEnabled = false,
         #[Inject('option.facebook.is_sso_enabled')]
@@ -48,6 +56,9 @@ class UserModuleBootstrapper implements BootstrapperInterface
             PrivacyErasureOrchestratorInterface::class,
             PrivacyErasureOrchestrator::class
         );
+
+        // The key is the kind of subscriber: a signed-in browser listens on « user:<person> » (Realtime).
+        $this->services->add('session', SessionAuthenticator::class, ConnectionAuthenticatorInterface::class);
 
         $this->registerIdentityProviderFactory();
     }

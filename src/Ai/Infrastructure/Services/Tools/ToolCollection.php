@@ -215,6 +215,29 @@ class ToolCollection implements IteratorAggregate
     }
 
     /**
+     * The tool offered under $key for $message, without changing what the message being answered was offered: for
+     * a message other than that one (a parked one the conversation moves on from).
+     *
+     * @throws NotFoundExceptionInterface
+     * @throws ContainerExceptionInterface
+     */
+    public function findForMessage(MessageEntity $message, string $key): ?ToolInterface
+    {
+        [$offered, $dynamic] = [$this->offered, $this->dynamic];
+        try {
+            foreach ($this->toolsForMessage($message, null) as $name => $tool) {
+                if ($name === $key) {
+                    return $tool;
+                }
+            }
+
+            return null;
+        } finally {
+            [$this->offered, $this->dynamic] = [$offered, $dynamic];
+        }
+    }
+
+    /**
      * Iterate over the tools that are enabled for the given message
      *
      * @return Traversable<ToolInterface>

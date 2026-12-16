@@ -21,7 +21,7 @@ Ouvrir d'abord le [runbook opérationnel](RUNBOOK.md) : installation, tests, dé
 9. [Environnement d'exécution](infrastructure/README.md) : versions exactes des composants, extensions PHP, réglages, topologie et durcissement du conteneur.
 10. [Déploiement](infrastructure/DEPLOYMENT.md) : première installation, vérification, mise à jour, retour arrière, avec et sans Docker.
 11. [Base de données](infrastructure/DATABASE.md) : connexion, compte applicatif, tests sur MySQL, migration de données depuis SQLite.
-12. [Stockage objet](infrastructure/STORAGE.md) : stockage S3 des fichiers, contrôle d'accès, migration et retour arrière.
+12. [Stockage objet](infrastructure/STORAGE.md) : stockage S3 des fichiers, contrôle d'accès, migration et retour arrière. [Serveur d'événements](infrastructure/REALTIME.md) : Centrifugo et RoadRunner, signaux, canaux, installation, règles des abonnés, mesures.
 13. [Modules majeurs](developer/MODULES.md) : rôle, flux, dépendances, données et points de vigilance des onze modules.
 14. [Fournisseurs externes](developer/EXTERNAL-SUPPLIERS.md) et [continuité par service](infrastructure/SERVICE_CONTINUITY.md).
 15. [Sauvegardes](infrastructure/BACKUP.md), [plan de reprise](infrastructure/DISASTER_RECOVERY.md), [architecture cible](infrastructure/TARGET_ARCHITECTURE.md), [haute disponibilité](infrastructure/HIGH_AVAILABILITY.md).
