@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\CompanionModuleBootstrapper;
+use Companion\Infrastructure\CompanionReleases;
 use Companion\Infrastructure\CompanionStore;
 use Companion\Infrastructure\Listeners\ExpireComputerActions;
 use Cron\Domain\Events\CronEvent;
@@ -120,6 +121,6 @@ final class ParkedActionRouteTest extends TestCase
             $request = $request->withAttribute(WorkspaceEntity::class, $workspace);
         }
 
-        return (new CompanionAccountRequestHandler($this->store))->handle($request);
+        return (new CompanionAccountRequestHandler($this->store, new CompanionReleases(sys_get_temp_dir() . '/no-companion-release')))->handle($request);
     }
 }

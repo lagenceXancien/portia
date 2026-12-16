@@ -17,6 +17,7 @@ use crate::guard::{display, Guard};
 use crate::places;
 use crate::store::{self, Activity, Config, Folder, Paths};
 use crate::stream::{self, Drained, Hello, Listened, Read};
+use crate::update;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::future::Future;
@@ -175,6 +176,9 @@ pub struct Core {
     /// Rung when a read of Portia fails while listening: the connection is
     /// dropped, and the reconnection (after its growing wait) reads again.
     cuts: tokio::sync::watch::Sender<u64>,
+    /// Held while the loop asks for an action and runs it. An update installs
+    /// only once it gets it: the installer closes the app.
+    gate: tokio::sync::Mutex<()>,
 }
 
 type Shared = Arc<Core>;
@@ -650,8 +654,14 @@ async fn session(app: AppHandle, generation: u64) {
             }
         }
         let started = Instant::now();
+        let gate = c.gate.lock().await;
+        // A relink may have started a new loop while this one waited.
+        if !c.current(generation) {
+            return;
+        }
         match api::next_action(&c.http, &base, &token).await {
             Ok(None) => {
+                drop(gate);
                 set_online(&app, true);
                 backoff = 1;
                 // A server that answers at once must not make us spin.
@@ -663,9 +673,11 @@ async fn session(app: AppHandle, generation: u64) {
                 set_online(&app, true);
                 backoff = 1;
                 handle_action(&app, generation, action).await;
+                drop(gate);
             }
             Err(ApiError::Unauthorized) => return revoked(&app, generation),
             Err(ApiError::Retry(why)) => {
+                drop(gate);
                 log(&format!("attente des actions impossible : {why}"));
                 set_online(&app, false);
                 tokio::time::sleep(Duration::from_secs(backoff)).await;
@@ -842,6 +854,8 @@ where
     H: Fn(api::Action) -> HF,
     HF: Future<Output = ()>,
 {
+    // An update installs only between two drains (update::when_idle).
+    let _gate = c.gate.lock().await;
     match stream::drain_all(|| take_one(c, ui, generation), handle).await {
         Ok(()) => Drained::Empty,
         Err(Drained::Failed(why)) => {
@@ -872,6 +886,34 @@ async fn take_one(c: &Core, ui: &impl Ui, generation: u64) -> Result<Option<api:
         Ok(action) => Ok(action),
         Err(ApiError::Unauthorized) => Err(Drained::Revoked),
         Err(ApiError::Retry(why)) => Err(Drained::Failed(why)),
+    }
+}
+
+/// Asks Portia for a newer version at start, then every few hours, and
+/// installs it between two actions. Debug builds skip it unless asked: their
+/// installer would be the real app's.
+async fn updates(app: AppHandle) {
+    if cfg!(debug_assertions) && dev_env("PORTIA_COMPANION_UPDATES").as_deref() != Some("1") {
+        return;
+    }
+    tokio::time::sleep(update::FIRST_CHECK).await;
+    loop {
+        let server = core(&app).inner.lock().unwrap().config.server_url.clone();
+        match update::fetch(&app, &server, None).await {
+            Ok(Some((found, bytes))) => {
+                log(&format!("version {} téléchargée, installée entre deux actions", found.version));
+                let c = core(&app);
+                update::when_idle(&c.gate, || async {
+                    if let Err(e) = found.install(&bytes) {
+                        log(&format!("installation de la mise à jour impossible : {e}"));
+                    }
+                })
+                .await;
+            }
+            Ok(None) => {}
+            Err(why) => log(&format!("recherche de mise à jour impossible : {why}")),
+        }
+        tokio::time::sleep(update::CHECK_EVERY).await;
     }
 }
 
@@ -1590,6 +1632,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle().clone();
             let paths = data_paths(&handle);
@@ -1620,6 +1663,7 @@ pub fn run() {
                 wake: tokio::sync::Notify::new(),
                 rings: tokio::sync::watch::Sender::new(0),
                 cuts: tokio::sync::watch::Sender::new(0),
+                gate: tokio::sync::Mutex::new(()),
             }));
             build_tray(&handle)?;
             emit(&handle);
@@ -1629,6 +1673,7 @@ pub fn run() {
             if !linked && !std::env::args().any(|a| a == "--minimized") {
                 show_main(&handle);
             }
+            tauri::async_runtime::spawn(updates(handle.clone()));
             if linked {
                 tauri::async_runtime::spawn(session(handle.clone(), 1));
             } else if dev_env("PORTIA_COMPANION_AUTO_PAIR").as_deref() == Some("1") {
@@ -1806,6 +1851,7 @@ mod tests {
             wake: tokio::sync::Notify::new(),
             rings: watch::Sender::new(0),
             cuts: watch::Sender::new(0),
+            gate: tokio::sync::Mutex::new(()),
         })
     }
 

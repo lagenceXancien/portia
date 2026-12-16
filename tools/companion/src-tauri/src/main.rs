@@ -10,6 +10,7 @@ mod store;
 mod stream;
 #[cfg(test)]
 mod testhttp;
+mod update;
 
 fn main() {
     app::run()

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Companion;
 
 use Companion\Infrastructure\Chat\ComputerTool;
+use Companion\Infrastructure\CompanionReleases;
 use Companion\Infrastructure\CompanionStore;
 use Companion\Infrastructure\Listeners\ExpireComputerActions;
 use Cron\Domain\Events\CronEvent;
@@ -12,7 +13,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DatabaseException;
 use Doctrine\DBAL\ParameterType;
+use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
+use Presentation\RequestHandlers\Api\Companion\CompanionAccountRequestHandler;
 use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
 use Tests\Support\CompanionDatabase;
@@ -1108,6 +1111,33 @@ final class CompanionStoreTest extends TestCase
         $this->presence->asked = [];
 
         return $project->toString();
+    }
+
+    public function testMyComputersShowsEachVersionAgainstTheNewestOneHandedOut(): void
+    {
+        $old = $this->link();
+        $this->store->hello($old, 'PC-ANCIEN', '0.5.0', []);
+        $current = $this->link();
+        $this->store->hello($current, 'PC-RECENT', '0.5.1', []);
+        $private = sys_get_temp_dir() . '/companion-devices-' . bin2hex(random_bytes(6));
+        $handler = new CompanionAccountRequestHandler($this->store, new CompanionReleases($private));
+        $request = (new ServerRequest([], [], 'https://portia.test/api/companion/devices', 'GET'))->withAttribute(UserEntity::class, $this->yves);
+
+        $before = json_decode((string) $handler->handle($request)->getBody(), true);
+        mkdir($private . '/companion/windows', 0777, true);
+        file_put_contents($private . '/companion/windows/Portia_0.5.1_x64-setup.exe', 'installer');
+        file_put_contents($private . '/companion/windows/Portia_0.5.1_x64-setup.exe.sig', 'signature');
+        $after = json_decode((string) $handler->handle($request)->getBody(), true);
+        array_map('unlink', glob($private . '/companion/windows/*'));
+        rmdir($private . '/companion/windows');
+        rmdir($private . '/companion');
+        rmdir($private);
+
+        $this->assertFalse($before['download'], 'nothing to download before a release');
+        $this->assertEquals(['PC-RECENT' => true, 'PC-ANCIEN' => true], array_column($before['data'], 'up_to_date', 'name'));
+        $this->assertTrue($after['download']);
+        $this->assertEquals(['PC-RECENT' => true, 'PC-ANCIEN' => false], array_column($after['data'], 'up_to_date', 'name'));
+        $this->assertEquals(['PC-RECENT' => '0.5.1', 'PC-ANCIEN' => '0.5.0'], array_column($after['data'], 'version', 'name'));
     }
 
     private function link(): array

@@ -5,7 +5,13 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_SERVER: &str = "https://recette.avatawork.com";
+/// The Portia this build talks to, fixed when it is built: the recette one
+/// unless `PORTIA_SERVER_URL` names another (the production build). The
+/// « Adresse de Portia » field still changes it, for tests.
+pub const DEFAULT_SERVER: &str = match option_env!("PORTIA_SERVER_URL") {
+    Some(url) => url,
+    None => "https://recette.avatawork.com",
+};
 pub const MAX_ACTIVITY: usize = 50;
 
 #[derive(Clone, Serialize, Deserialize)]
