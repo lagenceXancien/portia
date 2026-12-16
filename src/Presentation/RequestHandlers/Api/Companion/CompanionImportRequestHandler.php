@@ -209,22 +209,29 @@ final class CompanionImportRequestHandler implements RequestHandlerInterface
     private function file(ServerRequestInterface $request, array $person, array $params, UploadedFileInterface $file, string $name): ResponseInterface
     {
         $target = (string) ($params['target'] ?? '');
+        // Its type said by Portia from its name, as a browser says it: what the computer claims is not read.
+        $type = self::TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
         $filed = $request
             ->withAttribute(UserEntity::class, $person[0])
             ->withAttribute(WorkspaceEntity::class, $person[1])
-            // Its type said by Portia from its name, as a browser says it: what the computer claims is not read.
-            ->withUploadedFiles(['file' => new UploadedFile(
-                $file->getStream(),
-                $file->getSize(),
-                UPLOAD_ERR_OK,
-                $name,
-                self::TYPES[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
-            )]);
+            ->withUploadedFiles(['file' => new UploadedFile($file->getStream(), $file->getSize(), UPLOAD_ERR_OK, $name, $type)]);
         $project = ['work_folder_id' => (string) ($params['work_folder_id'] ?? '')];
 
-        return $target === 'document'
-            ? $this->errors->process($filed->withParsedBody(['title' => (string) preg_replace('/\.[^.]+$/', '', $name)] + $project), $this->documents)
-            : $this->errors->process($filed->withAttribute('type', $target)->withParsedBody($project), $this->media);
+        // The library's checks read PHP's own upload, not the request's (Validator::validateRequest): it holds the
+        // type the computer sent, none (seen 16/12, a PNG refused). Portia's is put there while it is filed.
+        $sent = $_FILES['file'] ?? null;
+        if (is_array($sent)) {
+            $_FILES['file'] = ['name' => $name, 'type' => $type] + $sent;
+        }
+        try {
+            return $target === 'document'
+                ? $this->errors->process($filed->withParsedBody(['title' => (string) preg_replace('/\.[^.]+$/', '', $name)] + $project), $this->documents)
+                : $this->errors->process($filed->withAttribute('type', $target)->withParsedBody($project), $this->media);
+        } finally {
+            if (is_array($sent)) {
+                $_FILES['file'] = $sent;
+            }
+        }
     }
 
     /** The import ends failed, with why: the page says it, and the computer's own result finds it finished. */

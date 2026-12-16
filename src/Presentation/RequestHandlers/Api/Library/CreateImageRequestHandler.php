@@ -197,10 +197,15 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
         );
     }
 
+    /** The extensions the upload's type may stand for, as the `mimes` rule guesses them from that type. */
+    public const IMAGE_RULE_TYPES = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+    /** A .mov comes as video/quicktime, which the rule's guesser reads as « qt » (16/12). */
+    public const VIDEO_RULE_TYPES = ['mp4', 'mov', 'qt', 'webm', 'm4v', 'avi', 'mkv'];
+
     private function validateRequest(ServerRequestInterface $request): void
     {
         $this->validator->validateRequest($request, [
-            'file' => 'required|uploaded_file|mimes:jpg,jpeg,png,webp,gif',
+            'file' => 'required|uploaded_file|mimes:' . implode(',', self::IMAGE_RULE_TYPES),
             'title' => 'nullable|string|max:255',
         ]);
     }
@@ -208,7 +213,7 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
     private function validateVideoRequest(ServerRequestInterface $request): void
     {
         $this->validator->validateRequest($request, [
-            'file' => 'required|uploaded_file|mimes:mp4,mov,webm,m4v,avi,mkv',
+            'file' => 'required|uploaded_file|mimes:' . implode(',', self::VIDEO_RULE_TYPES),
             'title' => 'nullable|string|max:255',
         ]);
     }

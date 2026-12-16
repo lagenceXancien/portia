@@ -31,6 +31,7 @@ use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
 use ReflectionClass;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Somnambulist\Components\Validation\MimeTypeGuesser;
 use Tests\Support\CompanionDatabase;
 use Tests\Support\FakePresence;
 use Tests\Support\RecordingSignal;
@@ -68,9 +69,13 @@ final class CompanionImportTest extends TestCase
 
     /** @var list<ServerRequestInterface> what reached the handlers that file a document or an image */
     private array $filed = [];
+    /** @var list<mixed> PHP's own upload, as the library's checks read it while the file is filed */
+    private array $uploads = [];
     private ResponseInterface $answer;
     /** The workspace Portia reads for the person who clicked. */
     private ?WorkspaceEntity $readWorkspace = null;
+    /** PHP's own upload once the import is over. */
+    private mixed $sentUpload = null;
     /** An import given up by Portia while its file is being filed. */
     private ?string $expireWhileFiling = null;
 
@@ -199,6 +204,30 @@ final class CompanionImportTest extends TestCase
         $this->assertSame('images', $this->filed[0]->getAttribute('type'));
         $this->assertSame('image/png', $this->filed[0]->getUploadedFiles()['file']->getClientMediaType(), 'said by Portia, not by the computer');
         $this->assertSame(['work_folder_id' => $this->project], $this->filed[0]->getParsedBody());
+    }
+
+    /**
+     * The library's checks read PHP's own upload, where the computer named no type: a PNG was refused (16/12). Each
+     * image and video a project takes passes the `mimes` rule of its library route, and the upload is left as sent.
+     */
+    public function testTheLibrarysChecksReadTheTypePortiaSays(): void
+    {
+        $rules = ['images' => CreateImageRequestHandler::IMAGE_RULE_TYPES, 'videos' => CreateImageRequestHandler::VIDEO_RULE_TYPES];
+        $media = ['images' => CompanionImportRequestHandler::IMAGES, 'videos' => CompanionImportRequestHandler::VIDEOS];
+        $guesser = new MimeTypeGuesser();
+        foreach ($media as $target => $extensions) {
+            foreach ($extensions as $extension) {
+                $this->uploads = [];
+                $id = $this->askAndClaim("C:\Devis\a.{$extension}", ['target' => $target, 'max_bytes' => 1000]);
+
+                $this->assertSame(201, $this->send($id, "a.{$extension}", 'x')->getStatusCode(), $extension);
+                $upload = $this->uploads[0];
+                $this->assertSame("a.{$extension}", $upload['name']);
+                $this->assertContains($guesser->getExtension($upload['type']), $rules[$target], "a .{$extension} passes its library's check");
+                $this->assertSame('/tmp/phpUpload', $upload['tmp_name'], 'the file itself is the one sent');
+                $this->assertSame('application/octet-stream', $this->sentUpload['type'], 'left as sent once filed');
+            }
+        }
     }
 
     public function testAFileOverItsCapIsRefusedAndNothingIsFiled(): void
@@ -459,6 +488,7 @@ final class CompanionImportTest extends TestCase
         });
         $recorder = function (ServerRequestInterface $request): ResponseInterface {
             $this->filed[] = $request;
+            $this->uploads[] = $_FILES['file'] ?? null;
             if ($this->expireWhileFiling !== null) {
                 $this->db->executeStatement("UPDATE companion_action SET status = 'expired'");
             }
@@ -482,8 +512,14 @@ final class CompanionImportTest extends TestCase
         $request = (new ServerRequest([], $files, "https://portia.test/api/companion/actions/{$id}/file", 'POST'))
             ->withHeader('Authorization', 'Bearer ' . ($token ?? $this->token))
             ->withAttribute('id', $id);
-
-        return $handler->handle($request);
+        // What PHP keeps of the computer's upload: the app names no type.
+        $_FILES = $name === null ? [] : ['file' => ['name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => '/tmp/phpUpload', 'error' => UPLOAD_ERR_OK, 'size' => strlen($content)]];
+        try {
+            return $handler->handle($request);
+        } finally {
+            $this->sentUpload = $_FILES['file'] ?? null;
+            $_FILES = [];
+        }
     }
 
     private function pageRequest(string $path): ServerRequestInterface
