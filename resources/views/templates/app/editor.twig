@@ -88,7 +88,11 @@ conversation,
 {% set head = {
 	remove_fn: 'removeDocument',
 	share: false,
-	before: '/snippets/head/editor-folder.twig',
+	bell: not embedded|default(false),
+	menu_details: not embedded|default(false),
+	menu_read: false,
+	menu_new_tab: false,
+	before: embedded|default(false) ? null : '/snippets/head/editor-folder.twig',
 	buttons: '/snippets/head/editor.twig',
 	actions: '/snippets/head/editor-actions.twig',
 } %}
@@ -721,8 +725,9 @@ conversation,
 					<div
 						class="flex min-h-0 grow flex-col overflow-hidden"
 						x-data="{{ editor_chat_xdata|e('html_attr') }}">
-						{# The side conversation is a library item too: V5 head bar,
-						   renamed, shared, pinned or deleted from its "…" menu. #}
+						{# Claude split-view chat header: conversation title + inline "…" on the left,
+						   quiet single "Open in Chat" icon on the right — zero stacked "…", zero "0 crédits" noise,
+						   zero ambiguous duplicate Share button right under the document toolbar. #}
 						{% include "/snippets/head.twig" with {
 							ref: 'conversation',
 							head: {
@@ -730,20 +735,26 @@ conversation,
 								library_url: 'app/library/conversations',
 								api_type: 'conversations',
 								delete_modal: 'editor-chat-delete-modal',
-								actions: '/snippets/head/editor-chat-actions.twig',
-								buttons: option.billing.usage_mode|default('unpaced') != 'session' ? '/snippets/head/editor-chat.twig' : null,
+								inline_menu: true,
+								share: false,
 								bell: false,
+								menu_details: false,
+								menu_read: false,
+								menu_new_tab: false,
+								before: '/snippets/head/editor-chat-prefix.twig',
+								actions: '/snippets/head/editor-chat-actions.twig',
+								buttons: '/snippets/head/editor-chat.twig',
 							}
 						} %}
 
 						<div id="editor-chat-content" x-ref="messages" class="avata-editor-chat-scroll relative min-h-0 grow overflow-y-auto px-5 py-5">
-							<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
+							<div class="avata-editor-chat-thread flex flex-col gap-3 pb-3">
 								<template x-for="node in tree" :key="node.children[node.index]?.id">
 									<div>
 										{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
 										<template x-if="node.children.length > 1">
-											<div class="mt-2 flex items-center gap-1 ps-8 text-xs text-content-dimmed">
+											<div class="mt-1.5 flex items-center gap-1 text-xs text-content-dimmed" :class="node.children[node.index]?.role === 'user' ? 'justify-end' : ''">
 												<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
 													<i class="ti ti-chevron-left block text-xs rtl:rotate-180"></i>
 												</button>

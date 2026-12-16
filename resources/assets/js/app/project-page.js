@@ -412,6 +412,20 @@ export const projectPage = () => ({
     return this.visibleCards().filter((card) => card.object !== 'conversation');
   },
 
+  /** Visual media creations that carry an actual image or video thumbnail. */
+  visualCreationCards() {
+    return this.creationCards().filter((card) => Boolean(card.image || card.video));
+  },
+
+  /** Documents, texts, audio, presentations and links rendered as compact horizontal Claude-style cards. */
+  documentCreationCards() {
+    return this.creationCards().filter((card) => !card.image && !card.video);
+  },
+
+  creationCount() {
+    return this.projectCards().filter((card) => card.object !== 'conversation').length;
+  },
+
   conversationCards() {
     return this.visibleCards().filter((card) => card.object === 'conversation');
   },
@@ -431,6 +445,18 @@ export const projectPage = () => ({
     if (count === 0) return __('No creation yet');
 
     return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);
+  },
+
+  childMeta(child) {
+    const raw = this.childCounts[child.id];
+    const countText = raw === undefined
+      ? ''
+      : (raw === 0
+        ? __('No creation yet')
+        : (raw === 1 ? __('1 creation') : __(':count creations').replace(':count', raw)));
+    const day = this.cardDay(child?.updated_at || child?.created_at);
+
+    return [countText, day].filter(Boolean).join(' · ');
   },
 
   creditsText() {
@@ -489,6 +515,26 @@ export const projectPage = () => ({
     const label = { conversation: __('Conversation'), client_presentation: p__('button', 'Presentation') }[card.object] || kinds[card.kind] || '';
 
     return [label, this.cardDay(card.at)].filter(Boolean).join(' · ');
+  },
+
+  /** Clean stem for Claude-style document rows: strips a trailing file extension shown separately as an inline tag. */
+  cardDisplayTitle(card) {
+    const raw = String(card?.title || '');
+    return raw.replace(/\.(md|pdf|docx?|odt|txt|html?|csv|json|xml|ya?ml)$/i, '') || raw;
+  },
+
+  /** Subtle inline uppercase tag for Claude-style document rows (e.g. MD, PDF, or concise kind fallback). */
+  cardTag(card) {
+    const ext = String(card?.title || '').match(/\.(md|pdf|docx?|odt|txt|html?|csv|json|xml|ya?ml)$/i);
+    if (ext) return ext[1].toUpperCase();
+
+    const kinds = {
+      image: __('Image'),
+      video: __('Video'),
+      text: __('Text'),
+      sound: __('Sound'),
+    };
+    return { client_presentation: p__('button', 'Presentation') }[card?.object] || kinds[card?.kind] || '';
   },
 
   cardDay(at) {

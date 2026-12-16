@@ -1,0 +1,18 @@
+{# Claude-style top-bar breadcrumb before the folder's title in head.twig:
+   « Projets / [Équipe /] » — eliminates repeating the project name three times. #}
+<div class="flex gap-1 items-center min-w-0 shrink" data-testid="project-head-path">
+	<a href="app/work-folders"
+		class="flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-36 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content hover:no-underline">
+		<span class="truncate">{{ p__('button', 'Projects') }}</span>
+	</a>
+	<span class="text-content-dimmed/45 select-none shrink-0" aria-hidden="true">/</span>
+	<template x-for="crumb in headerPath().filter(c => !c.current)" :key="crumb.id">
+		<span class="flex gap-1 items-center min-w-0 shrink">
+			<a :href="crumb.type === 'team' ? `app/work-folders#team-${crumb.id}` : `app/work-folders/${crumb.id}`"
+				class="flex items-center px-1.5 h-7 min-w-0 max-w-40 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content hover:no-underline">
+				<span class="truncate" x-text="crumb.name"></span>
+			</a>
+			<span class="text-content-dimmed/45 select-none shrink-0" aria-hidden="true">/</span>
+		</span>
+	</template>
+</div>

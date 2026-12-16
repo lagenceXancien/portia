@@ -444,6 +444,10 @@
   }
 
   .avata-editor-menu-shortcut {
+    display: none;
+  }
+
+  .avata-editor-menu-chevron {
     color: var(--color-content-dimmed);
     font-size: 0.75rem;
   }
@@ -1492,7 +1496,17 @@ html[data-embedded] .avata-editor {
 html[data-embedded] :is(.avata-editor-chat, .avata-editor-chat-toggle, .avata-editor-ai-footer-action[data-ask-chat]) {
   display: none !important;
 }
-/* Embedded in the Canvas, the page's bar keeps its tools; the title is the Canvas's own, above it. */
+/* Embedded in the Canvas, the page's bar becomes a sleek compact editing strip:
+   its title lives in the Canvas header above it, and the global bell is already in the host Chat bar. */
 html[data-embedded] [data-head-title] {
-  visibility: hidden;
+  display: none;
+}
+
+html[data-embedded] #content > .contents > .sticky {
+  height: 2.5rem;
+  border-bottom-color: color-mix(in srgb, var(--color-line-dimmed) 60%, transparent);
+}
+
+html[data-embedded] #content > .contents > .sticky > .h-head {
+  height: 2.5rem;
 }

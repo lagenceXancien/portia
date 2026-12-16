@@ -11,7 +11,7 @@
 #}
 {% macro role_menu(current, principal, pick) %}
 	<div class="relative shrink-0" x-data="{ roleMenu: false }" @click.outside="roleMenu = false">
-		<button type="button" class="flex gap-1 items-center px-2 h-8 text-sm rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line" :class="roleMenu ? 'bg-line-dimmed text-content' : 'text-content-dimmed'" @click="roleMenu = !roleMenu" :disabled="saving">
+		<button type="button" class="flex gap-1 items-center px-2 h-7 text-xs font-medium rounded-lg transition-colors cursor-pointer hover:bg-intermediate" :class="roleMenu ? 'bg-intermediate text-content' : 'text-content-dimmed hover:text-content'" @click="roleMenu = !roleMenu" :disabled="saving">
 			<span x-text="roleLabel({{ current }})"></span>
 			<i class="text-xs ti ti-chevron-down"></i>
 		</button>
@@ -35,18 +35,18 @@
 {% endmacro %}
 
 {% macro switch(checked, toggle, busy) %}
-	<div class="ms-auto">
+	<div class="ms-auto shrink-0">
 		<input type="checkbox" class="hidden peer" :checked="{{ checked }}" @click.prevent="{{ toggle }}" :disabled="{{ busy }}">
-		<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success peer-disabled:opacity-50 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+		<span class="block relative w-9 h-5 rounded-full transition-all bg-line peer-checked:bg-success peer-disabled:opacity-50 after:h-4 after:w-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 	</div>
 {% endmacro %}
 
 <div x-data="resourceAccessPanel('', null)" @resource-access-open.window="openFor($event.detail?.type, $event.detail?.id)">
 	<modal-element :name="`resource-access-${resourceType}-${resourceId}`">
-		<div class="flex flex-col gap-6 modal">
-			<div class="flex gap-4 justify-between items-start">
-				<div>
-					<h2 class="text-xl">{{ p__('heading', 'Who has access') }}</h2>
+		<div class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]">
+			<div class="flex gap-4 justify-between items-start px-6 py-4 border-b border-line-dimmed">
+				<div class="min-w-0">
+					<h2 class="text-base font-medium">{{ p__('heading', 'Who has access') }}</h2>
 					{# Only where rights actually cascade; on a standalone item it
 					   was noise. #}
 					<p class="text-xs text-content-dimmed mt-1" x-show="(state?.access?.inherited_from || []).length > 0">
@@ -58,23 +58,23 @@
 			</div>
 
 			<template x-if="loading || !state">
-				<div class="flex flex-col gap-1">
-					<div class="h-[4.5rem] rounded-2xl loading"></div>
-					<div class="h-[4.5rem] rounded-2xl loading"></div>
-					<div class="h-[4.5rem] rounded-2xl loading"></div>
+				<div class="flex flex-col gap-2 px-6 py-5">
+					<div class="h-11 rounded-xl loading"></div>
+					<div class="h-11 rounded-xl loading"></div>
+					<div class="h-11 rounded-xl loading"></div>
 				</div>
 			</template>
 
-			<div class="flex flex-col gap-6" x-show="state && !loading">
-				<div class="flex gap-4 items-center box" x-show="isAdminOverride()">
-					<x-avatar class="text-alert bg-alert/10" icon="shield-lock"></x-avatar>
-					<p class="text-sm">{{ __('You’re viewing this resource with an audited admin override.') }}</p>
+			<div class="flex flex-col gap-5 px-6 py-5" x-show="state && !loading">
+				<div class="flex gap-2.5 items-center px-3 py-2 rounded-xl bg-intermediate/75 text-xs text-content-dimmed" x-show="isAdminOverride()">
+					<i class="text-base ti ti-shield-lock text-alert shrink-0" aria-hidden="true"></i>
+					<p class="text-xs text-content-dimmed">{{ __('You’re viewing this resource with an audited admin override.') }}</p>
 				</div>
 
 				<template x-if="(state?.access?.inherited_from || []).length > 0">
-					<div class="flex flex-wrap gap-1">
+					<div class="flex flex-wrap gap-1.5">
 						<template x-for="source in state.access.inherited_from" :key="`${source.type}:${source.id}`">
-							<span class="badge"><i class="ti ti-corner-down-right"></i> <span x-text="inheritedLabel(source)"></span></span>
+							<span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs rounded-md bg-intermediate text-content-dimmed"><i class="ti ti-corner-down-right"></i> <span x-text="inheritedLabel(source)"></span></span>
 						</template>
 					</div>
 				</template>
@@ -82,74 +82,85 @@
 				{# One logic (Yves 24/11): the people who have access, then the general access. No separate « Only you /
 				   People you invite » choice any more: inviting someone shares it, removing everyone makes it yours alone. #}
 				<div class="flex flex-col gap-2">
-					<h3>{{ p__('heading', 'People with access') }}</h3>
+					<h3 class="text-xs font-medium text-content-dimmed">{{ p__('heading', 'People with access') }}</h3>
 
-					{# The owner first: who it belongs to. Drawn once the state is there, so the avatar gets its initials. #}
-					<template x-if="state?.owner">
-					<div class="flex gap-4 items-center box">
-						<x-avatar :title="state?.owner?.name || state?.owner?.email || ''"></x-avatar>
-						<div class="min-w-0 grow">
-							<div class="font-bold truncate" x-text="state?.owner?.name || state?.owner?.email || ''"></div>
-							<div class="text-xs truncate text-content-dimmed" x-text="state?.owner?.email || ''"></div>
-						</div>
-						<span class="text-xs text-content-dimmed shrink-0">{{ p__('role', 'Owner') }}</span>
-					</div>
-					</template>
-
-					<template x-for="grant in (state?.grants?.members || [])" :key="grant.user.id">
-						<div class="flex gap-4 items-center box">
-							<x-avatar :title="grant.user.name || grant.user.email" :src="grant.user.avatar"></x-avatar>
-
-							<div class="min-w-0 grow">
-								<div class="font-bold truncate" x-text="grant.user.name || grant.user.email || grant.user.id"></div>
-								<div class="text-xs text-content-dimmed truncate" x-text="grant.user.email || grant.user.id"></div>
+					<div class="flex flex-col divide-y divide-line-dimmed/70">
+						{# The owner first: who it belongs to. Drawn once the state is there, so the avatar gets its initials. #}
+						<template x-if="state?.owner">
+							<div class="flex gap-3 items-center py-2.5 first:pt-1">
+								<x-avatar class="avatar-sm shrink-0" :title="state?.owner?.name || state?.owner?.email || ''"></x-avatar>
+								<div class="min-w-0 grow">
+									<div class="text-sm font-medium truncate" x-text="state?.owner?.name || state?.owner?.email || ''"></div>
+									<div class="text-xs truncate text-content-dimmed" x-show="state?.owner?.email && state?.owner?.email !== state?.owner?.name" x-text="state?.owner?.email || ''"></div>
+								</div>
+								<span class="text-xs text-content-dimmed shrink-0">{{ p__('role', 'Owner') }}</span>
 							</div>
+						</template>
 
-							{# Built from what the API allows for this resource, so
-							   an impossible role is never offered. #}
-							{{ _self.role_menu('grant.role', 'member', 'setMemberRole(grant, role)') }}
+						<template x-for="grant in (state?.grants?.members || [])" :key="grant.user.id">
+							<div class="flex gap-3 items-center py-2.5">
+								<x-avatar class="avatar-sm shrink-0" :title="grant.user.name || grant.user.email" :src="grant.user.avatar"></x-avatar>
 
-							<button type="button" class="flex shrink-0 justify-center items-center size-8 rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="removeMember(grant)" :disabled="saving" :class="armed === 'remove:' + grant.user.id ? '!text-failure' : ''" x-tooltip="armed === 'remove:' + grant.user.id ? '{{ __('Remove? Click again')|e('js') }}' : '{{ p__('button', 'Remove access')|e('js') }}'" :aria-label="armed === 'remove:' + grant.user.id ? '{{ __('Remove? Click again')|e('js') }}' : '{{ p__('button', 'Remove access')|e('js') }}'">
-								<i class="text-xl ti" :class="armed === 'remove:' + grant.user.id ? 'ti-trash-x' : 'ti-trash'"></i>
-							</button>
-						</div>
-					</template>
+								<div class="min-w-0 grow">
+									<div class="text-sm font-medium truncate" x-text="grant.user.name || grant.user.email || grant.user.id"></div>
+									<div class="text-xs text-content-dimmed truncate" x-show="grant.user.email && grant.user.email !== grant.user.name" x-text="grant.user.email || grant.user.id"></div>
+								</div>
+
+								{# Built from what the API allows for this resource, so
+								   an impossible role is never offered. #}
+								{{ _self.role_menu('grant.role', 'member', 'setMemberRole(grant, role)') }}
+
+								<button type="button" class="flex shrink-0 justify-center items-center size-7 rounded-lg text-content-dimmed hover:bg-intermediate hover:text-content transition-colors cursor-pointer" @click="removeMember(grant)" :disabled="saving" :class="armed === 'remove:' + grant.user.id ? '!text-failure' : ''" x-tooltip="armed === 'remove:' + grant.user.id ? '{{ __('Remove? Click again')|e('js') }}' : '{{ p__('button', 'Remove access')|e('js') }}'" :aria-label="armed === 'remove:' + grant.user.id ? '{{ __('Remove? Click again')|e('js') }}' : '{{ p__('button', 'Remove access')|e('js') }}'">
+									<i class="text-base ti" :class="armed === 'remove:' + grant.user.id ? 'ti-trash-x' : 'ti-trash'"></i>
+								</button>
+							</div>
+						</template>
+					</div>
 
 					{# Several at once (27/10): tick the members, then one « Add » gives them all the same role. #}
-					<div class="flex gap-2 items-center" x-show="can('share') && availableMembers().length > 0">
-						{# Opens upward when the room below is short and there is more above, as the select it replaced did. #}
-						<div class="relative min-w-0 grow" x-data="{ picker: false }" @click.outside="picker = false" @keydown.escape.stop="picker = false">
-							<button type="button" class="flex gap-2 items-center w-full input input-sm" @click="pickerUp = opensUpward($el); picker = !picker; $nextTick(() => picker && $refs.memberSearch.focus())" :aria-expanded="picker" aria-label="{{ p__('label', 'Workspace member') }}">
-								<i class="ti ti-users text-content-dimmed"></i>
-								<span class="truncate grow text-start" :class="memberIds.length ? '' : 'text-content-dimmed'" x-text="memberIds.length ? pickedLabel() : '{{ p__('input-value', 'Select members')|e('js') }}'"></span>
-								<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+					<div class="flex gap-1.5 items-center pt-1" x-show="can('share') && availableMembers().length > 0">
+						{# Teleported to body with viewport-clamped height & flip so .modal's overflow never slices the search input or list. #}
+						<div class="relative min-w-0 grow"
+							@resize.window="pickerOpen && positionPicker()"
+							@scroll.window.capture="pickerOpen && positionPicker()">
+							<button type="button" x-ref="memberTrigger" class="flex gap-2 items-center w-full h-8 px-2.5 text-sm rounded-lg bg-intermediate/75 hover:bg-intermediate border border-transparent focus:border-line transition-colors cursor-pointer" @click.stop="togglePicker($el)" :aria-expanded="pickerOpen" aria-label="{{ p__('label', 'Workspace member') }}">
+								<i class="text-sm ti ti-users text-content-dimmed shrink-0"></i>
+								<span class="truncate grow text-start text-[13px]" :class="memberIds.length ? 'text-content font-medium' : 'text-content-dimmed'" x-text="memberIds.length ? pickedLabel() : '{{ p__('input-value', 'Select members')|e('js') }}'"></span>
+								<i class="text-xs ti ti-chevron-down text-content-dimmed transition-transform duration-150 shrink-0" :class="pickerOpen && 'rotate-180'"></i>
 							</button>
 
-							<div class="w-full menu" :class="pickerUp ? 'menu-tl' : ''" :data-open="picker">
-								<div class="p-2">
-									<input type="search" class="input input-sm" x-ref="memberSearch" x-model="memberQuery" placeholder="{{ p__('placeholder', 'Search')|e('html_attr') }}">
+							<template x-teleport="body">
+								<div class="menu data-open:!flex flex-col overflow-hidden" data-testid="share-member-picker-menu"
+									x-show="pickerOpen"
+									:data-open="pickerOpen ? '' : null"
+									:style="pickerStyle"
+									@click.outside="if (!$refs.memberTrigger?.contains($event.target)) closePicker()"
+									@keydown.escape.stop.prevent="closePicker()">
+									<div class="p-1.5 shrink-0 border-b border-line-dimmed">
+										<input type="search" class="w-full h-8 px-2.5 text-sm rounded-lg bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" x-ref="memberSearch" x-model="memberQuery" placeholder="{{ p__('placeholder', 'Search')|e('html_attr') }}">
+									</div>
+									<ul class="overflow-y-auto flex-1 min-h-0 pt-1 scrollbar" :style="{ maxHeight: pickerListMaxH }">
+										<template x-for="member in searchedMembers()" :key="member.id">
+											<li>
+												<label class="cursor-pointer menu-item">
+													<input type="checkbox" class="checkbox" :checked="memberIds.includes(String(member.id))" @change="toggleMember(member.id)">
+													<x-avatar class="avatar-sm shrink-0" :title="member.name || member.email" :src="member.avatar"></x-avatar>
+													<span class="flex flex-col min-w-0">
+														<span class="text-sm truncate" x-text="member.name || member.email || member.id"></span>
+														<span class="text-xs truncate text-content-dimmed" x-show="member.name && member.email" x-text="member.email"></span>
+													</span>
+												</label>
+											</li>
+										</template>
+									</ul>
+									<p class="p-3 text-xs text-content-dimmed" x-show="searchedMembers().length === 0">{{ __('No member matches.') }}</p>
 								</div>
-								<ul class="overflow-y-auto max-h-64">
-									<template x-for="member in searchedMembers()" :key="member.id">
-										<li>
-											<label class="cursor-pointer menu-item">
-												<input type="checkbox" class="checkbox" :checked="memberIds.includes(String(member.id))" @change="toggleMember(member.id)">
-												<x-avatar :title="member.name || member.email" :src="member.avatar"></x-avatar>
-												<span class="flex flex-col min-w-0">
-													<span class="truncate" x-text="member.name || member.email || member.id"></span>
-													<span class="text-xs truncate text-content-dimmed" x-show="member.name && member.email" x-text="member.email"></span>
-												</span>
-											</label>
-										</li>
-									</template>
-								</ul>
-								<p class="p-3 text-xs text-content-dimmed" x-show="searchedMembers().length === 0">{{ __('No member matches.') }}</p>
-							</div>
+							</template>
 						</div>
 
 						{{ _self.role_menu('memberRole', 'member', 'memberRole = role') }}
 
-						<button type="button" class="button button-sm button-outline" @click="addMembers()" :disabled="!memberIds.length || saving">{{ p__('button', 'Add') }}</button>
+						<button type="button" class="button button-sm shrink-0" @click="closePicker(); addMembers()" :disabled="!memberIds.length || saving">{{ p__('button', 'Add') }}</button>
 					</div>
 
 					<p class="text-xs text-content-dimmed" x-show="can('share') && availableMembers().length === 0">{{ __('Every other workspace member already has direct access.') }}</p>
@@ -157,13 +168,15 @@
 
 				{# General access: the people above only, or the whole workspace at a role. Switching back warns nothing:
 				   the people listed keep their access. #}
-				<div class="flex flex-col gap-2">
-					<h3>{{ p__('heading', 'General access') }}</h3>
-					<div class="flex gap-4 items-center box">
-						<x-avatar :icon="generalWorkspace() ? 'building' : 'lock'"></x-avatar>
-						<div class="flex flex-col gap-1 min-w-0 grow">
+				<div class="flex flex-col gap-2 pt-4 border-t border-line-dimmed">
+					<h3 class="text-xs font-medium text-content-dimmed">{{ p__('heading', 'General access') }}</h3>
+					<div class="flex gap-3 items-center py-0.5">
+						<span class="flex justify-center items-center rounded-full size-8 shrink-0 bg-intermediate text-content-dimmed" aria-hidden="true">
+							<i class="text-base ti" :class="generalWorkspace() ? 'ti-building' : 'ti-lock'"></i>
+						</span>
+						<div class="flex flex-col gap-0.5 min-w-0 grow">
 							<div class="relative" x-data="{ general: false }" @click.outside="general = false" @keydown.escape.stop="general = false">
-								<button type="button" class="flex gap-1 items-center font-bold disabled:cursor-default" :disabled="!can('share') || saving" @click="general = !general" :aria-expanded="general" data-testid="share-general">
+								<button type="button" class="flex gap-1 items-center text-sm font-medium disabled:cursor-default cursor-pointer hover:text-content" :disabled="!can('share') || saving" @click="general = !general" :aria-expanded="general" data-testid="share-general">
 									<span x-text="generalWorkspace() ? '{{ __('The whole workspace')|e('js') }}' : '{{ __('Only the people above')|e('js') }}'"></span>
 									<i class="text-xs ti ti-chevron-down text-content-dimmed" x-show="can('share')"></i>
 								</button>
@@ -184,22 +197,24 @@
 
 				{# Only for resources that can produce a link: on a folder or an
 				   assistant the row does not exist at all. #}
-				<div class="flex flex-col gap-2" x-show="state?.publication?.supported && can('publish')">
-					<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
-						<x-avatar icon="world-share"></x-avatar>
+				<div class="flex flex-col gap-2.5 pt-4 border-t border-line-dimmed" x-show="state?.publication?.supported && can('publish')">
+					<label class="flex gap-3 items-center cursor-pointer py-0.5">
+						<span class="flex justify-center items-center rounded-full size-8 shrink-0 bg-intermediate text-content-dimmed" aria-hidden="true">
+							<i class="text-base ti ti-world-share"></i>
+						</span>
 
-						<div class="min-w-0">
-							<div class="font-bold">{{ p__('label', 'Public link') }}</div>
+						<div class="min-w-0 grow">
+							<div class="text-sm font-medium">{{ p__('label', 'Public link') }}</div>
 							<div class="text-xs font-normal text-content-dimmed" x-text="publicLinkHint()"></div>
 						</div>
 
 						{{ _self.switch('!!state?.publication?.enabled', 'togglePublication()', 'publishing') }}
 					</label>
 
-					<div class="flex gap-2 items-center" x-show="state?.publication?.enabled && state?.publication?.path">
+					<div class="flex gap-1.5 items-center" x-show="state?.publication?.enabled && state?.publication?.path">
 						<input type="text" class="input input-sm" readonly :value="publicLinkUrl()" x-ref="publicLink" @focus="$el.select()" aria-label="{{ p__('label', 'Public link') }}">
-						<button type="button" class="button button-sm button-outline shrink-0" @click="copyPublicLink()" aria-label="{{ p__('button', 'Copy') }}">
-							<i class="ti" :class="linkCopied ? 'ti-check' : 'ti-copy'"></i>
+						<button type="button" class="button button-sm button-ghost shrink-0" @click="copyPublicLink()" aria-label="{{ p__('button', 'Copy') }}">
+							<i class="ti" :class="linkCopied ? 'ti-check text-success' : 'ti-copy'"></i>
 						</button>
 					</div>
 				</div>
@@ -208,12 +223,14 @@
 				   A listed item keeps the row after the feature is switched off,
 				   so it can still be withdrawn. Owner-level right, as the server
 				   requires for any widening of the audience. #}
-				<div class="flex flex-col gap-2" x-show="(state?.community?.supported || state?.community?.enabled) && can('trash')">
-					<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
-						<x-avatar icon="users"></x-avatar>
+				<div class="flex flex-col gap-2 pt-4 border-t border-line-dimmed" x-show="(state?.community?.supported || state?.community?.enabled) && can('trash')">
+					<label class="flex gap-3 items-center cursor-pointer py-0.5">
+						<span class="flex justify-center items-center rounded-full size-8 shrink-0 bg-intermediate text-content-dimmed" aria-hidden="true">
+							<i class="text-base ti ti-users"></i>
+						</span>
 
-						<div class="min-w-0">
-							<div class="font-bold">{{ p__('audience', 'Share with community') }}</div>
+						<div class="min-w-0 grow">
+							<div class="text-sm font-medium">{{ p__('audience', 'Share with community') }}</div>
 							<div class="text-xs font-normal text-content-dimmed">{{ __('Everyone can see it in the community feed.') }}</div>
 						</div>
 
@@ -227,26 +244,28 @@
 
 				{# Irreversible, and it removes your own control: set apart from
 				   the everyday settings above. #}
-				<details class="group/transfer" x-show="can('transfer')">
-					<summary class="flex gap-1 items-center text-sm cursor-pointer select-none text-content-dimmed hover:text-content list-none [&::-webkit-details-marker]:hidden"><i class="ti ti-chevron-right group-open/transfer:rotate-90 transition-transform"></i>{{ p__('label', 'Transfer ownership') }}</summary>
-					<div class="flex flex-col gap-2 mt-3">
-					<p class="text-xs text-content-dimmed" x-text="transferWarning()"></p>
+				<div class="pt-4 border-t border-line-dimmed" x-show="can('transfer')">
+					<details class="group/transfer">
+						<summary class="flex gap-1.5 items-center text-xs font-medium cursor-pointer select-none text-content-dimmed hover:text-content list-none [&::-webkit-details-marker]:hidden"><i class="ti ti-chevron-right group-open/transfer:rotate-90 transition-transform"></i>{{ p__('label', 'Transfer ownership') }}</summary>
+						<div class="flex flex-col gap-2.5 mt-3">
+							<p class="text-xs text-content-dimmed" x-text="transferWarning()"></p>
 
-					<div class="flex gap-2 items-center">
-						<select class="input input-sm grow" x-model="transferUserId" aria-label="{{ p__('label', 'Transfer ownership') }}">
-							<option value="" data-placeholder>{{ p__('input-value', 'Select the new owner') }}</option>
-							<template x-for="member in transferCandidates()" :key="member.id">
-								<option :value="member.id" x-text="member.name || member.email || member.id" :data-avatar="member.avatar || ''" :data-description="member.name && member.email ? member.email : ''"></option>
-							</template>
-						</select>
+							<div class="flex gap-2 items-center">
+								<select class="input input-sm grow" x-model="transferUserId" aria-label="{{ p__('label', 'Transfer ownership') }}">
+									<option value="" data-placeholder>{{ p__('input-value', 'Select the new owner') }}</option>
+									<template x-for="member in transferCandidates()" :key="member.id">
+										<option :value="member.id" x-text="member.name || member.email || member.id" :data-avatar="member.avatar || ''" :data-description="member.name && member.email ? member.email : ''"></option>
+									</template>
+								</select>
 
-						<button type="button" class="button button-sm button-outline text-failure" @click="transfer()" :disabled="!transferUserId || saving" x-text="armed === 'transfer:' + transferUserId ? '{{ __('Confirm the transfer')|e('js') }}' : '{{ p__('button', 'Transfer')|e('js') }}'">{{ p__('button', 'Transfer') }}</button>
-					</div>
-					</div>
-				</details>
+								<button type="button" class="button button-sm button-ghost text-failure hover:bg-failure/10 shrink-0" @click="transfer()" :disabled="!transferUserId || saving" x-text="armed === 'transfer:' + transferUserId ? '{{ __('Confirm the transfer')|e('js') }}' : '{{ p__('button', 'Transfer')|e('js') }}'">{{ p__('button', 'Transfer') }}</button>
+							</div>
+						</div>
+					</details>
+				</div>
 
 				{# What the reader can do here, in a sentence. #}
-				<p class="pt-4 text-xs border-t text-content-dimmed border-line-dimmed" x-text="ownRoleSentence()"></p>
+				<p class="pt-3 text-xs border-t text-content-dimmed border-line-dimmed" x-text="ownRoleSentence()"></p>
 			</div>
 		</div>
 	</modal-element>

@@ -32,9 +32,9 @@
 		</div>
 
 		{# A template that starts from a photo points at the « + » until one is added (15/10). #}
-		<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="addReference()" x-tooltip.raw="{{ __('Add images') }}"
+		<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content transition-colors" @click="addReference()" x-tooltip.raw="{{ __('Add images') }}"
 			:class="typeof inputsMissing === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
-			<i class="text-2xl ti ti-plus"></i>
+			<i class="text-xl ti ti-plus"></i>
 		</button>
 	</div>
 </template>
@@ -42,11 +42,11 @@
 <template x-if="referenceItems().length > 0">
 	<div class="shrink-0">
 		<template x-if="!attachmentsExpanded">
-			<button type="button" class="flex relative items-center p-1 rounded-xl transition-all hover:bg-line-dimmed group" @click="attachmentsExpanded = true" x-tooltip.raw="{{ __('Images') }}">
-				<template x-for="entry in referenceItems().slice(referenceItems().length > 3 ? -2 : 0)" :key="entry.item.key">
-					{# The pile's chips are too small for the « Not sent » text: a held one keeps its amber border and its grey, and gives the reason on its tooltip and aria-label; while the pointer is on it, the pile's « Images » steps aside so one tooltip shows (A1, #227, #268). #}
-					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-6 border rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative me-0 transition-all nth-last-of-type-3:size-4 nth-last-of-type-3:-me-3 group-hover:nth-last-of-type-3:-me-2.5 nth-last-of-type-3:rounded-md nth-last-of-type-2:size-5 nth-last-of-type-2:-me-4 group-hover:nth-last-of-type-2:-me-3.5 nth-last-of-type-2:rounded-lg">
-						<span class="flex overflow-hidden justify-center items-center size-full rounded-[inherit]" :class="entry.item.held && 'opacity-50'">
+			<button type="button" class="flex relative items-center gap-1.5 p-0.5 rounded-xl transition-colors hover:bg-intermediate/80 group cursor-pointer" @click="attachmentsExpanded = true" x-tooltip.raw="{{ __('Images') }}">
+				<template x-for="entry in referenceItems().slice(referenceItems().length > 3 ? -3 : 0)" :key="entry.item.key">
+					{# Crisp Claude-style square thumbnails (36x36 rounded-lg) instead of squished overlapping micro-circles; preserves held amber border, opacity-50, and single-tooltip contract (A1, #227, #268). #}
+					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-9 border rounded-lg flex items-center justify-center text-content-dimmed bg-intermediate/50 relative shrink-0 transition-colors">
+						<span class="flex overflow-hidden justify-center items-center size-full rounded-[7px]" :class="entry.item.held && 'opacity-50'">
 							<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
 								<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
 							</template>
@@ -56,27 +56,27 @@
 							</template>
 
 							<template x-if="!referenceItemUrl(entry.item)">
-								<i class="ti" :class="entry.slot.icon"></i>
+								<i class="ti text-base" :class="entry.slot.icon"></i>
 							</template>
 						</span>
 
 						<template x-if="entry.item.held">
-							<span class="absolute inset-0 rounded-[inherit]" role="note" :aria-label="referenceHeldReason(entry.slot)" x-tooltip="referenceHeldReason(entry.slot)" @mouseenter="pauseReferencePileTooltip($event, true)" @mouseleave="pauseReferencePileTooltip($event, false)"></span>
+							<span class="absolute inset-0 rounded-[7px]" role="note" :aria-label="referenceHeldReason(entry.slot)" x-tooltip="referenceHeldReason(entry.slot)" @mouseenter="pauseReferencePileTooltip($event, true)" @mouseleave="pauseReferencePileTooltip($event, false)"></span>
 						</template>
 					</span>
 				</template>
 
 				<template x-if="referenceItems().length > 3">
-					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center bg-main text-xs font-medium relative transition-all" x-text="`+${referenceItems().length - 2}`"></span>
+					<span class="size-9 border border-line rounded-lg flex items-center justify-center bg-main text-xs font-medium text-content-dimmed shrink-0" x-text="`+${referenceItems().length - 3}`"></span>
 				</template>
 			</button>
 		</template>
 
 		<template x-if="attachmentsExpanded">
-			<div class="flex relative flex-wrap gap-1 items-center p-1 rounded-xl transition-all hover:bg-line-dimmed">
+			<div class="flex relative flex-wrap gap-2 items-center p-1 rounded-xl">
 				<template x-for="(entry, index) in referenceItems()" :key="entry.item.key">
-					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-3 opacity-0 border rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative transition-all group hover:z-1 hover:scale-150" x-init="setTimeout(() => { $el.classList.remove('opacity-0', 'size-3'); $el.classList.add('size-6'); }, 50*index)">
-						<button type="button" @click.stop="previewReference(entry)" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer flex items-center justify-center" :class="entry.item.held && 'opacity-50'" x-tooltip.placement.bottom.delay.500-0="referenceItemTooltip(entry)">
+					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-12 border rounded-xl flex items-center justify-center text-content-dimmed bg-intermediate/50 relative transition-colors group">
+						<button type="button" @click.stop="previewReference(entry)" class="size-full rounded-[11px] overflow-hidden cursor-zoom-in flex items-center justify-center" :class="entry.item.held && 'opacity-50'" x-tooltip.placement.bottom.delay.500-0="referenceItemTooltip(entry)">
 							<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
 								<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
 							</template>
@@ -86,7 +86,7 @@
 							</template>
 
 							<template x-if="!referenceItemUrl(entry.item)">
-								<i class="ti" :class="entry.slot.icon"></i>
+								<i class="ti text-base" :class="entry.slot.icon"></i>
 							</template>
 						</button>
 
@@ -95,14 +95,14 @@
 							<span class="sr-only" role="note" :aria-label="referenceHeldReason(entry.slot)">{{ __('Not sent') }}</span>
 						</template>
 
-						<button type="button" @click="removeReferenceItem(entry.slot, entry.item); referenceItems().length || (attachmentsExpanded = false)" class="hidden absolute top-0 justify-center items-center rounded-full border translate-x-1/2 -translate-y-1/2 size-4 bg-main border-main end-0 group-hover:flex text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Remove') }}">
-							<i class="text-xl ti ti-circle-x-filled"></i>
+						<button type="button" @click="removeReferenceItem(entry.slot, entry.item); referenceItems().length || (attachmentsExpanded = false)" class="flex absolute -top-1.5 -end-1.5 justify-center items-center rounded-full border size-5 bg-main border-line shadow-xs opacity-0 group-hover:opacity-100 focus:opacity-100 max-sm:opacity-100 transition-opacity text-content-dimmed hover:text-content cursor-pointer" x-tooltip.raw="{{ __('Remove') }}" aria-label="{{ __('Remove') }}">
+							<i class="text-xs ti ti-x"></i>
 						</button>
 					</span>
 				</template>
 
-				<button type="button" @click="attachmentsExpanded = false" class="flex justify-center items-center text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Close') }}">
-					<i class="text-xl ti ti-x"></i>
+				<button type="button" @click="attachmentsExpanded = false" class="flex size-7 rounded-lg justify-center items-center text-content-dimmed hover:bg-intermediate hover:text-content transition-colors cursor-pointer" x-tooltip.raw="{{ __('Close') }}" aria-label="{{ __('Close') }}">
+					<i class="text-base ti ti-x"></i>
 				</button>
 			</div>
 		</template>

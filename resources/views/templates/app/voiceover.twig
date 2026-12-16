@@ -11,6 +11,9 @@
 	own_delete_modal: false,
 	studio: 'voice',
 	actions: '/snippets/head/voiceover.twig',
+	share_label: true,
+	menu_new_tab: false,
+	menu_read: false,
 } %}
 {% set recents = {
 	label: p__('nav', 'Voiceover'),
@@ -42,12 +45,11 @@ voiceover(
 	<div class="flex flex-col gap-4 grow">
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
-				<div class="my-10 text-center md:my-0">
-					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
-					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-microphone"></i></span>
+				<div class="my-8 text-center md:my-0">
+					<span class="grid place-items-center mx-auto rounded-2xl size-11 bg-intermediate text-content-dimmed"><i class="text-2xl ti ti-microphone"></i></span>
 
-					<h1 class="mt-6">{{ p__('heading', 'Voice studio') }}</h1>
-					<p class="mt-1 text-lg font-light text-content-dimmed">
+					<h1 class="mt-4 heading-editorial">{{ p__('heading', 'Voice studio') }}</h1>
+					<p class="mt-1.5 text-sm text-content-dimmed">
 						{{ __('Effortlessly transform written text into spoken words.') }}
 					</p>
 

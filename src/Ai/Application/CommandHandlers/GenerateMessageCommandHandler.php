@@ -232,16 +232,30 @@ class GenerateMessageCommandHandler
     private function keepAnnouncedHandover(Generator $answer, MessageEntity $message, Model $model): Generator
     {
         $text = '';
-        $called = false;
+        $skip = false;
+        $pendingCallIds = [];
         foreach ($answer as $part) {
             $data = $part instanceof Chunk ? $part->data : $part;
             if ($data instanceof TextDeltaPart) { $text .= $data->delta; }
             elseif ($data instanceof Token && !$data instanceof ReasoningToken) { $text .= $data->value; }
-            if (($data instanceof ToolCallPart || $data instanceof Call) && $data->name === 'call_agent') { $called = true; }
+            if ($data instanceof ToolCallPart || $data instanceof Call) {
+                if (in_array($data->name, ['call_agent', 'workflow', 'ask_questions', 'pick_voice'], true)) {
+                    $skip = true;
+                }
+                if ($data instanceof ToolCallPart) {
+                    $pendingCallIds[$data->id] = true;
+                }
+            } elseif ($data instanceof ToolResultPart) {
+                unset($pendingCallIds[$data->id]);
+            }
             yield $part;
         }
         $cost = $answer->getReturn();
-        $tool = $called ? null : $this->callAgentTool($message, $model);
+        // Never auto-handover when the turn already delegated, touched a workflow, or paused on an interactive tool.
+        if ($skip || $pendingCallIds !== []) {
+            return $cost;
+        }
+        $tool = $this->callAgentTool($message, $model);
         $agentId = $tool !== null && method_exists($tool, 'agents') ? AnnouncedHandover::agentFor($text, $tool->agents()) : null;
         if ($agentId !== null) {
             $this->logger?->warning('The chat announced an Agent without calling it: handed over by the server.', ['agent_id' => $agentId, 'model' => $model->value]);

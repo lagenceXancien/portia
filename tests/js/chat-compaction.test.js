@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('alpinejs', () => ({ default: { data: vi.fn(), raw: value => value, store: vi.fn(() => ({})) } }));
@@ -150,6 +152,24 @@ describe('chat compaction controls and /compact command', () => {
         const instance = makeChat([persisted('u1', 'user')]);
         const label = instance.generationPhaseLabel('compacting');
         expect(label).toBe('Summarizing earlier conversation...');
+    });
+
+    it('renders the compaction summary via <x-markdown> inside a calm pill-and-panel checkpoint', () => {
+        const root = resolve(process.cwd());
+        const twig = readFileSync(resolve(root, 'resources/views/templates/app/chat.twig'), 'utf8');
+        const css = readFileSync(resolve(root, 'resources/assets/css/message.css'), 'utf8');
+
+        const start = twig.indexOf('data-testid="compaction-checkpoint"');
+        expect(start).toBeGreaterThan(-1);
+        const block = twig.slice(start, start + 2200);
+
+        expect(block).toContain('<x-markdown class="avata-compaction-markdown');
+        expect(block).toContain('avata-compaction-trigger');
+        expect(block).toContain('avata-compaction-panel');
+        expect(block).not.toMatch(/x-text="[^"]*\.summary"/);
+
+        expect(css).toContain('.avata-compaction-panel');
+        expect(css).toContain('.avata-compaction-markdown > div');
     });
 });
 

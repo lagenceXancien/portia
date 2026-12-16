@@ -20,6 +20,8 @@ final class AgentWorkModuleBootstrapper implements BootstrapperInterface
         $this->services->add('agents', \AgentWork\Infrastructure\Chat\AgentToolProvider::class, \Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface::class);
         // Les workflows se lancent et se suivent dans le Chat (lot 11 de « Projets ») : un projet ne lance rien.
         $this->services->add('workflows', \AgentWork\Infrastructure\Chat\WorkflowToolProvider::class, \Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface::class);
+        // Follow-ups dynamiques proposés par le LLM et compilés côté serveur en actions UI exécutables.
+        $this->services->add('follow_ups', \AgentWork\Infrastructure\Chat\FollowUpToolProvider::class, \Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface::class);
         // Les routines d'Agent ont leur page, Routines, au menu.
         if ($this->profile->get('enabled', false) === true) { $this->navigation->item('app.build', new Item('/app/routines', 'Routines', 'repeat')); }
     }

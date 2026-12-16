@@ -140,6 +140,7 @@ class DocxGenerator
                 'heading' => $this->paragraph($block['text'], 'Heading' . $block['level']),
                 'bullet' => $this->listParagraph($block['text'], 1),
                 'number' => $this->listParagraph($block['text'], 2),
+                'table' => $this->table($block['rows']),
                 default => $this->paragraph($block['text']),
             };
         }
@@ -198,6 +199,27 @@ XML;
         return '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="' . $numId . '"/></w:numPr><w:spacing w:after="80"/></w:pPr><w:r><w:t xml:space="preserve">' . $this->xml($this->clean($text)) . '</w:t></w:r></w:p>';
     }
 
+    /** @param list<list<string>> $rows the first row is the header */
+    private function table(array $rows): string
+    {
+        $border = '<w:tblBorders>' . implode('', array_map(
+            static fn (string $side): string => '<w:' . $side . ' w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>',
+            ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'],
+        )) . '</w:tblBorders>';
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' . $border . '</w:tblPr>';
+        foreach ($rows as $index => $cells) {
+            $xml .= '<w:tr>';
+            foreach ($cells as $cell) {
+                $run = $index === 0 ? '<w:rPr><w:b/></w:rPr>' : '';
+                $xml .= '<w:tc><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr><w:r>' . $run
+                    . '<w:t xml:space="preserve">' . $this->xml($this->clean($cell)) . '</w:t></w:r></w:p></w:tc>';
+            }
+            $xml .= '</w:tr>';
+        }
+
+        return $xml . '</w:tbl><w:p/>';
+    }
+
     private function blocks(string $content): array
     {
         $blocks = [];
@@ -207,7 +229,19 @@ XML;
                 continue;
             }
 
-            if (preg_match('/^(#{1,3})\s+(.*)$/', $line, $m) === 1) {
+            if (str_starts_with($line, '|')) {
+                // A Markdown table (a quote, a budget): its rows join the table above, the |---| line is dropped.
+                $cells = array_map('trim', explode('|', trim($line, '|')));
+                if (preg_match('/^[\s|:-]+$/', $line) === 1) {
+                    continue;
+                }
+                $last = array_key_last($blocks);
+                if ($last !== null && $blocks[$last]['type'] === 'table') {
+                    $blocks[$last]['rows'][] = $cells;
+                } else {
+                    $blocks[] = ['type' => 'table', 'rows' => [$cells]];
+                }
+            } elseif (preg_match('/^(#{1,3})\s+(.*)$/', $line, $m) === 1) {
                 $blocks[] = ['type' => 'heading', 'level' => strlen($m[1]), 'text' => $m[2]];
             } elseif (preg_match('/^[-*]\s+(.*)$/', $line, $m) === 1) {
                 $blocks[] = ['type' => 'bullet', 'text' => $m[1]];

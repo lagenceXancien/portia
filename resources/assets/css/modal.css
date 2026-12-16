@@ -74,18 +74,11 @@ modal-element {
   & .scroll-area {
     @apply max-h-96 pe-3 -me-3 overflow-y-auto relative before:sticky before:block after:block before:z-10 after:z-10 before:top-0 before:left-0 before:w-full before:h-4 before:bg-linear-to-b before:from-main before:to-transparent after:sticky after:bottom-0 after:left-0 after:w-full after:h-4 after:bg-linear-to-t after:from-main after:to-transparent;
 
-    &::-webkit-scrollbar-thumb {
-      @apply bg-line/0;
-    }
-
-    &:not(:hover)::-webkit-scrollbar-button {
-      background-image: none;
-    }
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
 
     &:hover {
-      &::-webkit-scrollbar-thumb {
-        @apply bg-line;
-      }
+      scrollbar-color: var(--scrollbar-thumb-hover) transparent;
     }
   }
 }
@@ -113,16 +106,22 @@ modal-element {
 
   /* Header: a 17 px title, a 13 px line under it. */
   & h2 {
-    @apply text-[17px] leading-6 font-semibold text-balance;
+    @apply text-[17px] leading-6 font-medium text-balance;
   }
 
   & h2 + p {
     @apply mt-1 text-[13px] leading-[19px] font-normal text-content-dimmed;
   }
 
+  /* Flush modals (`p-0`) draw their own edge-to-edge header, scrollable body, and footer:
+     keep mobile drag-handle clearance and bottom safe area without applying negative margins. */
+  &.p-0 {
+    @apply max-md:pt-6 max-md:pb-[env(safe-area-inset-bottom)];
+  }
+
   /* Footer: the row of actions, last in the card, behind a hairline that runs
      edge to edge; it sticks to the bottom while a long window scrolls. */
-  & > :last-child:has(> .button, > button.button) {
+  &:not(.p-0) > :last-child:has(> .button, > button.button) {
     @apply sticky z-10 pt-3.5 -mx-6 px-6 bg-main border-t border-line;
     bottom: calc(-1 * var(--modal-pad-bottom));
     margin-bottom: calc(-1 * var(--modal-pad-bottom));
@@ -156,6 +155,11 @@ modal-element {
 
 modal-element::before {
   @apply bg-scrim/60;
+}
+
+/* Keep the mobile bottom navigation bar behind any open modal sheet. */
+body[data-modal] [data-testid='bottom-bar'] {
+  z-index: 10;
 }
 
 @media (prefers-reduced-motion: reduce) {

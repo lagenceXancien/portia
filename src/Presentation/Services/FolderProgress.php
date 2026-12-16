@@ -124,19 +124,28 @@ final class FolderProgress
     /**
      * Where a step stands among the run's real steps, as « step 2 of 5 » (finishing pass, 10/11).
      *
-     * @return array{process_step: int, process_steps: int}|array{}
+     * @return array{process_step: int, process_steps: int, process_phase?: string}|array{}
      */
     public static function position(array $run, string $nodeId): array
     {
         $ids = [];
+        $phase = '';
         foreach ((array) ($run['payload']['nodes'] ?? []) as $node) {
             if (!in_array($node['type'] ?? '', self::MARKS, true)) {
-                $ids[] = (string) ($node['id'] ?? '');
+                $id = (string) ($node['id'] ?? '');
+                $ids[] = $id;
+                if ($id === $nodeId) {
+                    $phase = trim((string) ($node['config']['phase'] ?? ''));
+                }
             }
         }
         $place = array_search($nodeId, $ids, true);
+        if ($place === false) {
+            return [];
+        }
 
-        return $place === false ? [] : ['process_step' => $place + 1, 'process_steps' => count($ids)];
+        return ['process_step' => $place + 1, 'process_steps' => count($ids)]
+            + ($phase !== '' ? ['process_phase' => $phase] : []);
     }
 
     /**

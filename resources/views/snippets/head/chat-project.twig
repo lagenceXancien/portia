@@ -3,10 +3,9 @@
 <template x-if="item && selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
 	<div class="flex gap-1 items-center min-w-0 shrink" data-testid="chat-project-crumb">
 		<a :href="`/app/work-folders/${selectedWorkFolderId}`"
-			class="flex gap-1 items-center px-2 py-1 min-w-0 max-w-48 text-sm rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-intermediate-content hover:no-underline">
-			<i class="text-base ti ti-folders shrink-0"></i>
+			class="flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-48 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content hover:no-underline">
 			<span class="truncate" x-text="workFolder.name"></span>
 		</a>
-		<i class="ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+		<span class="text-content-dimmed/45 select-none shrink-0" aria-hidden="true">/</span>
 	</div>
 </template>

@@ -37,7 +37,7 @@
 	x-cloak
 	role="dialog"
 	:aria-label="title"
-	class="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-main shadow-2xl shadow-content/20"
+	class="fixed z-40 has-[modal-element.open]:z-50 flex flex-col overflow-hidden rounded-2xl border border-line bg-main shadow-2xl shadow-content/20"
 	:class="dock ? 'avata-brainstorm-docked' : ''"
 	data-testid="brainstorm-panel"
 	:style="panelStyle">

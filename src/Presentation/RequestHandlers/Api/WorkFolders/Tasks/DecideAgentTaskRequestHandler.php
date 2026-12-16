@@ -17,7 +17,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
-use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
 
 /**
  * An approval an Agent asked for (lot 1 of « Processus par consigne », 14/11): only the person it was given to
@@ -29,8 +28,7 @@ class DecideAgentTaskRequestHandler extends WorkFolderTaskObjectsApi implements 
     public function __construct(
         private Validator $validator,
         private WorkFolderTaskRepositoryInterface $tasks,
-        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
-        private ?\AgentWork\Application\MissionWaits $waits = null,
+        private \AgentWork\Application\AgentApprovals $approvals,
     ) {
     }
 
@@ -43,9 +41,7 @@ class DecideAgentTaskRequestHandler extends WorkFolderTaskObjectsApi implements 
         $task = $this->findTaskToUpdate($request, $this->tasks);
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $metadata = $task->getMetadata() ?? [];
-        if (!is_string($metadata['agent_mission'] ?? null) || ($metadata['process_kind'] ?? '') !== 'approval'
-            || !in_array($task->getStatus(), [WorkFolderTaskStatus::TODO, WorkFolderTaskStatus::IN_PROGRESS, WorkFolderTaskStatus::WAITING], true)) {
+        if (!\AgentWork\Application\AgentApprovals::isOpen($task)) {
             throw new HttpException(__('This approval was already answered.'), StatusCode::CONFLICT);
         }
         if ($task->getAssignee()?->getId()->equals($user->getId()) !== true) {
@@ -57,16 +53,7 @@ class DecideAgentTaskRequestHandler extends WorkFolderTaskObjectsApi implements 
         if (!$approve && $reason === '') {
             throw new ValidationException(__('Say why you refuse: the person who redoes the step will read it.'), 'reason');
         }
-        $task->setMetadata($metadata + [
-            'process_reason' => $reason,
-            'process_by' => trim($user->getFirstName()->value . ' ' . $user->getLastName()->value),
-        ])->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
-        $this->tasks->flush();
-        if ($approve) {
-            $this->missionEvents?->taskCompleted($task);
-        }
-        // The Agent that asked is woken with the answer (lot 2, 14/11).
-        $this->waits?->taskChanged($task);
+        $this->approvals->decide($task, $user, $approve, $reason);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }

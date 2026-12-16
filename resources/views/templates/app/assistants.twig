@@ -16,20 +16,12 @@ true,
 {% block template %}
 	{# Header #}
 	<div class="flex gap-4 justify-between items-center">
-		<div class="flex flex-col gap-1">
-			<div class="flex gap-1 items-center">
-				<h1>{{ p__('heading', 'Assistants') }}</h1>
+		<div class="flex gap-2 items-baseline">
+			<h1>{{ p__('heading', 'Assistants') }}</h1>
 
-				<template x-if="total !== null">
-					<div class="text-sm text-content-dimmed md:hidden">
-						(<span x-text="total"></span>)
-					</div>
-				</template>
-			</div>
-
-			<p class="text-content-dimmed text-sm">
-				{{ __('Specialised AIs, with their instructions and their documents. Pick one to chat with.') }}
-			</p>
+			<template x-if="total !== null">
+				<span class="text-xs tabular-nums text-content-dimmed" x-text="total"></span>
+			</template>
 		</div>
 
 		{% if features.custom_assistants %}
@@ -101,10 +93,7 @@ true,
 			<div class="flex flex-col gap-8 group-data-[state=empty]/list:hidden">
 				<template x-if="list.private.resources.length > 0">
 					<div class="flex flex-col gap-4">
-						<div>
-							<h2>{{ __('My assistants') }}</h2>
-							<p class="text-content-dimmed">{{ __('Assistants created by you') }}</p>
-						</div>
+						<h2 class="text-xs font-semibold tracking-wider uppercase text-content-dimmed">{{ __('My assistants') }}</h2>
 
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
 							<template x-for="assistant in list.private.resources" :key="assistant.id">

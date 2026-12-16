@@ -25503,14 +25503,14 @@
         },
         "/companion/hello": {
             "post": {
-                "summary": "Companion: hello",
-                "description": "A linked computer (Portia Desktop) says hello with its token (Authorization: Bearer pc_…) and reports its folders, rules and usual places. The answer names the computer and its account. When the event server is on (REALTIME_ENABLED), it also holds `stream.url`: the computer listens there and reads its actions with `GET /companion/actions/next?wait=0` each time it is rung and once each time it connects. Without `stream`, it keeps the long poll.",
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
                 "operationId": "route-81a968b2609f9b11",
                 "tags": [
                     "Route inventory"
                 ],
                 "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
-                "x-avatawork-generated": false,
+                "x-avatawork-generated": true,
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
@@ -25518,55 +25518,10 @@
                 ],
                 "responses": {
                     "2XX": {
-                        "description": "The computer and its account; `stream` only when the event server is on.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "device",
-                                        "account"
-                                    ],
-                                    "properties": {
-                                        "device": {
-                                            "type": "object",
-                                            "properties": {
-                                                "id": {
-                                                    "type": "string",
-                                                    "format": "uuid"
-                                                },
-                                                "name": {
-                                                    "type": "string"
-                                                }
-                                            }
-                                        },
-                                        "account": {
-                                            "type": "object",
-                                            "properties": {
-                                                "name": {
-                                                    "type": "string"
-                                                }
-                                            }
-                                        },
-                                        "stream": {
-                                            "type": "object",
-                                            "required": [
-                                                "url"
-                                            ],
-                                            "properties": {
-                                                "url": {
-                                                    "type": "string",
-                                                    "format": "uri"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        "description": "Successful response"
                     },
                     "4XX": {
-                        "description": "Request rejected; 401 when the computer is no longer linked"
+                        "description": "Request rejected"
                     },
                     "5XX": {
                         "description": "Server failure"
@@ -25576,14 +25531,14 @@
         },
         "/companion/actions/next": {
             "get": {
-                "summary": "Companion: next action",
-                "description": "The oldest action waiting for this computer, now marked as taken. Without `wait`, the request is held up to 25 seconds for one to come (long poll of the apps before 0.6). With `wait=0`, it answers at once: the computer was rung on the event server, or just connected. Either way the computer is marked as seen.",
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
                 "operationId": "route-cd6e3a408999e854",
                 "tags": [
                     "Route inventory"
                 ],
                 "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
-                "x-avatawork-generated": false,
+                "x-avatawork-generated": true,
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
@@ -25591,29 +25546,15 @@
                 ],
                 "responses": {
                     "2XX": {
-                        "description": "An action (200), or none waiting (204)"
+                        "description": "Successful response"
                     },
                     "4XX": {
-                        "description": "Request rejected; 401 when the computer is no longer linked"
+                        "description": "Request rejected"
                     },
                     "5XX": {
                         "description": "Server failure"
                     }
-                },
-                "parameters": [
-                    {
-                        "name": "wait",
-                        "in": "query",
-                        "required": false,
-                        "description": "`0`: answer at once. Absent: hold up to 25 seconds.",
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "0"
-                            ]
-                        }
-                    }
-                ]
+                }
             }
         },
         "/companion/actions/{id}/result": {
@@ -27139,6 +27080,52 @@
                 "parameters": [
                     {
                         "name": "processId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/editor/documents/{id}/export/{format}": {
+            "get": {
+                "summary": "Export Editor Document",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-db7c659840e01f8a",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Editor\\ExportEditorDocumentRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "format",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -31743,8 +31730,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 513,
-        "generated_operation_count": 468,
+        "operation_count": 514,
+        "generated_operation_count": 471,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

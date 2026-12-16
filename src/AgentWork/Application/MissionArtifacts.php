@@ -90,7 +90,8 @@ final class MissionArtifacts
                 new Content($content), ArtifactKind::DOCUMENT, conversation: $conversation);
             $canvas->addMeta('agent_mission_id', $mission['id']);
             $canvas->addMeta('agent_artifact_id', $row['id']);
-            (new \Ai\Application\Services\ChatCreationFiler($this->em))->file($conversation, $canvas, $owner);
+            // The deliverable is already in the work's folder: its chat copy stays in the conversation (essai 15/12, two items).
+            if ($this->folder($mission) === null) { (new \Ai\Application\Services\ChatCreationFiler($this->em))->file($conversation, $canvas, $owner); }
             $this->em->persist($canvas);
         }
         $this->em->flush();
@@ -125,14 +126,27 @@ final class MissionArtifacts
         });
     }
 
+    /** Reuse an already-captured deliverable of the same mission with identical filename and content hash. */
+    private function existingDeliverable(array $mission, string $name, string $sha256): ?array
+    {
+        $needle = mb_strtolower($name);
+        foreach ($this->store->all('artifact', $mission['workspace_id'], $mission['id']) as $candidate) {
+            if (($candidate['status'] ?? '') !== 'done') { continue; }
+            $payload = $candidate['payload'] ?? [];
+            if (empty($payload['url']) || ($payload['sha256'] ?? '') !== $sha256) { continue; }
+            $existingName = basename(str_replace('\\', '/', (string) ($payload['path'] ?? '')));
+            if (mb_strtolower($existingName) === $needle) { return $candidate; }
+        }
+        return null;
+    }
+
     public function capture(array $mission, array $artifact): array
     {
         $id = $this->client->id($artifact['id']);
         // Un fichier que l'Agent a gardé pour la suite (keep_output) est déjà une prise : pas un livrable.
         if ($this->store->byKey('kept_output', $mission['workspace_id'], $mission['id'] . ':' . $id)) { return []; }
-        $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $id,
-            ['provider_id' => $id, 'path' => (string) $artifact['path'], 'turn_id' => $artifact['turn_id'] ?? null], $mission['id']);
-        if ($row['status'] === 'done') { return $row; }
+        $existingByKey = $this->store->byKey('artifact', $mission['workspace_id'], $mission['id'] . ':' . $id);
+        if ($existingByKey && ($existingByKey['status'] ?? '') === 'done') { return $existingByKey; }
         // Une minute de film en 4K dépasse 200 Mo (t15, 30/09) : les workers lisent le fichier en mémoire, sans limite côté CLI.
         if ((int) ($artifact['size_bytes'] ?? -1) < 0 || $artifact['size_bytes'] > self::MAX_BYTES) { throw new MissionException('artifact_size_unsupported'); }
         if (\AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC && !$this->providers) { throw new MissionException('provider_adapter_unavailable'); }
@@ -142,6 +156,13 @@ final class MissionArtifacts
         if ($size !== (int) $artifact['size_bytes']) { fclose($stream); throw new MissionException('artifact_size_mismatch'); }
         $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $sha256 = hash_final($hash); rewind($stream);
         $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename(str_replace('\\', '/', (string) $artifact['path']))) ?: 'artifact.bin';
+        if (($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) {
+            fclose($stream);
+            return $duplicate;
+        }
+        $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $id,
+            ['provider_id' => $id, 'path' => (string) $artifact['path'], 'turn_id' => $artifact['turn_id'] ?? null], $mission['id']);
+        if ($row['status'] === 'done') { fclose($stream); return $row; }
         // Un film, une image ou un son monté dans le bac à sable devient une prise de la
         // Bibliothèque, comme celles du Studio : il se regarde dans le fil (CDN, sans jeton),
         // se reprend au Studio et se choisit plus tard dans le chat (23/09).
@@ -310,6 +331,16 @@ final class MissionArtifacts
      * Le dossier du travail, s'il y en a un : un livrable y est rangé avec
      * ses autres pièces, au lieu de ne vivre que dans la bibliothèque.
      */
+    /** An Agent's text deliverable already in this folder under this exact name, still in use. */
+    private function sameDeliverable(?\WorkFolder\Domain\Entities\WorkFolderEntity $folder, string $name): ?DocumentEntity
+    {
+        if ($folder === null) { return null; }
+        foreach ($this->em->getRepository(DocumentEntity::class)->findBy(['workFolder' => $folder, 'title.value' => $name], ['createdAt' => 'DESC'], 5) as $doc) {
+            if ($doc instanceof DocumentEntity && !$doc->isTrashed() && $doc->getMeta('agent_mission_id') !== null) { return $doc; }
+        }
+        return null;
+    }
+
     private function folder(array $mission): ?\WorkFolder\Domain\Entities\WorkFolderEntity
     {
         foreach ($mission['payload']['sources'] ?? [] as $source) {
@@ -350,20 +381,32 @@ final class MissionArtifacts
     public function rendered(array $mission, string $key, string $name, string $bytes): array
     {
         return $this->store->transaction(function () use ($mission, $key, $name, $bytes) {
+            $existingByKey = $this->store->byKey('artifact', $mission['workspace_id'], $mission['id'] . ':render:' . $key);
+            if ($existingByKey && ($existingByKey['status'] ?? '') === 'done') { return $existingByKey; }
+            $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename($name)) ?: 'document';
+            $sha256 = hash('sha256', $bytes);
+            if (($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) { return $duplicate; }
             $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':render:' . $key, [], $mission['id']);
             if ($row['status'] === 'done') { return $row; }
-            $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename($name)) ?: 'document';
             $path = 'missions/' . $mission['workspace_id'] . '/' . $row['id'] . '/' . self::objectName($name, 'document');
             $this->storage->write($path, $bytes);
             [$workspace, $owner] = $this->access->identities($mission, false);
             $file = new FileEntity(new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey($path), new Url(), new Size(strlen($bytes)));
-            $doc = new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title($name));
             $editable = in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['md', 'txt'], true)
                 && mb_check_encoding($bytes, 'UTF-8') && !str_contains($bytes, "\0");
+            $folder = $this->folder($mission);
+            // Essai 15/12: the same file deposited again in the folder is its new version, not a second item;
+            // the one before stays in the document's history.
+            $doc = $editable ? $this->sameDeliverable($folder, $name) : null;
+            $revisions = new \Ai\Application\Services\EditorDocumentRevisionService($this->em);
+            if ($doc !== null) { $revisions->record($doc, $owner, 'agent'); }
+            $doc ??= new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title($name));
             $doc->setContent(new Content($editable ? $bytes : 'Livrable : ' . $name));
-            $doc->attachFile($file); $doc->addMeta('agent_mission_id', $mission['id']); (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($this->folder($mission), $doc, $owner); $this->em->persist($file); $this->em->persist($doc); $this->em->flush();
+            $doc->attachFile($file); $doc->addMeta('agent_mission_id', $mission['id']); (new \Ai\Application\Services\ChatCreationFiler($this->em))->fileIn($folder, $doc, $owner); $this->em->persist($file); $this->em->persist($doc);
+            if ($editable) { $revisions->record($doc, $owner, 'agent'); }
+            $this->em->flush();
             $row['payload'] = ['document_id' => (string) $doc->getId(), 'file_id' => (string) $file->getId(), 'path' => $name,
-                'object_key' => $path, 'sha256' => hash('sha256', $bytes), 'size_bytes' => strlen($bytes),
+                'object_key' => $path, 'sha256' => $sha256, 'size_bytes' => strlen($bytes),
                 'url' => '/api/library/documents/' . $doc->getId() . '/files/' . $file->getId() . '/content', 'editable' => $editable];
             $provenance = self::provenance($this->store, $mission, $row, $name);
             $row['payload'] += $provenance;

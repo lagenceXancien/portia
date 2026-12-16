@@ -55202,3 +55202,176 @@ msgstr "La demande n’a pas pu atteindre votre ordinateur : rien n’y a été 
 
 msgid "This request could not be sent to your computer, so nothing was done on it."
 msgstr "Cette demande n’a pas pu être envoyée à votre ordinateur : rien n’y a été fait."
+
+msgid "Ask or create in this project…"
+msgstr "Demander ou créer dans ce projet…"
+
+msgid "Choose or create a project to launch « :name »"
+msgstr "Choisissez ou créez un projet pour lancer « :name »"
+
+msgid "Unable to create this project."
+msgstr "Impossible de créer ce projet."
+
+msgid "Your answer..."
+msgstr "Votre réponse…"
+
+msgctxt "button"
+msgid "Mark as done"
+msgstr "Marquer comme terminée"
+
+msgid "What is expected"
+msgstr "Ce qui est attendu"
+
+msgid "Done when"
+msgstr "Terminé quand"
+
+msgid "Complete “:step” for :project and note any key decisions or information gathered in the folder."
+msgstr "Réaliser « :step » pour :project et noter les informations ou décisions clés dans le dossier."
+
+msgid "Once completed and noted, click “Mark as done” to automatically move on to: “:next”."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour passer automatiquement à : « :next »."
+
+msgid "Once completed and noted, click “Mark as done” to close this step of the process."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour clôturer cette étape du processus."
+
+msgctxt "button"
+msgid "Reply here"
+msgstr "Répondre ici"
+
+msgid "“:step” needs your input: :detail — You can reply right here (or drop a file in :folder), and I will restart the step."
+msgstr "« :step » a besoin de vous : :detail — Répondez directement ici (ou déposez un fichier dans :folder) et je relancerai l'étape."
+
+msgid "“:step” is now under way — the Agent is on it and I’ll let you know as soon as it’s ready."
+msgstr "L'étape « :step » vient de démarrer — l'agent s'en occupe et je vous tiens au courant dès que c'est prêt."
+
+msgid "Next step ready for you: “:step”. Open the task from the card above (or in My tasks) to review the brief and mark it done once completed."
+msgstr "L'étape suivante est prête pour vous : « :step ». Ouvrez la tâche depuis la carte ci-dessus (ou dans Mes tâches) pour consulter le brief et la marquer terminée une fois faite."
+
+msgid "The process “:name” is finished! Everything produced is saved in :folder."
+msgstr "Le processus « :name » est terminé ! Tous les livrables sont rangés dans :folder."
+
+msgid "Step restarted."
+msgstr "Étape relancée."
+
+msgid "Step skipped."
+msgstr "Étape passée."
+
+msgid "Process stopped."
+msgstr "Processus arrêté."
+
+msgid "Unable to stop this process."
+msgstr "Impossible d’arrêter ce processus."
+
+msgid "Delete « :name »?"
+msgstr "Supprimer « :name » ?"
+
+msgid "Delete this item?"
+msgstr "Supprimer cet élément ?"
+
+msgid "Deleted."
+msgstr "Supprimé."
+
+msgid "Unable to delete this item."
+msgstr "Impossible de supprimer cet élément."
+
+msgid "Read full report"
+msgstr "Lire le compte rendu complet"
+
+msgid "Read report"
+msgstr "Lire le compte rendu"
+
+msgid "Answer recorded."
+msgstr "Réponse enregistrée."
+
+msgid "The Agent finished its analysis (“:title”):"
+msgstr "L'agent a terminé son analyse (« :title ») :"
+
+msgid "Your turn: “:step”"
+msgstr "À vous de jouer : « :step »"
+
+msgid "Report"
+msgstr "Compte rendu"
+
+msgid "Process started: :name"
+msgstr "Processus démarré : :name"
+
+msgid "Next step ready for you: “:step”."
+msgstr "Étape suivante prête pour vous : « :step »."
+
+msgid "Your turn: :step"
+msgstr "À vous : :step"
+
+msgid "Task completed"
+msgstr "Tâche terminée"
+
+msgid "Approved and sent"
+msgstr "Approuvé et envoyé"
+
+msgid "Refused: :reason"
+msgstr "Refusé : :reason"
+
+msgid "Assigned to :name"
+msgstr "Attribué à :name"
+
+msgid "Tasks handed out: :tasks"
+msgstr "Tâches réparties : :tasks"
+
+msgid "Presented in a meeting (:date)"
+msgstr "Présenté en réunion (:date)"
+
+msgid "Step “:step” skipped"
+msgstr "Étape « :step » passée"
+
+msgid "Step “:step” reassigned to :name"
+msgstr "Étape « :step » confiée à :name"
+
+msgid "Process “:name” stopped"
+msgstr "Processus « :name » arrêté"
+
+msgid "Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”."
+msgstr "Prochaine étape pour :project : **:step**. :expected Une fois terminé, marquez la tâche comme terminée pour passer à « :next »."
+
+msgid "Next step for :project: **:step**. :expected Once done, mark the task as done to close this step."
+msgstr "Prochaine étape pour :project : **:step**. :expected Une fois terminé, marquez la tâche comme terminée pour clôturer cette étape."
+
+msgid "Prepare this step with Portia"
+msgstr "Préparer cette étape avec Portia"
+
+msgid "Help me prepare the step “:step” for :project based on the folder and the latest report."
+msgstr "Aidez-moi à préparer l’étape « :step » pour :project en vous appuyant sur le dossier et le dernier compte rendu."
+
+msgid ":step · :count subfolders created"
+msgstr ":step · :count sous-dossiers créés"
+
+msgid "Moving on to **:step** for :project — open the task for the details, then mark it done when ready to move on to “:next”."
+msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détails, puis validez-la dès que c’est bon pour passer à « :next »."
+
+msgid "Moving on to **:step** for :project — open the task for the details, then mark it done once completed."
+msgstr "On passe à **:step** pour :project — ouvrez la tâche pour les détails, puis validez-la une fois terminé."
+
+msgid "Once completed and noted, click “Mark as done” to automatically move on to: :next."
+msgstr "Une fois réalisé et noté, cliquez sur « Marquer comme terminée » pour passer automatiquement à l’étape suivante : :next."
+
+msgid "Tasks handed out. The process goes on."
+msgstr "Tâches réparties. Le processus continue."
+
+msgid "Answers sent. The process goes on."
+msgstr "Réponses envoyées. Le processus continue."
+
+msgid "What the process knows"
+msgstr "Ce que le processus sait"
+
+msgctxt "button"
+msgid "Download as Word"
+msgstr "Télécharger en Word"
+
+msgctxt "button"
+msgid "Download as PDF"
+msgstr "Télécharger en PDF"
+
+msgctxt "button"
+msgid "Download as Markdown"
+msgstr "Télécharger en Markdown"
+
+msgid "The file could not be prepared. Try again."
+msgstr "Le fichier n’a pas pu être préparé. Réessayez."

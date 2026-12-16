@@ -1,11 +1,4 @@
-{# Avatawork's work pane — deliverables, sources, automations — in the head
-   bar's "…" menu, beside Details, and opened the same way. #}
-<li>
-	<button type="button" class="menu-item" @click="togglePane('work')">
-		<i class="ti ti-layout-sidebar-right"></i>
-		{{ __('Work') }}
-	</button>
-</li>
+{# Work panel already has a dedicated button in the Chat top bar; keep only non-duplicate chat actions here. #}
 <template x-if="canCompactConversation">
 	<li>
 		<button type="button" class="menu-item" @click="compactConversation()" :disabled="isCompacting">

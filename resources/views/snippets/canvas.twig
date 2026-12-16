@@ -13,44 +13,51 @@
 	data-resizable
 	x-data="canvas">
 
-	<div class="flex min-h-head shrink-0 flex-wrap sm:flex-nowrap items-center gap-2 border-b border-line-dimmed px-4 py-2 sm:py-0">
+	<div class="flex min-h-head shrink-0 flex-wrap sm:flex-nowrap items-center gap-2 border-b border-line-dimmed/80 bg-main px-4 py-2 sm:py-0">
 		<button type="button"
-			class="flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			class="flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 			aria-label="{{ p__('label', 'Close') }}"
 			@click="close()">
-			<i class="text-xl ti ti-x"></i>
+			<i class="text-[17px] ti ti-x"></i>
 		</button>
 
 		{# Source / preview. A pair rather than one toggle so the current view is
 		   readable at a glance, matching the design. #}
-		<div class="flex shrink-0 items-center rounded-xl border border-line p-0.5" x-show="canPreview && !pageOpen">
+		<div class="tabs tabs-sm shrink-0" x-show="canPreview && !pageOpen">
 			<button type="button"
-				class="flex size-7 items-center justify-center rounded-[0.625rem] transition-colors"
-				:class="mode === 'source' ? 'bg-line-dimmed text-content' : 'text-content-dimmed hover:text-content'"
+				class="!px-1.5"
+				:class="{ 'active': mode === 'source' }"
 				aria-label="{{ p__('label', 'Source') }}"
 				x-tooltip.raw="{{ __('Source') }}"
 				@click="mode = 'source'">
-				<i class="text-lg ti ti-code"></i>
+				<i class="text-sm ti ti-code" aria-hidden="true"></i>
 			</button>
 
 			<button type="button"
-				class="flex size-7 items-center justify-center rounded-[0.625rem] transition-colors"
-				:class="mode === 'preview' ? 'bg-line-dimmed text-content' : 'text-content-dimmed hover:text-content'"
+				class="!px-1.5"
+				:class="{ 'active': mode === 'preview' }"
 				aria-label="{{ p__('label', 'Preview') }}"
 				x-tooltip.raw="{{ __('Preview') }}"
 				@click="mode = 'preview'">
-				<i class="text-lg ti ti-eye"></i>
+				<i class="text-sm ti ti-eye" aria-hidden="true"></i>
 			</button>
 		</div>
 
 		<div class="flex min-w-0 flex-1 items-baseline gap-2">
-			<h2 class="truncate text-sm" x-text="artifact?.title || (isProcessing ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h2>
+			<h2 class="truncate text-sm font-medium" x-text="artifact?.title || (isProcessing ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h2>
 
 			<span class="shrink-0 text-xs text-content-dimmed" x-text="formatLabel"></span>
 		</div>
 
 		<div class="ms-auto flex w-full sm:w-auto shrink-0 items-center justify-end gap-1">
-            <button type="button" class="button button-outline button-sm" x-show="canEdit && mode !== 'edit'" :disabled="editorLoading" :processing="editorLoading" @click="startEditing()">{% include "/snippets/spinner.twig" %}{{ __('Edit') }}</button>
+            <button type="button" class="button button-ghost button-sm text-content-dimmed hover:text-content" x-show="canEdit && mode !== 'edit'" :disabled="editorLoading" :processing="editorLoading" @click="startEditing()">{% include "/snippets/spinner.twig" %}{{ __('Edit') }}</button>
+            <a class="button button-ghost button-sm text-content-dimmed hover:text-content"
+               x-show="artifact?.editorUrl && !isProcessing"
+               :href="artifact?.editorUrl"
+               data-testid="canvas-open-editor">
+                <span>{{ __('Open in editor') }}</span>
+                <i class="ti ti-arrow-up-right text-xs" aria-hidden="true"></i>
+            </a>
 
 			<template x-if="isProcessing">
 				<span class="text-xs text-content-dimmed shimmer">{{ __('Writing...') }}</span>
@@ -59,7 +66,7 @@
 			{# Editing on the document's page (02/10): its two actions take the place of Copy, which reads the saved document. #}
 			<template x-if="pageOpen">
 				<div class="flex items-center gap-1">
-					<button type="button" class="button button-outline button-sm" :disabled="saving" @click="cancelEditing()">{{ __('Cancel') }}</button>
+					<button type="button" class="button button-ghost button-sm text-content-dimmed hover:text-content" :disabled="saving" @click="cancelEditing()">{{ __('Cancel') }}</button>
 					<button type="button" class="button button-sm" :disabled="saving || !canEdit" :processing="saving" @click="saveEditing()">{% include "/snippets/spinner.twig" %}{{ __('Save') }}</button>
 				</div>
 			</template>
@@ -103,11 +110,11 @@
 			</div>
 
 			<button type="button"
-				class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+				class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 				:aria-label="expanded ? `{{ p__('label', 'Shrink') }}` : `{{ p__('label', 'Expand') }}`"
 				x-tooltip.raw="{{ __('Expand') }}"
 				@click="toggleExpand()">
-				<i class="text-xl ti" :class="expanded ? 'ti-arrows-diagonal-minimize-2' : 'ti-arrows-diagonal'"></i>
+				<i class="text-[17px] ti" :class="expanded ? 'ti-arrows-diagonal-minimize-2' : 'ti-arrows-diagonal'"></i>
 			</button>
 		</div>
 	</div>

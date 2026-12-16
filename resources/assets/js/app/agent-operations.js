@@ -53,9 +53,20 @@ export function plainAction(name, args = {}) {
 }
 
 // Les réglages d'une génération se lisent dans la langue de la personne, pas par leur clé
-// (« model », « params · aspect ratio », « title » s'affichaient, recette 26/09).
+// (« model », « params · aspect ratio », « title », « work_folder » s'affichaient).
 const KEY_LABELS = {
-    model: () => __('Model'), prompt: () => __('Description'), title: () => __('Title'), text: () => __('Text'),
+    model: () => __('Model'), prompt: () => __('Description'), description: () => __('Description'),
+    title: () => __('Title'), document_title: () => __('Title'), doc_title: () => __('Title'),
+    text: () => __('Text'), content: () => __('Content'), document_content: () => __('Content'), markdown: () => __('Content'),
+    name: () => __('Name'), filename: () => __('File'), file_name: () => __('File'), file_path: () => __('File'), path: () => __('File'),
+    work_folder: () => __('Folder'), work_folder_name: () => __('Folder'), folder: () => __('Folder'), folder_name: () => __('Folder'),
+    project: () => __('Project'), project_name: () => __('Project'),
+    url: () => __('Link'), link: () => __('Link'), href: () => __('Link'),
+    query: () => __('Search'), search: () => __('Search'),
+    due_date: () => __('Due date'), deadline: () => __('Due date'),
+    priority: () => p__('label', 'Priority'), status: () => p__('label', 'Status'),
+    tags: () => __('Tags'), visibility: () => __('Visibility'),
+    command: () => __('Command'), note: () => p__('label', 'Note'), notes: () => p__('label', 'Note'),
     aspect_ratio: () => __('Format'), duration: () => __('Duration'), resolution: () => __('Resolution'),
     negative_prompt: () => __('To avoid'), style: () => __('Style'), preset: () => __('Preset'),
     frames: () => __('Starting images'), images: () => __('Reference images'), take_ids: () => __('Clips'),
@@ -68,6 +79,13 @@ const KEY_LABELS = {
 };
 // Ce qu'on lit d'abord, dans l'ordre d'une messagerie.
 const FIRST_KEYS = ['to', 'cc', 'bcc', 'subject', 'body'];
+const looksLikeMarkdown = (text) => {
+    const value = String(text || '');
+    return /(^|\n)\s{0,3}#{1,6}\s+\S/.test(value)
+        || /\*\*[^*\n]+\*\*/.test(value)
+        || /(^|\n)\s{0,3}(?:[-*+]\s+\S|\d+\.\s+\S)/.test(value)
+        || /(^|\n)\|.+\|/.test(value);
+};
 // Une valeur se lit comme on la dit : 30 s plutôt que 30000 ms, oui plutôt que true.
 const readableValue = (key, value) => {
     if (typeof value === 'boolean') return value ? __('Yes') : __('No');
@@ -182,10 +200,29 @@ export function operationFields(operation) {
 
     walk(operation.arguments || {}, '');
 
+    const isLong = (value) => value.length > 120 || value.includes('\n');
     const first = FIRST_KEYS.map(readableKey);
-    const rank = row => (first.indexOf(row.key) + 1) || first.length + 1;
+    const rank = row => {
+        const long = isLong(row.value);
+        const idx = first.indexOf(row.key);
+        if (idx !== -1 && !long) return idx;
+        if (!long) return first.length;
+        if (idx !== -1) return first.length + 1 + idx;
+        return first.length + 1 + first.length;
+    };
 
-    // `long` : une valeur qui se lit en paragraphe (un corps de message), pas sur une ligne.
+    // Short metadata rows (Title, Folder, To, Subject) always come before long document/message bodies,
+    // and long Markdown/multi-paragraph content renders in a compact collapsible preview.
     return rows.sort((a, b) => rank(a) - rank(b))
-        .map((row, index) => ({ ...row, id: `${row.key}-${index}`, long: row.value.length > 120 || row.value.includes('\n') }));
+        .map((row, index) => {
+            const long = isLong(row.value);
+            const lines = row.value.split('\n').length;
+            return {
+                ...row,
+                id: `${row.key}-${index}`,
+                long,
+                markdown: long && looksLikeMarkdown(row.value),
+                collapsible: long && (row.value.length > 260 || lines > 6),
+            };
+        });
 }

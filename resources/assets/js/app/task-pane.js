@@ -24,7 +24,7 @@ import { blockTitle, waitEvents } from './process-blocks.js';
 import { operationFields } from './agent-operations.js';
 
 /** The kinds of process step a person answers rather than ticks. */
-export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access'];
+export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access', 'share', 'ask'];
 
 /** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
@@ -209,6 +209,8 @@ export async function answerStep(task, action, extra = {}) {
         pass: __('Step skipped. The process goes on.'),
         client: __('Answer noted. The process goes on.'),
         present: __('Presentation recorded. The process goes on.'),
+        share: __('Tasks handed out. The process goes on.'),
+        fill: __('Answers sent. The process goes on.'),
         grant: __('Project shared. The process goes on.'),
         reassign: __('Step reassigned.'),
     }[action] || __('Done'));
@@ -334,6 +336,8 @@ export function taskPaneView() {
         reason: '',
         presentDate: '',
         reassignPerson: '',
+        shareRows: [{ title: '', person: '' }, { title: '', person: '' }],
+        askValues: {},
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
         // An Agent's questions (17/11): what the person picks and writes, per question.
@@ -398,6 +402,8 @@ export function taskPaneView() {
             this.reason = '';
             this.presentDate = todayIso();
             this.reassignPerson = '';
+            this.shareRows = [{ title: '', person: '' }, { title: '', person: '' }];
+            this.askValues = {};
             this.agentExtraBudget = '';
 
             if (targetAlertId) {
@@ -588,6 +594,11 @@ export function taskPaneView() {
 
         changed(task) {
             window.dispatchEvent(new CustomEvent('task-changed', { detail: { task } }));
+            if (task?.metadata?.process_run) {
+                window.dispatchEvent(new CustomEvent('process-run-updated', {
+                    detail: { runId: task.metadata.process_run, folderId: task.folder_id || '' },
+                }));
+            }
         },
 
         kind() {
@@ -604,10 +615,9 @@ export function taskPaneView() {
 
         processLabel() {
             const kind = this.kind();
-            const { process_name: name, process_step: step } = this.task?.metadata || {};
-            // Where the task stands in its process (10/11). No total here: the one frozen when the task
-            // was given counted every branch, and disagreed with the run's own counter (11/12).
-            const where = step ? __('Step :current', { ':current': step }) : (kind ? blockTitle(kind) : '');
+            const { process_name: name, process_phase: phase, process_step: step } = this.task?.metadata || {};
+            // Prefer the human-readable phase name so it never conflicts with the live on-path step counter.
+            const where = phase || (step ? __('Step :current', { ':current': step }) : (kind ? blockTitle(kind) : ''));
 
             return [name, where].filter(Boolean).join(' · ');
         },
@@ -752,6 +762,27 @@ export function taskPaneView() {
                 return;
             }
             await this.answer('present', { date: this.presentDate, note: this.reason.trim() });
+        },
+
+        async submitShare() {
+            if (!this.task) {
+                return;
+            }
+            const tasks = (this.shareRows || [])
+                .map((row) => ({ title: String(row?.title || '').trim(), person: String(row?.person || '').trim() }))
+                .filter((row) => row.title !== '' || row.person !== '');
+            if (!tasks.length || tasks.some((row) => !row.title || !row.person)) {
+                toast.error(__('Each task needs a name and a person of the step.'));
+                return;
+            }
+            await this.answer('share', { tasks });
+        },
+
+        async submitAsk() {
+            if (!this.task) {
+                return;
+            }
+            await this.answer('fill', { answers: { ...(this.askValues || {}) } });
         },
 
         accessCandidates() {

@@ -33,7 +33,15 @@ export function questions() {
 
             // The composer is hidden while this is up, so focus has to land
             // somewhere or the keyboard shortcuts below are unreachable.
-            this.$nextTick(() => this.$refs.card?.focus());
+            this.$nextTick(() => this.focusCurrent());
+        },
+
+        focusCurrent() {
+            if (this.isFreeTextOnly && this.$refs.freeTextInput) {
+                this.$refs.freeTextInput.focus();
+                return;
+            }
+            this.$refs.card?.focus();
         },
 
         get total() {
@@ -50,8 +58,32 @@ export function questions() {
                 .replace(':total', this.total);
         },
 
+        /**
+         * Filters out dummy "type below / enter in Other" placeholder options
+         * so open-ended questions render a clean direct text input instead of a
+         * confusing single radio button above "Autre chose...".
+         */
+        get effectiveOptions() {
+            const raw = Array.isArray(this.current.options) ? this.current.options : [];
+            if (raw.length === 0) {
+                return [];
+            }
+            const isDummyFreeText = (opt) => {
+                const text = `${opt?.label || ''} ${opt?.description || ''}`.toLowerCase();
+                return /\b(ci-dessous|below)\b/.test(text) && /\b(saisir|écrire|entrer|indiquer|taper|champ|autre|type|enter|other)\b/.test(text);
+            };
+            if (raw.length === 1 && (this.current.allow_other || isDummyFreeText(raw[0]))) {
+                return [];
+            }
+            return raw.filter((opt) => !isDummyFreeText(opt));
+        },
+
+        get isFreeTextOnly() {
+            return this.effectiveOptions.length === 0;
+        },
+
         isSelected(i) {
-            const option = this.current.options?.[i];
+            const option = this.effectiveOptions[i];
 
             if (!option) {
                 return false;
@@ -61,7 +93,7 @@ export function questions() {
         },
 
         select(i) {
-            const option = this.current.options?.[i];
+            const option = this.effectiveOptions[i];
 
             if (!option) {
                 return;
@@ -122,6 +154,7 @@ export function questions() {
             this.stashOther();
             this.index--;
             this.syncOther();
+            this.$nextTick(() => this.focusCurrent());
         },
 
         next() {
@@ -132,6 +165,7 @@ export function questions() {
             this.stashOther();
             this.index++;
             this.syncOther();
+            this.$nextTick(() => this.focusCurrent());
         },
 
         /** Leaves the current question empty; the server reads that as skipped. */
@@ -206,7 +240,7 @@ export function questions() {
             if (event.key >= '1' && event.key <= '9') {
                 const i = Number(event.key) - 1;
 
-                if (i < (this.current.options?.length || 0)) {
+                if (i < this.effectiveOptions.length) {
                     event.preventDefault();
                     this.select(i);
                 }

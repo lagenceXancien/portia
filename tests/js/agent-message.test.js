@@ -89,6 +89,18 @@ describe('agent output uses the native chat contract', () => {
         ])).toEqual([{ id: 'a', object: 'file', url: '/files/a', missionId: null, name: 'rapport.pdf', extension: 'pdf', documentId: null, canvasArtifactId: null, canvasVersion: null, libraryItemId: null, kind: null, editable: false, operations: ['download'], format: 'pdf', version: null, lineageId: null, previousArtifactId: null, size: 1030, generated: true, agent: true }]);
     });
 
+    it('deduplicates deliverables sharing the same filename and version, preferring Canvas-ready cards while preserving distinct versions', () => {
+        const files = agentMessageFiles([
+            { id: 'a1', url: '/files/1', path: 'recommandation-budget-atelier-nordique.md', version: 1, document_id: 'doc-1' },
+            { id: 'a2', url: '/files/2', path: '/workspace/outputs/recommandation-budget-atelier-nordique.md', version: 1, document_id: 'doc-2', canvas_artifact_id: 'canv-2' },
+            { id: 'a3', url: '/files/3', path: 'recommandation-budget-atelier-nordique.md', version: 2, document_id: 'doc-3', canvas_artifact_id: 'canv-3' },
+        ]);
+        expect(files.map(f => [f.id, f.name, f.version, f.canvasArtifactId])).toEqual([
+            ['a2', 'recommandation-budget-atelier-nordique.md', 1, 'canv-2'],
+            ['a3', 'recommandation-budget-atelier-nordique.md', 2, 'canv-3'],
+        ]);
+    });
+
     it('shows an image the Agent delivered as a thumbnail, and marks a video or a sound to be played', () => {
         const files = agentMessageFiles([
             { id: 'i', url: 'https://cdn/plan.png', path: 'plan-1.png', kind: 'image', size_bytes: 10 },

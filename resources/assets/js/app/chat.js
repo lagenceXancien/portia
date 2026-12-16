@@ -25,6 +25,7 @@ import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { listening } from './realtime.js';
+import { followUpsMixin } from './chat-follow-ups.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -329,7 +330,7 @@ export function chat() {
         async loadAgents() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
-            this.startAgentHints();
+            // Calm Claude-style static placeholder on empty Chat (no auto-typing @Agent hint).
             this.resumeFolderAgent();
         },
 
@@ -341,8 +342,11 @@ export function chat() {
         resumeFolderAgent() {
             const conversation = this.conversation;
             if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
-            const call = [...(conversation.messages || [])].reverse()
-                .flatMap(message => [...(message.parts || [])].reverse())
+            // Only when that Agent's work is the last thing said (essai 15/12): after other exchanges, or for the Agent
+            // a process step started, the next message is for the chat, as with Claude.
+            const last = [...(conversation.messages || [])].reverse().find(message => message.role === 'assistant');
+            if (!last || last.process_handoff) return;
+            const call = [...(last.parts || [])].reverse()
                 .find(part => part?.name === 'call_agent' && part.params?.agent_id);
             if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
         },
@@ -762,6 +766,11 @@ export function chat() {
         // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
         workFoldersAsk: 0,
         workFolderQuery: '',
+        workFolderTab: 'projects',
+        workFolderCreateOpen: false,
+        workFolderCreateName: '',
+        workFolderCreating: false,
+        workFolderCreateError: '',
         // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
         folderMove: null,
         folderSettled: null,
@@ -769,6 +778,7 @@ export function chat() {
         workFolderLoading: false,
         memorySaveDraft: null,
         ...processLaunchMixin(),
+        ...followUpsMixin(),
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
@@ -877,7 +887,8 @@ export function chat() {
          * A paused job still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus?.()));
+            // An Agent waiting for the person's answer still works for them (essai 15/12): what they type goes to it.
+            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation', 'waiting_user'].includes(thread.executionStatus?.()));
         },
 
         /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
@@ -1098,6 +1109,19 @@ export function chat() {
                 ...(questions.length ? [{ id: 'questions:' + questions.map(operation => operation.id).join(','), type: 'questions', operations: questions }] : []),
                 ...thread.pendingApprovals().map(operation => ({ id: operation.id, type: 'approval', operation })),
             ];
+        },
+
+        /**
+         * True while an Agent attached to this message is running, loading, or waiting on
+         * an approval/question card, keeping footer actions and ↳ follow-ups out of the way.
+         */
+        hasPendingAgentWork(message) {
+            if (!message) return false;
+            if (this.messageRequests(message).length > 0) return true;
+            const thread = this.messageController(message);
+            if (!thread) return false;
+            if (thread.isRunning()) return true;
+            return Boolean(thread.missionId && !thread.mission && !thread.gone && !thread.error && thread.state !== 'unavailable' && thread.state !== 'continued');
         },
 
         /**
@@ -2021,6 +2045,22 @@ export function chat() {
                     assistantMessage.generation_failed = true;
                 } else if (!failed) {
                     assistantMessage.status_label = null;
+                    if (Array.isArray(assistantMessage.parts)) {
+                        for (const p of assistantMessage.parts) {
+                            if ((p?.type === 'tool' || p?.type === 'tool_call') && p?.name === 'workflow' && typeof p?.result === 'string') {
+                                try {
+                                    const parsed = JSON.parse(p.result);
+                                    if (parsed?.run?.id && ['saved_document', 'retried', 'stopped', 'answered'].includes(parsed?.status)) {
+                                        window.dispatchEvent(new CustomEvent('process-run-updated', {
+                                            detail: { runId: parsed.run.id, folderId: parsed.run.folder_id || this.selectedWorkFolderId || '' },
+                                        }));
+                                    }
+                                } catch {
+                                    // Non-JSON workflow output ignored.
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2263,6 +2303,15 @@ export function chat() {
             if (!this.embedded && !this.brainstorm) {
                 this._onAgentThread = event => this.followAgentThread(event.detail || {});
                 window.addEventListener('agent-thread-refreshed', this._onAgentThread);
+                this._onProcessThreadSync = () => this.refreshProcessThread();
+                window.addEventListener('process-run-updated', this._onProcessThreadSync);
+                window.addEventListener('process-thread-sync', this._onProcessThreadSync);
+                this._onTaskChangedSync = event => {
+                    if (event?.detail?.task?.metadata?.process_run) {
+                        setTimeout(() => this.refreshProcessThread(), 180);
+                    }
+                };
+                window.addEventListener('task-changed', this._onTaskChangedSync);
                 // Changer de conversation change ce que le panneau montre.
                 this.$watch('conversation?.id', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
                 // The head bar's "…" menu and other right panes (task, details, canvas) change #sidebar state.
@@ -2293,7 +2342,8 @@ export function chat() {
             this.$watch(() => [this.agentWorking, this.agentMissionUnsettled, this.hasActiveGeneration, this.queuePaused, this.queue.length].join(), () => this.flushQueue());
             this.$watch(() => JSON.stringify(this.queue), () => this.saveQueue());
             // While an Agent works, the next message waits for it by default (as in Atoms).
-            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'queue' : 'chat'; });
+            // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
+            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
             this.$watch('conversation?.id', () => this.restoreQueue());
             if (!this.embedded) {
                 const microsoftReturnUrl = new URL(window.location.href);
@@ -2523,6 +2573,13 @@ ${edit.text}`;
 
         destroy() {
             window.removeEventListener('agent-thread-refreshed', this._onAgentThread);
+            if (this._onProcessThreadSync) {
+                window.removeEventListener('process-run-updated', this._onProcessThreadSync);
+                window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+            }
+            if (this._onTaskChangedSync) {
+                window.removeEventListener('task-changed', this._onTaskChangedSync);
+            }
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
             window.removeEventListener('realtime:jobs', this._onComputerSignal);
             window.removeEventListener('realtime:connected', this._onComputerSignal);
@@ -2865,7 +2922,14 @@ ${edit.text}`;
                     if (ask !== this.workFoldersAsk) {
                         return;
                     }
-                    this.workFolders = response.data.data || [];
+                    const rawFolders = response.data.data || [];
+                    const folderRank = (folder) => {
+                        if (!folder) return 4;
+                        if (folder.type === 'team') return 3;
+                        if (!folder.nested || folder.parent?.type === 'team') return 0;
+                        return Number(folder.depth || 1) <= 1 ? 1 : 2;
+                    };
+                    this.workFolders = [...rawFolders].sort((a, b) => folderRank(a) - folderRank(b));
                     this.workFoldersLoaded = true;
 
                     if (this.selectedWorkFolderId) {
@@ -2883,9 +2947,71 @@ ${edit.text}`;
                 });
         },
 
-        openWorkFolderPicker() {
+        openWorkFolderPicker(opts = {}) {
+            if (!opts || !opts.keepPending) {
+                this.pendingProcessLaunch = null;
+            }
+            this.workFolderTab = 'projects';
+            this.workFolderCreateOpen = false;
+            this.workFolderCreateName = '';
+            this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
+        },
+
+        workFolderCategory(folder) {
+            if (!folder) return 'subfolders';
+            if (folder.type === 'team') return 'teams';
+            if (!folder.nested || folder.parent?.type === 'team') return 'projects';
+            return 'subfolders';
+        },
+
+        workFolderCountByTab(tab) {
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === tab).length;
+        },
+
+        filteredWorkFolders() {
+            if (this.workFolderQuery && this.workFolderQuery.trim() !== '') {
+                return this.workFolders;
+            }
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === this.workFolderTab);
+        },
+
+        toggleWorkFolderQuickCreate() {
+            this.workFolderCreateOpen = !this.workFolderCreateOpen;
+            this.workFolderCreateError = '';
+            if (this.workFolderCreateOpen) {
+                if (!this.workFolderCreateName && this.workFolderQuery.trim()) {
+                    this.workFolderCreateName = this.workFolderQuery.trim();
+                }
+                this.$nextTick(() => this.$refs.workFolderQuickCreateInput?.focus());
+            }
+        },
+
+        async createAndChooseWorkFolder() {
+            const name = (this.workFolderCreateName || '').trim();
+            if (!name || this.workFolderCreating) return;
+            this.workFolderCreating = true;
+            this.workFolderCreateError = '';
+            try {
+                const response = await api.post('/work-folders', {
+                    type: 'project',
+                    name,
+                    summary: '',
+                    parent_id: '',
+                }, { errorHandler: false });
+                const created = response.data;
+                if (created && created.id) {
+                    this.workFolderCreateName = '';
+                    this.workFolderCreateOpen = false;
+                    this.workFolders = [created, ...this.workFolders.filter((f) => f.id !== created.id)];
+                    await this.chooseWorkFolder(created);
+                }
+            } catch (error) {
+                this.workFolderCreateError = error?.response?.data?.message || __('Unable to create this project.');
+            } finally {
+                this.workFolderCreating = false;
+            }
         },
 
         /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
@@ -2969,9 +3095,16 @@ ${edit.text}`;
             }
 
             window.modal.close();
+
+            const pending = this.pendingProcessLaunch;
+            if (pending) {
+                this.pendingProcessLaunch = null;
+                this.$nextTick(() => this.launchProcessInChat(pending));
+            }
         },
 
         clearWorkFolder() {
+            this.pendingProcessLaunch = null;
             this.workFolder = null;
             this.workFolderId = null;
 
@@ -3784,6 +3917,61 @@ ${edit.text}`;
             return true;
         },
 
+        /** Extracts `{ id, name, folder_id }` from a launched workflow tool part. */
+        workflowLaunchMeta(part) {
+            if (!part?.result) return null;
+            try {
+                return JSON.parse(String(part.result))?.run || null;
+            } catch {
+                return null;
+            }
+        },
+
+        /**
+         * Latest launched workflow in the active branch, docked fixed right above the
+         * composer bar (completely outside the scrollable conversation feed) so progress
+         * is always visible while 100% of messages, validations, and deliverables stay
+         * in the chronological WhatsApp thread.
+         */
+        get bottomWorkflowParts() {
+            if (this.embedded || this.brainstorm || !Array.isArray(this.tree) || this.tree.length === 0) {
+                return [];
+            }
+            const docked = [];
+            const seenRunIds = new Set();
+
+            for (let i = 0; i < this.tree.length; i++) {
+                const msg = this.tree[i]?.children?.[this.tree[i].index];
+                if (!msg || msg.role !== 'assistant' || !Array.isArray(msg.parts)) {
+                    continue;
+                }
+                for (const rawPart of msg.parts) {
+                    if (
+                        (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                        && rawPart.name === 'workflow'
+                        && /^\{.status.:.launched/.test(String(rawPart.result || ''))
+                    ) {
+                        const run = this.workflowLaunchMeta(rawPart);
+                        const runId = run?.id || '';
+                        if (runId && seenRunIds.has(runId)) continue;
+                        if (runId) seenRunIds.add(runId);
+                        docked.push({ key: runId || rawPart.id || `wf-${i}`, part: rawPart, messageId: msg.id });
+                    }
+                }
+            }
+
+            return docked.length > 0 ? [docked[docked.length - 1]] : [];
+        },
+
+        isWorkflowDockedToBottom(message) {
+            if (this.embedded || this.brainstorm || !message?.id) return false;
+            return Array.isArray(message.parts) && message.parts.some(
+                rawPart => (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                    && rawPart.name === 'workflow'
+                    && /^\{.status.:.launched/.test(String(rawPart.result || '')),
+            );
+        },
+
         /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
         agentStepsOf(thread) {
             if (!thread) return [];
@@ -3970,13 +4158,13 @@ ${edit.text}`;
             this.sharing = null;
         },
 
-        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line. */
+        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line.
+         *  Workspace knowledge status lives calmly inside the `+` menu (like Claude's connectors) instead of
+         *  cluttering the empty Chat landing with a permanent warning strip. */
         composerNotice() {
             if (this.conversation && !this.canContinueConversation) return 'readonly';
             if (this.resumingMessageId) return 'resume';
             if (typeof this.budgetBlocked !== 'undefined' && this.budgetBlocked && !this.queue.length) return 'budget';
-            if (this.workspaceKnowledge?.enabled && !Alpine.store('privateMode')?.active && this.workspaceKnowledge.label && !this.queue.length
-                && this.assistant?.reads_workspace_knowledge !== false) return 'knowledge';
             return null;
         },
 
@@ -4070,8 +4258,40 @@ ${edit.text}`;
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // La prochaine vérification réessaiera.
+            }
+        },
+
+        /**
+         * Appends newly posted WhatsApp-style process handoff messages (e.g. an Agent finished
+         * its analysis or a human chose an option) live without touching the draft or model.
+         */
+        async refreshProcessThread() {
+            const id = this.conversation?.id;
+            if (!id || String(id).startsWith('tmp-') || this.conversation.is_temporary
+                || this.hasActiveGeneration || this.isProcessing || this._refreshingProcessThread) {
+                return;
+            }
+            this._refreshingProcessThread = true;
+            try {
+                const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
+                if (this.conversation?.id !== id || this.hasActiveGeneration || !Array.isArray(loaded?.messages)) {
+                    return;
+                }
+                const fresh = loaded.messages.filter(message => !this.map.has(message.id));
+                if (!fresh.length) {
+                    return;
+                }
+                fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
+                this.conversation.meta = loaded.meta ?? this.conversation.meta;
+                this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
+            } catch {
+                // Next run event or poll will retry quietly.
+            } finally {
+                this._refreshingProcessThread = false;
             }
         },
 
@@ -4392,7 +4612,24 @@ ${edit.text}`;
                     this.prompt = '';
                     return;
                 }
-                const thread = this.activeAgentThreads[0];
+                const threads = this.activeAgentThreads;
+                const asking = threads.find(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
+                if (asking) {
+                    // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
+                    const text = this.prompt.trim();
+                    const [operation] = asking.pendingQuestions();
+                    const more = (operation.arguments?.more_questions || []).map(() => ({ selected: [], text }));
+                    this.prompt = '';
+                    this.sendingAgentMessage = true;
+                    try {
+                        await asking.answer(operation, [], text, more);
+                    } finally {
+                        this.sendingAgentMessage = false;
+                    }
+                    if (asking.error) this.prompt = text;
+                    return;
+                }
+                const thread = threads[0];
                 if (!thread) return;
                 this.sendingAgentMessage = true;
                 try {

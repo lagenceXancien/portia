@@ -14,28 +14,26 @@
 #}
 <modal-element name="{{ studio_modal_prefix|default('') }}options">
 	<template x-if="adapter">
-		<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal" data-testid="studio-options">
-			<div class="flex justify-between items-center shrink-0" data-testid="studio-options-head">
-				<div class="flex gap-2 items-center">
-					<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
-
-					<template x-if="JSON.stringify(original) != JSON.stringify(params)">
-						<button type="button" class="button button-xs button-dimmed" @click="reset">
-							{{ p__('button', 'Reset') }}
-						</button>
-					</template>
-				</div>
+		<form @submit.prevent="modal.close()" class="flex flex-col gap-0 p-0 modal" data-testid="studio-options">
+			<div class="flex justify-between items-center px-6 py-4 border-b border-line-dimmed shrink-0" data-testid="studio-options-head">
+				<h2 class="text-base font-medium">{{ p__('heading', 'Options') }}</h2>
 
 				{% include "/snippets/modal-close.twig" %}
 			</div>
 
 			{# The list scrolls on its own, inside the card's padding; the card itself never has to. #}
-			<div class="flex flex-col gap-6 min-h-0 overflow-y-auto overscroll-contain -mx-6 px-6 scrollbar" data-testid="studio-options-body">
+			<div class="flex flex-col gap-5 px-6 py-5 min-h-0 overflow-y-auto overscroll-contain scrollbar" data-testid="studio-options-body">
 				{% include "/snippets/studio-options-fields.twig" %}
 			</div>
 
-			<div class="shrink-0">
-				<button type="submit" class="w-full button">
+			<div class="flex items-center justify-between gap-3 px-6 py-3.5 border-t border-line-dimmed shrink-0">
+				<template x-if="JSON.stringify(original) != JSON.stringify(params)">
+					<button type="button" class="button button-sm button-ghost text-content-dimmed hover:text-content" @click="reset">
+						{{ p__('button', 'Reset') }}
+					</button>
+				</template>
+
+				<button type="submit" class="button button-sm px-4 ms-auto">
 					{{ p__('button', 'Confirm') }}
 				</button>
 			</div>

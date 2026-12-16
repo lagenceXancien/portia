@@ -1,0 +1,43 @@
+{# Claude-style LLM-generated, server-verified follow-up actions (↳ ...).
+   Rendered only on the latest assistant message once streaming finishes and no interactive card is pending,
+   cleanly below the message action bar (.avata-message-footer). #}
+{% set partExpr = partExpr|default('group.part') %}
+<template x-if="followUpItems({{ partExpr }}).length > 0 && isLatestMessage({{ ref }}) && !{{ ref }}.isProcessing && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }}))">
+	<div class="flex flex-col gap-0.5 max-w-2xl"
+		:class="{{ ref }}.process_handoff ? 'mt-0.5' : 'mt-1.5 pt-2 border-t border-line-dimmed/60'"
+		data-testid="chat-follow-ups">
+		<template x-for="item in followUpItems({{ partExpr }})" :key="item.id">
+			<div>
+				<template x-if="item.kind === 'link'">
+					<a :href="item.href"
+						:target="item.external ? '_blank' : null"
+						:rel="item.external ? 'noopener noreferrer' : null"
+						@click="const m = !item.external && String(item.href || '').match(/^\/app\/editor\/([0-9a-f-]+)$/i); if (m && $store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(m[1], item.label); }"
+						class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal hover:bg-intermediate/70 transition-colors"
+						:class="item.primary ? 'text-content' : 'text-content-dimmed hover:text-content'"
+						data-testid="chat-follow-up-item"
+						:data-kind="item.kind">
+						<i class="ti ti-corner-down-right text-base shrink-0 transition-colors"
+							:class="item.primary ? 'text-accent' : 'text-content-super-dimmed group-hover:text-accent'"
+							aria-hidden="true"></i>
+						<span class="truncate" x-text="item.label"></span>
+					</a>
+				</template>
+				<template x-if="item.kind !== 'link'">
+					<button type="button"
+						class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 w-full rounded-lg text-sm font-normal text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+						:class="item.primary ? 'text-content' : 'text-content-dimmed hover:text-content'"
+						:disabled="isProcessing || hasActiveGeneration || followUpBusy === item.id"
+						@click="executeFollowUp(item)"
+						data-testid="chat-follow-up-item"
+						:data-kind="item.kind">
+						<i class="ti text-base shrink-0 transition-colors"
+							:class="followUpBusy === item.id ? 'ti-loader-2 animate-spin text-accent' : (item.primary ? 'ti-corner-down-right text-accent' : 'ti-corner-down-right text-content-super-dimmed group-hover:text-accent')"
+							aria-hidden="true"></i>
+						<span class="truncate" x-text="item.label"></span>
+					</button>
+				</template>
+			</div>
+		</template>
+	</div>
+</template>

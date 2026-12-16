@@ -6,12 +6,14 @@ use Ai\Domain\Entities\MessageEntity;
 use Assistant\Domain\Entities\AssistantEntity;
 use Ai\Domain\ValueObjects\Model;
 use IteratorAggregate;
+use Locale;
 use Override;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use Shared\Infrastructure\Collections\ServiceCollectionInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
+use Symfony\Component\Intl\Languages;
 use Throwable;
 use Traversable;
 
@@ -725,12 +727,33 @@ class ToolCollection implements IteratorAggregate
         // Only a model with tools wanders off looking for a way: without any, it can but answer.
         if ($seen !== []) {
             $static[] = self::LIMITS;
+            $userLang = $this->resolveUserLanguageName($message);
+            if ($userLang !== null) {
+                $static[] = "DEFAULT LANGUAGE: The person's selected interface language is {$userLang}. "
+                    . "Always write every reply, brief introduction before a tool call, and follow-up explanation in {$userLang} "
+                    . "(unless the person explicitly writes in a different language) — never slip into English because tool schemas or tool JSON are in English.";
+            }
             if (!$this->hasWorkFolderContext($message) && !$message->getConversation()->isTemporary()) {
                 $static[] = sprintf(self::NO_PROJECT, function_exists('__') ? __('Work context') : 'Work context');
             }
         }
 
         return new SystemContextSplit($static, $dynamic);
+    }
+
+    private function resolveUserLanguageName(MessageEntity $message): ?string
+    {
+        $code = $message->getUser()?->getLanguage()?->value
+            ?? $message->getConversation()?->getUser()?->getLanguage()?->value;
+        if (!is_string($code) || $code === '') {
+            return null;
+        }
+        $primary = Locale::getPrimaryLanguage($code);
+        if (!$primary || !Languages::exists($primary)) {
+            return null;
+        }
+
+        return Languages::getName($primary, 'en');
     }
 
     private function splitInstructionForMessage(

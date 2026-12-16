@@ -20,6 +20,7 @@ export function processLaunchMixin() {
         launchableProcesses: [],
         launchableProcessesTotal: 0,
         launchableProcessesLoaded: false,
+        pendingProcessLaunch: null,
         processLaunchResults: [],
         processLaunchFilteredTotal: 0,
         processLaunchHasMore: false,
@@ -157,6 +158,13 @@ export function processLaunchMixin() {
             if (!proc?.name || this.isProcessing || this.hasActiveGeneration || this.canContinueConversation === false) {
                 return;
             }
+            if (!this.selectedWorkFolderId && !window.Alpine?.store?.('privateMode')?.active && typeof this.openWorkFolderPicker === 'function') {
+                this.pendingProcessLaunch = proc;
+                window.modal?.close();
+                this.$nextTick(() => this.openWorkFolderPicker({ keepPending: true }));
+                return;
+            }
+            this.pendingProcessLaunch = null;
             if (this.agentWorking) {
                 this.composerRoute = 'chat';
             }
