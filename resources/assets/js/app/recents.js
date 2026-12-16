@@ -47,6 +47,9 @@ export function groupByProject(items) {
     return [...groups.values(), ...(loose ? [loose] : [])];
 }
 
+/** The mother of a linked conversation: on a list row, or in the full conversation's meta. */
+const motherId = (item) => item?.parent_conversation || item?.meta?.parent_conversation || null;
+
 export function recentsView() {
     Alpine.data('recents', (config = {}, labels = {}) => ({
         ...itemActions(),
@@ -89,7 +92,7 @@ export function recentsView() {
         folded: {},
 
         parentOf(i) {
-            const id = i?.meta?.parent_conversation;
+            const id = motherId(i);
             return id ? this.recentItems.find(c => c.id === id) || this.store.pinnedOrdered.find(c => c.id === id) || null : null;
         },
 
@@ -99,14 +102,14 @@ export function recentsView() {
 
         /** A mother drawn at the top of the list, with children listed under her. */
         canFold(i) {
-            return !this.isNested(i) && this.recentItems.some(c => c.meta?.parent_conversation === i.id);
+            return !this.isNested(i) && this.recentItems.some(c => motherId(c) === i.id);
         },
 
         /** Every listed descendant, in list order, mother before her own. */
         descendantsOf(i) {
             const out = [];
             const walk = (id, seen) => this.recentItems
-                .filter(c => c.meta?.parent_conversation === id && !seen.has(c.id))
+                .filter(c => motherId(c) === id && !seen.has(c.id))
                 .forEach(c => { out.push(c); seen.add(c.id); walk(c.id, seen); });
             walk(i.id, new Set([i.id]));
             return out;
