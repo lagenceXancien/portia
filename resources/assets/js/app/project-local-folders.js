@@ -1,10 +1,16 @@
 import api from './api.js';
+import { listening } from './realtime.js';
 import { __ } from '../base/translate';
+
+/** Longest an import is followed: the computer has 5 min to take it, then Portia gives it up 7 min after (PR 8). */
+export const IMPORT_FOLLOW_MS = 12.5 * 60 * 1000;
 
 /**
  * The project's folders on the person's computers (Yves 24/11: « les dossiers de l'ordinateur dans les projets »).
  * Personal: each member sees only the folders of their own computers. One is opened here, inside Portia: its
  * files are listed by the computer (list_folder), folder by folder. Hidden, but kept, while the computer is off.
+ * A file is brought into the project with « Importer » (PR 3): the computer sends it to Portia, which files it the way
+ * a file dropped on the page is.
  */
 export function projectLocalFolders(projectId) {
     return {
@@ -13,6 +19,8 @@ export function projectLocalFolders(projectId) {
         loaded: false,
         /** The open folder: { folder, path, entries, truncated, loading, error } */
         view: null,
+        /** The path of the file being imported; one at a time, the computer sends them one by one. */
+        importing: null,
 
         async init() {
             await this.load();
@@ -95,6 +103,63 @@ export function projectLocalFolders(projectId) {
                 // No answer: said in the view.
             }
             return null;
+        },
+
+        /**
+         * « Importer »: the computer is asked for the file, sends it to Portia, and Portia files it in the project. The
+         * project's items are read again once it is there; why it is not is said.
+         */
+        async importFile(entry) {
+            const view = this.view;
+            if (!view || this.importing || entry?.kind !== 'file') return;
+            const path = view.path + '\\' + entry.name;
+            this.importing = path;
+            let outcome = null;
+            let refusal = '';
+            try {
+                const created = await api.post(`/companion/projects/${this.projectId}/local-folders/${view.folder.id}/imports`, { path }, { errorHandler: false });
+                outcome = await this.follow(created.data.id, IMPORT_FOLLOW_MS);
+            } catch (error) {
+                refusal = error?.response?.data?.message || '';
+            }
+            this.importing = null;
+            if (outcome?.status === 'done') {
+                window.toast?.success(__('« :name » is in the project.').replace(':name', entry.name));
+                this.fetchFiledItems?.();
+                this.fetchLinks?.();
+                return;
+            }
+            window.toast?.error(refusal || outcome?.error || __('Your computer did not answer. Is it on?'));
+        },
+
+        /**
+         * Where an action the page asked for ends: read when Portia rings this person, and on each reconnection; on a
+         * page that does not listen, every 1.5 s. Null when it has not ended within `ms`.
+         */
+        follow(id, ms) {
+            return new Promise((resolve) => {
+                let ended = false;
+                let timer = null;
+                const end = (outcome) => {
+                    if (ended) return;
+                    ended = true;
+                    clearTimeout(timer);
+                    clearTimeout(limit);
+                    window.removeEventListener('realtime:jobs', read);
+                    window.removeEventListener('realtime:connected', read);
+                    resolve(outcome);
+                };
+                const read = async () => {
+                    clearTimeout(timer);
+                    const outcome = (await api.get(`/companion/requests/${id}`, {}, { errorHandler: false }).catch(() => null))?.data;
+                    if (outcome && !['pending', 'claimed'].includes(outcome.status)) return end(outcome);
+                    if (!ended && !listening()) timer = setTimeout(read, 1500);
+                };
+                const limit = setTimeout(() => end(null), ms);
+                window.addEventListener('realtime:jobs', read);
+                window.addEventListener('realtime:connected', read);
+                read();
+            });
         },
 
         size(bytes) {
