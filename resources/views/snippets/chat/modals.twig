@@ -170,7 +170,7 @@
 			</div>
 
 			<div role="tablist" data-testid="work-folder-tabs"
-				x-show="!workFolderQuery.trim() && (workFolderCountByTab('subfolders') > 0 || workFolderCountByTab('teams') > 0)"
+				x-show="!pendingProcessLaunch && !workFolderQuery.trim() && (workFolderCountByTab('subfolders') > 0 || workFolderCountByTab('teams') > 0)"
 				class="flex items-center gap-1 border-b border-line-dimmed -mx-5 px-5 pt-0.5">
 				<button type="button" role="tab" data-testid="work-folder-tab-projects"
 					:aria-selected="(workFolderTab === 'projects').toString()"
@@ -278,7 +278,7 @@
 					<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="selectedWorkFolderId === folder.id ? 'bg-intermediate/70' : null">
 						<button type="button" class="flex gap-3 items-center py-2.5 ps-2.5 pe-2 w-full min-w-0 text-start cursor-pointer" @click="chooseWorkFolder(folder)">
 							<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
-								<i class="text-base ti ti-folder"></i>
+								<i class="text-base ti" :class="isPersonalFolder(folder) ? 'ti-user' : 'ti-folder'"></i>
 							</span>
 
 							<div class="min-w-0 grow">

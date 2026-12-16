@@ -25,6 +25,7 @@ import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
+import { personalNames } from './projects-list.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -2977,11 +2978,13 @@ ${edit.text}`;
                 this.pendingProcessLaunch = null;
             }
             this.workFolderTab = 'projects';
-            this.workFolderCreateOpen = false;
+            // Launching a process for someone new (essai 16/12): naming its project comes first, an existing one second.
+            this.workFolderCreateOpen = Boolean(this.pendingProcessLaunch);
             this.workFolderCreateName = '';
             this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
+            if (this.workFolderCreateOpen) this.$nextTick(() => this.$refs.workFolderQuickCreateInput?.focus());
         },
 
         workFolderCategory(folder) {
@@ -2996,6 +2999,10 @@ ${edit.text}`;
         },
 
         filteredWorkFolders() {
+            // A process starts in a project, never in another one's numbered folder or a team.
+            if (this.pendingProcessLaunch) {
+                return this.workFolders.filter((folder) => this.workFolderCategory(folder) === 'projects');
+            }
             if (this.workFolderQuery && this.workFolderQuery.trim() !== '') {
                 return this.workFolders;
             }
@@ -3149,7 +3156,12 @@ ${edit.text}`;
                 return __('Folder');
             }
 
+            if (this.isPersonalFolder(folder)) return __('Only you');
             return folder.type_label || __('Project folder');
+        },
+
+        isPersonalFolder(folder) {
+            return Boolean(folder) && !folder.nested && personalNames().includes(folder.name);
         },
 
         workFolderContextDescription(folder = null) {
