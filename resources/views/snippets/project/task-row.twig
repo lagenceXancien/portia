@@ -1,0 +1,43 @@
+{# One task of « À faire »: exact same light row grammar as Mes tâches (UX PR 4).
+   Subtle left icon for process/Agent/incident tasks; clicking any row opens the unified right #sidebar task pane. #}
+<div class="grid grid-cols-[20px_minmax(0,1fr)_auto_28px] gap-3 items-center px-2.5 h-11 rounded-[10px] transition-colors hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
+	<template x-if="taskIcon(task)">
+		<button type="button" class="grid place-items-center size-5 cursor-pointer" :aria-label="task.title" @click="openTask(task)">
+			<i class="text-base ti" :class="[taskIcon(task).icon, taskIcon(task).tone]" aria-hidden="true"></i>
+		</button>
+	</template>
+	<template x-if="!taskIcon(task)">
+		<button type="button" class="grid place-items-center rounded-md size-[18px] transition-colors cursor-pointer" :class="task.status === 'done' ? 'bg-button text-button-content' : 'shadow-[inset_0_0_0_1.5px_var(--color-line)] bg-main hover:shadow-[inset_0_0_0_1.5px_var(--color-content-dimmed)]'" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
+			<i class="text-[13px] ti ti-check" x-show="task.status === 'done'"></i>
+		</button>
+	</template>
+
+	<button type="button" class="flex gap-2 items-baseline min-w-0 text-start cursor-pointer" @click="openTask(task)">
+		<span class="text-sm font-medium truncate max-w-full" :class="task.status === 'done' ? 'line-through text-content-dimmed' : ''" x-text="task.title" :title="task.title"></span>
+		<span class="text-xs truncate shrink-0 max-w-44 text-content-dimmed" x-show="taskLine(task)" :title="taskLine(task)" x-text="taskLine(task)"></span>
+	</button>
+
+	<span class="inline-flex gap-1 justify-end items-center text-xs font-medium whitespace-nowrap" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'">
+		<template x-if="task.due_at"><span class="inline-flex gap-1 items-center"><i class="ti ti-calendar"></i><span x-text="taskDay(task)"></span></span></template>
+	</span>
+
+	{% if can_edit %}
+	<div class="relative" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
+		<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content cursor-pointer" aria-label="{{ __('Actions') }}" @click="$refs.taskMenu.toggleAttribute('data-open')">
+			<i class="text-lg ti ti-dots"></i>
+		</button>
+		<div class="z-20 menu" x-ref="taskMenu" @click="$el.removeAttribute('data-open')">
+			<ul>
+				<li><button type="button" class="menu-item" @click="openTask(task)"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}</button></li>
+				<template x-if="task.document_href">
+					<li><button type="button" class="menu-item" @click="openTaskDocument(task)"><i class="ti ti-file-text"></i>{{ p__('button', 'Open document') }}</button></li>
+				</template>
+				<li><button type="button" class="menu-item" @click="openCreateLink(task)"><i class="ti ti-paperclip"></i>{{ p__('button', 'Attach an item') }}</button></li>
+				<li><button type="button" class="menu-item text-failure" @click="confirmDeleteTask(task)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+			</ul>
+		</div>
+	</div>
+	{% else %}
+	<span></span>
+	{% endif %}
+</div>

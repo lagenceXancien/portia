@@ -9,7 +9,6 @@ use Ai\Domain\Exceptions\WebMonitorNotFoundException;
 use Iterator;
 use Shared\Domain\Repositories\RepositoryInterface;
 use Shared\Domain\ValueObjects\Id;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 interface WebMonitorRepositoryInterface extends RepositoryInterface
 {
@@ -22,7 +21,6 @@ interface WebMonitorRepositoryInterface extends RepositoryInterface
      */
     public function ofId(Id $id): WebMonitorEntity;
 
-    public function filterByFolder(WorkFolderEntity $folder): static;
 
     /**
      * @return Iterator<WebMonitorEntity>

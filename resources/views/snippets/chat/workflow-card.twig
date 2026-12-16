@@ -1,0 +1,70 @@
+{# Pure read-only process progression strip: shows ONLY identity, phase/step progress,
+   thin progress bar, and a 1-line status indicator opening the right Phases pane.
+   When `docked: true`, it fuses aesthetically flush above the composer bar (outside
+   the scrollable conversation feed), keeping 100% of interactions inside the thread. #}
+{% set isDocked = docked|default(false) %}
+<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mx-6 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
+		<template x-if="!run && loading">
+			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
+				<div class="h-3.5 w-48 rounded loading"></div>
+				<div class="h-[3px] w-full rounded-full loading"></div>
+			</div>
+		</template>
+
+		<template x-if="!run && !loading">
+			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 py-2' : 'box px-3.5 py-2.5' }} flex items-center gap-2 text-xs text-content-dimmed">
+				<i class="ti ti-route text-sm shrink-0" aria-hidden="true"></i>
+				<span>{{ __('This process can no longer be read here.') }}</span>
+			</div>
+		</template>
+
+		<template x-if="run">
+			<button type="button"
+				class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 dark:bg-(--surface-2)/75 hover:bg-intermediate/80' : 'box p-0 hover:bg-intermediate/40' }} overflow-hidden flex flex-col w-full text-start transition-colors cursor-pointer"
+				@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+				data-testid="workflow-unified-card">
+				<div class="flex flex-col {{ isDocked ? 'gap-1.5 px-4 pt-2.5 pb-2.5' : 'gap-2 px-3.5 py-2.5' }} w-full" data-testid="workflow-progress-summary">
+					<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
+						<i class="ti ti-route {{ isDocked ? 'text-sm text-content-dimmed' : 'text-xs text-intermediate-content' }} shrink-0" aria-hidden="true"></i>
+						<span class="font-medium {{ isDocked ? 'text-xs' : 'text-[13px]' }} text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+						<span class="rounded-full size-[6px] shrink-0 bg-accent" x-show="yourTurnItems(run).length > 0" x-cloak aria-hidden="true"></span>
+						<span class="hidden sm:inline {{ isDocked ? 'text-[11px]' : 'text-xs' }} text-content-dimmed truncate" x-text="'· ' + summaryLine(run)"></span>
+						<span class="inline-flex gap-0.5 items-center shrink-0 ms-auto {{ isDocked ? 'text-[11px]' : 'text-xs' }} font-medium text-content-dimmed">
+							<span>{{ __('Phases') }}</span>
+							<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
+						</span>
+					</div>
+
+					<div class="flex flex-col gap-1 min-w-0">
+						<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="summaryLine(run)"></span>
+						<span class="block overflow-hidden {{ isDocked ? 'h-[3px]' : 'h-1' }} w-full rounded-full bg-line-dimmed/80" aria-hidden="true">
+							<span class="block h-full rounded-full transition-all duration-300"
+								:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-amber-500' : 'bg-failure') : 'bg-content'"
+								:style="`width: ${progress(run).percent}%`"></span>
+						</span>
+					</div>
+
+					{# Single quiet read-only status line (live Agent orb or current step name) — zero inline interactions. #}
+					<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
+						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-live-line">
+							<span class="flex justify-center items-center size-3.5 overflow-hidden shrink-0" aria-hidden="true">
+								<canvas is="x-orb" data-state="composing" data-size="12"></canvas>
+							</span>
+							<span class="min-w-0 truncate" x-text="liveSummary(run)"></span>
+						</div>
+					</template>
+
+					<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
+						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-status-line">
+							<span class="rounded-full size-[5px] shrink-0"
+								:class="yourTurnItems(run)[0]?.step?.status === 'blocked' ? (isInfoRequest(yourTurnItems(run)[0]?.step) ? 'bg-amber-500' : 'bg-failure') : 'bg-accent'"
+								aria-hidden="true"></span>
+							<span class="min-w-0 truncate" x-text="title(yourTurnItems(run)[0].node)"></span>
+						</div>
+					</template>
+				</div>
+			</button>
+		</template>
+	</div>
+</div>

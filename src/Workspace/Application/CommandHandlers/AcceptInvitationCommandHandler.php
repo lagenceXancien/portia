@@ -13,7 +13,8 @@ use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 class AcceptInvitationCommandHandler
 {
     public function __construct(
-        private WorkspaceRepositoryInterface $repo
+        private WorkspaceRepositoryInterface $repo,
+        private ?\Psr\EventDispatcher\EventDispatcherInterface $dispatcher = null,
     ) {
     }
 
@@ -25,9 +26,14 @@ class AcceptInvitationCommandHandler
     public function handle(AcceptInvitationCommand $cmd): WorkspaceEntity
     {
         $ws = $this->repo->ofId($cmd->workspaceId);
+        // What it promised (« Projets », 18/11), read before accepting removes it.
+        $access = $ws->getInvitationById($cmd->id)->getAccess();
         $ws->acceptInvitation($cmd->id, $cmd->user);
 
         $cmd->user->setCurrentWorkspace($ws);
+        if ($access !== []) {
+            $this->dispatcher?->dispatch(new \Workspace\Domain\Events\InvitationAcceptedEvent($ws, $cmd->user, $access));
+        }
 
         return $ws;
     }

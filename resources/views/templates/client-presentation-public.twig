@@ -17,7 +17,7 @@
         <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-5 py-3 md:px-8">
           <div class="flex min-w-0 items-center gap-2 text-sm">
             <i class="ti ti-eye text-lg text-content-dimmed"></i>
-            <span><strong>{{ __('Preview') }}</strong> · {{ __('This is what your client will see. Nothing is published or sent.') }}</span>
+            <span><strong>{{ __('Preview') }}</strong> · {{ __('This is what the person you present to will see. Nothing is published or sent.') }}</span>
           </div>
           <a href="{{ preview.back_url }}" class="button button-sm button-outline">
             <i class="ti ti-arrow-left"></i>
@@ -27,8 +27,9 @@
       </div>
     {% endif %}
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
-      <div id="client-presentation-public-root" class="mx-auto max-w-4xl px-5 py-10 md:px-8"></div>
+    {# Chantier 6: the page lays itself out (top bar, contents, text, decision bar) inside this scroller. #}
+    <div class="min-h-0 flex-1 overflow-y-auto" data-presentation-scroll>
+      <div id="client-presentation-public-root"></div>
     </div>
     <div id="client-presentation-captcha-source" class="hidden">
       {% include "/snippets/captcha.twig" %}

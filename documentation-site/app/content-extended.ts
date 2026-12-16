@@ -462,10 +462,10 @@ export const extendedGuides: Guide[] = [
         ],
       },
       {
-        title: "Workers de veille",
+        title: "Workers Temporal",
         blocks: [
-          { type: "paragraph", text: "Le module Veille peut utiliser l’orchestrateur local ou Temporal. Configurez adresse, namespace, task queue, nombre de workers, statut et TLS selon l’environnement. Le heartbeat permet de distinguer une file momentanément calme d’un worker réellement indisponible." },
-          { type: "code", label: "Variables principales", code: "WATCH_ORCHESTRATOR=local\nTEMPORAL_ADDRESS=127.0.0.1:7233\nTEMPORAL_NAMESPACE=default\nTEMPORAL_TASK_QUEUE=avatawork-watch-v1\nTEMPORAL_ACTIVITY_WORKERS=4" },
+          { type: "paragraph", text: "Temporal fait tourner les passages des Agents, sur la file des Missions. Les imports SharePoint n’y passent que pour les espaces de la liste pilote, sur une file à part ; sinon ils restent sur l’orchestrateur standard. Configurez adresse, namespace, file, nombre de workers et TLS selon l’environnement. Le heartbeat permet de distinguer une file momentanément calme d’un worker réellement indisponible." },
+          { type: "code", label: "Variables principales", code: "AGENT_WORK_TASK_QUEUE=avatawork-missions-v1\nSHAREPOINT_IMPORT_ORCHESTRATOR=standard\nSHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS=\nTEMPORAL_ADDRESS=127.0.0.1:7233\nTEMPORAL_NAMESPACE=default\nTEMPORAL_SHAREPOINT_TASK_QUEUE=avatawork-sharepoint-v1\nTEMPORAL_SHAREPOINT_ACTIVITY_WORKERS=4" },
         ],
       },
       {

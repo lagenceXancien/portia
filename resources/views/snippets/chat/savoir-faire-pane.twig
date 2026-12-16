@@ -1,0 +1,81 @@
+{#
+	The sheet of a savoir-faire the chat wrote, in the Chat's right pane (lot 7, 15/11): read it, choose whom it serves,
+	make it. Laid out like the Agent's sheet (agent-sheet-pane.twig). Logic: savoirFairePane in savoir-faire.js.
+#}
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=savoir-faire]/sidebar:flex px-4 grow" data-pane="savoir-faire" data-resizable data-testid="savoir-faire-pane"
+	x-data="{ get s() { return $store.savoirFaire } }">
+
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ __('The savoir-faire') }}</h2>
+		<button type="button" class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}" @click="window.sidebar?.close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="s.sheet && s.made">
+		<div class="flex flex-col gap-4 items-center py-10 text-center">
+			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
+			<div>
+				<h3 x-text="s.made.name"></h3>
+				<p class="text-sm text-content-dimmed" x-text="s.made.already ? '{{ __('This savoir-faire already exists. To change it, open it, or ask the chat for a new one under another name.')|e('js') }}' : '{{ __('The savoir-faire is made. Your Agents read it when a work calls for it.')|e('js') }}'"></p>
+			</div>
+			<a class="button button-sm button-outline" :href="'/app/editor/' + s.made.id">{{ __('Open the savoir-faire') }}</a>
+		</div>
+	</template>
+
+	<template x-if="s.sheet && !s.made">
+		{# -ms-1 ps-1: room for a focused field's outline, which the scroll area would clip. #}
+		<div class="flex flex-col gap-6 -ms-1 ps-1 -me-3 pe-3 min-h-0 grow overflow-y-auto scrollbar-hairline pb-4">
+
+			<div class="flex flex-col gap-3">
+				<div class="flex gap-3 items-center">
+					<x-avatar icon="book-2"></x-avatar>
+					<h3 class="min-w-0 truncate" x-text="s.sheet.name || '{{ p__('heading', 'New savoir-faire')|e('js') }}'"></h3>
+				</div>
+				<div x-show="s.sheet.when">
+					<h4 class="text-sm">{{ __('When to use it') }}</h4>
+					<p class="mt-1 text-sm" x-text="s.sheet.when"></p>
+				</div>
+			</div>
+
+			<hr>
+
+			<div class="flex flex-col gap-2">
+				<h4>{{ __('Its steps') }}</h4>
+				<ol class="flex flex-col gap-3">
+					<template x-for="(step, index) in (s.readAll ? s.steps : s.steps.slice(0, 6))" :key="index">
+						<li class="flex gap-3 items-start text-sm">
+							<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" :class="!step.n && 'text-content-dimmed'" x-text="step.n || '·'"></span>
+							<span class="pt-0.5 min-w-0" x-text="step.text"></span>
+						</li>
+					</template>
+				</ol>
+				<button type="button" class="self-start text-sm text-content-dimmed hover:text-content" x-show="s.steps.length > 6" @click="s.readAll = !s.readAll"
+					x-text="s.readAll ? '{{ __('Show less')|e('js') }}' : '{{ __('Read all :count steps')|e('js') }}'.replace(':count', s.steps.length)"></button>
+			</div>
+
+			<hr>
+
+			<div class="flex flex-col gap-3">
+				<h4>{{ __('Who it serves') }}</h4>
+				<div class="tabs tabs-sm self-start" role="radiogroup" aria-label="{{ __('Who it serves')|e('html_attr') }}">
+					<button type="button" role="radio" :aria-checked="!s.shared" :class="{ 'active': !s.shared }" @click="s.shared = false">{{ __('My work') }}</button>
+					<button type="button" role="radio" :aria-checked="s.shared" :class="{ 'active': s.shared }" @click="s.shared = true">{{ __('The whole workspace') }}</button>
+				</div>
+				<ul class="info">
+					<li x-text="s.shared ? '{{ __('Every Agent of the workspace can follow it, and every member can read it.')|e('js') }}' : '{{ __('Only the Agents you launch follow it. Nobody else sees it.')|e('js') }}'"></li>
+				</ul>
+			</div>
+
+			<div class="flex flex-col gap-3">
+				<button type="button" class="w-full button" :processing="s.saving" @click="s.make()" data-testid="savoir-faire-make">
+					{% include "/snippets/spinner.twig" %}
+					<span>{{ p__('button', 'Make the savoir-faire') }}</span>
+				</button>
+				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
+			</div>
+		</div>
+	</template>
+</div>

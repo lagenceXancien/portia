@@ -15,84 +15,55 @@ final class ClientPresentationTemplateCatalog
      */
     public function all(): array
     {
+        // The three goals of « Créer → Présentation » (22/11), filled by hand when the AI does not write.
         return [
             $this->template(
-                'project_presentation',
-                __('Project presentation'),
-                __('A clear structure to present the context, goals, deliverables, and next steps.'),
-                'briefcase',
-                [
-                    $this->header(__('Project presentation'), 1),
-                    $this->hint(__('Present the folder’s context, the client’s goals, and what’s at stake.')),
-                    $this->header(__('Goals'), 2),
-                    $this->hint(__('The main goal, the expected deliverables and the success criteria.')),
-                    $this->header(__('Selected assets'), 2),
-                    $this->hint(__('Drag the images, videos, documents, or deliverables to present here.')),
-                    $this->header(__('Next steps'), 2),
-                    $this->hint(__('Client approval, possible revisions and the delivery date.')),
-                ]
-            ),
-            $this->template(
-                'creative_delivery',
-                __('Creative delivery'),
-                __('Built to present visuals, videos, creative variants, and production notes.'),
-                'palette',
-                [
-                    $this->header(__('Creative delivery'), 1),
-                    $this->hint(__('Add a short statement of intent and the scope of the delivery.')),
-                    $this->header(__('Main selection'), 2),
-                    $this->hint(__('Drag the final assets into this section.')),
-                    $this->header(__('Variants and options'), 2),
-                    $this->hint(__('Present useful alternatives or directions you didn’t pursue.')),
-                    $this->quote(__('Please comment directly on the relevant assets so all feedback stays in one place.')),
-                ]
-            ),
-            $this->template(
-                'client_proposal',
-                __('Client proposal'),
-                __('Proposal format with promise, scope, deliverables, timeline, and expected decision.'),
-                'file-invoice',
-                [
-                    $this->header(__('Client proposal'), 1),
-                    $this->hint(__('Summarize the opportunity, the client’s need, and the proposed solution.')),
-                    $this->header(__('Proposed scope'), 2),
-                    $this->hint(__('The deliverables you propose, one per line.')),
-                    $this->header(__('Timeline'), 2),
-                    $this->hint(__('List the key milestones, dependencies, and important dates.')),
-                    $this->header(__('Expected decision'), 2),
-                    $this->hint(__('Explain clearly what the client needs to approve.')),
-                ]
-            ),
-            $this->template(
                 'progress_report',
-                __('Progress report'),
-                __('To show what’s done, what’s left, and the blocking decisions.'),
+                __('Where we stand'),
+                __('What is done, what is in progress, what waits for an answer.'),
                 'chart-line',
                 [
-                    $this->header(__('Progress report'), 1),
-                    $this->hint(__('A short summary of the period this report covers.')),
+                    $this->header(__('Where we stand'), 1),
+                    $this->hint(__('In two sentences, where the project is today.')),
                     $this->header(__('Done so far'), 2),
                     $this->hint(__('Completed work, delivered assets and decisions made.')),
                     $this->header(__('In progress'), 2),
                     $this->hint(__('Active tasks and points to watch.')),
-                    $this->header(__('To approve'), 2),
-                    $this->hint(__('List the decisions or approvals needed from the client.')),
+                    $this->header(__('Waiting for your answer'), 2),
+                    $this->hint(__('The decisions or approvals you expect from the reader.')),
                 ]
             ),
             $this->template(
                 'asset_gallery',
-                __('Asset gallery'),
-                __('A simple presentation focused on images, videos, documents, and deliverables.'),
-                'layout-grid',
+                __('Show our creations'),
+                __('The images, videos and documents of the project, each introduced.'),
+                'photo',
                 [
-                    $this->header(__('Asset gallery'), 1),
-                    $this->hint(__('Drag the folder’s assets into the order you want them read.')),
+                    $this->header(__('Show our creations'), 1),
+                    $this->hint(__('A word on what you show, and how to read it.')),
                     $this->header('Images', 2),
                     $this->hint(__('Drop the visuals to review here.')),
                     $this->header(__('Videos'), 2),
                     $this->hint(__('Drop the videos to watch here.')),
                     $this->header('Documents', 2),
                     $this->hint(__('Drop reference files or notes here.')),
+                    $this->quote(__('Comment directly on a creation: all the feedback stays in one place.')),
+                ]
+            ),
+            $this->template(
+                'client_proposal',
+                __('Make a proposal'),
+                __('The need, what we propose, the timeline and the decision expected.'),
+                'file-description',
+                [
+                    $this->header(__('Make a proposal'), 1),
+                    $this->hint(__('The need you heard, and what you propose in one sentence.')),
+                    $this->header(__('Proposed scope'), 2),
+                    $this->hint(__('The deliverables you propose, one per line.')),
+                    $this->header(__('Timeline'), 2),
+                    $this->hint(__('List the key milestones, dependencies, and important dates.')),
+                    $this->header(__('Expected decision'), 2),
+                    $this->hint(__('Say clearly what you expect the reader to approve.')),
                 ]
             ),
         ];

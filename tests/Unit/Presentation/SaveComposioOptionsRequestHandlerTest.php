@@ -86,6 +86,38 @@ final class SaveComposioOptionsRequestHandlerTest extends TestCase
         self::assertSame([], $this->dispatched);
     }
 
+    public function testOpenAllAndDefaultModeAreNormalizedToTypedValues(): void
+    {
+        $handler = $this->handler();
+
+        $handler->handle($this->request([
+            'composio' => [
+                'open_all' => 'true',
+                'default_mode' => 'READ',
+            ],
+        ]));
+        $handler->handle($this->request([
+            'composio' => [
+                'open_all' => '0',
+                'default_mode' => 'anything-else',
+            ],
+        ]));
+
+        $saves = array_values(array_filter(
+            $this->dispatched,
+            static fn (object $cmd): bool => $cmd instanceof SaveOptionCommand,
+        ));
+
+        self::assertCount(2, $saves);
+        $first = json_decode((string) $saves[0]->value->value, true);
+        $second = json_decode((string) $saves[1]->value->value, true);
+
+        self::assertTrue($first['open_all']);
+        self::assertSame('read', $first['default_mode']);
+        self::assertFalse($second['open_all']);
+        self::assertSame('write', $second['default_mode']);
+    }
+
     /** @param array<string,mixed> $body */
     private function request(array $body): ServerRequest
     {

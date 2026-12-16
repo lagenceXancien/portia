@@ -8,6 +8,8 @@ use Ai\Domain\Entities\DocumentEntity;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
@@ -83,6 +85,18 @@ class WorkFolderTaskEntity
     #[ORM\JoinColumn(name: 'assignee_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $assignee = null;
 
+    /**
+     * The others who have the task with its assignee (Yves 24/11). One status for all: finished by one, finished for
+     * all. The assignee stays the first person, for counts, reminders and the processes.
+     *
+     * @var Collection<int,UserEntity>
+     */
+    #[ORM\ManyToMany(targetEntity: UserEntity::class)]
+    #[ORM\JoinTable(name: 'work_folder_task_assignee')]
+    #[ORM\JoinColumn(name: 'task_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'user_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    private Collection $coAssignees;
+
     /** When the assignee was last reminded; cleared when the due date, reminder or assignee changes. */
     #[ORM\Column(type: Types::DATETIME_MUTABLE, name: 'reminder_sent_at', nullable: true)]
     private ?DateTimeInterface $reminderSentAt = null;
@@ -99,6 +113,7 @@ class WorkFolderTaskEntity
         $this->document = $document;
         $this->user = $user;
         $this->assignee = $user;
+        $this->coAssignees = new ArrayCollection();
         $this->status = WorkFolderTaskStatus::TODO;
         $this->priority = WorkFolderTaskPriority::NORMAL;
         $this->createdAt = new DateTimeImmutable();
@@ -142,6 +157,58 @@ class WorkFolderTaskEntity
         }
         $this->assignee = $assignee;
         return $this;
+    }
+
+    /** @return list<UserEntity> the assignee first, then the others; nobody when the task has no assignee. */
+    public function getAssignees(): array
+    {
+        $people = $this->assignee ? [$this->assignee] : [];
+        foreach ($this->coAssignees ?? [] as $person) {
+            if (!$this->isAssignee($person, $people)) {
+                $people[] = $person;
+            }
+        }
+
+        return $people;
+    }
+
+    /**
+     * Who has the task: the first becomes the assignee, the others share it.
+     *
+     * @param list<UserEntity> $people
+     */
+    public function setAssignees(array $people): self
+    {
+        $unique = [];
+        foreach ($people as $person) {
+            if (!$this->isAssignee($person, $unique)) {
+                $unique[] = $person;
+            }
+        }
+        $this->setAssignee($unique[0] ?? null);
+        $this->coAssignees ??= new ArrayCollection();
+        $this->coAssignees->clear();
+        foreach (array_slice($unique, 1) as $person) {
+            $this->coAssignees->add($person);
+        }
+
+        return $this;
+    }
+
+    /** @param null|list<UserEntity> $among the task's people when null */
+    public function isAssignee(?UserEntity $person, ?array $among = null): bool
+    {
+        if ($person === null) {
+            return false;
+        }
+        $id = $person->getId()->getValue()->toString();
+        foreach ($among ?? $this->getAssignees() as $one) {
+            if ($one->getId()->getValue()->toString() === $id) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function getReminderSentAt(): ?DateTimeInterface

@@ -2,9 +2,18 @@ import Alpine from 'alpinejs';
 import api from './agent-api.js';
 import { statusLabel, friendlyError } from './missions.js';
 import { operationFields, plainAction, editableFields, editsFrom } from './agent-operations.js';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
+
+/**
+ * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
+ * while it started. An engine or worker briefly away is not one: the server tries again by itself.
+ */
+export function refusedForGood(error) {
+  return error === 'provider_resource_configuration_changed'
+    || (typeof error === 'string' && /^(agents|anthropic)_http_(400|401|403|404|413|422)$/.test(error));
+}
 
 const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'];
 const WAITING = ['waiting_user', 'waiting_approval', 'waiting_budget'];
@@ -40,6 +49,8 @@ export function agentThread() {
     detailsOpen: false,
 
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     /** La consigne d'une reprise : la même, ou une autre. */
     resumePrompt: null,
     /** Le montant qu'on ajoute à un budget signé et atteint. */
@@ -55,6 +66,7 @@ export function agentThread() {
 
     timer: null,
     clock: null,
+    clockOffset: 0,
     elapsed: 0,
     stream: null,
     streamCursor: 0,
@@ -91,8 +103,8 @@ export function agentThread() {
       // celle-ci telle quelle et on ajoute le travail à la suite.
       this.embedded = agent.embedded === true;
       if (changed && this.embedded) {
-        this.baseParts = [...(message.parts || [])];
-        this.baseFiles = [...(message.files || [])];
+        this.baseParts = [...(message.parts || [])].filter(part => !part?.agent);
+        this.baseFiles = [...(message.files || [])].filter(file => !file?.agent);
       }
       this.boundMessage = message;
       this.messageId = message.id;
@@ -133,7 +145,14 @@ export function agentThread() {
     publish() {
       this.projectMessage();
       window.dispatchEvent(new CustomEvent('agent-thread-refreshed', {
-        detail: { conversationId: this.conversationId, missionId: this.missionId, running: this.isRunning(), artifacts: (this.mission?.artifacts || []).length, chargedCredits: this.mission?.charged_credits },
+        detail: {
+          conversationId: this.conversationId,
+          missionId: this.missionId,
+          running: this.isRunning(),
+          status: this.executionStatus(),
+          artifacts: (this.mission?.artifacts || []).length,
+          chargedCredits: this.mission?.charged_credits,
+        },
       }));
     },
 
@@ -199,16 +218,30 @@ export function agentThread() {
       return this.mission?.execution_status || this.mission?.status || null;
     },
 
+    /**
+     * Une vérification qui ne mène plus nulle part (A.1.5, 22/11) : le fournisseur a refusé et
+     * le serveur a gardé une erreur. Ce n'est plus « Portia vérifie », c'est une fin, à reprendre.
+     */
+    stalled() {
+      return this.mission?.status === 'reconciliation' && refusedForGood(this.mission?.error);
+    },
+
     isRunning() {
       // Pas encore démarrée et en vérification : le serveur retente seul (22/09, la
       // session OpenAI s'est créée 10 s après). Le suivi continue au lieu d'afficher « Reprendre ».
       // execution_status vaut alors « reconciliation » (repli sur le statut côté serveur).
+      if (this.stalled()) return false;
       return LIVE.includes(this.executionStatus())
         || (this.mission?.status === 'reconciliation' && [undefined, null, 'reconciliation'].includes(this.mission?.execution_status));
     },
 
+    isStopping() {
+      return Boolean(this.isRunning() && (this.stopRequested || this.mission?.cancel_requested === true));
+    },
+
     activityStage() {
       if (!this.mission) return 'loading';
+      if (this.stalled()) return 'ended';
       if (this.mission.status === 'reconciliation' && !this.mission.provider_session_ready) return 'verifying';
       if (this.mission.session_creation_started && !this.mission.provider_session_ready) {
         return this.mission.provider_connection_uncertain ? 'verifying' : 'connecting';
@@ -237,6 +270,10 @@ export function agentThread() {
 
       if (!this.mission) {
         return __('Loading tracking…');
+      }
+
+      if (this.isStopping()) {
+        return __('Stopping…');
       }
 
       if (this.mission.status === 'reconciliation'
@@ -296,6 +333,7 @@ export function agentThread() {
     currentAction() {
       const action = [...this.history].reverse().find(entry => entry.role === 'action' && !entry.subagent_id);
       if (!action || ['done', 'failed', 'rejected'].includes(action.status) || action.id === this.refusedAction) return null;
+      if (['ask_user', 'ask_questions'].includes(action.tool?.name) && this.pendingQuestions().length === 0) return null;
       // La même phrase que dans le déroulé, pas « Claude · web_search » (recette 26/09).
       return (action.tool && (plainAction(action.tool.name, action.tool.arguments || {}) || action.tool.label)) || action.text;
     },
@@ -335,17 +373,24 @@ export function agentThread() {
       return typeof left === 'number' && left <= 20 ? left : null;
     },
 
-    /** Depuis combien de temps l'agent travaille, en minutes et secondes. */
+    /** Depuis combien de temps l'agent travaille, en minutes et secondes (ou heures/minutes au-delà d'une heure). */
     elapsedLabel() {
       const total = Math.max(0, Math.floor(this.elapsed));
+      if (total >= 3600) {
+        const hours = Math.floor(total / 3600);
+        const mins = Math.floor((total % 3600) / 60);
+        return mins > 0 ? `${hours} h ${String(mins).padStart(2, '0')} min` : `${hours} h`;
+      }
       return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
     },
 
     tick() {
-      const started = Number(this.mission?.created_at || 0);
-      this.elapsed = started ? Math.max(0, Math.floor(Date.now() / 1000) - started) : 0;
+      const started = Number(this.mission?.attempt_started_at || this.mission?.created_at || 0);
+      const waited = Math.max(0, Number(this.mission?.waited_seconds || 0));
+      const now = Math.floor(Date.now() / 1000) - (Number(this.clockOffset) || 0);
+      this.elapsed = started ? Math.max(0, now - started - waited) : 0;
 
-      if (!this.isRunning()) {
+      if (!this.isRunning() || this.isStopping() || WAITING.includes(this.executionStatus())) {
         clearInterval(this.clock);
         this.clock = null;
         return;
@@ -364,6 +409,11 @@ export function agentThread() {
      */
     canSteer() {
       return this.mission?.can_steer === true;
+    },
+
+    /** Its questions and approvals: its owner, or (A.1.4, 22/11) anyone who may edit its project. */
+    canAnswer() {
+      return this.mission?.can_answer === true || this.canSteer();
     },
 
     /**
@@ -400,6 +450,17 @@ export function agentThread() {
       return this.mission?.error
         ? friendlyError({ code: this.mission.error })
         : __('An access this work needs has changed.');
+    },
+
+    /** Whether message-work-actions has anything to render (avoids phantom flex gaps in the thread). */
+    hasVisibleActions({ suppressStoppedReason = false, shareInMenu = false, budgetBannerDismissed = false, hasContent = false } = {}) {
+      if (this.error || this.notice || this.state === 'continued' || this.state === 'unavailable') return true;
+      if (!suppressStoppedReason && this.stoppedReason() && hasContent) return true;
+      if (this.revoked() || this.erased() || this.mission?.stream_gap || this.outOfCredits() || this.planReady()) return true;
+      if (this.exhausted() && !this.outOfCredits() && (!this.signedBudget() || (this.canSteer() && budgetBannerDismissed))) return true;
+      if (this.historyBefore || (this.mission?.routine_id && !this.isRunning())) return true;
+      if (this.resumable() && this.executionStatus() !== 'succeeded' && !this.planReady()) return true;
+      return (this.mission?.artifacts || []).some(item => item.path && (item.review_required || (!shareInMenu && item.share_fingerprint && this.canSteer())));
     },
 
     /** Le solde de l'espace est épuisé : la demande attend des crédits, rien d'autre. */
@@ -565,7 +626,8 @@ export function agentThread() {
     /** Le nom métier de l'action, celui de la version que la mission exécute. */
     operationName(operation) {
       return (operation.native_provider && plainAction(operation.name, operation.arguments || {}))
-        || operation.label || (operation.name || '').replaceAll('_', ' ');
+        // The Agent's own sentence first; never the action's technical name (11/12: « Outlook · OUTLOOK_CREATE_DRAFT »).
+        || operation.context?.what || (operation.label || '').replace(/ · [A-Z0-9_]+$/, '') || (operation.name || '').replaceAll('_', ' ');
     },
 
     /** Le code d'un outil natif se replie : la phrase suffit pour décider, le détail reste à portée. */
@@ -625,8 +687,14 @@ export function agentThread() {
     },
 
     async stop() {
+      if (this.isStopping()) {
+        return;
+      }
+      this.stopRequested = true;
       if (await this.command('cancel', {})) {
         this.notice = __('Stop requested.');
+      } else {
+        this.stopRequested = false;
       }
     },
 
@@ -708,6 +776,10 @@ export function agentThread() {
         // Un suivi raté une fois (réseau, session) n'est pas un travail raté : « La demande n'a pas
         // abouti » restait sous un travail qui tournait très bien (recette 27/09).
         if (this.refreshFailed) { this.error = ''; this.refreshFailed = false; }
+        this.refreshFailures = 0;
+        if (Number(snapshot?.server_now) > 0) {
+          this.clockOffset = Math.floor(Date.now() / 1000) - Number(snapshot.server_now);
+        }
         this.mission = snapshot;
         this.tick();
         await history;
@@ -745,7 +817,9 @@ export function agentThread() {
           return;
         }
 
-        this.error = friendlyError(e);
+        // One missed poll (network, a deploy) is not a failed request (essai 15/12): the red line waits for three in a row.
+        this.refreshFailures = (this.refreshFailures || 0) + 1;
+        if (this.refreshFailures >= 3) this.error = friendlyError(e);
         this.refreshFailed = true;
       } finally {
         if (!this.disposed && (this.isRunning() || Date.now() < (this.watchUntil || 0))) {
@@ -1048,8 +1122,11 @@ export function agentThread() {
     missionId: null,
     pending: false,
     expired: false,
+    loadFailed: false,
     dismissed: false,
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     error: '',
     launchKey: null,
     /** Le plafond que la personne signe en lançant, et ce que son espace peut engager. */
@@ -1090,7 +1167,9 @@ export function agentThread() {
         this.budget = proposal.credit_cap;
         this.available = proposal.available_credits;
         this.pending = true;
-      } catch {
+      } catch (error) {
+        // No answer from the server (network down): not an expiry, it can be tried again.
+        if (!error?.response) { this.loadFailed = true; return; }
         // Une proposition expire au bout d'une heure : le travail lancé la
         // garde en mémoire, on le retrouve dans ceux de la conversation.
         try {
@@ -1125,6 +1204,7 @@ export function agentThread() {
       if (this.result?.status === 'unavailable') return __('Unavailable');
       if (this.dismissed) return __('Aborted');
       if (this.expired) return __('Proposal expired');
+      if (this.loadFailed) return __('Couldn’t load');
       return this.pending ? __('Awaiting your approval') : '';
     },
 
@@ -1154,6 +1234,7 @@ export function agentThread() {
       if (this.result?.status === 'unavailable') return 'unavailable';
       if (this.dismissed) return 'dismissed';
       if (this.expired) return 'expired';
+      if (this.loadFailed) return 'load_failed';
       return 'loading';
     },
 
@@ -1173,6 +1254,7 @@ export function agentThread() {
     liveActivity() {
       const thread = this.thread();
       if (!thread) return '';
+      if (thread.isStopping()) return __('Stopping…');
       const stage = thread.activityStage();
       if (stage !== 'working' && !WAITING.includes(stage)) return this.activity();
       const said = text => text.replace(':name', this.agentName);
@@ -1248,7 +1330,7 @@ export function agentThread() {
         pending: 'ti-player-play', loading: 'ti-sparkles', running: 'ti-sparkles',
         waiting_user: 'ti-message-question', waiting_approval: 'ti-shield-question', waiting_budget: 'ti-coins',
         succeeded: 'ti-check', failed: 'ti-alert-circle', cancelled: 'ti-player-stop', dismissed: 'ti-player-stop',
-        expired: 'ti-clock-off', unavailable: 'ti-circle-off', gone: 'ti-circle-off',
+        expired: 'ti-clock-off', load_failed: 'ti-wifi-off', unavailable: 'ti-circle-off', gone: 'ti-circle-off',
       }[this.phase()];
     },
 
@@ -1262,7 +1344,7 @@ export function agentThread() {
         pending: __('ready to start'), loading: __('Getting the Agent’s tracking ready…'),
         waiting_user: __('is waiting for your answers'), waiting_approval: __('needs your approval'), waiting_budget: __('has reached its budget'),
         succeeded: __('is done'), failed: __('did not finish'), cancelled: __('was stopped'), dismissed: __('cancelled'),
-        expired: __('proposal expired'), unavailable: __('unavailable'), gone: __('work erased'),
+        expired: __('proposal expired'), load_failed: __('couldn’t be loaded. Check your connection.'), unavailable: __('unavailable'), gone: __('work erased'),
       }[phase];
     },
 
@@ -1303,6 +1385,110 @@ export function agentThread() {
     signedCap() {
       const mission = this.thread()?.mission;
       return mission?.auto_budget === false ? mission.credit_cap : null;
+    },
+
+    /** A.1.1 (22/11) : son plan, coché au fil de l'eau ; vide quand il n'en tient pas. */
+    plan() { return this.thread()?.mission?.plan || []; },
+
+    planIcon(step) {
+      return { done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle';
+    },
+
+    /** Une phrase d'état : l'étape en cours de son plan, sinon ce qu'il fait ou attend. */
+    stateLine() {
+      const thread = this.thread();
+      if (!thread?.stalled() && (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation')) {
+        return __('Portia is checking what was done before going on. Nothing to do on your side.');
+      }
+      const steps = this.plan();
+      const at = steps.findIndex(step => step.status === 'doing' || step.status === 'waiting');
+      if (this.phase() === 'running' && at >= 0) {
+        return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
+      }
+      // A.1.4 : quand la réponse revient à quelqu'un d'autre, la carte dit qui.
+      const owner = thread?.mission?.owner_name;
+      if (this.waiting() && thread?.mission && !thread.canAnswer()) {
+        return owner ? __('Waits for :name to answer.').replace(':name', owner) : __('Waits for the person who launched it.');
+      }
+      if (this.waiting() && thread?.mission && !thread.canSteer() && owner) {
+        return __('Launched by :name: anyone on the project may answer.').replace(':name', owner);
+      }
+      // What it asks to do, said on the card (08/12, Yves) : « Voir » was the only way to know.
+      const asked = this.phase() === 'waiting_approval' ? (thread?.pendingApprovals?.() || []) : [];
+      const what = asked.map(operation => String(operation.context?.what || '').trim()).find(Boolean);
+      if (what) {
+        const line = __('Asks your approval: :what').replace(':what', what);
+        return asked.length > 1 ? line + ' ' + __('(and :n more)').replace(':n', asked.length - 1) : line;
+      }
+      // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
+      return {
+        waiting_approval: __('Waits for your approval to go on.'),
+        waiting_user: __('Waits for your answer to go on.'),
+        waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+      }[this.phase()] || '';
+    },
+
+    /**
+     * Chat V2 (23/11) : la carte calme. Le détail (consigne, plan, étapes, demandes) est replié
+     * derrière « Voir », sauf quand il porte une décision à prendre ici (lancer, un plan à approuver).
+     */
+    details: null,
+    detailsOpen() {
+      return this.details ?? (!this.missionId || Boolean(this.thread()?.planReady()));
+    },
+    toggleDetails() { this.details = !this.detailsOpen(); },
+
+    /** Sur quoi il travaille : la première ligne de la consigne. */
+    title() {
+      const line = this.task.trim().split('\n')[0] || '';
+      return line.length > 90 ? line.slice(0, 89) + '…' : line;
+    },
+
+    /** La ligne d'état de la carte : ce qu'il attend, ce qu'il fait, ou comment ça s'est fini. */
+    cardLine() {
+      const said = this.stateLine();
+      if (said) return said;
+      const phase = this.phase();
+      if (phase === 'running') return this.liveActivity() || __('Working');
+      if (phase === 'loading') return __('Loading tracking…');
+      return ({ succeeded: __('Done'), cancelled: __('Stopped'), gone: __('Work deleted') }[phase]) || __('Did not finish');
+    },
+
+    /** Ce qui attend la personne qui regarde la carte : le seul citron de la carte. */
+    yourTurn() {
+      const thread = this.thread();
+      return this.waiting() && Boolean(thread?.mission) && (this.phase() === 'waiting_budget' ? thread.canSteer() : thread.canAnswer());
+    },
+
+    /** Le geste principal, selon ce qu'il attend : accorder, répondre, des crédits, reprendre. */
+    cardAction() {
+      const thread = this.thread();
+      if (!thread?.mission) return null;
+      const phase = this.phase();
+      if (phase === 'waiting_approval' && thread.canAnswer()) return 'approve';
+      if (phase === 'waiting_user' && thread.canAnswer()) return 'answer';
+      if (phase === 'waiting_budget' && thread.canSteer()) return 'credits';
+      if (['failed', 'cancelled'].includes(phase) && thread.canSteer() && thread.resumable()) return 'resume';
+      return null;
+    },
+
+    /** « Ajouter des crédits » : l'espace à recharger, une tranche de plus, ou le plafond signé à relever. */
+    addCredits() {
+      const thread = this.thread();
+      if (!thread) return;
+      if (thread.outOfCredits()) { window.location.href = 'app/billing'; return; }
+      if (!thread.signedBudget()) { thread.continueBudget(); return; }
+      this.details = true;
+      return 'raise';
+    },
+
+    /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */
+    budgetLine() {
+      const cap = Number(this.signedCap() || 0);
+      if (!cap || !(this.running() || this.waiting())) return null;
+      const spent = Math.max(0, Number(this.thread()?.mission?.committed_credits || 0));
+      return { text: __(':spent credits of :cap').replace(':spent', Math.ceil(spent).toLocaleString()).replace(':cap', Math.ceil(cap).toLocaleString()),
+        percent: Math.min(100, Math.round(spent / cap * 100)) };
     },
 
     async launch() {
@@ -1346,6 +1532,8 @@ export function agentThread() {
     result: null,
     proposal: null,
     busy: false,
+    /** Stop already clicked; stays true until the mission stops or cancel fails. */
+    stopRequested: false,
     error: '',
     /** Ce que chaque exécution pourra dépenser, signé en activant. */
     budget: null,
@@ -1368,7 +1556,7 @@ export function agentThread() {
 
     rhythm() {
       const p = this.proposal || this.result || {};
-      const every = { hour: __('Hourly'), day: __('Every day'), week: __('Every week'), month: __('Every month'), quarter: __('Every quarter') }[p.every] || '';
+      const every = { hour: __('Hourly'), day: __('Every day'), weekdays: __('Weekdays'), week: __('Every week'), month: __('Every month'), quarter: __('Every quarter'), once: __('Once') }[p.every] || '';
       const first = p.first_run ? new Date(p.first_run) : null;
       const from = first && !isNaN(first) ? first.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
       const until = p.until ? new Date(p.until + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -1377,7 +1565,7 @@ export function agentThread() {
 
     state() {
       if (this.result?.status === 'unavailable') return __('Unavailable');
-      return { active: __('To enable'), accepted: __('Enabled'), declined: __('Aborted') }[this.proposal?.status] || '';
+      return { active: __('To enable'), accepted: p__('routine', 'Turned on'), declined: p__('routine', 'Not turned on') }[this.proposal?.status] || '';
     },
 
     unavailableReason() {

@@ -3,6 +3,7 @@
 import { copyGeneratedImage } from './copy-generated-image';
 import { applyStudioAnnotations, takeStudioAnnotations, takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { studioBatchBindings } from './studio-batch';
@@ -13,15 +14,17 @@ import { generationFeedbackBindings } from './generation-feedback';
 import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
 import { studioStylesBindings } from './studio-styles';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
-import { reviseNotice } from './model-picker';
+import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
+import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import {
     modelParamBindings,
     referencePreviewUrl,
     releaseReferencePreviewUrl,
+    sendableAttachments,
 } from './model-params';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -29,14 +32,11 @@ import {
     adapterDisplayName as workflowAdapterDisplayName,
     adapterMatchesWorkflow as workflowAdapterMatches,
     adapterWorkflows as workflowAdapterWorkflows,
-    findWorkflowForAdapter as workflowForAdapter,
-    isWorkflowVariant as workflowVariant,
     publicModelNameForKey,
     resolveAdapterAlias,
     supportsLibrarySource,
     workflowAdapters as visibleWorkflowAdapters,
     workflowCount as visibleWorkflowCount,
-    workflowLabel as visibleWorkflowLabel,
 } from './model-workflows';
 
 /**
@@ -96,6 +96,7 @@ export function imagineView() {
         ...toolTemplates,
         ...promptTools,
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         ...generationFeedbackBindings('imagine'),
         ...studioStylesBindings(),
@@ -104,24 +105,11 @@ export function imagineView() {
         adapters: [],
         adapter: null,
         query: '',
-        workflow: null,
+        workflow: 'all',
 
-        /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'resolution', 'aspect_ratio', 'background', 'quality', 'style_preset'],
-        // Getters: labels are translated when shown, once the catalogue has loaded.
-        workflowTabs: [
-            { key: 'image.create', get label() { return __('Create'); }, icon: 'ti-photo-spark', get description() { return __('Create an image from a prompt.'); } },
-            { key: 'image.edit', get label() { return __('Edit'); }, icon: 'ti-wand', get description() { return __('Edit a source image with an instruction.'); } },
-            { key: 'image.remove-background', get label() { return __('Backdrop'); }, icon: 'ti-background', get description() { return __('Remove or replace the background.'); } },
-            { key: 'image.remove-object', get label() { return __('Object'); }, icon: 'ti-eraser', get description() { return __('Erase a specific element from the image.'); } },
-            { key: 'image.product-shot', get label() { return __('Product'); }, icon: 'ti-package', get description() { return __('Create product visuals ready to present.'); } },
-            { key: 'image.face-enhance', get label() { return __('Face'); }, icon: 'ti-face-id', get description() { return __('Enhance faces and portraits.'); } },
-            { key: 'image.virtual-tryon', get label() { return __('Try-on'); }, icon: 'ti-shirt', get description() { return __('Try on clothes or looks on an image.'); } },
-            { key: 'image.pattern', get label() { return __('Pattern'); }, icon: 'ti-texture', get description() { return __('Create repeatable patterns.'); } },
-            { key: 'image.vector', get label() { return __('Vectorize'); }, icon: 'ti-vector', get description() { return __('Produce a vector visual.'); } },
-            { key: 'image.upscale', get label() { return __('Upscale'); }, icon: 'ti-maximize', get description() { return __('Improve sharpness or detail.'); } },
-            { key: 'all', get label() { return __('All'); }, icon: 'ti-layout-grid', get description() { return __('See all available image workflows.'); } },
-        ],
+        /** The params surfaced as composer chips, in display order (V5): the count, then format, resolution, quality (#439). */
+        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'resolution', 'quality', 'background', 'style_preset'],
+        workflowTabs: [],
 
         isProcessing: false,
         isDeleting: false,
@@ -212,7 +200,7 @@ export function imagineView() {
 
             applyAliasGrants(this.adapters);
             this.sortAdapters();
-            this.workflow = this.findInitialWorkflow();
+            this.workflow = 'all';
             this.selectModel(this.findModel());
 
             this.$watch('preview', (value) => {
@@ -233,12 +221,6 @@ export function imagineView() {
             window.addEventListener('resize', this.onResize);
             document.fonts?.ready.then(() => this.measurePrompt());
 
-            this.$watch('adapter', () => {
-                // Another model drops the images it can't take (r16): say so, not silently.
-                const had = this.images.length + Object.values(this.media).reduce((n, files) => n + files.length, 0);
-                this.reset();
-                if (had > 0) globalThis.toast?.error(__('The added images were removed: add them again for this model.'));
-            });
             this.$watch('sourceImage', (value) => {
                 if (value && this.targetEditPendingOpen) {
                     this.$nextTick(() => this.openTargetEdit());
@@ -252,7 +234,7 @@ export function imagineView() {
                 if (notes?.length) {
                     this.$nextTick(() => {
                         this.actionEdit();
-                        if (this.workflow === 'image.edit') this.$nextTick(() => applyStudioAnnotations(this, notes, 'image'));
+                        if (this.sourceImage) this.$nextTick(() => applyStudioAnnotations(this, notes, 'image'));
                     });
                 }
             }
@@ -271,19 +253,7 @@ export function imagineView() {
                 }
             }
 
-            const workflow = this.workflow || this.defaultWorkflow();
-            const savedWorkflowModel = workflow && workflow !== 'all'
-                ? lastUsed.getLastUsed(`imagine.model.${workflow}`)
-                : null;
-
-            if (savedWorkflowModel) {
-                let adapter = this.findAdapter(savedWorkflowModel);
-                if (adapter && this.adapterMatchesWorkflow(adapter, workflow)) {
-                    return adapter.model.key;
-                }
-            }
-
-            // Check for saved model 
+            // Check for saved model
             const savedModel = lastUsed.getLastUsed('imagine.model');
             if (savedModel) {
                 let adapter = this.findAdapter(savedModel);
@@ -292,29 +262,18 @@ export function imagineView() {
                 }
             }
 
+            if (model) {
+                let defaultAdapter = this.findAdapter(model);
+                if (defaultAdapter) {
+                    return defaultAdapter.model.key;
+                }
+            }
+
             return this.workflowAdapters()[0]?.model?.key || model;
         },
 
         findInitialWorkflow() {
-            let url = new URL(window.location.href);
-            let queryModel = url.searchParams.get('model');
-            let queryAdapter = queryModel ? this.findAdapter(queryModel) : null;
-            let queryWorkflow = this.findWorkflowForAdapter(queryAdapter);
-
-            if (queryWorkflow) {
-                return queryWorkflow;
-            }
-
-            const savedWorkflow = this.normalizeWorkflow(lastUsed.getLastUsed('imagine.workflow'));
-            if (savedWorkflow) {
-                return savedWorkflow;
-            }
-
-            const savedModel = lastUsed.getLastUsed('imagine.model');
-            const savedAdapter = savedModel ? this.findAdapter(savedModel) : null;
-            const savedModelWorkflow = this.findWorkflowForAdapter(savedAdapter);
-
-            return savedModelWorkflow || this.defaultWorkflow();
+            return 'all';
         },
 
         enter(e) {
@@ -397,25 +356,19 @@ export function imagineView() {
             this.sortAdapters();
         },
 
-        selectModel(key, options = {}) {
+        selectModel(key) {
             const adapter = this.findAdapter(key);
             if (adapter) {
-                if (!options.keepWorkflow) {
-                    const workflow = this.findWorkflowForAdapter(adapter);
-                    if (workflow) {
-                        this.workflow = workflow;
-                    }
-                }
-
-                this.adapter = adapter
+                this.workflow = 'all';
+                this.adapter = adapter;
                 this.reset();
             }
         },
 
         /**
-         * Record the model (and the tool it served) as last used. Called when
-         * something is generated with it, never on a mere look (V5): browsing
-         * the grid is only an intention.
+         * Record the model as last used. Called when something is generated
+         * with it, never on a mere look (V5): browsing the grid is only an
+         * intention.
          */
         rememberModel() {
             if (!this.adapter) {
@@ -423,11 +376,6 @@ export function imagineView() {
             }
 
             lastUsed.setLastUsed(this.adapter.model.key, 'imagine.model');
-
-            if (this.workflow) {
-                lastUsed.setLastUsed(this.workflow, 'imagine.workflow');
-                lastUsed.setLastUsed(this.adapter.model.key, `imagine.model.${this.workflow}`);
-            }
         },
 
         /** V5 name used by templates.js: point the studio at a model. */
@@ -435,82 +383,41 @@ export function imagineView() {
             this.selectModel(key);
         },
 
-        /** What the shared template code counts against a requirement. */
+        /**
+         * What the shared template code counts against a requirement: the
+         * images this model is sent, not the ones kept for another (02/11).
+         * The source image leaves by id whatever the model, so it counts.
+         */
         inputCount() {
-            return this.imageInputCount();
+            const sent = this.referencePlan().images?.sent || [];
+
+            return sent.length + (this.sourceImageUsesImages() && !sent.some(item => item.isSource) ? 1 : 0);
         },
 
         selectWorkflow(key) {
-            const workflow = this.normalizeWorkflow(key);
-            if (!workflow) {
-                return;
-            }
+            this.workflow = 'all';
 
-            const previousWorkflow = this.workflow;
-            this.workflow = workflow;
-
-            // Before the model-resolution branches below, all of which return
-            // early: the acknowledgement is about the click, not about which
-            // model the choice settles on.
-            this.acknowledgeWorkflowChange(workflow, previousWorkflow);
-
-            if (workflow !== 'image.edit') {
-                this.sourceImage = null;
-                this.resetTargetEditMask();
-                this.closeTargetEdit();
-                this.targetEditPendingOpen = false;
-            }
-
-            const savedModel = workflow !== 'all'
-                ? lastUsed.getLastUsed(`imagine.model.${workflow}`)
-                : lastUsed.getLastUsed('imagine.model');
-            const savedAdapter = savedModel ? this.findAdapter(savedModel) : null;
-
-            if (savedAdapter && this.adapterMatchesWorkflow(savedAdapter, workflow)) {
-                this.selectModel(savedModel, { keepWorkflow: true });
-                return;
-            }
-
-            if (!this.adapterMatchesWorkflow(this.adapter, workflow)) {
-                const next = this.workflowAdapters()[0];
+            if (key && key !== 'all' && !this.adapterMatchesWorkflow(this.adapter, key)) {
+                const matching = this.workflowAdaptersFor(key);
+                const next = matching.find(adapter => adapter.model?.granted) || matching[0];
                 if (next) {
-                    this.selectModel(next.model.key, { keepWorkflow: true });
+                    this.selectModel(next.model.key);
                 }
-                return;
-            }
-
-            if (workflow !== previousWorkflow) {
-                this.reset();
-            }
-        },
-
-        /**
-         * Make a workflow choice visibly do something.
-         *
-         * Testers reported that picking an option changed nothing on screen, so
-         * they had to guess that "Paramètres" held the settings that came with
-         * it. The inline pills and the references zone now redraw for the chosen
-         * workflow; moving the caret into the prompt is what says the app
-         * registered the click and is ready for the next step.
-         */
-        acknowledgeWorkflowChange(workflow, previousWorkflow) {
-            if (workflow === previousWorkflow) {
-                return;
             }
 
             this.$nextTick(() => this.$refs.prompt?.focus());
         },
 
-        normalizeWorkflow(key) {
-            return this.workflowTabs.some(tab => tab.key === key) ? key : null;
+        normalizeWorkflow() {
+            return 'all';
         },
 
         defaultWorkflow() {
-            return this.workflowTabs.find(tab => tab.key !== 'all' && this.workflowCount(tab.key) > 0)?.key || 'all';
+            return 'all';
         },
 
         visibleWorkflowTabs() {
-            return this.workflowTabs.filter(tab => tab.key === 'all' || this.workflowCount(tab.key) > 0);
+            return [];
         },
 
         workflowCount(key) {
@@ -518,7 +425,7 @@ export function imagineView() {
         },
 
         workflowAdapters() {
-            return visibleWorkflowAdapters(this.adapters, this.workflow || this.defaultWorkflow(), 'image');
+            return visibleWorkflowAdapters(this.adapters, 'all', 'image');
         },
 
         adapterWorkflows(adapter) {
@@ -529,20 +436,20 @@ export function imagineView() {
             return workflowAdapterMatches(adapter, workflow, 'image');
         },
 
-        findWorkflowForAdapter(adapter) {
-            return workflowForAdapter(adapter, this.workflowTabs, 'image');
+        findWorkflowForAdapter() {
+            return 'all';
         },
 
-        workflowLabel(workflow = this.workflow) {
-            return visibleWorkflowLabel(workflow, this.workflowTabs);
+        workflowLabel() {
+            return '';
         },
 
-        isWorkflowVariant(adapter = this.adapter, workflow = this.workflow) {
-            return workflowVariant(adapter, workflow, this.workflowTabs, 'image');
+        isWorkflowVariant() {
+            return false;
         },
 
-        adapterDisplayName(adapter = this.adapter, workflow = this.workflow) {
-            return workflowAdapterDisplayName(adapter, workflow, this.workflowTabs, 'image');
+        adapterDisplayName(adapter = this.adapter) {
+            return workflowAdapterDisplayName(adapter, 'all', [], 'image');
         },
 
         activeModelConfig(adapter = this.adapter, workflow = this.workflow) {
@@ -563,7 +470,89 @@ export function imagineView() {
         },
 
         /**
-         * The references zone, normalised for snippets/model-references.twig.
+         * Every reference held, per zone, whatever the model (recette 02/11).
+         *
+         * A model switch keeps them all; sendableAttachments() decides what
+         * the current one gets. The source image comes first in its zone so
+         * a smaller limit never leaves it behind.
+         */
+        referenceZones() {
+            const zones = {};
+            const push = (key, item) => {
+                zones[key] = zones[key] || [];
+                zones[key].push(item);
+            };
+
+            if (this.sourceImage) {
+                const target = this.sourceImageTarget();
+                push(target, {
+                    key: `${target}:source`,
+                    name: this.sourceImage.title,
+                    url: this.sourceImage.url,
+                    source: 'library',
+                    // Leaves by id whatever the model, so never "kept".
+                    isSource: true,
+                });
+            }
+
+            for (const target of Object.keys(this.libraryReferences)) {
+                this.libraryReferenceItems(target).forEach(item => push(target, item));
+            }
+
+            this.images.forEach((file, index) => push('images', {
+                key: `images:file:${index}:${file.name}`,
+                name: file.name,
+                file,
+                source: 'file',
+            }));
+
+            for (const [inputKey, files] of Object.entries(this.media)) {
+                files.forEach((file, index) => push(`media:${inputKey}`, {
+                    key: `media:${inputKey}:file:${index}:${file.name}`,
+                    name: file.name,
+                    file,
+                    source: 'file',
+                }));
+            }
+
+            return zones;
+        },
+
+        /** How many references each zone of the current model takes. */
+        referenceLimits() {
+            const config = this.activeModelConfig() || {};
+            const limits = {};
+
+            if (config.images) {
+                limits.images = config.images.limit || 1;
+            }
+
+            for (const input of (config.media_inputs || [])) {
+                if (!this.isMaskMediaInput(input)) {
+                    limits[`media:${input.key}`] = input.limit || 1;
+                }
+            }
+
+            return limits;
+        },
+
+        referencePlan() {
+            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+        },
+
+        /** A zone's items, the ones past the limit marked as held. */
+        referenceZoneItems(plan, key) {
+            const zone = plan[key] || { sent: [], held: [] };
+
+            return [
+                ...zone.sent,
+                ...zone.held.map(item => ({ ...item, held: true })),
+            ];
+        },
+
+        /**
+         * The references zone, normalised for snippets/studio-options-fields.twig
+         * and composer-attachments.twig.
          *
          * Testers could not find how to attach a reference, and could not see
          * what had been attached. Both the `images` block and every non-mask
@@ -576,37 +565,18 @@ export function imagineView() {
             const config = this.activeModelConfig() || {};
             const slots = [];
             const imagesConfig = config.images;
+            const plan = this.referencePlan();
 
             if (imagesConfig) {
                 const limit = imagesConfig.limit || 1;
-                const items = this.libraryReferenceItems('images');
-
-                if (this.sourceImageUsesImages()) {
-                    items.push({
-                        key: 'images:source',
-                        name: this.sourceImage.title,
-                        url: this.sourceImage.url,
-                        source: 'library',
-                    });
-                }
-
-                this.images.forEach((file, index) => {
-                    items.push({
-                        key: `images:file:${index}:${file.name}`,
-                        name: file.name,
-                        file,
-                        source: 'file',
-                    });
-                });
+                const items = this.referenceZoneItems(plan, 'images');
 
                 slots.push({
                     key: 'images',
                     ...this.referenceMeta({
                         key: 'images',
-                        label: this.workflow === 'image.create'
-                            ? __('Reference')
-                            : (imagesConfig.label || __('Source image')),
-                        short_label: this.workflow === 'image.create' ? __('Reference') : 'Source',
+                        label: imagesConfig.label || __('Reference'),
+                        short_label: imagesConfig.short_label || __('Reference'),
                     }),
                     limit,
                     accept: (imagesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(','),
@@ -619,6 +589,7 @@ export function imagineView() {
                     // position d'une reference, contrairement aux frames video.
                     orderable: false,
                     referenceTag: null,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
@@ -630,25 +601,7 @@ export function imagineView() {
 
                 const limit = input.limit || 1;
                 const slotKey = `media:${input.key}`;
-                const items = this.libraryReferenceItems(slotKey);
-
-                if (this.sourceImageMatchesInput(input)) {
-                    items.push({
-                        key: `media:${input.key}:source`,
-                        name: this.sourceImage.title,
-                        url: this.sourceImage.url,
-                        source: 'library',
-                    });
-                }
-
-                this.mediaInputFiles(input).forEach((file, index) => {
-                    items.push({
-                        key: `media:${input.key}:file:${index}:${file.name}`,
-                        name: file.name,
-                        file,
-                        source: 'file',
-                    });
-                });
+                const items = this.referenceZoneItems(plan, slotKey);
 
                 slots.push({
                     key: slotKey,
@@ -664,6 +617,7 @@ export function imagineView() {
                         && supportsLibrarySource(this.adapter),
                     orderable: false,
                     referenceTag: null,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
@@ -888,7 +842,7 @@ export function imagineView() {
                 this.params[key] = this.original[key];
             }
 
-            this.clearAttachments();
+            // The references stay (recette 02/11): a wipe calls clearAttachments().
             this.refreshQuickParams();
         },
 
@@ -1021,13 +975,16 @@ export function imagineView() {
 
             return this.sourceImage
                 ? __('Describe the change to make to this image')
-                : __('Type a prompt here...');
+                : __('Describe the image to create');
         },
 
         async submit() {
             if (this.isProcessing) {
                 return;
             }
+
+            // From the click on Generate, the only moment the browser accepts it.
+            askNoticePermission();
 
             const generatedMask = await this.targetEditMaskFile();
 
@@ -1040,6 +997,8 @@ export function imagineView() {
                 prompt: this.styledPrompt(this.prompt),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceImage?.id) {
@@ -1072,28 +1031,32 @@ export function imagineView() {
                 body.append(key, this.serializeParamValue(data[key]));
             }
 
-            for (const [target, references] of Object.entries(this.libraryReferences)) {
-                for (const reference of references) {
-                    body.append('source_image_ids[]', reference.id);
-                    body.append('source_image_targets[]', target);
+            // Only what this model takes leaves; the rest stays for another
+            // model (recette 02/11). The source image leaves by id, above.
+            for (const [zone, { sent }] of Object.entries(this.referencePlan())) {
+                for (const item of sent) {
+                    if (item.source === 'library-reference') {
+                        body.append('source_image_ids[]', item.id);
+                        body.append('source_image_targets[]', zone);
+                    } else if (item.source === 'file') {
+                        body.append(zone === 'images' ? 'images[]' : `media_${zone.slice('media:'.length)}[]`, item.file);
+                    }
                 }
             }
 
-            for (let image of this.images) {
-                body.append('images[]', image);
+            // « Style du projet » (lot 8 of « Projets »): its logo as one more reference.
+            const logo = this.projectStyleLogo();
+            if (logo) {
+                body.append('source_image_ids[]', logo);
+                body.append('source_image_targets[]', 'images');
             }
 
-            const media = { ...this.media };
-            if (generatedMask) {
-                const input = this.maskMediaInput();
-                const key = input?.key || input?.field || 'mask';
-                media[key] = [generatedMask];
-            }
-
-            for (let key in media) {
-                for (let file of media[key]) {
-                    body.append(`media_${key}[]`, file);
-                }
+            // The mask drawn, or else the one a Remix put back (recette 02/11).
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            const masks = generatedMask ? [generatedMask] : (maskInput ? this.media[maskKey] || [] : []);
+            for (const mask of masks) {
+                body.append(`media_${maskKey}[]`, mask);
             }
 
             if (!this.isTemplateLocked()) {
@@ -1135,7 +1098,6 @@ export function imagineView() {
             this.closeTab();
 
             this.preview = image;
-            this.form = false;
             this.loadGenerationFeedback(image);
 
             let url = new URL(window.location.href);
@@ -1174,6 +1136,7 @@ export function imagineView() {
                     }
 
                     trackGenerationOutcome(image, 'imagine');
+                    noticeGenerationEnd(image);
                 })
                 .catch(() => {});
         },
@@ -1265,6 +1228,18 @@ export function imagineView() {
             };
         },
 
+        /** The project's logo when « Style du projet » is on and the model takes one more reference image. */
+        projectStyleLogo() {
+            const store = Alpine.store('studioProject');
+            const logo = store?.withStyle ? store.style?.logo : null;
+            const images = (this.activeModelConfig() || {}).images;
+            if (!logo || !images || (this.libraryReferences.images || []).some((reference) => reference.id === logo)) {
+                return null;
+            }
+
+            return (images.limit || 1) > this.imageInputCount() ? logo : null;
+        },
+
         libraryReferenceItems(target) {
             return (this.libraryReferences[target] || []).map((reference, index) => ({
                 ...reference,
@@ -1337,22 +1312,9 @@ export function imagineView() {
             return `${key} ${field} ${label}`.includes('mask');
         },
 
-        /**
-         * Le masque de l'outil en cours d'abord (Objet déclare le sien sous
-         * image.remove-object), celui de Modifier sinon. Chercher seulement
-         * sous Modifier faisait croire qu'Object Removal n'en avait pas, et
-         * le bouton Sélectionner basculait vers GPT Image 2.
-         */
         maskMediaInput(adapter = this.adapter) {
-            for (const workflow of [this.workflow, 'image.edit']) {
-                const config = this.activeModelConfig(adapter, workflow) || {};
-                const input = (config.media_inputs || []).find(candidate => this.isMaskMediaInput(candidate));
-                if (input) {
-                    return input;
-                }
-            }
-
-            return null;
+            const config = this.activeModelConfig(adapter, 'all') || {};
+            return (config.media_inputs || []).find(candidate => this.isMaskMediaInput(candidate)) || null;
         },
 
         supportsTargetedEdit(adapter = this.adapter) {
@@ -1439,13 +1401,12 @@ export function imagineView() {
                 return;
             }
 
-            // selectModel() clears the attachments, so carry the image across.
+            // Only the image to edit comes along, into the zone the new model has for it.
             const carriedSource = this.sourceImage;
             const carriedFile = carriedSource ? null : this.firstAttachedImageFile();
 
-            this.workflow = 'image.edit';
-            lastUsed.setLastUsed('image.edit', 'imagine.workflow');
-            this.selectModel(adapter.model.key, { keepWorkflow: true });
+            this.clearAttachments();
+            this.selectModel(adapter.model.key);
 
             this.$nextTick(() => {
                 if (carriedSource) {
@@ -1571,43 +1532,24 @@ export function imagineView() {
         },
 
         /**
-         * Restores the whole recipe -- prompt, model, params and the reference
-         * images -- so the user can adjust and run it again (V5 Remix).
+         * Restores the whole generation -- prompt, model, params, every file
+         * it was made from and the image it edited -- so the user can adjust
+         * and run it again (V5 Remix, recette 02/11).
          */
         actionRemix() {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'imagine');
 
             this.prompt = this.preview.params?.prompt || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.clearAttachments();
-            this.sourceImage = null;
-            this.resetTargetEditMask();
-            this.closeTargetEdit();
-            this.targetEditPendingOpen = false;
 
-            let params = { ...this.preview.params };
-            delete params.prompt;
-            delete params.negative_prompt;
-            delete params.images;
             // A remix is a new creation, not one more of the old batch.
-            delete params.batch;
-            Object.keys(params)
-                .filter(key => key.startsWith('media_'))
-                .forEach(key => delete params[key]);
-
-            this.selectModel(this.preview.model);
+            const restoring = this.restoreGeneration(this.preview);
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {
                 toast.show(notice, 'ti ti-info-square-rounded');
             }
             this.form = true;
-
-            this.$nextTick(() => {
-                this.params = params;
-            });
-
-            this.restoreReferenceImages(this.preview);
 
             if (!templates.embedded) {
                 let url = new URL(window.location.href);
@@ -1618,23 +1560,8 @@ export function imagineView() {
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
-        },
 
-        /**
-         * V5: the reference images a generation was made from come back with
-         * its recipe, refetched and re-attached as uploads -- after the model
-         * switch above has reset the attachments, and never past the limit.
-         */
-        restoreReferenceImages(resource) {
-            this.restoreInputFiles(resource).then(images => {
-                const config = this.activeImagesConfig();
-                if (!config || !images.length) {
-                    return;
-                }
-
-                const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
-                this.images = [...this.images, ...images.slice(0, remaining)];
-            });
+            return restoring;
         },
 
         canEditWithPrompt() {
@@ -1659,9 +1586,7 @@ export function imagineView() {
                 return;
             }
 
-            this.workflow = 'image.edit';
-            lastUsed.setLastUsed('image.edit', 'imagine.workflow');
-            this.selectModel(adapter.model.key, { keepWorkflow: true });
+            this.selectModel(adapter.model.key);
 
             this.prompt = null;
             this.negativePrompt = null;
@@ -1961,6 +1886,13 @@ export function imagineView() {
             this.targetEditHistory = [];
             this.targetEditHistoryIndex = -1;
 
+            // The mask a Remix put back is the selection too: it goes with it.
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            if (this.media?.[maskKey]) {
+                this.media = { ...this.media, [maskKey]: [] };
+            }
+
             const canvas = this.$refs?.targetEditMaskCanvas;
             if (canvas) {
                 canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
@@ -2071,9 +2003,7 @@ export function imagineView() {
         chooseAdapter(adapter) {
             trackProductEvent(PRODUCT_EVENTS.MODEL_SELECTED, adapter.model.key, 'imagine');
 
-            this.selectModel(adapter.model.key, {
-                keepWorkflow: this.adapterMatchesWorkflow(adapter, this.workflow),
-            })
+            this.selectModel(adapter.model.key);
             window.modal.close();
         },
     }));

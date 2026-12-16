@@ -111,8 +111,17 @@ class CheckoutRequestHandler extends BillingApi implements
             $cmd->setCoupon($payload->coupon);
         }
 
-        /** @var OrderEntity */
-        $order = $this->dispatcher->dispatch($cmd);
+        try {
+            /** @var OrderEntity */
+            $order = $this->dispatcher->dispatch($cmd);
+        } catch (\Billing\Domain\Exceptions\PlanNotForWorkspaceException $th) {
+            throw new HttpException(
+                message: __('This plan is not made for this kind of workspace.'),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'plan_not_for_workspace',
+            );
+        }
 
         if ($order->getTotalPrice()->value > 0 && !$order->isPaid()) {
             // Pay for order...

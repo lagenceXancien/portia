@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ai\Application\Services;
 
 use Ai\Domain\Entities\WebIngestionJobEntity;
-use Billing\Domain\ValueObjects\CreditCount;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -72,33 +71,6 @@ final class WebIngestionService
             $workspace,
             $url,
             $metadata,
-        );
-    }
-
-    /**
-     * @param array<string,mixed> $data
-     * @param array<string,mixed> $metadata
-     * @return array<string,mixed>
-     */
-    public function ingestScrapedPage(
-        WorkFolderEntity $folder,
-        UserEntity $user,
-        string $url,
-        array $data,
-        array $metadata,
-        int $providerCredits,
-        CreditCount $readCost,
-        ?string $reservationId = null,
-    ): array {
-        return $this->imports->ingestScrapedPage(
-            $folder,
-            $user,
-            $url,
-            $data,
-            $metadata,
-            $providerCredits,
-            $readCost,
-            $reservationId,
         );
     }
 

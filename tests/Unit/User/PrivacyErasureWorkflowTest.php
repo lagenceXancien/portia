@@ -12,6 +12,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\Stream;
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 use ReflectionClass;
@@ -19,14 +20,15 @@ use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\StorageResolver;
 use User\Application\Privacy\PrivacyErasureStatus;
 use User\Application\Privacy\PrivacyErasureStep;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 use User\Infrastructure\Privacy\PrivacyAssetPlan;
 use User\Infrastructure\Privacy\PrivacyAssetRevalidator;
 use User\Infrastructure\Privacy\PrivacyDatabaseEraser;
@@ -361,7 +363,7 @@ final class PrivacyErasureWorkflowTest extends TestCase
             new FirstName('Privacy'),
             new LastName('Admin')
         );
-        $actor->setRole(Role::ADMIN);
+        $actor->setAdminRole(AdminRoleEntity::superAdministrator());
         $holds = new PrivacyLegalHoldService(
             $this->connection,
             $this->hasher,
@@ -426,7 +428,7 @@ final class PrivacyErasureWorkflowTest extends TestCase
             new FirstName('Hold'),
             new LastName('Admin')
         );
-        $actor->setRole(Role::ADMIN);
+        $actor->setAdminRole(AdminRoleEntity::superAdministrator());
         $holds = new PrivacyLegalHoldService(
             $this->connection,
             $this->hasher,
@@ -530,6 +532,8 @@ final class PrivacyErasureWorkflowTest extends TestCase
             $this->userId
         );
         self::assertGreaterThan(0, array_sum($deleted));
+        self::assertSame(1, $deleted['access_grants_deleted']);
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM resource_access_grant'));
         foreach ([
             'microsoft_workspace_identity',
             'microsoft_delegated_credential',
@@ -625,6 +629,57 @@ final class PrivacyErasureWorkflowTest extends TestCase
                 'SELECT COUNT(*) FROM privacy_erasure_asset'
             )
         );
+    }
+
+    public function testFileWrittenBeforeAChangeOfStorageIsErasedWhereItIs(): void
+    {
+        $plan = new PrivacyAssetPlan(
+            [[
+                'id' => Uuid::fromBytes($this->exclusiveFileId)->toString(),
+                'storage' => 'local',
+                'object_key' => 'users/private-output.png',
+            ]],
+            [Uuid::fromBytes($this->exclusiveFileId)->toString()],
+            1
+        );
+        $receipt = $this->store->createOrLoad(
+            $this->user,
+            $this->hasher->forUser($this->user),
+            $this->inventory->preview($this->user),
+            $plan,
+            $this->governance->decision($this->hasher->forUser($this->user))
+        );
+
+        // New files now go to the object storage; this one is still on the disk.
+        $objectStorage = $this->createMock(CdnInterface::class);
+        $objectStorage->method('getAdapterLookupKey')->willReturn('s3');
+        $objectStorage->expects(self::never())->method('fileExists');
+        $objectStorage->expects(self::never())->method('delete');
+        $disk = $this->createMock(FilesystemOperator::class);
+        $disk->expects(self::once())
+            ->method('fileExists')
+            ->with('users/private-output.png')
+            ->willReturn(true);
+        $disk->expects(self::once())
+            ->method('delete')
+            ->with('users/private-output.png');
+        $storages = $this->createMock(StorageResolver::class);
+        $storages->expects(self::once())
+            ->method('forKey')
+            ->with('local')
+            ->willReturn($disk);
+
+        $deleted = (new PrivacyStorageEraser(
+            $this->store,
+            $this->assets,
+            $this->revalidator,
+            $this->createMock(VectorStoreInterface::class),
+            $objectStorage,
+            $this->createMock(PrivateStorageInterface::class),
+            $storages,
+        ))->deleteFiles($receipt->receiptId);
+
+        self::assertSame(1, $deleted);
     }
 
     public function testPartialFileFailureCanResumeWithoutDoubleDelete(): void
@@ -994,6 +1049,11 @@ final class PrivacyErasureWorkflowTest extends TestCase
             'user_id' => ParameterType::BINARY,
         ]);
 
+        // Recette 13/12: a project of the other tenant shared with the subject.
+        $this->connection->insert('resource_access_grant', [
+            'workspace_id' => $this->sharedWorkspaceId, 'principal_type' => 'user', 'principal_id' => $this->userId,
+        ], ['workspace_id' => ParameterType::BINARY, 'principal_id' => ParameterType::BINARY]);
+
         $this->insertFile(
             $this->exclusiveFileId,
             'users/private-output.png'
@@ -1302,6 +1362,8 @@ final class PrivacyErasureWorkflowTest extends TestCase
             . ', anthropic_api_key_ciphertext CLOB)',
             'CREATE TABLE workspace_user (workspace_id BLOB NOT NULL'
             . ', user_id BLOB NOT NULL)',
+            'CREATE TABLE resource_access_grant (workspace_id BLOB NOT NULL'
+            . ', principal_type VARCHAR(16) NOT NULL, principal_id BLOB NOT NULL)',
             'CREATE TABLE subscription (id BLOB PRIMARY KEY'
             . ', workspace_id BLOB NOT NULL, canceled_at DATETIME)',
             'CREATE TABLE "order" (id BLOB PRIMARY KEY, workspace_id BLOB NOT NULL'

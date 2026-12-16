@@ -24,7 +24,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -64,6 +64,7 @@ class EditorView extends AppView implements RequestHandlerInterface
         private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
         private ?\Presentation\Services\DocumentTemplates $templates = null,
         private ?\Access\Domain\Services\AccessDecisionService $access = null,
+        private ?\Ai\Application\Services\ModelGate $gate = null,
     ) {
     }
 
@@ -83,13 +84,20 @@ class EditorView extends AppView implements RequestHandlerInterface
                     ? \Shared\Infrastructure\Uploads\UploadPolicy::MEETING_MAX_BYTES
                     : \Shared\Infrastructure\Uploads\UploadPolicy::AUDIO_MAX_BYTES,
                 'credits_per_minute' => $this->costs !== null
-                    ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
+                    // The model Réunions runs today: Scribe v2 once the admin enables it (10/11).
+                    ? (float) $this->costs->calculate(60, $this->gate?->firstUsable(...\Ai\Application\Services\AudioTranscriptionService::MEETING_MODELS)
+                        ?? new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
                     : null,
             ],
         ];
 
         $id = $request->getAttribute('id');
         if (!$id) {
+            // A new document from a project (?folder=) lights « Projects », not « Library » (review, 22/11).
+            if (!empty($request->getQueryParams()['folder'])) {
+                $data['active_menu'] = '/app/work-folders';
+            }
+
             return new ViewResponse('/templates/app/editor.twig', $data);
         }
 
@@ -107,7 +115,7 @@ class EditorView extends AppView implements RequestHandlerInterface
 
         if (
             !$item instanceof DocumentEntity
-            || ($user->getRole() !== Role::ADMIN
+            || (!$user->canAdmin(AdminPermission::CONTENT_BYPASS)
                 && !$item->getWorkspace()->getId()->equals($workspace->getId()))
             || !$this->accessControl->isGranted(Permission::LIBRARY_ITEM_READ, $user, $item)
         ) {

@@ -59,10 +59,14 @@ export function linkTimes(markdown) {
  */
 export function taskOrigin(description) {
     const text = String(description || '');
-    const found = text.match(/^\[([^\]]+)\]\((\/app\/transcriber\/[^)\s]+)\)\s*/);
+    // The meeting's link may follow a quote of the action (« > … »): taken wherever it sits, the rest kept as written.
+    const found = text.match(/\[([^\]]+)\]\((\/app\/transcriber\/[^)\s]+)\)\s*/);
 
     return found
-        ? { link: { label: found[1], href: found[2] }, text: text.slice(found[0].length) }
+        ? {
+            link: { label: found[1], href: found[2] },
+            text: (text.slice(0, found.index) + text.slice(found.index + found[0].length)).replace(/\n{3,}/g, '\n\n').trim(),
+        }
         : { link: null, text };
 }
 

@@ -13,7 +13,8 @@ coupon(
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col items-start gap-2">
 				<a href="admin/coupons" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
 					<span>{{ p__('button', 'Coupons') }}</span>
@@ -254,12 +255,14 @@ coupon(
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					<span x-show="!coupon.id">{{ p__('button', 'Create coupon') }}</span>
 					<span x-show="coupon.id">{{ p__('button', 'Update coupon') }}</span>
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

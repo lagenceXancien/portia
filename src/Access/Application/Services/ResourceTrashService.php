@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Access\Application\Services;
 
+use DateTimeImmutable;
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\ValueObjects\ResourceType;
+use Ai\Application\CommandHandlers\DeleteLibraryItemCommandHandler;
+use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,6 +29,7 @@ final class ResourceTrashService
         private EntityManagerInterface $em,
         private SecurityAuditTrail $audit,
         private ResourceAccessGrantRepositoryInterface $grants,
+        private DeleteLibraryItemCommandHandler $deleteItem,
     ) {
     }
 
@@ -50,7 +54,7 @@ final class ResourceTrashService
                 $this->removeFolderTree($resource);
             } else {
                 $this->removeGrants($descriptor->type, $descriptor->id);
-                $this->em->remove($resource);
+                $this->remove($resource);
             }
             $this->em->flush();
             $this->record('access.resource_purge', $actor, $descriptor);
@@ -72,10 +76,48 @@ final class ResourceTrashService
 
         $descriptor = $this->descriptors->describe($resource);
         $this->em->getConnection()->transactional(function () use ($method, $resource, $actor, $descriptor): void {
-            $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+            $this->change($resource, $method, $actor);
             $this->em->flush();
             $this->record('access.resource_' . $method, $actor, $descriptor);
         });
+    }
+
+    /** A folder goes with its tree (10/11); any other resource alone. */
+    private function change(object $resource, string $method, UserEntity $actor): void
+    {
+        if ($resource instanceof WorkFolderEntity) {
+            $method === 'trash' ? $this->trashFolderTree($resource, $actor) : $this->restoreFolderTree($resource);
+
+            return;
+        }
+        $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+    }
+
+    /**
+     * A folder goes to the trash with what is under it (Yves, 10/11): a client's projects no longer stay in the
+     * list on their own. Those already in the trash keep their own date.
+     */
+    private function trashFolderTree(WorkFolderEntity $folder, UserEntity $actor, ?DateTimeImmutable $now = null): void
+    {
+        $now ??= new DateTimeImmutable();
+        $folder->trash($actor, $now);
+        foreach ($folder->getChildren() as $child) {
+            if (!$child->isTrashed()) {
+                $this->trashFolderTree($child, $actor, $now);
+            }
+        }
+    }
+
+    /** Restored, a folder brings back what went to the trash with it, not what was there before. */
+    private function restoreFolderTree(WorkFolderEntity $folder, ?string $trashedAt = null): void
+    {
+        $trashedAt ??= $folder->getDeletedAt()?->format('Y-m-d H:i:s');
+        $folder->restore();
+        foreach ($folder->getChildren() as $child) {
+            if ($trashedAt !== null && $child->getDeletedAt()?->format('Y-m-d H:i:s') === $trashedAt) {
+                $this->restoreFolderTree($child, $trashedAt);
+            }
+        }
     }
 
     private function removeFolderTree(WorkFolderEntity $folder): void
@@ -103,11 +145,22 @@ final class ResourceTrashService
                 ->getResult();
             foreach ($resources as $resource) {
                 $this->removeGrants($type, $resource->getId());
-                $this->em->remove($resource);
+                $this->remove($resource);
             }
         }
         $this->removeGrants(ResourceType::WORK_FOLDER, $folder->getId());
         $this->em->remove($folder);
+    }
+
+    /**
+     * A library item leaves through its delete command: a bare remove drops the row and leaves the item's files on
+     * the storage (a meeting's audio) and its vectors in the index (26/11).
+     */
+    private function remove(object $resource): void
+    {
+        $resource instanceof AbstractLibraryItemEntity
+            ? $this->deleteItem->handle(new DeleteLibraryItemCommand($resource))
+            : $this->em->remove($resource);
     }
 
     private function removeGrants(ResourceType $type, \Shared\Domain\ValueObjects\Id $id): void

@@ -540,7 +540,7 @@ final class ManagedRagIngestionServiceTest extends TestCase
             'https://tenant.sharepoint.com/sites/team/Documents',
             $urls,
         );
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $actor);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $actor);
         $binding = new SharePointBindingEntity($folder, $site, $drive, 'root-id', '/');
         $file = new FileEntity(
             new Storage(PrivateStorageInterface::LOOKUP_KEY),

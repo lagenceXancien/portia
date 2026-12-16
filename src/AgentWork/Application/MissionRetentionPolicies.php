@@ -6,7 +6,7 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 /** Published snapshots do not silently change existing missions or archives. */
 final class MissionRetentionPolicies
@@ -14,7 +14,7 @@ final class MissionRetentionPolicies
     public function __construct(private MissionStore $store, private RuntimeProfile $profile) {}
     public function current(UserEntity $actor): array
     {
-        $this->admin($actor);
+        $this->admin($actor, AdminPermission::AGENTS_VIEW);
         return $this->profile->get('retention', []);
     }
     public function publish(UserEntity $actor, array $input, string $key): array
@@ -98,5 +98,9 @@ final class MissionRetentionPolicies
         if (($rule['minimum_days'] ?? 0) < ($previous['minimum_days'] ?? 0)
             || (isset($previous['maximum_days']) && (!isset($rule['maximum_days']) || $rule['maximum_days'] > $previous['maximum_days']))) { throw new MissionException('retention_constraints_conflict:' . $category); }
     }
-    private function admin(UserEntity $user): void { if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); } }
+    /** Reading needs admin.agents.view, publishing needs admin.agents.manage (admin roles, lot 4). */
+    private function admin(UserEntity $user, AdminPermission $right = AdminPermission::AGENTS_MANAGE): void
+    {
+        if (!$user->canAdmin($right)) { throw new MissionException('platform_administrator_required', 403); }
+    }
 }

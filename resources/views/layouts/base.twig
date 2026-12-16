@@ -51,7 +51,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Noto+Serif:wght@100;300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Noto+Serif:wght@400;500;600&display=swap">
 
   {% include "snippets/css-variables.twig" %}
   {% block fonts %}{% endblock %}
@@ -66,11 +66,23 @@
       document.documentElement.dataset.collapsed = true;
     }
 
+    // Restore saved left menu and Work panel widths before paint (clamped to safe bounds).
+    var navW = parseInt(localStorage.getItem('avatawork:nav:width'), 10);
+    if (navW) {
+      document.documentElement.style.setProperty('--nav-width', Math.min(360, Math.max(228, navW)) + 'px');
+    }
+
     // Restore the right panel before paint, so a panel the user left open does
     // not slide in again on every page load. The pane key is applied by
     // SidebarController once the element exists.
     if ('sidebar' in localStorage) {
       document.documentElement.dataset.sidebar = true;
+      if (localStorage.getItem('sidebar') === 'work') {
+        var workW = parseInt(localStorage.getItem('avatawork:work-panel:width'), 10);
+        if (workW) {
+          document.documentElement.style.setProperty('--sidebar-width', Math.min(560, Math.max(300, workW)) + 'px');
+        }
+      }
     }
   </script>
 
@@ -172,7 +184,7 @@
   {% include "snippets/script-tags/body.twig" %}
 
   <toast-message
-    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 rtl:translate-x-1/2 px-4 py-3 bg-content text-main transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
+    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-2.5 min-h-11 rounded-tile shadow-[0_10px_30px_-10px_rgba(16,24,40,0.4)] -translate-x-1/2 rtl:translate-x-1/2 px-3.5 py-2.5 text-[13px] bg-button text-button-content transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
   </toast-message>
 
   {% block layout %}{% endblock %}

@@ -18,7 +18,6 @@ use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
@@ -33,7 +32,6 @@ final class WorkFolderOverviewQuery
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderItemRepositoryInterface $items,
         private WorkFolderLinkRepositoryInterface $links,
-        private WorkFolderContactRepositoryInterface $contacts,
         private WorkFolderTaskRepositoryInterface $tasks,
         private VisualStudioProjectRepositoryInterface $visualStudioProjects,
         EntityManagerInterface $entityManager,
@@ -117,17 +115,6 @@ final class WorkFolderOverviewQuery
             )
             : $empty();
 
-        $contactFolder = $folder->getRootClient();
-        $contactPage = $contactFolder !== null
-            ? $this->page(
-                $this->contacts
-                    ->filterByFolder($contactFolder)
-                    ->setMaxResults(new MaxResults($limit + 1))
-                    ->recentFirst(),
-                $limit,
-            )
-            : $empty();
-
         $taskPage = $folder->getType() === WorkFolderType::PROJECT
             ? $this->page(
                 $this->tasks
@@ -174,7 +161,6 @@ final class WorkFolderOverviewQuery
             $childPage,
             $childTaskPage,
             $siblingPage,
-            $contactPage,
             $taskPage,
             $projectPage,
             $childCounts,

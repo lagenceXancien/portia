@@ -45,10 +45,12 @@ final class PrivacyDatabaseEraser
         'comfy_desktop_device',
         'comfy_document',
         'comfy_execution',
+        'companion_action',
         'composio_connection',
         'composio_execution',
         'contact',
         'conversation_generation_run',
+        'conversation_summary',
         'credit_reservation',
         'data_unit',
         'editor_document_revision',
@@ -84,6 +86,7 @@ final class PrivacyDatabaseEraser
         'sharepoint_document_provenance',
         'sharepoint_document_user_access',
         'sharepoint_drive_selection',
+        'sharepoint_filing_default',
         'sharepoint_import_job',
         'sharepoint_site_connection',
         'sharepoint_source_scope',
@@ -92,7 +95,6 @@ final class PrivacyDatabaseEraser
         'visual_studio_migration',
         'visual_studio_project',
         'voice',
-        'watch',
         'web_ingestion_job',
         'web_monitor',
         'work_folder',
@@ -125,7 +127,7 @@ final class PrivacyDatabaseEraser
 
         $fileIds = $this->assets->completedFileTargetIds($requestId);
 
-        return $this->connection->transactional(
+        return $this->transactional(
             function (Connection $connection) use (
                 $userId,
                 $fileIds,
@@ -181,6 +183,10 @@ final class PrivacyDatabaseEraser
 
                 foreach (
                     [
+                        'companion_action',
+                        'companion_project_folder',
+                        'companion_device',
+                        'companion_pairing',
                         'editor_document_session',
                         'conversation_generation_run',
                         'federated_identity',
@@ -248,6 +254,17 @@ final class PrivacyDatabaseEraser
                         );
                 }
 
+                // Seen on the recette (13/12): the erased person stayed in the sharing list of a colleague's
+                // project, as « Erased User ». A grant names its holder without a foreign key: nothing removed it.
+                if ($this->tableHasColumns('resource_access_grant', ['principal_type', 'principal_id'])) {
+                    $counts['access_grants_deleted'] =
+                        $connection->executeStatement(
+                            "DELETE FROM resource_access_grant WHERE principal_type = 'user' AND principal_id = ?",
+                            [$userId],
+                            [ParameterType::BINARY]
+                        );
+                }
+
                 if ($this->tableHasColumns('workspace_user', ['user_id'])) {
                     $counts['memberships_deleted'] =
                         $connection->executeStatement(
@@ -288,7 +305,7 @@ final class PrivacyDatabaseEraser
         $receiptToken = str_replace('-', '', $requestId);
         $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
 
-        return $this->connection->transactional(
+        return $this->transactional(
             function (Connection $connection) use (
                 $receiptToken,
                 $userId,
@@ -367,6 +384,29 @@ final class PrivacyDatabaseEraser
                 ];
             }
         );
+    }
+
+    /**
+     * Seen on the recette (11/12): an account deletion failed at the first click
+     * with MariaDB's « Record has changed since last read » (1020). With snapshot
+     * isolation, a row another transaction changed since ours began refuses the
+     * delete; the minute's background work rewrites such rows all the time. The
+     * transaction was rolled back whole, so it is simply run again.
+     */
+    private function transactional(callable $work): mixed
+    {
+        for ($try = 1; ; ++$try) {
+            try {
+                return $this->connection->transactional($work);
+            } catch (\Doctrine\DBAL\Exception\DriverException $error) {
+                $again = $error instanceof \Doctrine\DBAL\Exception\RetryableException
+                    || $error->getCode() === 1020;
+                if ($try >= 3 || !$again) {
+                    throw $error;
+                }
+                usleep(200_000 * $try);
+            }
+        }
     }
 
     /**

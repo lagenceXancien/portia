@@ -7,9 +7,11 @@ namespace User\Application\Commands;
 use Affiliate\Domain\ValueObjects\Code;
 use Shared\Domain\ValueObjects\CityName;
 use Shared\Domain\ValueObjects\CountryCode;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\Ip;
 use Shared\Infrastructure\CommandBus\Attributes\Handler;
 use User\Application\CommandHandlers\CreateUserCommandHandler;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\IsEmailVerified;
@@ -35,6 +37,8 @@ class CreateUserCommand
     public ?CityName $cityName = null;
 
     public ?Role $role = null;
+    /** false when untouched, null for « no back-office », else the back-office role. */
+    public Id|false|null $adminRoleId = false;
     public ?Status $status = null;
     public ?Code $refCode = null;
     public ?WorkspaceCap $workspaceCap = null;
@@ -89,6 +93,19 @@ class CreateUserCommand
     public function setRole(int $role): self
     {
         $this->role = Role::from($role);
+        return $this;
+    }
+
+    public function setAdminRoleId(?string $adminRoleId): self
+    {
+        $this->adminRoleId = $adminRoleId === null ? null : new Id($adminRoleId);
+        return $this;
+    }
+
+    /** The first account of a platform: the system role the migration created, every right. */
+    public function grantSystemAdminRole(): self
+    {
+        $this->adminRoleId = new Id(AdminRoleEntity::SYSTEM_ID);
         return $this;
     }
 

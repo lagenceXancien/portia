@@ -28,7 +28,7 @@
 			<template x-for="revision in revisions" :key="revision.id">
 				<button type="button" class="flex gap-3 items-start p-2 w-full rounded-xl transition-colors text-start hover:bg-intermediate" @click="compareRevision(revision)">
 					<template x-if="['agent', 'routine'].includes(revision.reason)">
-						<span class="avatar avatar-sm shrink-0"><i class="ti" :class="revision.reason === 'routine' ? 'ti-clock-play' : 'ti-sparkles'"></i></span>
+						<span class="avatar avatar-sm shrink-0"><i class="ti" :class="revision.reason === 'routine' ? 'ti-repeat' : 'ti-sparkles'"></i></span>
 					</template>
 					<template x-if="!['agent', 'routine'].includes(revision.reason)">
 						<x-avatar class="avatar-sm shrink-0" :title="collaboratorName({ user: revision.user })"></x-avatar>

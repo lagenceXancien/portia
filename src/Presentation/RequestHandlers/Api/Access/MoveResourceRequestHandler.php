@@ -9,15 +9,18 @@ use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Infrastructure\AccessResourceResolver;
+use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\ProjectFiling;
 use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 
@@ -30,6 +33,7 @@ final class MoveResourceRequestHandler extends AccessApi implements RequestHandl
         private AccessDecisionService $access,
         private ResourceMoveService $moves,
         private WorkFolderRepositoryInterface $folders,
+        private ?ProjectFiling $filing = null,
     ) {
     }
 
@@ -48,11 +52,12 @@ final class MoveResourceRequestHandler extends AccessApi implements RequestHandl
             throw new ValidationException('A confirmed move preview is required.', 'fingerprint');
         }
 
+        $destination = $this->destination($payload);
         try {
             $result = $this->moves->move(
                 $actor,
                 $resource,
-                $this->destination($payload),
+                $destination,
                 $fingerprint,
             );
         } catch (\DomainException $exception) {
@@ -61,6 +66,11 @@ final class MoveResourceRequestHandler extends AccessApi implements RequestHandl
                 'fingerprint',
                 previous: $exception,
             );
+        }
+
+        // « Ranger » (lot 2): an item's link follows it, so its new project lists it and its Routines hear of it.
+        if ($resource instanceof AbstractLibraryItemEntity && $actor instanceof UserEntity) {
+            $this->filing?->moved($resource, $destination, $actor);
         }
 
         return new JsonResponse($result);

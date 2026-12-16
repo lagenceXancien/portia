@@ -51,6 +51,9 @@ class GenerateMessageCommand
      */
     public array $librarySources = [];
 
+    /** « Style du projet » turned on in the composer (lot 8 of « Projets »). */
+    public bool $projectStyle = false;
+
     /**
      * Answers to a clarifying-questions call left pending on the parent
      * message. Present only when resuming a suspended turn.

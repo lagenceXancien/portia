@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Preset\Domain\ValueObjects;
 
+use Ai\Domain\Services\SourceParamPolicy;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use JsonSerializable;
@@ -45,7 +46,11 @@ class Settings implements JsonSerializable
             return [];
         }
 
-        return array_filter($params, fn($value) => is_scalar($value));
+        // A preset pins model settings, never a source file: the derived
+        // `source_*` keys are the server's to write, from a checked id (R-A1).
+        return SourceParamPolicy::withoutServerOnly(
+            array_filter($params, fn($value) => is_scalar($value))
+        );
     }
 
     public function getInputs(): InputRequirements

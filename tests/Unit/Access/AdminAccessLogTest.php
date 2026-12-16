@@ -12,8 +12,9 @@ use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\Query;
 use PHPUnit\Framework\TestCase;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\{Email, FirstName, LastName, Role};
+use User\Domain\ValueObjects\{Email, FirstName, LastName};
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /** Trou n°6 : le propriétaire relit, avec les noms, ce que les administrateurs ont ouvert dans son espace. */
@@ -43,7 +44,8 @@ final class AdminAccessLogTest extends TestCase
         $owner = new UserEntity(new Email('owner@example.test'), new FirstName('Alice'), new LastName('Owner'));
         $this->workspace = $owner->getCurrentWorkspace();
         $this->admin = new UserEntity(new Email('admin@example.test'), new FirstName('Paul'), new LastName('Admin'));
-        $this->admin->setRole(Role::ADMIN);
+        // An administrator holds a role since the admin roles (lot 1): the system one here.
+        $this->admin->setAdminRole(AdminRoleEntity::superAdministrator());
     }
 
     public function testTheOwnerReadsWhoOpenedWhatWithNamesAndCanFilterOnAFolder(): void

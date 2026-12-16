@@ -377,10 +377,49 @@ final class ComposioToolProviderTest extends TestCase
         $this->assertNull($provider->instructionsFor($this->message()));
     }
 
+    public function testOpenAllModeOffersAnyConnectedToolkitRespectingOverridesAndDefaultMode(): void
+    {
+        $writeTools = $this->tools(
+            toolkits: [],
+            planTools: ['composio' => true, 'composio_write' => true],
+            apiKey: 'ak_live',
+            loadToolkits: ['gmail'],
+        );
+        self::assertSame(['composio__gmail_fetch_emails', 'composio__gmail_send_email'], array_keys($writeTools));
+
+        $readDefault = $this->tools(
+            toolkits: [],
+            planTools: ['composio' => true, 'composio_write' => true],
+            apiKey: 'ak_live',
+            defaultMode: 'read',
+            loadToolkits: ['gmail'],
+        );
+        self::assertSame(['composio__gmail_fetch_emails'], array_keys($readDefault));
+
+        $disabledOverride = $this->tools(
+            toolkits: ['gmail' => ['mode' => 'off']],
+            planTools: ['composio' => true, 'composio_write' => true],
+            apiKey: 'ak_live',
+            loadToolkits: ['gmail'],
+        );
+        self::assertSame([], $disabledOverride);
+    }
+
+    public function testOpenAllInstructionsStayCompactAndPointToConnectionsPage(): void
+    {
+        $provider = $this->provider(toolkits: [], connected: false, apiKey: 'ak_live');
+        $instruction = $provider->instructionsFor($this->message());
+
+        self::assertIsString($instruction);
+        self::assertStringContainsString('/app/settings/connections', $instruction);
+        self::assertStringContainsString('Connect', $instruction);
+    }
+
     /**
      * @param array<string,mixed> $toolkits
      * @param array<string,bool> $planTools
      * @param list<array{slug:string,description:string}> $actions
+     * @param null|list<string> $loadToolkits
      * @return array<string,\Ai\Infrastructure\Services\Tools\ToolInterface>
      */
     private function tools(
@@ -390,6 +429,9 @@ final class ComposioToolProviderTest extends TestCase
         array $actions = self::ACTIONS,
         int $usedToday = 0,
         ?int $dailyLimit = null,
+        ?string $apiKey = null,
+        ?string $defaultMode = null,
+        ?array $loadToolkits = null,
     ): array {
         $provider = $this->provider(
             $toolkits,
@@ -398,6 +440,8 @@ final class ComposioToolProviderTest extends TestCase
             $actions,
             $usedToday,
             $dailyLimit,
+            $apiKey,
+            $defaultMode,
         );
 
         // 15/10: the message carries the loader; load every listed action to see all that is offered.
@@ -406,7 +450,7 @@ final class ComposioToolProviderTest extends TestCase
         if (!isset($first[ComposioToolProvider::LOADER_KEY])) {
             return $first;
         }
-        foreach (array_keys($toolkits) as $toolkit) {
+        foreach ($loadToolkits ?? array_keys($toolkits) as $toolkit) {
             $names = array_map(static fn(string $line): string => explode(' — ', $line)[0], $provider->describe((string) $toolkit, ''));
             $provider->load((string) $toolkit, $names);
         }
@@ -428,6 +472,8 @@ final class ComposioToolProviderTest extends TestCase
         array $actions = self::ACTIONS,
         int $usedToday = 0,
         ?int $dailyLimit = null,
+        ?string $apiKey = null,
+        ?string $defaultMode = null,
     ): ComposioToolProvider {
         $repository = $this->createMock(ComposioConnectionRepositoryInterface::class);
         $repository->method('listForUser')->willReturn(
@@ -443,7 +489,7 @@ final class ComposioToolProviderTest extends TestCase
         return new ComposioToolProvider(
             new ComposioCatalog($this->client($actions)),
             $repository,
-            new ComposioToolkits($toolkits),
+            new ComposioToolkits($toolkits, $apiKey, null, $defaultMode),
             new ComposioActionKind(),
             new CostCalculator($registry, []),
             new ComposioUsageRecorder(

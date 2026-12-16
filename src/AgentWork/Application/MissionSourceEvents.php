@@ -20,11 +20,22 @@ final class MissionSourceEvents
         $folder = $link->getFolder();
         $document = $this->em->find(\Ai\Domain\Entities\AbstractLibraryItemEntity::class, $link->getResourceId());
         if (!$document || $document->hasMeta('agent_mission_id')) { return; }
-        $source = ['type' => 'library_item', 'id' => (string) $link->getResourceId()];
-        $this->emit(RoutineEvents::FOLDER_DOCUMENT, $folder, $source, (string) $link->getId());
+        $this->documentAdded($folder, $document, (string) $link->getId());
+    }
+
+    /**
+     * A document now in a folder (recette 08/12): a page created in it, by a person or an Agent through the
+     * Portia gate, had no link and told nothing, so a process step waiting for that document waited for ever.
+     */
+    public function documentAdded(WorkFolderEntity $folder, \Ai\Domain\Entities\AbstractLibraryItemEntity $document, ?string $version = null, bool $byAgent = false): void
+    {
+        $source = ['type' => 'library_item', 'id' => (string) $document->getId()];
+        $version ??= (string) $document->getId();
+        // Written by an Agent: a process waiting for it hears it, a routine or a process start does not (no loop).
+        $this->emit(RoutineEvents::FOLDER_DOCUMENT, $folder, $source, $version, [], $byAgent);
         // A transcript filed in a folder is also « a meeting transcribed » (trou n°12).
         if ($document instanceof TranscriptionEntity) {
-            $this->emit(RoutineEvents::MEETING, $folder, $source, (string) $link->getId());
+            $this->emit(RoutineEvents::MEETING, $folder, $source, $version);
         }
     }
 
@@ -57,32 +68,22 @@ final class MissionSourceEvents
         $this->emit(RoutineEvents::TASK_COMPLETED, $task->getFolder(), $source, $version, $context);
     }
 
-    /**
-     * The folders a work structure just created (its result's « folders »), from the folder page or an
-     * Agent's tool: each heard by its parent's routines like one created by hand (27/10).
-     *
-     * @param array{folders?: list<array{id: string}>} $created
-     */
-    public function workSystemApplied(array $created): void
-    {
-        foreach ($created['folders'] ?? [] as $row) {
-            $folder = $this->em->find(WorkFolderEntity::class, new Id((string) $row['id']));
-            if ($folder instanceof WorkFolderEntity) {
-                $this->folderCreated($folder);
-            }
-        }
-    }
-
     /** A folder created inside another: the parent's routines hear it (trou n°12). */
     public function folderCreated(WorkFolderEntity $folder): void
     {
         $parent = $folder->getParent();
         if ($parent === null) {
+            // A client created at the top has no routine to tell: a process may still start on it (07/11).
+            $this->processEvent(RoutineEvents::FOLDER_CREATED, $folder, (string) $folder->getId(), 'top');
+
             return;
         }
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
         $context = ['title' => $folder->getName()];
-        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), $context);
+        // A project made in a team is « a project is created » for the team's routines; a folder inside a project
+        // stays « a folder is created » (« Projets », 18/11).
+        $type = $folder->isProjet() ? RoutineEvents::PROJECT_CREATED : RoutineEvents::FOLDER_CREATED;
+        $this->emit($type, $parent, $source, (string) $folder->getId(), $context);
     }
 
     /**
@@ -97,6 +98,7 @@ final class MissionSourceEvents
         array $source,
         string $version,
         array $context = [],
+        bool $triggered = false,
     ): void {
         // Kept even where Agents are off (27/10): a process's « Wait for an event » reads these too,
         // and waited for ever there. With no routine in such a workspace, an event starts nothing.
@@ -107,7 +109,7 @@ final class MissionSourceEvents
         }
         $payload = [
             'type' => $type, 'folder_id' => (string) $folder->getId(), 'folders' => $folders,
-            'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => false,
+            'source' => $source, 'version' => $version, 'context' => $context, 'triggered' => $triggered,
         ];
         $owner = (string) $folder->getWorkspace()->getOwner()->getId();
         try {
@@ -116,6 +118,35 @@ final class MissionSourceEvents
         } catch (\Throwable $error) {
             // Telling the routines must never fail what the person just did.
             error_log('routine event ' . $type . ': ' . $error->getMessage());
+        }
+        // The processes that start alone (07/11) hear it on the folder it is about: the new one, when created.
+        // They tell a project from a folder themselves (`folder_type`), so a project is « folder.created » to them.
+        if ($triggered) {
+            return;
+        }
+        $created = in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::PROJECT_CREATED], true);
+        $target = $created ? (string) $source['id'] : (string) $folder->getId();
+        $this->processEvent($created ? RoutineEvents::FOLDER_CREATED : $type, $folder, $target, $version);
+    }
+
+    /** An event a process may start on (07/11), heard once by the processes of the workspace. */
+    private function processEvent(string $type, WorkFolderEntity $folder, string $target, string $version): void
+    {
+        $heard = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
+        if (!in_array($type, $heard, true)) {
+            return;
+        }
+        $workspace = $folder->getWorkspace();
+        try {
+            $this->store->create(
+                'process_event',
+                (string) $workspace->getId(),
+                (string) $workspace->getOwner()->getId(),
+                $type . ':' . $target . ':' . $version,
+                ['type' => $type, 'folder_id' => $target],
+            );
+        } catch (\Throwable $error) {
+            error_log('process event ' . $type . ': ' . $error->getMessage());
         }
     }
 

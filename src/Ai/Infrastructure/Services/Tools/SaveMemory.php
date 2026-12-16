@@ -10,7 +10,9 @@ use Ai\Application\Services\Memory\MemoryWriteService;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\MemoryKind;
 use Billing\Domain\ValueObjects\CreditCount;
+use DateTimeImmutable;
 use Easy\Container\Attributes\Inject;
 use Override;
 use User\Domain\Entities\UserEntity;
@@ -68,6 +70,17 @@ class SaveMemory extends AbstractTool implements ToolInterface
                     "type" => "string",
                     "description" => "The information to save to memory."
                 ],
+                "kind" => [
+                    "type" => "string",
+                    "enum" => MemoryKind::values(),
+                    "description" => "Category of memory: 'preference' (how the user wants you to respond, tone/format corrections), 'fact' (lasting identity, job, context), 'project_state' (ongoing initiative or milestone), or 'reference' (pointer to an external tool, contact, or resource). Defaults to 'fact'."
+                ],
+                "valid_until_days" => [
+                    "type" => "integer",
+                    "minimum" => 1,
+                    "maximum" => 365,
+                    "description" => "Optional number of days this memory remains relevant (useful for 'project_state' milestones). Omit for durable facts and preferences."
+                ],
                 "replaces" => [
                     "type" => "array",
                     "items" => ["type" => "string"],
@@ -105,11 +118,18 @@ class SaveMemory extends AbstractTool implements ToolInterface
             );
         }
 
+        $kind = isset($params['kind'])
+            ? MemoryKind::fromInput($params['kind'])
+            : null;
+        $validUntil = $this->validUntil($params['valid_until_days'] ?? null);
+
         $result = $this->memories->save(
             $user,
             $workspace,
             (string) ($params['content'] ?? ''),
             $this->replaces($params['replaces'] ?? null),
+            $kind,
+            $validUntil,
         );
 
         return new CallResponse(
@@ -119,6 +139,8 @@ class SaveMemory extends AbstractTool implements ToolInterface
                 'memory_id' => $result->memory
                     ? (string) $result->memory->getId()->getValue()
                     : null,
+                'kind' => $result->memory?->getKind()->value,
+                'valid_until' => $result->memory?->getValidUntil()?->getTimestamp(),
                 'replaced' => $result->replaced,
                 // Les voisins proches sans etre identiques : de quoi decider
                 // d'un `replaces` de suivi si l'un d'eux est desormais faux.
@@ -127,6 +149,17 @@ class SaveMemory extends AbstractTool implements ToolInterface
             ], JSON_PRETTY_PRINT),
             $result->cost
         );
+    }
+
+    private function validUntil(mixed $days): ?DateTimeImmutable
+    {
+        if (!is_int($days) && !(is_string($days) && preg_match('/^\d+$/', $days) === 1)) {
+            return null;
+        }
+
+        $bounded = max(1, min(365, (int) $days));
+
+        return (new DateTimeImmutable())->modify('+' . $bounded . ' days');
     }
 
     private const MESSAGES = [

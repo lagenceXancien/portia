@@ -30,6 +30,7 @@ final class AccessResource implements JsonSerializable
         private ?ResourcePublisherRegistry $publishers = null,
         ?AccessVocabulary $vocabulary = null,
         private bool $communityEnabled = false,
+        private bool $canInvite = false,
     ) {
         $this->vocabulary = $vocabulary ?? new AccessVocabulary();
     }
@@ -45,6 +46,10 @@ final class AccessResource implements JsonSerializable
                 ? new UserResource($this->descriptor->owner)
                 : null,
             'access' => $this->decision,
+            // Reserved to certain people (decision 5 of « Projets »): only a folder can be.
+            'restricted' => $this->descriptor->resource instanceof \WorkFolder\Domain\Entities\WorkFolderEntity
+                ? $this->descriptor->resource->isRestricted()
+                : null,
             'publication' => $this->publication(),
             'community' => $this->community(),
             'available_roles' => [
@@ -125,8 +130,31 @@ final class AccessResource implements JsonSerializable
             'members' => $members,
         ];
         $data['workspace_members'] = array_values($workspaceMembers);
+        // Invited from outside the workspace and not joined yet (« Projets », 18/11), and whether the reader may do it.
+        $data['pending'] = $this->pending();
+        $data['can_invite'] = $this->canInvite;
 
         return $data;
+    }
+
+    /** @return list<array{id:string,email:string,role:string}> */
+    private function pending(): array
+    {
+        $pending = [];
+        foreach ($this->descriptor->workspace?->getInvitations() ?? [] as $invitation) {
+            foreach ($invitation->getAccess() as $promise) {
+                if ($promise['type'] === $this->descriptor->type->value && $promise['id'] === (string) $this->descriptor->id) {
+                    $pending[] = [
+                        'id' => (string) $invitation->getId()->getValue(),
+                        'email' => $invitation->getEmail()->value,
+                        'role' => strtoupper($promise['role']),
+                        'invited_at' => $invitation->getCreatedAt()->getTimestamp(),
+                    ];
+                }
+            }
+        }
+
+        return $pending;
     }
 
     /**

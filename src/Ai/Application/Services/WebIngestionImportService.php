@@ -7,7 +7,6 @@ namespace Ai\Application\Services;
 use Ai\Domain\Entities\WebIngestionJobEntity;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Infrastructure\Services\WebResearch\WebResearchRequestException;
-use Billing\Domain\ValueObjects\CreditCount;
 use Dataset\Domain\Entities\LinkUnitEntity;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -83,37 +82,6 @@ final class WebIngestionImportService
     /**
      * @param array<string,mixed> $metadata
      */
-    /**
-     * @param array<string,mixed> $data
-     * @param array<string,mixed> $metadata
-     * @return array<string,mixed>
-     */
-    public function ingestScrapedPage(
-        WorkFolderEntity $folder,
-        UserEntity $user,
-        string $url,
-        array $data,
-        array $metadata,
-        int $providerCredits,
-        CreditCount $readCost,
-        ?string $reservationId = null,
-    ): array {
-        $linkedSources = $this->sources->linkedSources($folder);
-
-        $result = $this->pages->ingestWithSettledReadCharge(
-            $folder,
-            $user,
-            $url,
-            $data,
-            $metadata,
-            $providerCredits,
-            $readCost,
-            $linkedSources,
-        );
-        $this->scrapes->clear($reservationId, $folder->getWorkspace());
-
-        return $result;
-    }
 
     /**
      * @param list<array<string,mixed>> $pages

@@ -12,9 +12,9 @@ use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use ClientPresentation\Application\Services\ClientPresentationAssetProvider;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Presentation\AccessControls\LibraryItemAccessControl;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderLinkRepository;
 use Tests\Support\InMemoryWorkFolderTaskRepository;
@@ -115,7 +115,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
     public function testLinkedConversationBecomesNativePresentationText(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Agence X', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Agence X', $owner);
         $conversation = Fixtures::conversation($workspace, $owner);
         Fixtures::userMessage($conversation, $owner, 'Préparer la recommandation créative.');
         $link = new WorkFolderLinkEntity(
@@ -159,17 +159,60 @@ final class ClientPresentationAssetProviderTest extends TestCase
         self::assertSame(1, $asset['metadata']['edges_count']);
     }
 
+    /** 22/11: a creation filed in the project without a link shows too; once, and only to whoever may read it. */
+    public function testCreationsFiledInTheProjectShowWithoutALink(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Promo', $owner);
+        $filed = Fixtures::document($workspace, $owner, 'Brief filed');
+        $filed->setWorkFolder($folder);
+        $hidden = Fixtures::document($workspace, $owner, 'Not for you');
+        $hidden->setWorkFolder($folder);
+        $elsewhere = Fixtures::document($workspace, $owner, 'Another project');
+        $access = $this->createStub(LibraryItemAccessControl::class);
+        $access->method('isGranted')->willReturnCallback(static fn ($permission, $user, $item): bool => $item !== $hidden);
+
+        $assets = $this->provider(libraryItems: [$filed, $hidden, $elsewhere], access: $access)->assetsForFolder($folder, $owner);
+
+        self::assertSame(['library:' . $filed->getId()], array_column($assets, 'id'));
+        self::assertSame('Brief filed', $assets[0]['title']);
+        self::assertSame([], $this->provider(libraryItems: [$filed], access: $access)->assetsForFolder($folder), 'no viewer, nothing read');
+    }
+
+    /** 08/12: a process files the brief in a subfolder of the project; the presentation reads it there too. */
+    public function testCreationsFiledInASubfolderShowToo(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Atelier', $owner);
+        $brief = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, '1. Brief', $owner);
+        $brief->setParent($project);
+        $folders = new \Tests\Support\InMemoryWorkFolderRepository();
+        $folders->add($project)->add($brief);
+        $filed = Fixtures::document($workspace, $owner, 'Brief');
+        $filed->setWorkFolder($brief);
+        $access = $this->createStub(LibraryItemAccessControl::class);
+        $access->method('isGranted')->willReturn(true);
+
+        $assets = $this->provider(libraryItems: [$filed], access: $access, folders: $folders)->assetsForFolder($project, $owner);
+
+        self::assertContains('library:' . $filed->getId(), array_column($assets, 'id'));
+    }
+
     private function provider(
         ?WorkFolderTaskEntity $task = null,
         ?WorkFolderItemEntity $item = null,
         ?WorkFolderLinkEntity $link = null,
         ?AbstractLibraryItemEntity $libraryItem = null,
         ?VisualStudioProjectRepositoryInterface $visualStudioProjects = null,
+        array $libraryItems = [],
+        ?LibraryItemAccessControl $access = null,
+        ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
     ): ClientPresentationAssetProvider {
-        $libraryItems = new InMemoryLibraryItemRepository();
-        if ($libraryItem !== null) {
-            $libraryItems->add($libraryItem);
+        $library = new InMemoryLibraryItemRepository();
+        foreach ([...$libraryItems, ...($libraryItem !== null ? [$libraryItem] : [])] as $one) {
+            $library->add($one);
         }
+        $libraryItems = $library;
 
         $tasks = new InMemoryWorkFolderTaskRepository();
         if ($task !== null) {
@@ -192,7 +235,6 @@ final class ClientPresentationAssetProviderTest extends TestCase
             $items,
             $links,
             $tasks,
-            new InMemoryWorkFolderContactRepository(),
             $libraryItems,
             new WorkFolderLinkResolver(
                 $libraryItems,
@@ -201,6 +243,8 @@ final class ClientPresentationAssetProviderTest extends TestCase
             ),
             $dataUnits,
             $visualStudioProjects,
+            folders: $folders,
+            access: $access,
         );
     }
 }

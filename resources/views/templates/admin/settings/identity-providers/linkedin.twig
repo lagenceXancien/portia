@@ -15,7 +15,8 @@
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-data="{enabled: `{{ option.linkedin.is_sso_enabled is defined and option.linkedin.is_sso_enabled ? 1 : 0 }}`}">
 
 				<div class="flex items-center gap-2">
@@ -94,11 +95,13 @@
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

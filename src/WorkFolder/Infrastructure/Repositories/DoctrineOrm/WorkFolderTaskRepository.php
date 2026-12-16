@@ -109,8 +109,22 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     public function filterByAssignee(Id $userId): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($userId) {
-            $qb->andWhere(self::ALIAS . '.assignee = :assignee')
+            // The assignee, or one of the others who share the task (Yves 24/11).
+            $qb->andWhere(
+                '(' . self::ALIAS . '.assignee = :assignee OR ' . self::ALIAS . '.id.value IN ('
+                . 'SELECT shared.id.value FROM ' . WorkFolderTaskEntity::class . ' shared '
+                . 'JOIN shared.coAssignees co WHERE co.id.value = :assignee))'
+            )
                 ->setParameter(':assignee', $userId->getValue()->getBytes(), Types::BINARY);
+        });
+    }
+
+    #[Override]
+    public function filterByCreator(Id $userId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.user = :creator')
+                ->setParameter(':creator', $userId->getValue()->getBytes(), Types::BINARY);
         });
     }
 

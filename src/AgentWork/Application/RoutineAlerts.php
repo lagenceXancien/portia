@@ -42,36 +42,29 @@ final class RoutineAlerts
             $path = is_string($conversation) ? '/app/chat/' . $conversation : '/app/routines';
             $locale = $user->getLanguage()->value;
             // Écrit dans la langue du destinataire, pas dans celle du worker.
-            [$name, $outcomeText, $summary] = $this->locales->within(
-                $locale,
-                fn (): array => [...$this->outcome($trigger, $outcome), $this->summary($outcome, $summary)],
-            );
+            [$name, $line] = $this->locales->within($locale, fn (): array => $this->outcome($trigger, $outcome));
             // In the bell first (e21): an e-mail that fails must not take the line with it.
             $this->notifications?->notify(
                 (string) $user->getId(),
                 (string) $trigger['workspace_id'],
                 'routine',
-                $this->locales->within($locale, fn (): string => __(
-                    'Your routine “:name”: :outcome.',
-                    [':name' => $name, ':outcome' => $outcomeText],
-                )),
+                $line,
                 $path,
-                $summary
+                $summary !== '' ? $summary : null
             );
             $this->email->sendTemplate($user->requireContactEmail()->value, '@emails/routine-finished.twig', [
                 'locale' => $locale,
                 'name' => $name,
                 'summary' => $summary,
-                'outcome' => $outcomeText,
+                'line' => $line,
                 'run_url' => $this->urls->forPath($path),
             ]);
             // Those the creator added: the folder, never the creator's own conversation.
             foreach ($this->others($trigger, $user) as [$person, $folderPath]) {
                 $words = function () use ($trigger, $outcome, $summary): array {
-                    [$name, $outcomeText] = $this->outcome($trigger, $outcome);
-                    $line = __('The routine “:name”: :outcome.', [':name' => $name, ':outcome' => $outcomeText]);
+                    [$name, $line] = $this->outcome($trigger, $outcome);
 
-                    return [$line, $summary, ['name' => $name, 'summary' => $summary, 'outcome' => $outcomeText]];
+                    return [$line, $summary !== '' ? $summary : null, ['name' => $name, 'summary' => $summary, 'line' => $line]];
                 };
                 $this->tellOther($trigger, $person, $folderPath, '@emails/routine-finished.twig', $words);
             }
@@ -125,6 +118,9 @@ final class RoutineAlerts
                 'name' => $name,
                 'reason' => $reasonText,
                 'skipped' => $skipped,
+                'line' => $this->locales->within($locale, fn (): string => $skipped
+                    ? __('Your routine “:name” skipped a run: :reason.', $values)
+                    : __('Your routine “:name” no longer runs: :reason.', $values)),
                 'routines_url' => $this->urls->forPath($routinePath),
             ]);
             foreach ($this->others($trigger, $user) as [$person, $folderPath]) {
@@ -135,7 +131,7 @@ final class RoutineAlerts
                         ? __('The routine “:name” skipped a run: :reason.', $values)
                         : __('The routine “:name” no longer runs: :reason.', $values);
 
-                    return [$line, null, ['name' => $name, 'reason' => $reasonText, 'skipped' => $skipped]];
+                    return [$line, null, ['name' => $name, 'reason' => $reasonText, 'skipped' => $skipped, 'line' => $line]];
                 };
                 $this->tellOther($trigger, $person, $folderPath, '@emails/routine-stopped.twig', $words);
             }
@@ -145,37 +141,25 @@ final class RoutineAlerts
         }
     }
 
-    /** @return array{0:string,1:string} the routine's name and what its run came to, in the current language */
+    /**
+     * @return array{0:string,1:string} the routine's name and a whole sentence on what its run came to, in the
+     * current language. Whole sentences: « L'exécution est :outcome » broke the agreement (« est échoué »).
+     */
     private function outcome(array $trigger, string $outcome): array
     {
-        return [$this->name($trigger), $this->outcomes()[$outcome] ?? __('finished')];
-    }
-
-    /** The run's one line, or what it came to when the Agent wrote none. */
-    private function summary(string $outcome, string $summary): string
-    {
-        if ($summary !== '') {
-            return $summary;
-        }
-        $outcomes = $this->outcomes();
-
-        return isset($outcomes[$outcome])
-            ? __('Run :outcome.', [':outcome' => $outcomes[$outcome]])
-            : __('Run finished.');
-    }
-
-    /** @return array<string,string> */
-    private function outcomes(): array
-    {
-        return [
-            'delivered' => __('delivered'),
-            'answered' => __('finished, no file'),
-            'budget' => __('stopped at its budget'),
-            'failed' => __('failed'),
-            'cancelled' => __('stopped'),
-            'not_done' => __('finished without being able to do the work'),
-            'delivered_budget' => __('delivered, then stopped at its budget'),
+        $name = $this->name($trigger);
+        $values = [':name' => $name];
+        $lines = [
+            'delivered' => __('The Routine “:name” delivered its result.', $values),
+            'answered' => __('The Routine “:name” finished its run, with no file.', $values),
+            'budget' => __('The Routine “:name” stopped: budget reached.', $values),
+            'failed' => __('The run of the Routine “:name” failed.', $values),
+            'cancelled' => __('The run of the Routine “:name” was stopped.', $values),
+            'not_done' => __('The Routine “:name” finished without being able to do the work.', $values),
+            'delivered_budget' => __('The Routine “:name” delivered its result, then stopped: budget reached.', $values),
         ];
+
+        return [$name, $lines[$outcome] ?? __('The Routine “:name” finished its run.', $values)];
     }
 
     /** @return array{0:string,1:string} the routine's name and why it stopped, in the current language */

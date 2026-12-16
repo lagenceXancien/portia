@@ -33,7 +33,8 @@ class ComposerView extends AppView implements
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->isEnabled) {
-            return new RedirectResponse('/app');
+            // Vague 3 (22/11): say the studio is not open, instead of sending the person to the Chat without a word.
+            return new ViewResponse('/templates/app/studio-closed.twig', ['studio' => 'music']);
         }
 
         /** @var UserEntity */

@@ -7,6 +7,8 @@ import { __, p__ } from '../base/translate';
 import { SHELVES, SHELF_SIZE, shelfId } from '../base/composio-shelves';
 
 export const MINE_SIZE = 8;
+/** Composio refuses a shorter search (400). */
+export const MIN_SEARCH = 3;
 
 /**
  * The page's two lists of apps (Composio, rendered by the server). Yours:
@@ -53,95 +55,207 @@ export function shelvesOf(entries) {
 }
 
 export function composioCatalogueView() {
-    Alpine.data('composioCatalogue', (apps = [], strings = {}) => ({
-        apps,
-        q: '',
-        mineAll: false,
-        shown: {},
-        pending: null,
-        disconnectTarget: null,
-        actionsApp: null,
-        actions: null,
-        actionsFailed: false,
+    Alpine.data('composioCatalogue', (apps = [], strings = {}, options = {}) => {
+        // Kept out of Alpine's reactive proxy: the browser refuses to call an IntersectionObserver through it.
+        let observer = null;
+        return {
+            apps,
+            openAll: Boolean(options?.openAll),
+            q: '',
+            mineAll: false,
+            shown: {},
+            remoteShelves: SHELVES.map(([id, label]) => ({
+                id,
+                label: label(),
+                items: [],
+                cursor: null,
+                total: null,
+                shown: SHELF_SIZE,
+                loaded: false,
+                loading: false,
+            })),
+            remoteResults: [],
+            remoteCursor: null,
+            remoteTotal: null,
+            searching: false,
+            catalogueFailed: false,
+            timer: null,
+            pending: null,
+            disconnectTarget: null,
+            actionsApp: null,
+            actions: null,
+            actionsFailed: false,
 
-        get lists() { return connectorLists(this.apps, this.q); },
-        get mine() { return this.mineAll ? this.lists.mine : this.lists.mine.slice(0, MINE_SIZE); },
-        get shelves() { return shelvesOf(this.lists.browse); },
-        visible(shelf) { return shelf.items.slice(0, this.shown[shelf.id] ?? SHELF_SIZE); },
-        hidden(shelf) { return shelf.items.slice(this.shown[shelf.id] ?? SHELF_SIZE); },
-        more(shelf) { this.shown[shelf.id] = (this.shown[shelf.id] ?? SHELF_SIZE) + 12; },
+            init() {
+                if (!this.openAll || typeof IntersectionObserver === 'undefined') return;
+                observer = new IntersectionObserver(entries => entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    observer.unobserve(entry.target);
+                    this.loadShelf(this.remoteShelves[Number(entry.target.dataset.shelf)]);
+                }), { rootMargin: '400px' });
+            },
 
-        /** « See Airtable, ClickUp and 68 more », as the admin catalogue says it. */
-        moreLabel(shelf) {
-            const rest = this.hidden(shelf);
-            const names = rest.slice(0, 2).map(entry => entry.app.label);
-            return rest.length > 2
-                ? p__('composio', 'See :names and :count more').replace(':names', names.join(', ')).replace(':count', (rest.length - 2).toLocaleString())
-                : p__('composio', 'See :names').replace(':names', names.join(', '));
-        },
+            watch(el) { observer?.observe(el); },
 
-        /**
-         * The row only goes once the server confirms the revocation: removing
-         * it first would show an account gone while it is still live at Composio.
-         */
-        disconnect(slug) {
-            if (this.pending) return;
-            this.disconnectTarget = slug;
-            window.modal.open('composio-disconnect-modal');
-        },
+            get lists() { return connectorLists(this.apps, this.q); },
+            get mine() { return this.mineAll ? this.lists.mine : this.lists.mine.slice(0, MINE_SIZE); },
+            get shelves() { return shelvesOf(this.lists.browse); },
+            get searchable() { return this.q.trim().length >= MIN_SEARCH; },
+            isConnected(slug) { return (this.apps || []).some(app => app.connected && app.slug === slug); },
 
-        confirmDisconnect() {
-            const slug = this.disconnectTarget;
-            if (this.pending || !slug) return;
-            this.pending = slug;
+            visible(shelf) { return shelf.items.slice(0, this.shown[shelf.id] ?? SHELF_SIZE); },
+            hidden(shelf) { return shelf.items.slice(this.shown[shelf.id] ?? SHELF_SIZE); },
+            more(shelf) { this.shown[shelf.id] = (this.shown[shelf.id] ?? SHELF_SIZE) + 12; },
 
-            api.delete(`/account/composio/${encodeURIComponent(slug)}`)
-                .then(() => {
-                    toast.success(strings.disconnect_success);
-                    window.location.reload();
-                })
-                .catch(() => {
-                    this.pending = null;
-                    window.modal.close();
-                    toast.error(strings.disconnect_error);
-                });
-        },
+            /** « See Airtable, ClickUp and 68 more », as the admin catalogue says it. */
+            moreLabel(shelf) {
+                const rest = this.hidden(shelf);
+                const names = rest.slice(0, 2).map(entry => entry.app.label);
+                return rest.length > 2
+                    ? p__('composio', 'See :names and :count more').replace(':names', names.join(', ')).replace(':count', (rest.length - 2).toLocaleString())
+                    : p__('composio', 'See :names').replace(':names', names.join(', '));
+            },
 
-        /** Toujours / Demander / Jamais for each action of a connected app (k07). */
-        openActions(app) {
-            this.actionsApp = app;
-            this.actions = null;
-            this.actionsFailed = false;
-            window.modal.open('composio-actions');
+            queue() {
+                if (!this.openAll) return;
+                clearTimeout(this.timer);
+                if (this.q.trim().length < MIN_SEARCH) {
+                    this.remoteResults = [];
+                    this.remoteTotal = null;
+                    this.remoteCursor = null;
+                    this.catalogueFailed = false;
+                    this.searching = false;
+                    return;
+                }
+                this.searching = true;
+                this.remoteResults = [];
+                this.timer = setTimeout(() => this.searchRemote(), 300);
+            },
 
-            api.get(`/account/composio/${encodeURIComponent(app.slug)}/actions`)
-                .then(response => { this.actions = response.data.data; })
-                .catch(() => { this.actionsFailed = true; });
-        },
+            async fetchPage(params) {
+                return (await api.get(`/account/composio/catalogue?${new URLSearchParams(params)}`, { errorHandler: false })).data;
+            },
 
-        setPermission(action, permission) {
-            const previous = action.permission;
-            if (previous === permission) return;
-            action.permission = permission;
+            async searchRemote(more = false) {
+                if (!this.openAll) return;
+                this.searching = true;
+                this.catalogueFailed = false;
+                const query = this.q;
+                try {
+                    const page = await this.fetchPage({ q: query, ...(more && this.remoteCursor ? { cursor: this.remoteCursor } : {}) });
+                    if (query !== this.q) return;
+                    this.remoteResults = more ? [...this.remoteResults, ...(page.items || [])] : (page.items || []);
+                    this.remoteCursor = page.next_cursor || null;
+                    this.remoteTotal = page.total ?? null;
+                } catch {
+                    this.catalogueFailed = true;
+                    if (!more) this.remoteResults = [];
+                } finally {
+                    this.searching = false;
+                }
+            },
 
-            api.post(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`, { action: action.slug, permission })
-                // A choice moves the action ahead (trou n°17): the list is read again in its new order.
-                .then(() => api.get(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`))
-                .then(response => { this.actions = response.data.data; })
-                .catch(() => {
-                    action.permission = previous;
-                    toast.error(strings.permission_error);
-                });
-        },
+            async loadShelf(shelf, more = false) {
+                if (!shelf || shelf.loading || (shelf.loaded && !more)) return;
+                shelf.loading = true;
+                try {
+                    const page = await this.fetchPage({ q: '', category: shelf.id, ...(more && shelf.cursor ? { cursor: shelf.cursor } : {}) });
+                    shelf.items = more ? [...shelf.items, ...(page.items || [])] : (page.items || []);
+                    shelf.cursor = page.next_cursor || null;
+                    shelf.total = page.total ?? shelf.items.length;
+                } catch {
+                    this.catalogueFailed = true;
+                } finally {
+                    shelf.loading = false;
+                    shelf.loaded = true;
+                }
+            },
 
-        /** How many actions the AI receives, out of all those shown (trou n°17). */
-        offeredCount() {
-            return (this.actions || []).filter(action => action.offered).length;
-        },
+            async moreRemote(shelf) {
+                if (shelf.shown < shelf.items.length) {
+                    shelf.shown = Math.min(shelf.shown + 12, shelf.items.length);
+                    return;
+                }
+                if (shelf.cursor) {
+                    await this.loadShelf(shelf, true);
+                    shelf.shown = Math.min(shelf.shown + 12, shelf.items.length);
+                }
+            },
 
-        /** Letters for an app without a logo: « Google Drive » → « GD ». */
-        initials(name) {
-            return String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || '?';
-        },
-    }));
+            hasMoreRemote(shelf) { return shelf.shown < shelf.items.length || !!shelf.cursor; },
+
+            moreRemoteLabel(shelf) {
+                const next = shelf.items.slice(shelf.shown, shelf.shown + 2).map(item => item.label || item.name);
+                const rest = Math.max((shelf.total ?? shelf.items.length) - shelf.shown - next.length, 0);
+                if (!next.length) return p__('composio', 'See more');
+                return rest > 0
+                    ? p__('composio', 'See :names and :count more').replace(':names', next.join(', ')).replace(':count', rest.toLocaleString())
+                    : p__('composio', 'See :names').replace(':names', next.join(', '));
+            },
+
+            /**
+             * The row only goes once the server confirms the revocation: removing
+             * it first would show an account gone while it is still live at Composio.
+             */
+            disconnect(slug) {
+                if (this.pending) return;
+                this.disconnectTarget = slug;
+                window.modal.open('composio-disconnect-modal');
+            },
+
+            confirmDisconnect() {
+                const slug = this.disconnectTarget;
+                if (this.pending || !slug) return;
+                this.pending = slug;
+
+                api.delete(`/account/composio/${encodeURIComponent(slug)}`)
+                    .then(() => {
+                        toast.success(strings.disconnect_success);
+                        window.location.reload();
+                    })
+                    .catch(() => {
+                        this.pending = null;
+                        window.modal.close();
+                        toast.error(strings.disconnect_error);
+                    });
+            },
+
+            /** Toujours / Demander / Jamais for each action of a connected app (k07). */
+            openActions(app) {
+                this.actionsApp = app;
+                this.actions = null;
+                this.actionsFailed = false;
+                window.modal.open('composio-actions');
+
+                api.get(`/account/composio/${encodeURIComponent(app.slug)}/actions`)
+                    .then(response => { this.actions = response.data.data; })
+                    .catch(() => { this.actionsFailed = true; });
+            },
+
+            setPermission(action, permission) {
+                const previous = action.permission;
+                if (previous === permission) return;
+                action.permission = permission;
+
+                api.post(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`, { action: action.slug, permission })
+                    // A choice moves the action ahead (trou n°17): the list is read again in its new order.
+                    .then(() => api.get(`/account/composio/${encodeURIComponent(this.actionsApp.slug)}/actions`))
+                    .then(response => { this.actions = response.data.data; })
+                    .catch(() => {
+                        action.permission = previous;
+                        toast.error(strings.permission_error);
+                    });
+            },
+
+            /** How many actions the AI receives, out of all those shown (trou n°17). */
+            offeredCount() {
+                return (this.actions || []).filter(action => action.offered).length;
+            },
+
+            /** Letters for an app without a logo: « Google Drive » → « GD ». */
+            initials(name) {
+                return String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || '?';
+            },
+        };
+    });
 }

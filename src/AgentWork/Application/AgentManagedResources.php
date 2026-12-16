@@ -6,7 +6,7 @@ namespace AgentWork\Application;
 use AgentWork\Domain\{MissionException, Provider};
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 /** Administrative resources are reusable by agents; credentials remain in integrations. */
 final class AgentManagedResources
@@ -19,7 +19,7 @@ final class AgentManagedResources
     /** @return list<array<string,mixed>> */
     public function all(UserEntity $user): array
     {
-        $this->administrator($user);
+        $this->administrator($user, AdminPermission::AGENTS_VIEW);
 
         return array_map($this->present(...), iterator_to_array($this->store->all('agent_resource', 'platform'), false));
     }
@@ -27,7 +27,7 @@ final class AgentManagedResources
     /** @return array<string,mixed> */
     public function read(UserEntity $user, string $id): array
     {
-        $this->administrator($user);
+        $this->administrator($user, AdminPermission::AGENTS_VIEW);
         $row = $this->store->get($id, 'platform');
         if ($row['kind'] !== 'agent_resource') { throw new MissionException('resource_not_found', 404); }
 
@@ -163,9 +163,10 @@ final class AgentManagedResources
             || !preg_match('/^[a-f0-9]{64}$/D', (string) ($openai['archive'] ?? '')))) { throw new MissionException('pinned_skill_version_required', 422); }
     }
 
-    private function administrator(UserEntity $user): void
+    /** Reading needs admin.agents.view, changing needs admin.agents.manage (admin roles, lot 4). */
+    private function administrator(UserEntity $user, AdminPermission $right = AdminPermission::AGENTS_MANAGE): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin($right)) { throw new MissionException('platform_administrator_required', 403); }
     }
 
     private function assertNoSecrets(array $value): void

@@ -86,6 +86,10 @@ class UpdateModelApi extends ModelsApi implements
         }
 
         if (property_exists($payload, 'description')) {
+            // The form always sends the field: only a real change is the administrator's own text.
+            if (($model['description'] ?? null) !== $payload->description) {
+                $model['description_edited'] = true;
+            }
             $model['description'] = $payload->description;
         }
 
@@ -101,6 +105,11 @@ class UpdateModelApi extends ModelsApi implements
         // En retrait : reste utilisable, sort de « À la une » et du tri par défaut.
         if (isset($payload->attributes->deprecated)) {
             $model['attributes']['deprecated'] = (bool) $payload->attributes->deprecated;
+        }
+
+        // Recommandé : en tête de la fenêtre « Choisir un modèle » des studios (Design V2, 25/11).
+        if (isset($payload->attributes->recommended)) {
+            $model['attributes']['recommended'] = (bool) $payload->attributes->recommended;
         }
 
         if ($model['custom'] ?? false) {
@@ -254,6 +263,7 @@ class UpdateModelApi extends ModelsApi implements
             'specs.max_output_tokens' => 'sometimes|nullable|integer|min:0',
             'attributes' => 'array',
             'attributes.deprecated' => 'boolean',
+            'attributes.recommended' => 'boolean',
             'attributes.preview' => 'boolean',
             'attributes.turbo' => 'boolean',
             'enabled' => 'boolean',

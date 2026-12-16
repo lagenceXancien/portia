@@ -19,6 +19,9 @@ final class AcceptInvitationTest extends TestCase
     {
         $owner = new UserEntity(new UserEmail('owner@example.test'), new FirstName('Owner'), new LastName('Test'));
         $ws = $owner->createWorkspace(new Name("l'Agence X"));
+        // 12/11: a workspace takes members under a plan of its own.
+        $plan = new \Billing\Domain\Entities\PlanEntity(new \Billing\Domain\ValueObjects\Title('Équipe'), new \Billing\Domain\ValueObjects\Price(0), \Billing\Domain\ValueObjects\BillingCycle::MONTHLY);
+        $ws->subscribe(new \Billing\Domain\Entities\SubscriptionEntity($ws, $plan->getSnapshot()));
         $invitation = $ws->invite(new Email('yann.n@example.test'));
 
         $yann = new UserEntity(new UserEmail('Yann.N@example.test'), new FirstName('Yann'), new LastName('N'));

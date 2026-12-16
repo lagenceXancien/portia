@@ -8,7 +8,7 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\Visibility;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 /**
  * Business-level read policy for existing library resources.
@@ -49,7 +49,7 @@ final class LibraryItemReadPolicy
             return $author && $item->getWorkspace()->getId()->equals(($targetWorkspace ?? $user->getCurrentWorkspace())->getId());
         }
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             return true;
         }
 

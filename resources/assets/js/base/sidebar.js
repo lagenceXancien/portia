@@ -116,6 +116,43 @@ export class SidebarController {
     }
 }
 
+import { resizablePanel } from './panel-resize.js';
+
 /** @type {SidebarController} */
 const sc = new SidebarController();
+
+// Bounded drag-resize handles for the left navigation menu and the right Work panel:
+// keeps every child component intact while respecting the sibling panel and main column floor.
+if (typeof document !== 'undefined') {
+    const navHandle = document.getElementById('nav-sidebar-resizer');
+    if (navHandle) {
+        resizablePanel({
+            handle: navHandle,
+            property: '--nav-width',
+            key: 'avatawork:nav:width',
+            min: 228,
+            max: 360,
+            initial: 256,
+            side: 'start',
+            free: () => 480 + (sc.isOpen() ? Math.min(sc.sidebar?.getBoundingClientRect().width || 0, 560) : 0),
+            active: () => !document.documentElement.dataset.collapsed,
+        });
+    }
+
+    const workHandle = document.getElementById('sidebar-resizer');
+    if (workHandle && sc.hasPane('work')) {
+        resizablePanel({
+            handle: workHandle,
+            property: '--sidebar-width',
+            key: 'avatawork:work-panel:width',
+            min: 300,
+            max: 560,
+            initial: 360,
+            side: 'end',
+            free: () => 480 + (document.documentElement.dataset.collapsed ? 0 : (document.getElementById('nav-sidebar')?.getBoundingClientRect().width || 256)),
+            active: () => sc.isOpen('work'),
+        });
+    }
+}
+
 export default sc;

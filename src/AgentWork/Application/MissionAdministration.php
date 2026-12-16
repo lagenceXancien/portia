@@ -6,6 +6,7 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use AgentWork\Infrastructure\OpenAi\AgentsClient;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 final class MissionAdministration
 {
     /** `agent_work_record.kind` est limité à 24 caractères. */
@@ -119,7 +120,7 @@ final class MissionAdministration
     }
     public function overview(UserEntity $user, bool $refreshProviders = false): array
     {
-        $this->administrator($user); $missions = []; $counts = [];
+        $this->administrator($user, AdminPermission::AGENTS_VIEW); $missions = []; $counts = [];
         // Les modèles publiables sont ceux que le projet OpenAI des agents
         // expose réellement (`GET /models`), pas ceux du carnet du chat : les
         // deux ateliers ont chacun leur clé, leur projet et leurs tarifs.
@@ -423,7 +424,7 @@ final class MissionAdministration
     }
     public function inspect(UserEntity $user, string $id): array
     {
-        $this->administrator($user); $mission = $this->store->get($id);
+        $this->administrator($user, AdminPermission::AGENTS_VIEW); $mission = $this->store->get($id);
         if (!in_array($mission['kind'], ['mission', 'accounting'], true)) { throw new MissionException('mission_not_found', 404); }
         $operations = $mission['payload']['operations'] ?? [];
         foreach ($this->store->all('operation', $mission['workspace_id'], $id) as $op) {
@@ -480,5 +481,9 @@ final class MissionAdministration
         $profile['components_fingerprint'] = MissionStore::fingerprint($profile['components']);
         return $profile;
     }
-    private function administrator(UserEntity $user): void { if ($user->getRole() !== \User\Domain\ValueObjects\Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); } }
+    /** Reading needs admin.agents.view, changing needs admin.agents.manage (admin roles, lot 4). */
+    private function administrator(UserEntity $user, AdminPermission $right = AdminPermission::AGENTS_MANAGE): void
+    {
+        if (!$user->canAdmin($right)) { throw new MissionException('platform_administrator_required', 403); }
+    }
 }

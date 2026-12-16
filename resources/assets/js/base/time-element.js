@@ -21,8 +21,72 @@ export class TimeElement extends HTMLElement {
         this._startLiveUpdates();
     }
 
+    _setLocalizedTooltip(date, lang, timezone) {
+        if (this.hasAttribute('x-tooltip')) {
+            return;
+        }
+
+        const options = {
+            dateStyle: 'long',
+            timeStyle: 'short',
+        };
+        if (timezone) {
+            options.timeZone = timezone;
+        }
+
+        let label;
+        try {
+            label = new Intl.DateTimeFormat(lang, options).format(date);
+        } catch {
+            label = date.toLocaleString(lang);
+        }
+
+        this.removeAttribute('title');
+        this.dataset.timeTooltip = label;
+        this.setAttribute('aria-label', label);
+
+        if (this._tippyInstance) {
+            this._tippyInstance.setContent(label);
+            return;
+        }
+
+        if (!this._tippyBound) {
+            this._tippyBound = true;
+            const attach = () => {
+                if (this._tippyInstance || this._tippyLoading) {
+                    return;
+                }
+                this._tippyLoading = true;
+                import('tippy.js')
+                    .then(({ default: tippy }) => {
+                        if (!this.isConnected) {
+                            return;
+                        }
+                        this._tippyInstance = tippy(this, {
+                            content: this.dataset.timeTooltip || '',
+                            animation: 'shift-away',
+                            delay: [200, 0],
+                        });
+                        if (this.matches(':hover') || document.activeElement === this) {
+                            this._tippyInstance.show();
+                        }
+                    })
+                    .catch(() => {})
+                    .finally(() => {
+                        this._tippyLoading = false;
+                    });
+            };
+            this.addEventListener('pointerenter', attach, { passive: true });
+            this.addEventListener('focus', attach, { passive: true });
+        }
+    }
+
     disconnectedCallback() {
         this._clearLiveUpdates();
+        if (this._tippyInstance) {
+            this._tippyInstance.destroy();
+            this._tippyInstance = null;
+        }
     }
 
     attributeChangedCallback() {
@@ -170,9 +234,7 @@ export class TimeElement extends HTMLElement {
                 fmt === 'long' || fmt === 'narrow' || fmt === 'short' ? fmt : 'short';
             this.textContent = this.getRelativeTime(date, lang, style);
 
-            if (!this.hasAttribute('x-tooltip')) {
-                this.setAttribute('title', date.toUTCString());
-            }
+            this._setLocalizedTooltip(date, lang, timezone);
 
             return;
         }
@@ -210,8 +272,6 @@ export class TimeElement extends HTMLElement {
         const formatter = new Intl.DateTimeFormat(lang, dtfOptions);
         this.textContent = formatter.format(date);
 
-        if (!this.hasAttribute('x-tooltip')) {
-            this.setAttribute('title', date.toUTCString());
-        }
+        this._setLocalizedTooltip(date, lang, timezone);
     }
 }

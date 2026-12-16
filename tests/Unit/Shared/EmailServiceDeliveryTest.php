@@ -98,6 +98,38 @@ final class EmailServiceDeliveryTest extends TestCase
         $this->service($this->transport(failures: 10), null)->sendTemplateOrFail('client@example.test');
     }
 
+    /** 11/11: the inbox showed « d&#039;un » and kept the line breaks of the block. */
+    public function testASubjectIsPlainTextOnOneLine(): void
+    {
+        self::assertSame(
+            'Le processus « Introduction d\'un prospect » vous confie la tâche',
+            EmailService::subjectLine("\n\tLe processus « Introduction d&#039;un prospect »\n\t\tvous confie la tâche\n"),
+        );
+        self::assertSame('A & B <c>', EmailService::subjectLine('A &amp; B &lt;c&gt;'));
+    }
+
+    /**
+     * 11/11: every e-mail wears the common dress, and none prints its subject in its body.
+     *
+     * @dataProvider templates
+     */
+    public function testEveryTemplateExtendsTheLayout(string $file): void
+    {
+        $source = (string) file_get_contents($file);
+
+        self::assertStringContainsString('{% extends "@emails/layout.twig" %}', $source, basename($file));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function templates(): iterable
+    {
+        foreach (glob(dirname(__DIR__, 3) . '/resources/emails/*.twig') ?: [] as $file) {
+            if (basename($file) !== 'layout.twig') {
+                yield basename($file) => [$file];
+            }
+        }
+    }
+
     private function service(TransportInterface $transport, ?LoggerInterface $logger): EmailService
     {
         $options = $this->createMock(OptionResolver::class);

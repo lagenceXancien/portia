@@ -31,12 +31,13 @@ final class ReadResourceAccessRequestHandler extends AccessApi implements Reques
         private ResourcePublisherRegistry $publishers,
         #[Inject('option.features.community.is_enabled')]
         private bool $communityEnabled = false,
+        private ?\Presentation\AccessControls\WorkspaceAccessControl $workspaces = null,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        [, , , $descriptor, $decision] = $this->accessContext(
+        [$user, , , $descriptor, $decision] = $this->accessContext(
             $request,
             $this->resolver,
             $this->descriptors,
@@ -50,6 +51,8 @@ final class ReadResourceAccessRequestHandler extends AccessApi implements Reques
             $this->users,
             $this->publishers,
             communityEnabled: $this->communityEnabled,
+            canInvite: $descriptor->workspace !== null
+                && ($this->workspaces?->canManageWorkspace($user, $descriptor->workspace) ?? false),
         ));
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Domain\Services;
 
-/** Retraits confirmés au 2026-09-06 ; sources dans docs/audit-retrait-modeles-2026-09-06.md. */
+/** Retraits confirmés au 2026-09-06 (docs/audit-retrait-modeles-2026-09-06.md), puis Pika 2.2 (page fal.ai disparue, vérifié le 2026-11-26 ; Veo 3.1 Lite reste actif). */
 final class RetiredModelPolicy
 {
     public const KEYS = [
@@ -71,6 +71,7 @@ final class RetiredModelPolicy
         'fal-ai/veo2',
         'fal-ai/veo3',
         'fal-ai/veo3/fast',
+        'fal-ai/pika/v2.2',
     ];
 
     public static function isRetired(?string $key): bool

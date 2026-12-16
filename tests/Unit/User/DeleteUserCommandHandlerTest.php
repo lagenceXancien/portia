@@ -11,13 +11,13 @@ use User\Application\Commands\DeleteUserCommand;
 use User\Application\Privacy\PrivacyErasureOrchestratorInterface;
 use User\Application\Privacy\PrivacyErasureReceipt;
 use User\Application\Privacy\PrivacyErasureStatus;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\AccountDeletionBlockedException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 
 final class DeleteUserCommandHandlerTest extends TestCase
 {
@@ -29,7 +29,7 @@ final class DeleteUserCommandHandlerTest extends TestCase
             new FirstName('Audit'),
             new LastName('Admin')
         );
-        $actor->setRole(Role::ADMIN);
+        $actor->setAdminRole(AdminRoleEntity::superAdministrator());
         $receipt = new PrivacyErasureReceipt(
             '05dc6ce3-0eb5-4f65-aa78-876e80fe1f90',
             'subject-reference',

@@ -67,6 +67,26 @@ final class SimplePdfGenerator
                 continue;
             }
 
+            // A rule, or a table's line under its head (08/12): nothing to print.
+            if (preg_match('/^\s*(-{3,}|\*{3,}|_{3,})\s*$/', $line) === 1 || preg_match('/^\s*\|?[\s:|-]+\|[\s:|-]*$/', $line) === 1) {
+                $blocks[] = ['type' => 'spacer', 'height' => 4.0];
+                continue;
+            }
+
+            // A table row reads as its cells, side by side, not as « | a | b | ».
+            if (preg_match('/^\s*\|(.*)\|\s*$/', $line, $matches) === 1) {
+                $cells = array_map(fn (string $cell): string => $this->normalizeInlineMarkdown(trim($cell)), explode('|', $matches[1]));
+                $blocks[] = [
+                    'text' => implode('   ·   ', array_filter($cells, 'strlen')),
+                    'font' => 'F1',
+                    'size' => 10,
+                    'indent' => 10.0,
+                    'spacing_before' => 0.0,
+                    'spacing_after' => 3.0,
+                ];
+                continue;
+            }
+
             if (preg_match('/^\s*(#{1,3})\s+(.*)$/', $line, $matches) === 1) {
                 $level = strlen($matches[1]);
                 $blocks[] = [
@@ -110,7 +130,7 @@ final class SimplePdfGenerator
 
             if (preg_match('/^\s*>\s?(.*)$/', $line, $matches) === 1) {
                 $blocks[] = [
-                    'text' => 'Quote: ' . $this->normalizeInlineMarkdown($matches[1]),
+                    'text' => $this->normalizeInlineMarkdown($matches[1]),
                     'font' => 'F1',
                     'size' => 11,
                     'indent' => 10.0,

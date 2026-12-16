@@ -29,7 +29,7 @@ final class AgentSchedules
     public const EVENTS = [
         RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::SHAREPOINT_DOCUMENT, RoutineEvents::MEETING,
         RoutineEvents::APPROVED, RoutineEvents::CHANGES_REQUESTED, RoutineEvents::TASK_COMPLETED,
-        RoutineEvents::FOLDER_CREATED,
+        RoutineEvents::FOLDER_CREATED, RoutineEvents::PROJECT_CREATED,
     ];
     private const WEEKDAYS = [1, 2, 3, 4, 5];
     private const KIND = 'schedule_proposal';

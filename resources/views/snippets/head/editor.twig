@@ -1,12 +1,12 @@
 {# The document editor's controls in the head bar, before Share and "…":
    save state, people editing, undo / redo, version history and comment.
    Each is a V5 head bar icon button; history is a `.menu`. #}
-{% set icon_button = 'flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content disabled:pointer-events-none disabled:opacity-40' %}
+{% set icon_button = 'flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content disabled:pointer-events-none disabled:opacity-35 cursor-pointer' %}
 
 <template x-if="item">
-	<div class="flex gap-1 items-center">
+	<div class="flex gap-0.5 items-center">
 		<span
-			class="hidden justify-center items-center size-8 md:flex text-content-dimmed"
+			class="hidden justify-center items-center size-7 md:flex text-content-dimmed"
 			:class="{
 				'text-alert': ['dirty', 'saving', 'queued', 'retrying', 'offline'].includes(saveState),
 				'text-failure': ['error', 'conflict'].includes(saveState)
@@ -14,7 +14,7 @@
 			:aria-label="statusLabel"
 			x-tooltip="statusLabel">
 			<i
-				class="text-xl ti"
+				class="text-[17px] ti"
 				:class="{
 					'ti-cloud-check': saveState === 'saved',
 					'ti-cloud-upload': ['dirty', 'saving'].includes(saveState),
@@ -25,7 +25,7 @@
 		</span>
 
 		<template x-if="activeCollaborators.length">
-			<div class="hidden items-center -space-x-2 md:flex me-1" x-tooltip.raw="{{ __('Active collaborators') }}">
+			<div class="hidden items-center -space-x-2 md:flex mx-1" x-tooltip.raw="{{ __('Active collaborators') }}">
 				<template x-for="session in activeCollaborators" :key="session.id || session.tab_id">
 					<x-avatar class="avatar-xs avatar-outline" :title="collaboratorName(session)"></x-avatar>
 				</template>
@@ -33,34 +33,51 @@
 		</template>
 
 		<template x-if="conflict">
-			<div class="flex gap-1 items-center">
-				<button type="button" class="{{ icon_button }} text-alert" @click="reloadRemoteVersion()" aria-label="{{ __('Reload latest version') }}" x-tooltip.raw="{{ __('Reload latest version') }}">
-					<i class="text-xl ti ti-refresh"></i>
+			<div class="flex gap-0.5 items-center">
+				<button type="button" class="{{ icon_button }} !text-alert" @click="reloadRemoteVersion()" aria-label="{{ __('Reload latest version') }}" x-tooltip.raw="{{ __('Reload latest version') }}">
+					<i class="text-[17px] ti ti-refresh"></i>
 				</button>
 
-				<button type="button" class="{{ icon_button }} text-alert" @click="keepLocalVersion()" aria-label="{{ __('Keep my version') }}" x-tooltip.raw="{{ __('Keep my version') }}">
-					<i class="text-xl ti ti-check"></i>
+				<button type="button" class="{{ icon_button }} !text-alert" @click="keepLocalVersion()" aria-label="{{ __('Keep my version') }}" x-tooltip.raw="{{ __('Keep my version') }}">
+					<i class="text-[17px] ti ti-check"></i>
 				</button>
 			</div>
 		</template>
 
 		<button type="button" class="{{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
-			<i class="text-xl ti ti-arrow-back-up"></i>
+			<i class="text-[17px] ti ti-arrow-back-up"></i>
 		</button>
 
 		<button type="button" class="{{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
-			<i class="text-xl ti ti-arrow-forward-up"></i>
+			<i class="text-[17px] ti ti-arrow-forward-up"></i>
 		</button>
 
-		{# The Routines that keep this page up to date (e18): set on the Routines page, run from here. #}
-		<template x-if="pageRoutines.length > 0">
-			<div class="relative" @click.outside="$refs.pageRoutinesMenu.removeAttribute('data-open')" @keydown.escape.window="$refs.pageRoutinesMenu.removeAttribute('data-open')">
-				<button type="button" class="{{ icon_button }}" aria-label="{{ __('Routines of this page') }}" x-tooltip.raw="{{ __('Routines of this page') }}" @click="$refs.pageRoutinesMenu.toggleAttribute('data-open')">
-					<i class="text-xl ti ti-clock-play"></i>
-				</button>
+		<span class="hidden sm:block w-px h-4 mx-1 bg-line-dimmed" aria-hidden="true"></span>
 
-				<div class="menu w-[min(20rem,calc(100vw-2rem))] whitespace-normal" x-ref="pageRoutinesMenu">
-					<div class="py-1 px-4 font-semibold">{{ __('Routines of this page') }}</div>
+		{# One menu for the document (Yves, 23/11, « one menu per zone »): its activity, the Routines of this page and
+		   the resolved comments, the two lists as sub-menus with a way back; with neither, the button opens the activity at once. Undo,
+		   redo and Comment stay visible. #}
+		<div class="relative" x-data="{ docMenu: false, docSub: null }" @click.outside="docMenu = false" @keydown.escape.window="docMenu = false">
+			<button type="button" class="{{ icon_button }}" aria-haspopup="menu" :aria-expanded="docMenu.toString()" data-testid="editor-document-menu"
+				:aria-label="pageRoutines.length || resolvedComments.length ? {{ __('Document')|json_encode|e('html_attr') }} : {{ p__('heading', 'Activity')|json_encode|e('html_attr') }}"
+				x-tooltip="pageRoutines.length || resolvedComments.length ? {{ __('Document')|json_encode|e('html_attr') }} : {{ p__('heading', 'Activity')|json_encode|e('html_attr') }}"
+				@click="if (!pageRoutines.length && !resolvedComments.length) { docMenu = false; openActivity(); return } docSub = null; docMenu = !docMenu">
+				<i class="text-[17px] ti ti-file-description"></i>
+			</button>
+
+			<div class="menu w-[min(20rem,calc(100vw-2rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto whitespace-normal end-0 start-auto" :data-open="docMenu ? '' : null">
+				<ul x-show="!docSub">
+					<li><button type="button" class="menu-item" @click="docMenu = false; openActivity()"><i class="ti ti-history"></i>{{ p__('heading', 'Activity') }}</button></li>
+					<template x-if="pageRoutines.length > 0">
+						<li><button type="button" class="menu-item" @click.stop="docSub = 'routines'"><i class="ti ti-repeat"></i>{{ __('Routines of this page') }}<i class="ti ti-chevron-right ms-auto text-content-dimmed"></i></button></li>
+					</template>
+					<template x-if="resolvedComments.length > 0">
+						<li><button type="button" class="menu-item" @click.stop="docSub = 'resolved'"><i class="ti ti-message-check"></i>{{ __('Resolved comments') }}<span class="ms-auto text-xs text-content-dimmed" x-text="resolvedComments.length"></span><i class="ti ti-chevron-right text-content-dimmed"></i></button></li>
+					</template>
+				</ul>
+
+				<div x-show="docSub === 'routines'" x-cloak>
+					<button type="button" class="font-semibold menu-item" @click.stop="docSub = null"><i class="ti ti-chevron-left"></i>{{ __('Routines of this page') }}</button>
 					<ul>
 						<template x-for="routine in pageRoutines" :key="routine.id">
 							{# One line per Routine; its gestures are the head bar's own icon buttons. #}
@@ -82,18 +99,10 @@
 						</template>
 					</ul>
 				</div>
-			</div>
-		</template>
 
-		{# Resolved threads (r10): they left the page; here they can be reopened. #}
-<template x-if="resolvedComments.length > 0">
-<div class="relative" @click.outside="$refs.resolvedMenu.removeAttribute('data-open')" @keydown.escape.window="$refs.resolvedMenu.removeAttribute('data-open')">
-<button type="button" class="{{ icon_button }}" aria-label="{{ __('Resolved comments') }}" x-tooltip.raw="{{ __('Resolved comments') }}" @click="$refs.resolvedMenu.toggleAttribute('data-open')">
-<i class="text-xl ti ti-message-check"></i>
-</button>
-<div class="menu w-[min(20rem,calc(100vw-2rem))] whitespace-normal" x-ref="resolvedMenu">
-<div class="py-1 px-4 font-semibold">{{ __('Resolved comments') }}</div>
-<template x-for="comment in resolvedComments" :key="comment.id">
+				<div x-show="docSub === 'resolved'" x-cloak>
+					<button type="button" class="font-semibold menu-item" @click.stop="docSub = null"><i class="ti ti-chevron-left"></i>{{ __('Resolved comments') }}</button>
+					<template x-for="comment in resolvedComments" :key="comment.id">
 <div class="flex gap-2 items-start py-2 px-4">
 <div class="min-w-0 grow text-sm">
 <div class="truncate text-content-dimmed" x-text="comment.excerpt || ''"></div>
@@ -102,17 +111,14 @@
 <button type="button" class="button button-xs button-outline shrink-0" x-show="canModerateComments && canCommentDocument" @click="reopenComment(comment)">{{ p__('button', 'Reopen') }}</button>
 </div>
 </template>
-</div>
-</div>
-</template>
-
-{# The document's activity (e20): its versions, who made them, what they changed. #}
-		<button type="button" class="{{ icon_button }}" aria-label="{{ p__('heading', 'Activity') }}" @click="openActivity()" x-tooltip.raw="{{ p__('heading', 'Activity') }}">
-			<i class="text-xl ti ti-history"></i>
-		</button>
+				</div>
+			</div>
+		</div>
 
 		<button type="button" class="{{ icon_button }}" data-editor-comment-trigger @click="openCommentComposer({ event: $event })" :disabled="!editor || !canCommentDocument" aria-label="{{ __('Comment') }}" x-tooltip.raw="{{ __('Comment') }}">
-			<i class="text-xl ti ti-message-plus"></i>
+			<i class="text-[17px] ti ti-message-plus"></i>
 		</button>
+
+		<span class="hidden sm:block w-px h-4 mx-1 bg-line-dimmed" aria-hidden="true"></span>
 	</div>
 </template>

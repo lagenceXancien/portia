@@ -119,6 +119,12 @@ class MessageResource implements JsonSerializable
             // Les réponses des anciens assistants en mode agent gardent leur
             // travail affiché ; aucune nouvelle ne porte cette méta.
             'agent' => self::agentView($res->getMeta('agent')),
+            'speaker' => self::speakerView($res->getMeta('speaker')),
+            'deliverables' => self::deliverablesView($res->getMeta('deliverables')),
+            'process_handoff' => (bool) $res->getMeta('process_handoff'),
+            'process_user_action' => (bool) ($res->getMeta('process_user_action') || $res->getMeta('process_choice_turn')),
+            'timeline_event' => (bool) $res->getMeta('timeline_event'),
+            'timeline_icon' => is_string($res->getMeta('timeline_icon')) ? $res->getMeta('timeline_icon') : null,
             'input_labels' => array_values(array_filter((array) $res->getMeta('agent_input_labels'), 'is_string')),
 
             'parent_id' => $res->getParent()
@@ -170,6 +176,61 @@ class MessageResource implements JsonSerializable
         }
 
         return $data;
+    }
+
+    /** Named Agent/colleague speaker identity for WhatsApp-style process messages in the Chat. */
+    private static function speakerView(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+        $name = trim((string) ($raw['name'] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+
+        return [
+            'name' => $name,
+            'role' => trim((string) ($raw['role'] ?? 'agent')) ?: 'agent',
+        ];
+    }
+
+    /**
+     * Claude-style deliverable cards attached directly to an Agent's message in the thread.
+     *
+     * @return list<array{id: string, title: string, subtitle: string, href: string}>
+     */
+    private static function deliverablesView(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $cards = [];
+        foreach ($raw as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $id = trim((string) ($entry['id'] ?? ''));
+            $title = trim((string) ($entry['title'] ?? ''));
+            if ($id === '' || $title === '') {
+                continue;
+            }
+            $rawSub = trim((string) ($entry['subtitle'] ?? ''));
+            $subtitle = match ($rawSub) {
+                '', 'Report' => __('Report'),
+                'Deliverable' => __('Deliverable'),
+                'Document' => __('Document'),
+                default => $rawSub,
+            };
+            $cards[] = [
+                'id' => $id,
+                'title' => $title,
+                'subtitle' => $subtitle,
+                'href' => trim((string) ($entry['href'] ?? '')) ?: '/app/editor/' . $id,
+            ];
+        }
+
+        return $cards;
     }
 
     /** Ce que le navigateur voit du travail d'un ancien tour agent : jamais les sources ni un montant. */
@@ -441,7 +502,11 @@ class MessageResource implements JsonSerializable
         MessageEntity $message,
         array $parts
     ): array {
-        if ($message->getRole() !== MessageRole::ASSISTANT) {
+        // While the answer streams, its text has not arrived yet: the
+        // fallback would stay on screen above the real answer.
+        if ($message->getRole() !== MessageRole::ASSISTANT
+            || in_array('streaming', $this->extend, true)
+        ) {
             return $parts;
         }
 
@@ -472,23 +537,19 @@ class MessageResource implements JsonSerializable
     private function buildGeneratedFileNarrative(array $files): string
     {
         if (count($files) > 1) {
-            return 'Your files are ready. They are attached to this message and available to download.';
+            return __('Your files are ready. They are attached to this message and available to download.');
         }
 
-        $file = $files[0];
-
-        $intro = match (strtolower($file->getExtension())) {
-            'pdf' => 'Your PDF is ready.',
-            'docx' => 'Your Word document is ready.',
-            'xlsx' => 'Your spreadsheet is ready.',
-            'csv' => 'Your CSV export is ready.',
-            'json' => 'Your JSON file is ready.',
-            'xml' => 'Your XML file is ready.',
-            'md', 'markdown' => 'Your Markdown document is ready.',
-            'html' => 'Your HTML document is ready.',
-            default => 'Your file is ready.',
+        return match (strtolower($files[0]->getExtension())) {
+            'pdf' => __('Your PDF is ready. It is attached to this message and available to download.'),
+            'docx' => __('Your Word document is ready. It is attached to this message and available to download.'),
+            'xlsx' => __('Your spreadsheet is ready. It is attached to this message and available to download.'),
+            'csv' => __('Your CSV export is ready. It is attached to this message and available to download.'),
+            'json' => __('Your JSON file is ready. It is attached to this message and available to download.'),
+            'xml' => __('Your XML file is ready. It is attached to this message and available to download.'),
+            'md', 'markdown' => __('Your Markdown document is ready. It is attached to this message and available to download.'),
+            'html' => __('Your HTML document is ready. It is attached to this message and available to download.'),
+            default => __('Your file is ready. It is attached to this message and available to download.'),
         };
-
-        return $intro . ' It is attached to this message and available to download.';
     }
 }

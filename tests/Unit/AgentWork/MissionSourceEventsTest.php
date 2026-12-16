@@ -45,5 +45,18 @@ final class MissionSourceEventsTest extends TestCase
         $generatedLink = new WorkFolderLinkEntity($folder, WorkFolderLinkType::LIBRARY_ITEM, $generated->getId(), $owner);
         $events->folderLink($generatedLink);
         self::assertCount(1, $store->list('trigger_event', (string) $workspace->getId()));
+
+        // Recette 08/12: a page created in the folder, by a person or by an Agent through the gate, is heard too.
+        $page = \Tests\Support\Fixtures::document($workspace, $owner, 'Brief');
+        $events->documentAdded($folder, $page);
+        $written = \Tests\Support\Fixtures::document($workspace, $owner, 'Brief écrit par un Agent');
+        $events->documentAdded($folder, $written, byAgent: true);
+        $rows = array_column(array_column($store->list('trigger_event', (string) $workspace->getId()), 'payload'), null, 'version');
+        self::assertSame([(string) $folder->getId()], $rows[(string) $page->getId()]['folders']);
+        self::assertFalse($rows[(string) $page->getId()]['triggered']);
+        // The Agent's page: a waiting process step reads it, a routine does not start on it again.
+        self::assertTrue($rows[(string) $written->getId()]['triggered']);
+        $starts = array_column(array_column($store->list('process_event', (string) $workspace->getId()), 'payload'), 'folder_id');
+        self::assertCount(2, $starts);
     }
 }

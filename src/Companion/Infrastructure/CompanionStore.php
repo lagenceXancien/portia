@@ -1,0 +1,723 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Companion\Infrastructure;
+
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
+use Ramsey\Uuid\Uuid;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Portia on the person's computer: pairings, computers and the actions the Chat sends them.
+ *
+ * Plain SQL rather than entities: the computer's long poll and the Chat's wait both read rows another process
+ * just wrote, and an entity manager would hand back its own stale copy.
+ */
+final class CompanionStore
+{
+    /** A computer that has not asked for work for this long is not offered to the Chat. */
+    public const ONLINE_SECONDS = 90;
+
+    /** How long the computer waits for an answer in Portia before refusing. */
+    public const APPROVAL_SECONDS = 120;
+
+    private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    private const PAIRING_MINUTES = 10;
+
+    public function __construct(private Connection $db)
+    {
+    }
+
+    /** @return array{id:string,code:string,secret:string,expires_in:int} */
+    public function createPairing(string $name, string $platform, string $version): array
+    {
+        $this->db->executeStatement('DELETE FROM companion_pairing WHERE expires_at < ?', [self::now(-3600)]);
+
+        $id = Uuid::uuid4();
+        $secret = bin2hex(random_bytes(24));
+        $code = self::code();
+        $this->db->insert('companion_pairing', [
+            'id' => $id->getBytes(),
+            'code' => $code,
+            'secret_hash' => hash('sha256', $secret),
+            'name' => self::clip($name, 80, 'Ordinateur'),
+            'platform' => self::clip($platform, 16, 'windows'),
+            'version' => self::clip($version, 32, '0'),
+            'status' => 'pending',
+            'user_id' => null,
+            'created_at' => self::now(),
+            'expires_at' => self::now(self::PAIRING_MINUTES * 60),
+        ], ['id' => ParameterType::BINARY]);
+
+        return ['id' => $id->toString(), 'code' => $code, 'secret' => $secret, 'expires_in' => self::PAIRING_MINUTES * 60];
+    }
+
+    /** A pairing still waiting for its code to be confirmed, for the page that confirms it. */
+    public function pendingPairing(string $code): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            "SELECT name, platform, code FROM companion_pairing WHERE code = ? AND status = 'pending' AND expires_at > ?",
+            [self::normalizeCode($code), self::now()]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /** The signed-in person says yes or no to a code; false when there is no such waiting code. */
+    public function decidePairing(string $code, UserEntity $user, bool $approve): bool
+    {
+        return $this->db->executeStatement(
+            "UPDATE companion_pairing SET status = ?, user_id = ? WHERE code = ? AND status = 'pending' AND expires_at > ?",
+            [$approve ? 'approved' : 'refused', self::bytes($user), self::normalizeCode($code), self::now()],
+            [ParameterType::STRING, ParameterType::BINARY]
+        ) === 1;
+    }
+
+    /**
+     * What the computer learns when it asks about its pairing. Once approved, the token is made and handed over
+     * exactly once: the pairing is then spent.
+     *
+     * @return array{status:string,token?:string,device?:array{id:string,name:string},account?:array{name:string}}
+     */
+    public function claimPairing(string $id, string $secret): array
+    {
+        if (!Uuid::isValid($id)) {
+            return ['status' => 'expired'];
+        }
+        $row = $this->db->fetchAssociative(
+            'SELECT * FROM companion_pairing WHERE id = ?',
+            [Uuid::fromString($id)->getBytes()],
+            [ParameterType::BINARY]
+        );
+        if ($row === false || !hash_equals((string) $row['secret_hash'], hash('sha256', $secret))) {
+            return ['status' => 'expired'];
+        }
+        if ($row['status'] === 'refused') {
+            return ['status' => 'refused'];
+        }
+        if ($row['status'] !== 'approved') {
+            return ['status' => $row['expires_at'] > self::now() && $row['status'] === 'pending' ? 'pending' : 'expired'];
+        }
+
+        // Spend the pairing first: two polls racing must not both get a token.
+        $spent = $this->db->executeStatement(
+            "UPDATE companion_pairing SET status = 'claimed' WHERE id = ? AND status = 'approved'",
+            [$row['id']],
+            [ParameterType::BINARY]
+        );
+        if ($spent !== 1) {
+            return ['status' => 'expired'];
+        }
+
+        $token = 'pc_' . bin2hex(random_bytes(32));
+        $device = Uuid::uuid4();
+        $this->db->insert('companion_device', [
+            'id' => $device->getBytes(),
+            'user_id' => $row['user_id'],
+            'name' => $row['name'],
+            'platform' => $row['platform'],
+            'version' => $row['version'],
+            'token_hash' => hash('sha256', $token),
+            'folders' => '[]',
+            'created_at' => self::now(),
+            'last_seen_at' => self::now(),
+        ], ['id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+
+        return [
+            'status' => 'approved',
+            'token' => $token,
+            'device' => ['id' => $device->toString(), 'name' => (string) $row['name']],
+            'account' => ['name' => $this->accountName($row['user_id'])],
+        ];
+    }
+
+    /** The computer a token belongs to, with its owner's id as bytes; null when unknown or unlinked. */
+    public function deviceByToken(string $token): ?array
+    {
+        if ($token === '') {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(
+            'SELECT d.*, u.status AS user_status FROM companion_device d JOIN user u ON u.id = d.user_id WHERE d.token_hash = ?',
+            [hash('sha256', $token)]
+        );
+        if ($row === false || (int) $row['user_status'] !== 1) {
+            return null;
+        }
+        $this->db->executeStatement('UPDATE companion_device SET last_seen_at = ? WHERE id = ?', [self::now(), $row['id']], [ParameterType::STRING, ParameterType::BINARY]);
+
+        return $row;
+    }
+
+    /**
+     * @param list<array{path:string,label:string}> $folders
+     * @param list<array{path:string,label:string}> $rules
+     */
+    public function hello(array $device, string $name, string $version, array $folders, array $rules = [], array $places = []): void
+    {
+        $stored = json_encode(['folders' => $folders, 'rules' => $rules, 'places' => $places], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->db->executeStatement(
+            'UPDATE companion_device SET name = ?, version = ?, folders = ? WHERE id = ?',
+            [self::clip($name, 80, (string) $device['name']), self::clip($version, 32, (string) $device['version']), $stored, $device['id']],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
+        );
+    }
+
+    public function accountName(string $userBytes): string
+    {
+        $row = $this->db->fetchAssociative('SELECT first_name, last_name, email FROM user WHERE id = ?', [$userBytes], [ParameterType::BINARY]);
+        if ($row === false) {
+            return '';
+        }
+        $name = trim($row['first_name'] . ' ' . mb_substr((string) $row['last_name'], 0, 1) . ($row['last_name'] ? '.' : ''));
+
+        return $name !== '' ? $name : (string) $row['email'];
+    }
+
+    /** @return list<array{id:string,name:string,platform:string,version:string,folders:list<array{path:string,label:string}>,created_at:string,last_seen_at:?string,online:bool}> */
+    public function devicesOf(UserEntity $user): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT * FROM companion_device WHERE user_id = ? ORDER BY created_at DESC',
+            [self::bytes($user)],
+            [ParameterType::BINARY]
+        );
+
+        // Where each folder is filed (24/11: the folders live in the projects now), shown beside it on « My computers ».
+        $filed = $this->db->fetchAllAssociative(
+            'SELECT p.device_id, p.path, w.id AS project_id, w.name AS project_name FROM companion_project_folder p'
+            . ' JOIN work_folder w ON w.id = p.work_folder_id WHERE p.user_id = ? ORDER BY w.name ASC',
+            [self::bytes($user)],
+            [ParameterType::BINARY]
+        );
+
+        return array_map(function (array $row) use ($filed): array {
+            $device = self::present($row);
+            foreach ($device['folders'] as $i => $folder) {
+                $device['folders'][$i]['projects'] = [];
+                foreach ($filed as $f) {
+                    if ($f['device_id'] === $row['id'] && self::covers(['folders' => json_encode([$folder])], (string) $f['path'])) {
+                        $device['folders'][$i]['projects'][] = ['id' => Uuid::fromBytes($f['project_id'])->toString(), 'name' => (string) $f['project_name']];
+                    }
+                }
+            }
+
+            return $device;
+        }, $rows);
+    }
+
+    /** The computer the Chat may use for this person: the one that asked for work most recently, if it is online. */
+    public function onlineDeviceOf(UserEntity $user): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT * FROM companion_device WHERE user_id = ? AND last_seen_at > ? ORDER BY last_seen_at DESC',
+            [self::bytes($user), self::now(-self::ONLINE_SECONDS)],
+            [ParameterType::BINARY]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    public function deviceOf(UserEntity $user, string $deviceId): ?array
+    {
+        if (!Uuid::isValid($deviceId)) {
+            return null;
+        }
+        $row = $this->db->fetchAssociative(
+            'SELECT * FROM companion_device WHERE id = ? AND user_id = ?',
+            [Uuid::fromString($deviceId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /** Unlinking forgets the computer: its token stops working and its waiting actions go with it. */
+    public function forget(string $deviceBytes): void
+    {
+        $this->db->executeStatement('DELETE FROM companion_action WHERE device_id = ?', [$deviceBytes], [ParameterType::BINARY]);
+        $this->db->executeStatement('DELETE FROM companion_device WHERE id = ?', [$deviceBytes], [ParameterType::BINARY]);
+    }
+
+    /** @param array<string,mixed> $params */
+    public function enqueue(
+        array $device,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $title,
+        string $kind,
+        array $params,
+        ?string $conversationId = null,
+    ): string {
+        $id = Uuid::uuid4();
+        $this->db->insert('companion_action', [
+            'id' => $id->getBytes(),
+            'device_id' => $device['id'],
+            'workspace_id' => $workspace->getId()->getValue()->getBytes(),
+            'user_id' => self::bytes($user),
+            'conversation_id' => $conversationId,
+            'conversation_title' => self::clip($title, 255, 'Chat'),
+            'kind' => $kind,
+            'params' => json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'status' => 'pending',
+            'created_at' => self::now(),
+        ], ['id' => ParameterType::BINARY, 'device_id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+
+        return $id->toString();
+    }
+
+    /** The oldest action waiting for this computer, now marked as taken; null when there is none. */
+    public function claimNext(array $device): ?array
+    {
+        // What nobody collected in five minutes is no longer awaited by any Chat.
+        $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE device_id = ? AND status = 'pending' AND created_at < ?",
+            [self::now(), $device['id'], self::now(-300)],
+            [ParameterType::STRING, ParameterType::BINARY]
+        );
+        $row = $this->db->fetchAssociative(
+            "SELECT * FROM companion_action WHERE device_id = ? AND status = 'pending' ORDER BY created_at ASC",
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+        if ($row === false) {
+            return null;
+        }
+        $taken = $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'claimed' WHERE id = ? AND status = 'pending'",
+            [$row['id']],
+            [ParameterType::BINARY]
+        );
+
+        return $taken === 1 ? $row : null;
+    }
+
+    /** @param array<string,mixed>|null $output */
+    public function finish(array $device, string $actionId, string $status, ?array $output, ?string $error): bool
+    {
+        if (!Uuid::isValid($actionId) || !in_array($status, ['done', 'refused', 'failed'], true)) {
+            return false;
+        }
+        $result = json_encode(['output' => $output, 'error' => $error], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return $this->db->executeStatement(
+            "UPDATE companion_action SET status = ?, result = ?, finished_at = ? WHERE id = ? AND device_id = ? AND status = 'claimed'",
+            [$status, $result, self::now(), Uuid::fromString($actionId)->getBytes(), $device['id']],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
+        ) === 1;
+    }
+
+    /** @return array{status:string,output:?array,error:?string} */
+    public function outcome(string $actionId): array
+    {
+        $row = $this->db->fetchAssociative('SELECT status, result FROM companion_action WHERE id = ?', [Uuid::fromString($actionId)->getBytes()], [ParameterType::BINARY]);
+        if ($row === false) {
+            return ['status' => 'expired', 'output' => null, 'error' => null];
+        }
+        $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
+
+        return [
+            'status' => (string) $row['status'],
+            'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
+            'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+        ];
+    }
+
+    /**
+     * What waits for this person's approval right now, for the card in the Chat: actions the computer took but
+     * has not finished that need an approval, at most five minutes old.
+     *
+     * Everything is approved in Portia since 24/11 (Yves: « le pilotage complet dans Portia »); the computer keeps
+     * one guard of its own, the folders, which only a person picking on the computer can add.
+     *
+     * @return list<array{id:string,kind:string,summary:string,path:string,preview:string,command:string,asked_at:string,choices:list<string>}>
+     */
+    public function awaitingApproval(UserEntity $user): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, device_id, kind, params, conversation_id, created_at FROM companion_action WHERE user_id = ? AND status = 'claimed'"
+            . " AND decision IS NULL AND kind IN ('write_file','run_command','add_folder') AND created_at > ? ORDER BY created_at ASC",
+            [self::bytes($user), self::now(-300)],
+            [ParameterType::BINARY]
+        );
+        // A folder the person clicked on « My computers » was approved by that click: no card for it.
+        $rows = array_values(array_filter(
+            $rows,
+            fn (array $row): bool => (json_decode((string) $row['params'], true)['confirmed'] ?? false) !== true
+        ));
+
+        return array_map(function (array $row): array {
+            $params = json_decode((string) $row['params'], true) ?: [];
+
+            return [
+                'id' => Uuid::fromBytes($row['id'])->toString(),
+                'kind' => (string) $row['kind'],
+                'summary' => (string) ($params['summary'] ?? ''),
+                'path' => (string) ($params['path'] ?? $params['cwd'] ?? ''),
+                'preview' => mb_substr((string) ($params['content'] ?? ''), 0, 2000),
+                'command' => (string) ($params['command'] ?? ''),
+                'asked_at' => (string) $row['created_at'],
+                // Seconds left before the computer refuses on its own (it waits two minutes for an answer). Counted
+                // here, on the server's clock, so the browser's clock and time zone never enter the countdown.
+                'expires_in' => max(0, self::APPROVAL_SECONDS - (time() - (int) strtotime((string) $row['created_at']))),
+                'device_id' => Uuid::fromBytes($row['device_id'])->toString(),
+                'choices' => self::choices((string) $row['kind'], $row['conversation_id'] !== null),
+            ];
+        }, $rows);
+    }
+
+    /** The answers an approval can take: the third one depends on what is asked. */
+    private static function choices(string $kind, bool $hasConversation): array
+    {
+        return match (true) {
+            $kind === 'write_file' => ['approved', 'always_folder', 'refused'],
+            $kind === 'run_command' && $hasConversation => ['approved', 'conversation_hour', 'refused'],
+            default => ['approved', 'refused'],
+        };
+    }
+
+    /** The person answers an approval in Portia; the computer reads it. False when not possible. */
+    public function decide(UserEntity $user, string $actionId, string $decision): bool
+    {
+        if (!Uuid::isValid($actionId)) {
+            return false;
+        }
+        $row = $this->db->fetchAssociative(
+            "SELECT kind, conversation_id FROM companion_action WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($row === false || !in_array($decision, self::choices((string) $row['kind'], $row['conversation_id'] !== null), true)) {
+            return false;
+        }
+
+        return $this->db->executeStatement(
+            "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            [$decision, Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
+        ) === 1;
+    }
+
+    /**
+     * Portia asks the computer for something the person just did on « My computers »: browse its folders, add the
+     * folder they clicked, drop a folder or a rule, undo a write, show a file. The computer refuses system folders
+     * on its own, whatever is asked (Yves, 24/11: folders are chosen in Portia, not in a Windows window).
+     *
+     * @param array<string,mixed> $params
+     */
+    public function request(array $device, WorkspaceEntity $workspace, UserEntity $user, string $kind, array $params): ?string
+    {
+        if (!in_array($kind, self::REQUESTS, true)) {
+            return null;
+        }
+        if ($kind === 'add_folder') {
+            // Clicked by the person on the page: that click is the approval.
+            $params = ['path' => (string) ($params['path'] ?? ''), 'confirmed' => true];
+        }
+
+        return $this->enqueue($device, $workspace, $user, 'Portia', $kind, $params);
+    }
+
+    public const REQUESTS = ['pick_folder', 'browse', 'add_folder', 'list_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
+
+    /** What came back from an action this person asked for; null when it is not theirs. */
+    public function outcomeFor(UserEntity $user, string $actionId): ?array
+    {
+        if (!Uuid::isValid($actionId)) {
+            return null;
+        }
+        $mine = $this->db->fetchOne(
+            'SELECT 1 FROM companion_action WHERE id = ? AND user_id = ?',
+            [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return $mine === false ? null : $this->outcome($actionId);
+    }
+
+    /**
+     * What the Chat did on this computer lately, for « My computers ».
+     *
+     * @return list<array{id:string,kind:string,summary:string,path:string,status:string,error:?string,created_at:string,undoable:bool}>
+     */
+    public function activity(array $device, int $limit = 20): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, kind, params, status, result, created_at FROM companion_action WHERE device_id = ?"
+            . " AND kind IN ('list_folder','read_file','write_file','run_command','add_folder') AND conversation_title <> 'Portia' ORDER BY created_at DESC LIMIT " . max(1, $limit),
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+        $undone = $this->db->fetchFirstColumn(
+            "SELECT params FROM companion_action WHERE device_id = ? AND kind = 'undo' AND status = 'done'",
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+        $undone = array_filter(array_map(fn ($p) => json_decode((string) $p, true)['action_id'] ?? null, $undone));
+
+        return array_map(function (array $row) use ($undone): array {
+            $params = json_decode((string) $row['params'], true) ?: [];
+            $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
+            $id = Uuid::fromBytes($row['id'])->toString();
+
+            return [
+                'id' => $id,
+                'kind' => (string) $row['kind'],
+                'summary' => (string) ($params['summary'] ?? ''),
+                'path' => (string) ($params['path'] ?? $params['cwd'] ?? ''),
+                'status' => in_array($id, $undone, true) ? 'undone' : (string) $row['status'],
+                'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+                'created_at' => (string) $row['created_at'],
+                'undoable' => $row['kind'] === 'write_file' && $row['status'] === 'done' && !in_array($id, $undone, true),
+            ];
+        }, $rows);
+    }
+
+    /** The decision given in Portia on this computer's action, if any. */
+    public function decisionFor(array $device, string $actionId): ?string
+    {
+        if (!Uuid::isValid($actionId)) {
+            return null;
+        }
+        $decision = $this->db->fetchOne(
+            'SELECT decision FROM companion_action WHERE id = ? AND device_id = ?',
+            [Uuid::fromString($actionId)->getBytes(), $device['id']],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return is_string($decision) ? $decision : null;
+    }
+
+    /**
+     * The computer folders this person filed in a project (Yves, 24/11: « les dossiers de l'ordinateur deviennent des
+     * dossiers de projet »). Personal: only their owner can reach that computer, so nobody else sees them.
+     *
+     * @return list<array{id:string,device_id:string,device_name:string,online:bool,path:string,label:string,available:bool}>
+     */
+    public function projectFolders(UserEntity $user, string $workFolderId): array
+    {
+        if (!Uuid::isValid($workFolderId)) {
+            return [];
+        }
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT p.id, p.path, p.label, d.id AS device_id, d.name AS device_name, d.folders, d.last_seen_at'
+            . ' FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id'
+            . ' WHERE p.work_folder_id = ? AND p.user_id = ? ORDER BY p.created_at ASC',
+            [Uuid::fromString($workFolderId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return array_map(fn (array $row): array => self::presentProjectFolder($row), $rows);
+    }
+
+    /**
+     * File a folder of one of this person's computers in a project. The folder must already be authorized on that
+     * computer (or lie inside an authorized one): filing never widens what the computer lets Portia reach.
+     *
+     * @return array{folder:array,created:bool}|string the filed folder, or why it cannot be filed
+     */
+    public function fileInProject(UserEntity $user, string $workFolderId, string $deviceId, string $path): array|string
+    {
+        $device = $this->deviceOf($user, $deviceId);
+        $path = rtrim(trim($path), '\\/');
+        if ($device === null || !Uuid::isValid($workFolderId)) {
+            return 'not_found';
+        }
+        if ($path === '' || !self::covers($device, $path)) {
+            return 'not_authorized';
+        }
+        $folderBytes = Uuid::fromString($workFolderId)->getBytes();
+        $existing = $this->db->fetchOne(
+            'SELECT id FROM companion_project_folder WHERE work_folder_id = ? AND user_id = ? AND device_id = ? AND LOWER(path) = LOWER(?)',
+            [$folderBytes, self::bytes($user), $device['id'], $path],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING]
+        );
+        if (is_string($existing)) {
+            return ['folder' => $this->projectFolder($existing), 'created' => false];
+        }
+        $id = Uuid::uuid4();
+        $segments = preg_split('/[\\\\\/]/', $path) ?: [];
+        $this->db->insert('companion_project_folder', [
+            'id' => $id->getBytes(),
+            'work_folder_id' => $folderBytes,
+            'device_id' => $device['id'],
+            'user_id' => self::bytes($user),
+            'path' => mb_substr($path, 0, 500),
+            'label' => self::clip((string) end($segments), 80, $path),
+            'created_at' => self::now(),
+        ], ['id' => ParameterType::BINARY, 'work_folder_id' => ParameterType::BINARY, 'device_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+
+        return ['folder' => $this->projectFolder($id->getBytes()), 'created' => true];
+    }
+
+    /** Take a folder out of a project; the computer keeps it authorized. */
+    public function unfileFromProject(UserEntity $user, string $workFolderId, string $id): bool
+    {
+        if (!Uuid::isValid($workFolderId) || !Uuid::isValid($id)) {
+            return false;
+        }
+
+        return $this->db->executeStatement(
+            'DELETE FROM companion_project_folder WHERE id = ? AND work_folder_id = ? AND user_id = ?',
+            [Uuid::fromString($id)->getBytes(), Uuid::fromString($workFolderId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY]
+        ) === 1;
+    }
+
+    private function projectFolder(string $idBytes): array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT p.id, p.path, p.label, d.id AS device_id, d.name AS device_name, d.folders, d.last_seen_at'
+            . ' FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id WHERE p.id = ?',
+            [$idBytes],
+            [ParameterType::BINARY]
+        );
+
+        return self::presentProjectFolder((array) $row);
+    }
+
+    private static function presentProjectFolder(array $row): array
+    {
+        $online = $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS);
+
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'device_id' => Uuid::fromBytes($row['device_id'])->toString(),
+            'device_name' => (string) $row['device_name'],
+            'online' => $online,
+            'path' => (string) $row['path'],
+            'label' => (string) $row['label'],
+            // Reachable now: the computer answers, and the folder is still authorized there.
+            'available' => $online && self::covers(['folders' => $row['folders']], (string) $row['path']),
+        ];
+    }
+
+    /** Whether a path is one of the computer's authorized folders, or lies inside one (Windows: case does not count). */
+    public static function covers(array $device, string $path): bool
+    {
+        $path = strtolower(rtrim(str_replace('/', '\\', $path), '\\'));
+        foreach (self::folders($device) as $folder) {
+            $root = strtolower(rtrim(str_replace('/', '\\', $folder['path']), '\\'));
+            if ($root !== '' && ($path === $root || str_starts_with($path, $root . '\\'))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The paths of the computer folders filed in a project, for the Chat of that project. */
+    public function projectPaths(UserEntity $user, string $workFolderId, array $device): array
+    {
+        return array_values(array_filter(
+            $this->projectFolders($user, $workFolderId),
+            fn (array $f): bool => $f['device_id'] === Uuid::fromBytes($device['id'])->toString()
+        ));
+    }
+
+    /** The Chat stopped waiting: whatever the computer had not started is dropped. */
+    public function abandon(string $actionId): void
+    {
+        $this->db->executeStatement(
+            "UPDATE companion_action SET status = 'expired', finished_at = ? WHERE id = ? AND status IN ('pending','claimed')",
+            [self::now(), Uuid::fromString($actionId)->getBytes()],
+            [ParameterType::STRING, ParameterType::BINARY]
+        );
+    }
+
+    /** @return list<array{path:string,label:string}> */
+    public static function folders(array $device): array
+    {
+        $folders = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
+        if (is_array($folders) && isset($folders['folders'])) {
+            $folders = $folders['folders'];
+        }
+
+        return is_array($folders) ? array_values(array_filter($folders, fn ($f): bool => is_array($f) && is_string($f['path'] ?? null))) : [];
+    }
+
+    /**
+     * The folders where writes go without asking, as the computer reported them. Kept beside the folders, in the
+     * same column, so a hello from an older app (a plain list) still reads.
+     *
+     * @return list<array{path:string,label:string}>
+     */
+    public static function rules(array $device): array
+    {
+        return self::stored($device, 'rules');
+    }
+
+    /**
+     * The person's known folders on the computer (Desktop, Documents, Downloads…), so the Chat can name a folder the
+     * person speaks of, and the page can start its explorer there.
+     *
+     * @return list<array{path:string,label:string}>
+     */
+    public static function places(array $device): array
+    {
+        return self::stored($device, 'places');
+    }
+
+    /** @return list<array{path:string,label:string}> */
+    private static function stored(array $device, string $key): array
+    {
+        $stored = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
+        $list = is_array($stored) && isset($stored[$key]) && is_array($stored[$key]) ? $stored[$key] : [];
+
+        return array_values(array_filter($list, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
+    }
+
+    public static function present(array $row): array
+    {
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'name' => (string) $row['name'],
+            'platform' => (string) $row['platform'],
+            'version' => (string) $row['version'],
+            'folders' => self::folders($row),
+            'rules' => self::rules($row),
+            'places' => self::places($row),
+            'created_at' => (string) $row['created_at'],
+            'last_seen_at' => $row['last_seen_at'] !== null ? (string) $row['last_seen_at'] : null,
+            'online' => $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS),
+        ];
+    }
+
+    public static function normalizeCode(string $code): string
+    {
+        $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));
+
+        return strlen($code) === 8 ? substr($code, 0, 4) . '-' . substr($code, 4) : $code;
+    }
+
+    private static function code(): string
+    {
+        $code = '';
+        for ($i = 0; $i < 8; $i++) {
+            $code .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
+        }
+
+        return substr($code, 0, 4) . '-' . substr($code, 4);
+    }
+
+    private static function bytes(UserEntity $user): string
+    {
+        return $user->getId()->getValue()->getBytes();
+    }
+
+    private static function now(int $offsetSeconds = 0): string
+    {
+        return (new DateTimeImmutable())->modify(($offsetSeconds >= 0 ? '+' : '') . $offsetSeconds . ' seconds')->format('Y-m-d H:i:s');
+    }
+
+    private static function clip(string $value, int $length, string $fallback): string
+    {
+        $value = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $value));
+
+        return $value === '' ? $fallback : mb_substr($value, 0, $length);
+    }
+}

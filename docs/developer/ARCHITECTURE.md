@@ -142,7 +142,7 @@ Le détail des onze modules majeurs, flux, dépendances, données et points de v
 | `Assistant` | Assistants configurables, association de données et presets. |
 | `Dataset` | Sources de connaissance de type fichier ou lien. |
 | `File` | Métadonnées de fichiers, images et variantes. |
-| `WorkFolder` | Dossiers projet, tâches, objets, contacts, contexte, travaux et éléments liés. |
+| `WorkFolder` | Dossiers projet, tâches, objets, contexte, travaux et éléments liés. |
 | `ClientPresentation` | Éditeur Presenter, documents, partage, destinataires, commentaires et revue. |
 | `Progression` | Coaching, objectifs, activités, mémoires, maîtrise et feedback. |
 | `Billing` | Plans, snapshots, abonnements, commandes, coupons, crédits et passerelles de paiement. |
@@ -158,6 +158,12 @@ Le détail des onze modules majeurs, flux, dépendances, données et points de v
 | `Stat` | Statistiques agrégées. |
 | `VisualStudio` | Projets de canvas/graphes visuels et routage de modèles. |
 | `Cron` | Orchestration des tâches périodiques. |
+| `Access` | Décision d'accès commune : partages, rôles et mode `ACCESS_POLICY_MODE`. |
+| `AgentWork` | Agents et Routines : passages, outils, budgets, Temporal et répartiteur. |
+| `Composio` | Outils reliés par Composio, avec les comptes connectés de chacun. |
+| `Mcp` | Connexions MCP par espace et serveur MCP de Portia. |
+| `Microsoft` | Connexion Entra, SharePoint, Graph et départs des personnes. |
+| `Rag` | Recherche dans les documents (Pinecone) et droits SharePoint effectifs. |
 | `Presentation` | Toutes les interfaces web, API, admin, authentification et rendus. |
 
 ### 5.1 Workspace et isolation multi-tenant
@@ -182,7 +188,7 @@ Les lecteurs de documents comprennent PDF, Word, HTML, XML, JSON, YAML, CSV et t
 
 ### 5.3 Dossiers de travail et Presenter
 
-`WorkFolder` modélise le projet client : dossier, tâches, contacts, blocs de contexte, liens, travaux et éléments attachés. Il est consommé par les surfaces de chat, d'éditeur et de présentation.
+`WorkFolder` modélise le projet client : dossier, tâches, blocs de contexte, liens, travaux et éléments attachés. Il est consommé par les surfaces de chat, d'éditeur et de présentation.
 
 `ClientPresentation` gère la composition d'une présentation, son partage public, les destinataires, mots de passe éventuels, commentaires et état de revue. Les contenus textuels compatibles peuvent être rendus nativement ; les objets non rendables restent représentés comme pièces jointes. Les endpoints publics sont isolés des endpoints authentifiés et vérifient le secret ou le mot de passe de partage lorsque configuré.
 

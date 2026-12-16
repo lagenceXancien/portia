@@ -60,6 +60,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
             'assignee_id' => 'sometimes|nullable|uuid',
+            'assignee_ids' => 'sometimes|array',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
@@ -72,11 +73,9 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
         $payload = (object) $request->getParsedBody();
 
         $description = property_exists($payload, 'description') ? ($payload->description ?: null) : null;
-        $document = $this->createDocument($folder, $payload->title, $description, $user);
-        $task = new WorkFolderTaskEntity($folder, $payload->title, $document, $user);
+        $task = self::make($folder, $payload->title, $description, $user, $this->formatter);
 
         $task
-            ->setDescription($description)
             ->setStatus(property_exists($payload, 'status') && $payload->status
                 ? WorkFolderTaskStatus::from($payload->status)
                 : WorkFolderTaskStatus::TODO)
@@ -90,9 +89,49 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             ->setMetadata(property_exists($payload, 'metadata')
                 ? json_decode((string) json_encode($payload->metadata), true)
                 : null);
-        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+        if ($this->assignees !== null && property_exists($payload, 'assignee_ids')) {
+            // Several people at once (24/11); none listed leaves it with its creator.
+            $people = $this->assignees->resolveMany($payload->assignee_ids, $folder);
+            if ($people !== []) {
+                $task->setAssignees($people);
+            }
+        } elseif ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
             $task->setAssignee($this->assignees->resolve($payload->assignee_id, $folder));
         }
+
+        $this->documents->add($task->getDocument());
+        $this->tasks->add($task)->flush();
+        $this->notices?->assigned($task, $user);
+
+        return new JsonResponse(new WorkFolderTaskResource($task, $user), StatusCode::CREATED);
+    }
+
+    /**
+     * A task of a project and the page that keeps its notes, as « À faire » adds one; the AI's preparation of a new
+     * project adds its tasks the same way (lot 9 of « Projets »). Neither is stored yet.
+     */
+    public static function make(
+        WorkFolderEntity $folder,
+        string $title,
+        ?string $description,
+        UserEntity $user,
+        EditorDocumentFormatter $formatter
+    ): WorkFolderTaskEntity {
+        $document = new DocumentEntity(
+            $folder->getWorkspace(),
+            $user,
+            new Model(null),
+            new Title($title)
+        );
+
+        $content = trim((string) $description);
+        $document->setContent(new Content($content));
+        $document->setEditorValue($formatter->markdownToEditorValue($content));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $user);
+        $task->setDescription($description);
 
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
         $document
@@ -106,33 +145,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
                 ->addMeta('work_folder_parent_name', $folder->getParent()->getName());
         }
 
-        $this->documents->add($document);
-        $this->tasks->add($task)->flush();
-        $this->notices?->assigned($task, $user);
-
-        return new JsonResponse(new WorkFolderTaskResource($task, $user), StatusCode::CREATED);
-    }
-
-    private function createDocument(
-        WorkFolderEntity $folder,
-        string $title,
-        ?string $description,
-        UserEntity $user
-    ): DocumentEntity {
-        $document = new DocumentEntity(
-            $folder->getWorkspace(),
-            $user,
-            new Model(null),
-            new Title($title)
-        );
-
-        $content = trim((string) $description);
-        $document->setContent(new Content($content));
-        $document->setEditorValue($this->formatter->markdownToEditorValue($content));
-        $document->setVisibility(Visibility::WORKSPACE);
-        $document->setWorkFolder($folder);
-
-        return $document;
+        return $task;
     }
 
     private function assertProjectFolder(WorkFolderEntity $folder): void

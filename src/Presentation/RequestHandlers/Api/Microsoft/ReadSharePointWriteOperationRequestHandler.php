@@ -32,7 +32,13 @@ final class ReadSharePointWriteOperationRequestHandler extends MicrosoftWorkspac
         if ($operation === null) {
             throw new NotFoundException();
         }
-        $this->access->denyUnlessGranted(Permission::WORK_FOLDER_READ, $actor, $operation->getBinding()->getWorkFolder());
+        $binding = $operation->getBinding();
+        if ($binding !== null) {
+            $this->access->denyUnlessGranted(Permission::WORK_FOLDER_READ, $actor, $binding->getWorkFolder());
+        } elseif ($operation->getActor()?->getId()->equals($actor->getId()) !== true) {
+            // A write to a chosen folder (« Ranger dans SharePoint ») belongs to the person who sent it.
+            throw new NotFoundException();
+        }
         return new JsonResponse(['id' => (string) $operation->getId(), 'action' => $operation->getAction()->value, 'state' => $operation->getState()->value, 'item_id' => $operation->getResultItemId(), 'etag' => $operation->getResultEtag(), 'web_url' => $operation->getResultWebUrl(), 'uploaded_bytes' => $operation->getUploadedBytes(), 'chunks' => $operation->getChunkCount(), 'error_code' => $operation->getErrorCode()], headers: ['Cache-Control' => 'no-store']);
     }
 }

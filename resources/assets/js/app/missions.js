@@ -9,6 +9,8 @@ const errors = { missions_disabled: 'New starts aren’t open yet for this works
 Object.assign(errors, {
     mission_resource_not_found: 'This job was deleted or no longer exists.',
     no_deliverable: 'This work stopped before handing over its film. What it made is kept: “Resume” picks up where it left off.',
+    agent_failed: 'The Agent reported that it could not complete this work.',
+    agent_blocked: 'The Agent reported that it is blocked and cannot continue.',
     insufficient_credits: 'Your workspace is out of credits. Add credits to start this job.',
     agents_api_key_missing: 'This Agent’s engine isn’t connected yet. Your admin needs to enter its key.',
     authorization_mode_not_allowed: 'This Agent doesn’t allow this mode. Choose another one in the composer.',
@@ -80,6 +82,8 @@ export function friendlyError(error) {
     if (code === 'agent_model_not_available' || code === 'model_not_in_plan') return __('This agent’s model isn’t available in this workspace. Choose another agent or ask for an update.');
     if (errors[code]) return __(errors[code]);
     // Une panne du fournisseur n'est ni un manque de crédits ni une erreur de la personne.
+    // A.1.5 (22/11): the engine refused the work as it started, or its setup changed meanwhile; resuming starts it again.
+    if (code === 'provider_resource_configuration_changed' || (typeof code === 'string' && /^(agents|anthropic)_http_(400|422)$/.test(code))) return __('The Agent’s engine refused to start this work. Resume it to start again.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(401|403)$/.test(code)) return __('This Agent’s engine refuses the connection. Your admin needs to check its key.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(429|5\d\d)$|_unavailable$|_timeout$/.test(code)) return __('The Agent’s service isn’t responding right now. Try again in a few minutes: nothing was charged for this failure.');
     return __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -355,7 +359,7 @@ export function missionsData() {
         // le chat : c'est le même objet, il n'a qu'un rendu.
         operationFields(operation) { return operationFields(operation); },
         // Un outil natif se dit en une phrase ; son code se replie (agent-operations.js).
-        operationTitle(operation) { return (operation.native_provider && plainAction(operation.name, operation.arguments || {})) || this.toolLabel(operation.name); },
+        operationTitle(operation) { return (operation.native_provider && plainAction(operation.name, operation.arguments || {})) || operation.context?.what || String(this.toolLabel(operation.name) || '').replace(/ · [A-Z0-9_]+$/, ''); },
         operationTechnical(operation) { return Boolean(operation.native_provider && plainAction(operation.name, operation.arguments || {})); },
         toolLabel(tool) { return this.models.find(m => m.id === this.selected?.model)?.tool_labels?.[tool] || tool.replaceAll('_', ' '); },
     });

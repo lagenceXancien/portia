@@ -15,7 +15,8 @@
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" x-data="{
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" x-data="{
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			      status: {{ option.pwa.is_enabled is defined and option.pwa.is_enabled ? 'true' : 'false' }},
 			      file: null,
 			      icon: {{ pwa.icons[0].src is defined ? " '"~pwa.icons[0].src~"' " : 'null' }}
@@ -144,11 +145,13 @@
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button class="button button-accent" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

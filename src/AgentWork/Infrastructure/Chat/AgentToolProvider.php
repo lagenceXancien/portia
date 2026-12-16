@@ -14,6 +14,8 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
+use Ai\Infrastructure\Services\Tools\SplitToolInstructionsProviderInterface;
+use Ai\Infrastructure\Services\Tools\SystemContextSplit;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolInstructionsProviderInterface;
 use User\Domain\Entities\UserEntity;
@@ -27,7 +29,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * attend son accord ou part aussitôt, et ce qu'il produit revient ici au
  * tour suivant.
  */
-final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstructionsProviderInterface
+final class AgentToolProvider implements DynamicToolProviderInterface, SplitToolInstructionsProviderInterface
 {
     /** Les travaux relus pour le chat : les plus récents suffisent. */
     private const MAX_WORK = 5;
@@ -50,8 +52,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         if (!$this->folders) { return null; }
         try { $folder = $this->folders->ofId(new \Shared\Domain\ValueObjects\Id($folderId)); } catch (\Throwable) { return null; }
         $sameWorkspace = $folder !== null && (string) $folder->getWorkspace()->getId() === (string) $workspace->getId();
-        // A project or subfolder works under its client's brand.
-        $folder = $sameWorkspace ? $folder->getRootClient() : null;
+        // A folder works under its Projet's brand.
+        $folder = $sameWorkspace ? $folder->getRootProject() : null;
         if ($folder === null) {
             return null;
         }
@@ -79,6 +81,11 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
     }
 
+    public const NO_PROCESS = 'PROCESSES: in this conversation you cannot create or change a process (a workflow). There is no '
+        . 'page, menu or setting where a process is created: never mention one, whatever another rule says about pages. '
+        . 'The only way: in a shared workspace, its owner (or a person the owner allowed) describes the process to you in the '
+        . 'Chat. When the person asks for a process, answer exactly that in one or two sentences.';
+
     public function __construct(
         private RuntimeProfile $profile,
         private AgentDefinitions $agents,
@@ -91,10 +98,19 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         private ?\AgentWork\Application\MissionAccess $access = null,
         private ?\AgentWork\Application\McpForAgents $mcp = null,
         private ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
+        private ?\AgentWork\Application\AgentConnectors $connectors = null,
+        private ?\AgentWork\Application\ProcessSheet $processSheets = null,
+        private ?\Presentation\Services\ProcessActions $processActions = null,
     ) {}
 
     public function getToolsForMessage(MessageEntity $message): iterable
     {
+        // The owner of a shared workspace makes its Agents by talking (14/11): the chat writes the sheet.
+        if ($this->makesAgents($message)) { yield AgentSheetTool::KEY => new AgentSheetTool($this->agents, $this->connectors); }
+        // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
+        if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
+        // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
+        if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets, $this->processActions); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -110,13 +126,24 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY], true);
+        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY, ProcessSheetTool::KEY], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
     {
+        $all = $this->splitInstructionsFor($message)->all();
+
+        return $all !== [] ? implode("\n\n", $all) : null;
+    }
+
+    public function splitInstructionsFor(MessageEntity $message): SystemContextSplit
+    {
         $context = $this->context($message);
-        if ($context === null) { return null; }
+        // Recette 13/12: in a personal workspace the Chat sent the person to « the dedicated page »
+        // to create a process; no page creates one.
+        $noProcess = $this->processSheets && !$message->getConversation()->isTemporary() && !$this->makesProcesses($message)
+            ? [self::NO_PROCESS] : [];
+        if ($context === null) { return new SystemContextSplit($noProcess); }
         [$user, $workspace, $agents] = $context;
 
         $lines = [];
@@ -133,13 +160,13 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         }
         // 28/09 (t10) : règle écrite d'après le jeu d'essai tests/Delegation/cases.json ;
         // la remesurer avec bin/evaluate-delegation.php après chaque changement.
-        $parts = ['AGENTS: you can hand work to one of these Agents with the call_agent tool. Decide who does it:'
+        $static = ['AGENTS: you can hand work to one of these Agents with the call_agent tool. Decide who does it:'
             . "\n- Do it yourself when it fits in one reply with your own tools: an answer, a text, a translation, a script, "
             . 'one image or a few, one short clip, a voice-over, a one- or two-page PDF or document, a quick web search, '
             . 'reading a page, a video or a file, sending one e-mail.'
             . "\n- Hand it to the Agent that fits as soon as one of these is true: it needs several dependent steps "
             . '(research then synthesis; script then shots then editing); the deliverable is composed (an edited video or spot, '
-            . 'a sourced study or benchmark, a slide deck, a formatted client report, several files); it would take you more than '
+            . 'a sourced study or benchmark, a slide deck, a formatted client report, several files); it requires creating or organizing a project or folder in Portia when an Agent can act in Portia; it would take you more than '
             . 'two or three tool calls (comparing many sources, prices or competitors).'
             // 27/09 : sans cette liste, le chat refusait de confier une demande
             // qui passe par une connexion MCP de l'espace, qu'il ne voit pas lui-même.
@@ -162,37 +189,41 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
             . 'Never write such a document yourself, in the chat or in the person\'s files (Drive, Notion).'
             . "\n" . implode("\n", $lines)
             // 25/09 : le chat parle en chef d'équipe (Atoms) ; la consigne et le suivi s'affichent sous son texte.
-            . "\nAfter calling it, say in one warm, natural first-person sentence what you are handing to the Agent, by its name, "
-            . 'the way a friendly team lead would (for example « Je confie la note à Rapports, il s’en occupe tout de suite. »). The brief you passed is shown to the person under your text: do not repeat it, and do not describe cards or buttons. '
+            . "\nAfter calling it, speak like a warm, concrete colleague in a team group chat (never like a rigid automaton): tell the person naturally what you are handing to the Agent (by its name), concretely what it is about to work on for this specific situation, and what they can expect next (for example whether it will draft, search, or come back to them for validation). Keep it natural and tailored to the context — never repeat robotic boilerplate, and do not describe cards or buttons. "
             // 26/09 : la personne doit sentir qu'elle parle à des humains, pas à un outil de développement.
             . 'Always speak like an attentive colleague in a conversation: never name a tool, an action, an identifier or a technical format, and never report on the mechanics. '
+            . 'Never preface or follow a delegation with call_agent by saying you cannot do the task (for example never say you cannot create a project when you are delegating it to an Agent): simply say warmly that you are handing it to the Agent. '
             . 'If the result says "awaiting_confirmation", add that they can start it with « Lancer » below. '
             . 'Never claim the work is done before its result appears, and never do the Agent\'s work yourself. '
             // t26, 02/10 : Flash Lite a écrit « Je confie… au Studio vidéo » sans rien lancer.
             . 'That sentence only ever follows a call_agent result in this same turn: if you have not called it, call it now rather than announce it. '
             . 'The Agent never spends more than its budget: when the person gives an amount in credits, pass it as budget_credits.'];
+
+        $dynamic = [];
         if ($this->schedules) {
-            $parts[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead (now: '
-                . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC; write first_run in the person\'s local time). '
+            $static[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead '
+                . '(write first_run in the person\'s local time using the current UTC timestamp given in the turn context). '
                 . 'It only prepares the automation: say they can turn it on with the "Activer" button on the card shown just above your text. '
                 . 'Each run never spends more than its budget: when the person gives an amount in credits per run, pass it as budget_credits.';
+            $dynamic[] = 'Current UTC time for schedule_agent: '
+                . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC.';
         }
 
         $requested = $message->getMeta('agent_request')['agent_id'] ?? null;
         foreach ($agents as $agent) {
             if ($agent['id'] === $requested) {
                 // The new turn hands it over without the model (GenerateMessageCommandHandler::chosenAgentTurn); this is for a regenerated one.
-                $parts[] = 'The person explicitly chose the Agent "' . $agent['name'] . '" for this message: call call_agent '
+                $dynamic[] = 'The person explicitly chose the Agent "' . $agent['name'] . '" for this message: call call_agent '
                     . 'with agent_id ' . $agent['id'] . ' and a brief built from their request.';
             }
         }
 
         $work = $this->work($message, $workspace, $user);
         if ($work !== '') {
-            $parts[] = "AGENT WORK IN THIS CONVERSATION (most recent last). Use it to answer follow-up questions:\n" . $work;
+            $dynamic[] = "AGENT WORK IN THIS CONVERSATION (most recent last). Use it to answer follow-up questions:\n" . $work;
         }
 
-        return implode("\n\n", $parts);
+        return new SystemContextSplit([...$static, ...$noProcess], $dynamic);
     }
 
     /**
@@ -221,7 +252,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
         // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
-        $kit = is_string($folder) && $folder !== '' && !$this->libraryClosed($agentId, $workspace, $user)
+        // Only when « Style du projet » is on for the message (lot 8 of « Projets »).
+        $kit = is_string($folder) && $folder !== '' && $message->getMeta('project_style') === true
+            && !$this->libraryClosed($agentId, $workspace, $user)
             ? $this->brandKit($folder, $workspace) : null;
         if ($kit !== null) {
             $task .= "
@@ -229,12 +262,28 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 " . $kit['text'];
             $sources = [...$sources, ...$kit['sources']];
         }
-        // Les pièces jointes au message aussi : l'Agent les lit comme des documents.
+        // Les pièces jointes au message aussi : l'Agent les lit comme des documents. Sa consigne les nomme
+        // (14/11 : un devis joint était bien parmi ses documents, mais il répondait « je ne le vois pas encore ») ;
+        // celles qu'il ne peut pas lire sont nommées aussi, pour qu'il le dise au lieu de les ignorer.
         $index = 0;
+        $joined = [];
+        $missed = [];
         foreach ($message->getFiles() as $file) {
             if (++$index > 10) { break; }
-            try { $sources[] = $this->attachment($workspace, $user, $file, $index); }
-            catch (MissionException) { /* un format que l'Agent ne lit pas reste dans le chat */ }
+            $label = is_string($file->getMeta('name')) && $file->getMeta('name') !== '' ? $file->getMeta('name') : 'pièce jointe ' . $index;
+            try {
+                $sources[] = $this->attachment($workspace, $user, $file, $index);
+                $joined[] = $label;
+            } catch (MissionException $e) {
+                $missed[] = $label;
+                error_log('agent attachment not passed: ' . $e->getMessage() . ' (' . $file->getId() . ')');
+            }
+        }
+        if ($joined !== []) {
+            $task .= "\n\nJoint à ce message, parmi tes documents de travail : " . implode(', ', $joined) . (count($joined) > 1 ? '. Lis-les' : '. Lis-le') . ' avant de répondre.';
+        }
+        if ($missed !== []) {
+            $task .= "\n\nJoint à ce message mais pas transmis (format non lu) : " . implode(', ', $missed) . '. Dis-le à la personne.';
         }
         // Les vidéos et sons de la Bibliothèque joints au message : par identifiant, sans copie
         // (l'accès se revérifie à la préparation et à chaque usage).
@@ -474,6 +523,35 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     }
 
     /** @return null|array{0:UserEntity,1:WorkspaceEntity,2:list<array<string,mixed>>} */
+    private function makesSavoirFaire(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $this->profile->enabled((string) $conversation->getWorkspace()->getId());
+    }
+
+    private function makesAgents(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $workspace->getOwner()->getId()->equals($user->getId()) && $this->profile->enabled((string) $workspace->getId());
+    }
+
+    /** The process sheet (20/11): the owner of a shared workspace, and whoever the owner allowed. */
+    private function makesProcesses(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $this->agents->audience()->makesProcesses($workspace, $user) && $this->profile->enabled((string) $workspace->getId());
+    }
+
     private function context(MessageEntity $message): ?array
     {
         $id = spl_object_id($message);

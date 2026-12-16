@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers;
 
+use Composio\Application\ComposioAuthConfigRequiredException;
 use Composio\Application\ComposioConnectionService;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Middleware;
@@ -68,6 +69,13 @@ final class ComposioConnectionRequestHandler extends AbstractRequestHandler impl
                 $toolkit,
                 $this->callbackUrl($toolkit),
             );
+        } catch (ComposioAuthConfigRequiredException $exception) {
+            $this->logger?->warning('Composio toolkit requires manual auth configuration.', [
+                'toolkit' => $toolkit,
+                'exception' => $exception,
+            ]);
+
+            return new RedirectResponse(self::CONNECTIONS_PAGE . '?error=setup_required');
         } catch (Throwable $exception) {
             $this->logger?->error('Composio connection could not be started.', [
                 'toolkit' => $toolkit,

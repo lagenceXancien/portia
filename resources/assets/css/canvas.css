@@ -70,10 +70,35 @@ aside#sidebar[data-resizable] {
   padding: 0;
   cursor: col-resize;
   touch-action: none;
-  z-index: 20;
+  z-index: 15;
 }
 
 @media (min-width: 64rem) {
+  /* Resizable left navigation sidebar (bounded by panel-resize.js via --nav-width). */
+  aside#nav-sidebar {
+    width: var(--nav-width, 16rem);
+  }
+
+  [data-collapsed] aside#nav-sidebar {
+    margin-inline-start: calc(-1 * var(--nav-width, 16rem));
+  }
+
+  [data-sidebar-resizing] aside#nav-sidebar {
+    transition: none;
+  }
+
+  aside#nav-sidebar > .sidebar-resizer-end {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    margin-inline-start: 0;
+    margin-inline-end: -0.5rem;
+    display: flex;
+  }
+
+  [data-collapsed] aside#nav-sidebar > .sidebar-resizer-end {
+    display: none;
+  }
+
   aside#sidebar[data-resizable] .sidebar-resizer {
     display: flex;
   }
@@ -95,6 +120,15 @@ aside#sidebar[data-resizable] {
 
   [data-sidebar] .avata-editor-surface {
     --avata-editor-comment-rail: 2rem;
+  }
+
+  /* Adaptive horizontal breathing room inside #content across 1-, 2-, and 3-pane splits.
+     Percentage padding resolves against #content's own width (not the viewport) without
+     creating a position:fixed containing block, while clamp() preserves safe clearance past
+     the left sidebar resizer + toggle pill and right panel resizer + scrollbar. */
+  html:not([data-embedded]) #content > .container {
+    padding-inline-start: clamp(2.25rem, 5%, 2.75rem);
+    padding-inline-end: clamp(1.75rem, 5%, 2.75rem);
   }
 }
 

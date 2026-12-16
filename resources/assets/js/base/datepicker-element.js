@@ -212,7 +212,8 @@ Alpine.data('datepicker', (options = {}) => ({
     formatValue(localDate) {
         const format = {
             year: 'numeric',
-            month: 'long',
+            // With a time, the short month (« 26 nov. 2026 à 09:00 »): the long one was cut in a task's card (24/11).
+            month: this.options.withTime ? 'short' : 'long',
             day: 'numeric',
             ...(this.options.withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
         };

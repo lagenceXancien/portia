@@ -78,7 +78,7 @@ final class WebIngestionScrapeService
         $this->clear($scrape->reservationId, $workspace);
     }
 
-    public function clear(
+    private function clear(
         ?string $reservationId,
         WorkspaceEntity $workspace,
     ): void {

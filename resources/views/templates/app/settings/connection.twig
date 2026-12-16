@@ -228,19 +228,7 @@ connectorView({{ connector|json_encode|raw }})
 											</div>
 
 											<template x-if="tool.is_valid && !tool.is_app_only">
-												<div class="flex gap-0.5 p-0.5 rounded-lg shrink-0 bg-intermediate">
-													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'always' ? 'bg-main text-success shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'always')" x-tooltip.raw="{{ __('Always allow') }}">
-														<i class="text-lg ti ti-circle-check"></i>
-													</button>
-
-													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'ask' ? 'bg-main text-content shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'ask')" x-tooltip.raw="{{ __('Needs approval') }}">
-														<i class="text-lg ti ti-hand-stop"></i>
-													</button>
-
-													<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="tool.permission == 'never' ? 'bg-main text-failure shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(tool, 'never')" x-tooltip.raw="{{ __('Never allow') }}">
-														<i class="text-lg ti ti-ban"></i>
-													</button>
-												</div>
+												{% include 'snippets/permission-choice.twig' with {value: 'tool.permission', set: "setPermission(tool, '%s')"} %}
 											</template>
 										</div>
 									</template>
@@ -269,7 +257,7 @@ connectorView({{ connector|json_encode|raw }})
 
 	{# Disconnect #}
 	<modal-element name="connector-disconnect">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="disconnect">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="disconnect">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Disconnect') }}</h2>
 
@@ -278,7 +266,7 @@ connectorView({{ connector|json_encode|raw }})
 				</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button type="button" class="grow button button-outline" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>

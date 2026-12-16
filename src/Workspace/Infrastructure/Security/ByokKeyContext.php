@@ -28,6 +28,23 @@ final class ByokKeyContext
         return $this->keys[$provider->value] ?? null;
     }
 
+    /**
+     * The keys held now, for work that outlives the request (AfterResponse).
+     *
+     * @return array<string,string>
+     */
+    public function snapshot(): array
+    {
+        return $this->keys;
+    }
+
+    /** @param array<string,string> $keys taken by snapshot() */
+    public function restore(#[SensitiveParameter] array $keys): void
+    {
+        $this->clear();
+        $this->keys = $keys;
+    }
+
     public function clear(): void
     {
         foreach (ByokProvider::cases() as $provider) {

@@ -1,20 +1,21 @@
 {# What a running agent asks of the user, under the message it belongs to.
 
-   Questions: every pending question of the Agent in one V5 questions card,
+   Questions: every pending question of the Agent in one Claude-style questions card,
    fed in the shape of an ask_questions part; nothing is preselected, one's own
    answer is always possible, and closing it leaves the reply to the composer.
-   Once answered they fold to one "Questions" line (Atoms' Goal mode, 26/09).
-   An approval is a V5 box whose decision is one button with a .menu. #}
+   Once answered they fold to one "Questions" line.
+   An approval uses a calm Claude-like bordered card: compact metadata rows first,
+   rendered collapsible Markdown preview for long content, and clean Refuser / Autoriser footer. #}
 <template x-if="messageController({{ ref }})?.answeredQuestions().length">
 	<div class="max-w-2xl text-sm" x-data="{ expanded: false }">
-		<button type="button" class="flex gap-1 items-center py-1 text-left text-content-dimmed hover:text-content" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
+		<button type="button" class="flex gap-1 items-center py-1 text-left text-content-dimmed hover:text-content transition-colors cursor-pointer" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
 			<span>{{ __('Questions') }}</span>
 			<i class="inline-flex ti ti-chevron-right transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
 		</button>
-		<div x-show="expanded" x-cloak class="flex flex-col gap-3 mt-2 w-full box">
+		<div x-show="expanded" x-cloak class="flex flex-col gap-2.5 mt-1.5 px-4 py-3 w-full rounded-xl border border-line-dimmed bg-main">
 			<template x-for="row in messageController({{ ref }}).answeredQuestions()" :key="row.id">
 				<div>
-					<div class="font-medium" x-text="row.question"></div>
+					<div class="font-medium text-content" x-text="row.question"></div>
 					<div class="text-content-dimmed" x-text="row.answer"></div>
 				</div>
 			</template>
@@ -24,57 +25,92 @@
 
 <template x-for="request in messageRequests({{ ref }})" :key="request.id">
 	<div class="max-w-2xl text-sm">
-		<template x-if="request.type === 'questions' && messageController({{ ref }}).canSteer()">
+		<template x-if="request.type === 'questions' && messageController({{ ref }}).canAnswer()">
 			<div x-data="{ dismissed: false, group: { part: agentQuestionPart({{ ref }}, request.operations) }, isAnswerable() { return !this.dismissed; } }"
 				@questions:submit.stop="respondToMessage({{ ref }}, request, { answers: $event.detail.payload.answers })"
 				@questions:dismiss.stop="dismissed = true">
-				{# Son plan avant de produire (idée de Fal Agent, 29/09) : étapes, modèles, coût estimé ;
+				{# Son plan avant de produire : étapes, modèles, coût estimé ;
 				   les points de validation se cochent dans les questions juste en dessous. #}
 				<template x-if="request.operations.some(o => o.arguments?.plan?.steps?.length)">
-					<div class="flex flex-col gap-2 mb-3 box" x-data="{ get steps() { return request.operations.find(o => o.arguments?.plan?.steps?.length).arguments.plan.steps; },
+					<div class="flex flex-col mb-3 rounded-2xl border border-line-dimmed bg-main overflow-hidden" x-data="{ get steps() { return request.operations.find(o => o.arguments?.plan?.steps?.length).arguments.plan.steps; },
 						credits(count) { return {{ __(':count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil(Number(count) || 0).toLocaleString()); } }">
-						<p class="font-bold">{{ __('The plan') }}</p>
-						<ol class="flex flex-col gap-1">
+						<div class="px-4 py-2.5 border-b border-line-dimmed/60 bg-intermediate/25 text-xs font-medium text-content-dimmed">
+							{{ __('The plan') }}
+						</div>
+						<ol class="flex flex-col gap-1.5 px-4 py-3">
 							<template x-for="(step, index) in steps" :key="index">
 								<li class="flex gap-3 items-baseline">
 									<span class="w-4 text-xs tabular-nums shrink-0 text-content-dimmed" x-text="index + 1"></span>
 									<span class="min-w-0 grow">
-										<span x-text="step.title"></span>
+										<span class="text-content" x-text="step.title"></span>
 										<span class="text-xs text-content-dimmed" x-text="[step.count > 1 ? '× ' + step.count : '', String(step.model || '').split('/').pop()].filter(Boolean).join(' · ')"></span>
 									</span>
 									<span class="text-xs tabular-nums shrink-0 text-content-dimmed" x-text="credits(step.credits)"></span>
 								</li>
 							</template>
 						</ol>
-						<div class="flex gap-3 justify-between items-baseline pt-2 font-medium border-t border-line-dimmed">
-							<span>{{ __('Estimated total') }}</span>
-							<span class="tabular-nums" x-text="'≈ ' + credits(steps.reduce((sum, step) => sum + (Number(step.credits) || 0), 0))"></span>
+						<div class="flex gap-3 justify-between items-baseline px-4 py-2.5 text-xs font-medium border-t border-line-dimmed/60 bg-intermediate/15">
+							<span class="text-content-dimmed">{{ __('Estimated total') }}</span>
+							<span class="tabular-nums text-content" x-text="'≈ ' + credits(steps.reduce((sum, step) => sum + (Number(step.credits) || 0), 0))"></span>
 						</div>
 					</div>
 				</template>
 				{% include "snippets/cards/questions.twig" with { ref: ref } %}
+				<template x-if="dismissed">
+					<p class="flex flex-wrap gap-1.5 items-center text-sm text-content-dimmed" data-testid="agent-questions-dismissed">
+						<span>{{ __('Reply directly below, or') }}</span>
+						<button type="button" class="font-medium underline text-content hover:text-content-dimmed cursor-pointer" @click="dismissed = false">{{ __('reopen the questions') }}</button>
+					</p>
+				</template>
 			</div>
 		</template>
 
 		<template x-if="request.type === 'approval'">
-			<div class="flex flex-col gap-4 box" x-data="{ reason: '', refusing: false, menuOpen: false, editing: false, fields: [], cost: null, costTimer: null, estimating: false,
+			<div class="flex flex-col rounded-2xl border border-line-dimmed bg-main"
+				data-testid="agent-approval-card"
+				x-data="{ reason: '', refusing: false, menuOpen: false, editing: false, fields: [], cost: null, costTimer: null, estimating: false,
+				get opFields() { return messageController({{ ref }})?.operationFields(request.operation) || []; },
+				get shortFields() { return this.opFields.filter(f => !f.long); },
+				get longFields() { return this.opFields.filter(f => f.long); },
 				startEditing() { this.fields = messageController({{ ref }}).editableFields(request.operation); this.cost = request.operation.estimated_credits; this.editing = true; },
 				reestimate() { clearTimeout(this.costTimer); this.estimating = true; this.costTimer = setTimeout(async () => { this.cost = await messageController({{ ref }}).estimateEdits(request.operation, messageController({{ ref }}).editsFrom(this.fields)); this.estimating = false; }, 500); } }">
-				<div class="flex flex-col gap-1">
-					<p class="font-bold">{{ __('Allow this action?') }} <span class="font-normal" x-text="messageController({{ ref }}).operationName(request.operation)"></span></p>
-					<p class="text-content-dimmed" x-show="request.operation.context?.account_label" x-text="request.operation.context?.account_label"></p>
-					<p class="break-all" x-show="request.operation.context?.destination" x-text="request.operation.context?.destination"></p>
-					{# Ce que cet accord coûte, avant de le donner (26/09). #}
-					{# Le serveur met quelques secondes : l'ancien coût restait affiché comme si rien ne changeait (27/09). #}
-					<p class="flex gap-1 items-center text-content-dimmed" x-show="editing ? (cost || estimating) : request.operation.estimated_credits">
-						<i class="ti ti-coins" aria-hidden="true"></i>
-						<span :class="editing && estimating && 'shimmer'" x-text="editing && estimating ? {{ __('Estimating the cost…')|json_encode|e('html_attr') }} : {{ __('Estimated cost: about :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil((editing ? cost : request.operation.estimated_credits) || 0).toLocaleString())"></span>
-					</p>
+
+				{# Calm Claude-like header strip: crisp action title + understated metadata subtitle. #}
+				<div class="flex gap-3 items-start px-4 py-3 rounded-t-2xl border-b border-line-dimmed/60 bg-intermediate/25">
+					<span class="flex justify-center items-center size-8 rounded-lg bg-main border border-line-dimmed/80 text-content-dimmed shrink-0 mt-0.5">
+						<i class="text-base ti" :class="messageController({{ ref }}).operationTechnical(request.operation) ? 'ti-terminal-2' : 'ti-shield-check'" aria-hidden="true"></i>
+					</span>
+
+					<div class="flex flex-col gap-0.5 min-w-0 grow">
+						<p class="text-[13.5px] font-medium text-content leading-snug"
+							x-text="messageController({{ ref }}).operationName(request.operation) || {{ __('Allow this action?')|json_encode|e('html_attr') }}"></p>
+						<div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-xs text-content-dimmed">
+							<span>{{ __('Approval required') }}</span>
+							<template x-if="request.operation.context?.account_label">
+								<span class="inline-flex items-center gap-1.5 min-w-0">
+									<span aria-hidden="true">·</span>
+									<span class="truncate" x-text="request.operation.context.account_label"></span>
+								</span>
+							</template>
+							<template x-if="request.operation.context?.destination">
+								<span class="inline-flex items-center gap-1.5 min-w-0">
+									<span aria-hidden="true">·</span>
+									<span class="truncate" :title="request.operation.context.destination" x-text="request.operation.context.destination"></span>
+								</span>
+							</template>
+							<template x-if="editing ? (cost || estimating) : request.operation.estimated_credits">
+								<span class="inline-flex items-center gap-1.5">
+									<span aria-hidden="true">·</span>
+									<span :class="editing && estimating && 'shimmer'" x-text="editing && estimating ? {{ __('Estimating the cost…')|json_encode|e('html_attr') }} : {{ __('Estimated cost: about :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil((editing ? cost : request.operation.estimated_credits) || 0).toLocaleString())"></span>
+								</span>
+							</template>
+						</div>
+					</div>
 				</div>
 
-				{# Modifier puis accepter (27/09) : la demande de l'Agent, éditable champ par champ. #}
+				{# Modifier puis accepter : la demande de l'Agent, éditable champ par champ. #}
 				<template x-if="editing">
-					<div class="flex flex-col gap-3">
+					<div class="flex flex-col gap-3 px-4 py-3.5">
 						<template x-for="field in fields" :key="field.id">
 							<div class="flex flex-col gap-1">
 								<template x-if="field.type === 'boolean'">
@@ -99,67 +135,120 @@
 								</template>
 							</div>
 						</template>
-						<div class="flex flex-wrap gap-2">
-							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true, edits: messageController({{ ref }}).editsFrom(fields) })">{{ __('Allow with my changes') }}</button>
+						<div class="flex flex-wrap gap-2 justify-end pt-1">
 							<button type="button" class="button button-sm button-outline" @click="editing = false">{{ p__('button', 'Cancel') }}</button>
+							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true, edits: messageController({{ ref }}).editsFrom(fields) })">{{ __('Allow with my changes') }}</button>
 						</div>
 					</div>
 				</template>
 
-				<template x-if="!editing && !messageController({{ ref }}).operationTechnical(request.operation)">
-					<dl class="flex flex-col gap-2">
-						<template x-for="field in messageController({{ ref }}).operationFields(request.operation)" :key="field.id">
-							<div>
-								<dt class="text-xs text-content-dimmed" x-text="field.key"></dt>
-								<dd class="whitespace-pre-wrap break-words" x-text="field.value"></dd>
+				{# Structured Claude-like preview: short metadata grid first, then compact rendered previews for long text/Markdown. #}
+				<template x-if="!editing && !messageController({{ ref }}).operationTechnical(request.operation) && opFields.length > 0">
+					<div class="flex flex-col gap-3 px-4 py-3.5">
+						<template x-if="shortFields.length > 0">
+							<dl class="grid grid-cols-[minmax(5.5rem,auto)_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+								<template x-for="field in shortFields" :key="field.id">
+									<div class="contents">
+										<dt class="text-xs text-content-dimmed leading-5 truncate" x-text="field.key"></dt>
+										<dd class="text-content leading-5 break-words min-w-0" x-text="field.value"></dd>
+									</div>
+								</template>
+							</dl>
+						</template>
+
+						<template x-for="field in longFields" :key="field.id">
+							<div class="flex flex-col gap-1.5" x-data="{ expanded: false }">
+								<div class="flex gap-2 justify-between items-center">
+									<span class="text-xs text-content-dimmed" x-text="field.key"></span>
+									<template x-if="field.collapsible">
+										<button type="button"
+											class="inline-flex gap-1 items-center text-xs font-medium text-content-dimmed hover:text-content transition-colors cursor-pointer"
+											@click="expanded = !expanded"
+											:aria-expanded="expanded.toString()"
+											data-testid="approval-field-toggle">
+											<span x-text="expanded ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
+											<i class="text-xs ti ti-chevron-down transition-transform duration-150" :class="expanded && 'rotate-180'" aria-hidden="true"></i>
+										</button>
+									</template>
+								</div>
+
+								<div class="relative rounded-xl border border-line-dimmed/70 bg-intermediate/25 px-3.5 py-2.5 text-[13px] text-content"
+									:class="field.collapsible ? (expanded ? 'max-h-[26rem] overflow-y-auto scrollbar-hairline' : 'max-h-36 overflow-hidden') : ''"
+									data-testid="approval-field-preview">
+									<template x-if="field.markdown">
+										<x-markdown class="block content prose-sm text-[13px] leading-relaxed" x-effect="$el.setContent(field.value || '')" :animate="false"></x-markdown>
+									</template>
+									<template x-if="!field.markdown">
+										<div class="whitespace-pre-wrap break-words leading-relaxed" x-text="field.value"></div>
+									</template>
+									<div x-show="field.collapsible && !expanded"
+										class="pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-linear-to-t from-main via-main/75 to-transparent"
+										aria-hidden="true"></div>
+								</div>
 							</div>
 						</template>
-					</dl>
-				</template>
-				{# Le code d'un outil natif : replié, pour qui veut vérifier avant d'autoriser. #}
-				<template x-if="messageController({{ ref }}).operationTechnical(request.operation)">
-					<details class="text-sm text-content-dimmed">
-						<summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary>
-						<pre class="overflow-auto p-2 mt-2 max-h-64 font-mono text-xs whitespace-pre-wrap break-all rounded-lg bg-line-dimmed"
-							x-text="messageController({{ ref }}).operationFields(request.operation).map(field => field.value).join(String.fromCharCode(10, 10))"></pre>
-					</details>
+					</div>
 				</template>
 
-				<template x-if="messageController({{ ref }}).canSteer() && !refusing && !editing">
-					<div class="relative self-start" @click.outside="menuOpen = false">
-						<div class="flex gap-px items-center">
-							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
-							<button type="button" class="button button-sm icon-only" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
-						</div>
-						<div class="w-64 menu menu-tl" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
-							<ul>
-								<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true })"><i class="ti ti-check" aria-hidden="true"></i>{{ p__('button', 'Allow') }}</button></li>
-								<template x-if="!request.operation.native_provider">
-									<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true, always: true })"><i class="ti ti-checks" aria-hidden="true"></i>{{ __('Always for this work') }}</button></li>
-								</template>
-								<template x-if="messageController({{ ref }}).editableFields(request.operation).length">
-									<li><button type="button" class="menu-item" role="menuitem" @click="startEditing()"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit before allowing') }}</button></li>
-								</template>
-								<li><button type="button" class="menu-item" role="menuitem" @click="refusing = true"><i class="ti ti-x" aria-hidden="true"></i>{{ __('Refuse') }}</button></li>
-							</ul>
+				{# Le code d'un outil natif : replié, pour qui veut vérifier avant d'autoriser. #}
+				<template x-if="!editing && messageController({{ ref }}).operationTechnical(request.operation)">
+					<div class="px-4 py-3">
+						<details class="text-xs text-content-dimmed">
+							<summary class="cursor-pointer hover:text-content select-none">{{ __('See the details') }}</summary>
+							<pre class="overflow-auto p-3 mt-2 max-h-64 font-mono text-xs whitespace-pre-wrap break-all rounded-xl border border-line-dimmed/70 bg-intermediate/30 text-content scrollbar-hairline"
+								x-text="opFields.map(field => field.value).join(String.fromCharCode(10, 10))"></pre>
+						</details>
+					</div>
+				</template>
+
+				{# Calm action bar: Refuser on the left, unified Autoriser split control on the right. #}
+				<template x-if="messageController({{ ref }}).canAnswer() && !refusing && !editing">
+					<div class="flex gap-2 justify-between items-center px-4 py-2.5 rounded-b-2xl border-t border-line-dimmed/60">
+						<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ p__('button', 'Refuse') }}</button>
+
+						<div class="relative" @click.outside="menuOpen = false">
+							<div class="inline-flex items-center">
+								<button type="button" class="button button-sm rounded-e-none" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
+								<button type="button" class="button button-sm icon-only rounded-s-none border-s border-main/20" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="text-sm ti ti-chevron-down" aria-hidden="true"></i></button>
+							</div>
+							<div class="w-60 menu menu-tr" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
+								<ul>
+									<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true })"><i class="ti ti-check" aria-hidden="true"></i>{{ p__('button', 'Allow') }}</button></li>
+									<template x-if="!request.operation.native_provider">
+										<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true, always: true })"><i class="ti ti-checks" aria-hidden="true"></i>{{ __('Always for this work') }}</button></li>
+									</template>
+									<template x-if="messageController({{ ref }}).editableFields(request.operation).length">
+										<li><button type="button" class="menu-item" role="menuitem" @click="startEditing()"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit before allowing') }}</button></li>
+									</template>
+								</ul>
+							</div>
 						</div>
 					</div>
 				</template>
 
 				{# Refuser dit quoi faire à la place, si on le souhaite. #}
-				<template x-if="messageController({{ ref }}).canSteer() && refusing">
-					<div class="flex flex-col gap-3">
+				<template x-if="messageController({{ ref }}).canAnswer() && refusing">
+					<div class="flex flex-col gap-3 px-4 py-3 rounded-b-2xl border-t border-line-dimmed/60 bg-intermediate/15">
 						<div>
-							<label :for="'refusal-' + request.id">{{ __('What to do instead (optional)') }}</label>
-							<input :id="'refusal-' + request.id" x-init="$nextTick(() => $el.focus())" class="mt-2 input input-sm" type="text" maxlength="500" x-model="reason" @keydown.enter.prevent="respondToMessage({{ ref }}, request, { approve: false, reason })">
+							<label class="text-xs text-content-dimmed" :for="'refusal-' + request.id">{{ __('What to do instead (optional)') }}</label>
+							<input :id="'refusal-' + request.id" x-init="$nextTick(() => $el.focus())" class="mt-1.5 input input-sm" type="text" maxlength="500" x-model="reason" @keydown.enter.prevent="respondToMessage({{ ref }}, request, { approve: false, reason })">
 						</div>
-						<div class="flex flex-wrap gap-2">
-							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: false, reason })">{{ __('Refuse') }}</button>
+						<div class="flex flex-wrap gap-2 justify-end">
 							<button type="button" class="button button-sm button-outline" @click="refusing = false">{{ p__('button', 'Cancel') }}</button>
+							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: false, reason })">{{ p__('button', 'Refuse') }}</button>
 						</div>
 					</div>
 				</template>
 			</div>
 		</template>
+	</div>
+</template>
+
+{# « Allow all » (17/11), under the cards: read from top to bottom, then allow them all; each card still opens on its own. #}
+<template x-if="messageController({{ ref }})?.canAnswer() && messageController({{ ref }}).pendingApprovals().length > 1">
+	<div class="flex flex-wrap gap-3 justify-between items-center px-4 py-2.5 max-w-2xl text-sm rounded-2xl border border-line-dimmed bg-main" data-testid="allow-all-requests">
+		<span class="text-content-dimmed" x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
+		<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
+			x-text="'{{ p__('button', 'Allow the :count')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
 	</div>
 </template>

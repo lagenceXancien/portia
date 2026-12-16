@@ -236,6 +236,21 @@ function observeLazyDefinitions() {
         });
     };
 
+    // A context menu that would run past the bottom of the screen (or its clipping modal) opens upward.
+    new MutationObserver((mutations) => {
+        mutations.forEach(({ target }) => {
+            if (!target.classList.contains('menu')) return;
+            if (target.style.position === 'fixed') return;
+            target.classList.remove('menu-up');
+            if (!target.hasAttribute('data-open')) return;
+            const box = target.getBoundingClientRect();
+            const clip = target.closest('.modal')?.getBoundingClientRect();
+            const limitBottom = clip ? Math.min(window.innerHeight, clip.bottom) : window.innerHeight;
+            const limitTop = clip ? Math.max(0, clip.top) : 0;
+            if (box.bottom > limitBottom && box.top - box.height >= limitTop) target.classList.add('menu-up');
+        });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-open'], subtree: true });
+
     const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
             mutation.addedNodes.forEach((node) => {
@@ -275,6 +290,9 @@ window.avataworkBaseReady = ensureInitialLazyDefinitions().catch((error) => {
     console.error('Unable to load lazy base components.', error);
 });
 observeLazyDefinitions();
+// Markup fetched later (the floating chat, 23/11) defines its elements before it goes in: an x-effect
+// calling $el.setContent() on a not yet defined <x-markdown> fails once and never runs again.
+window.avataworkDefineElements = ensureLazyDefinitionsForRoot;
 
 // Define shell singletons.
 window.modal = new ModalController();

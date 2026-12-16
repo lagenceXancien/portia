@@ -26,6 +26,7 @@ class UserResource implements JsonSerializable
         $data = [
             'id' => $u->getId(),
             'role' => $u->getRole(),
+            'admin_role' => $this->adminRole(),
             'email' => $u->getEmail(),
             'first_name' => $u->getFirstName(),
             'last_name' => $u->getLastName(),
@@ -81,6 +82,14 @@ class UserResource implements JsonSerializable
         }
 
         return $data;
+    }
+
+    /** @return array{id: mixed, name: string}|null The back-office role, for the user form (admin roles, lot 1). */
+    private function adminRole(): ?array
+    {
+        $role = $this->user->getAdminRole();
+
+        return $role === null ? null : ['id' => $role->getId(), 'name' => $role->getName()];
     }
 
     /**

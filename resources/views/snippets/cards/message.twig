@@ -1,9 +1,29 @@
 <template x-if="{{ ref }}">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" x-data="{
+	<div>
+	{# Whisper-quiet WhatsApp chronological timeline event (auto-completed step, subfolder
+	   creation, skipped step, reassignment, stopped run): permanent in history, zero clutter. #}
+	<template x-if="{{ ref }}.timeline_event">
+		<div class="flex items-center gap-2.5 py-1 text-xs text-content-dimmed select-none" data-testid="chat-timeline-event" :data-id="{{ ref }}.id">
+			<span class="h-px flex-1 bg-line-dimmed/70" aria-hidden="true"></span>
+			<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-intermediate/55 text-content-dimmed">
+				<i class="ti text-xs shrink-0" :class="{{ ref }}.timeline_icon || 'ti-check'" aria-hidden="true"></i>
+				<span x-text="{{ ref }}.content"></span>
+			</span>
+			<span class="h-px flex-1 bg-line-dimmed/70" aria-hidden="true"></span>
+		</div>
+	</template>
+
+	<template x-if="!{{ ref }}.timeline_event">
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
 
 		/* Generations no media card already draws (history written before the
 		   card existed, or a pruned tool part), so none is shown twice. */
+		/** What the message made that is filed in the conversation's project (mockup « Chat », lot 2 of « Projets »). */
+		get filedMedia() {
+			return ({{ ref }}.items || []).filter(i => i?.id && ['image', 'video', 'composition', 'speech'].includes(i.object));
+		},
+
 		get unclaimedItems() {
 			const claimed = new Set(
 				({{ ref }}.parts || [])
@@ -13,6 +33,11 @@
 			);
 
 			return ({{ ref }}.items || []).filter(i => !claimed.has(i.id));
+		},
+
+		get followUpPart() {
+			const parts = ({{ ref }}.parts || []).filter(p => (p.type === 'tool' || p.type === 'tool_call') && p.name === 'suggest_follow_ups' && p.result);
+			return parts.length > 0 ? parts[parts.length - 1] : null;
 		},
 
 		isMediaFile(file) {
@@ -37,7 +62,7 @@
 			});
 		},
 	}" :data-editing="editing ? true : null">
-		<div class="sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
+		<div class="avata-message-avatar sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
 			</template>
@@ -50,7 +75,11 @@
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
 			</template>
 
-			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && {{ ref }}.speaker">
+				<x-avatar class="avatar-sm transition-all duration-300" :title="{{ ref }}.speaker.name" icon="sparkles"></x-avatar>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && !{{ ref }}.speaker">
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 			</template>
 
@@ -59,27 +88,34 @@
 			</span>
 		</div>
 
-		<div class="flex flex-col gap-2 min-w-0 grow">
+		<div class="avata-message-body flex flex-col gap-1.5 min-w-0 grow">
             {# Execution transport only. All output uses the ordinary message renderer. #}
             <template x-if="{{ ref }}.agent">
                 <span hidden x-data="agentThread()" x-effect="attach({{ ref }}, conversation?.id)"></span>
             </template>
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
-				<div class="font-bold" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
+				<div class="avata-message-author font-medium text-sm" x-text="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`"></div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
-				<div class="font-bold text-content-dimmed">
+				<div class="avata-message-author font-medium text-sm text-content-dimmed">
 					{{ __('Deleted user') }}
 				</div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<div class="font-bold" x-text="{{ ref }}.assistant?.name || ''"></div>
+				<div class="avata-message-author font-medium text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
 			</template>
 
-			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
-				<div class="font-bold">
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && {{ ref }}.speaker">
+				<div class="avata-message-author flex items-center gap-1.5 font-medium text-sm text-content" data-testid="message-agent-speaker">
+					<span x-text="{{ ref }}.speaker.name"></span>
+					<span class="text-[11px] font-normal text-content-dimmed">{{ __('Agent') }}</span>
+				</div>
+			</template>
+
+			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && !{{ ref }}.speaker">
+				<div class="avata-message-author font-medium text-sm">
 					{{ option.features.chat.name ?? 'AI' }}
 				</div>
 			</template>
@@ -112,8 +148,8 @@
 			</template>
 
 			<template x-if="!editing && {{ ref }}.quote && !{{ ref }}.comments?.length">
-				<div class="flex gap-1 items-start text-sm text-content-dimmed">
-					<i class="text-sm ti ti-corner-down-right"></i>
+				<div class="flex gap-1.5 items-start text-xs text-content-dimmed avata-message-quote">
+					<i class="text-xs mt-0.5 ti ti-corner-down-right shrink-0" aria-hidden="true"></i>
 
 					<div class="grow" x-text="{{ ref }}.quote"></div>
 				</div>
@@ -154,64 +190,50 @@
 				{% include "snippets/audio.twig" with {download: true} %}
 			</template>
 
-			{# Les livrables d'un Agent se lisent dans son bloc de travail. #}
+			{# Les livrables d'un Agent se lisent dans son bloc de travail.
+			   Claude-style message attachments: crisp image previews + compact rounded-xl file tiles. #}
 			<template x-if="!editing && ({{ ref }}.files || []).some(f => !f.agent)">
-				<div class="flex flex-wrap gap-2">
+				<div class="flex flex-wrap gap-2" :class="{{ ref }}.role == 'user' && 'justify-end'">
 					<template x-for="file in {{ ref }}.files.filter(f => !f.agent)" :key="file.url">
-						<a :href="file.url" target="_blank" class="flex gap-2 items-center p-2 pe-4 box min-w-72 max-w-full hover:border-line" download
-							:class="file.object == 'image_file' && 'cursor-zoom-in'"
-							@click="file.object == 'image_file' && ($event.preventDefault(), openFilePreview(file))">
-							<div class="flex justify-center items-center size-10">
-								<template x-if="file.object == 'image_file'">
-									<img :src="file.url" :width="file.width" :height="file.height" alt="" class="object-cover object-center w-full h-full rounded-lg"/>
-								</template>
+						<div class="max-w-full">
+							{# Attached image: clean direct thumbnail preview (like Claude), not a cramped text box. #}
+							<template x-if="file.object == 'image_file'">
+								<a :href="file.url" target="_blank" class="block relative overflow-hidden rounded-xl border border-line-dimmed hover:border-line bg-intermediate/40 max-w-[13rem] max-h-[11rem] cursor-zoom-in group/img transition-colors"
+									@click.prevent="openFilePreview(file)">
+									<img :src="file.url" :width="file.width" :height="file.height" :alt="file.meta?.name || file.name || '{{ __('Image file')|e('html_attr') }}'" class="block object-cover max-w-[13rem] max-h-[11rem] w-auto h-auto"/>
+									<span class="flex absolute bottom-1.5 end-1.5 justify-center items-center size-6 rounded-lg bg-main/85 text-content opacity-0 group-hover/img:opacity-100 transition-opacity backdrop-blur-xs">
+										<i class="text-xs ti ti-arrows-diagonal" aria-hidden="true"></i>
+									</span>
+								</a>
+							</template>
 
-								<template x-if="file.object == 'file'">
-									<i class="text-2xl ti ti-file-description"></i>
-								</template>
-							</div>
+							{# Attached document / audio / data file: calm compact Claude file card. #}
+							<template x-if="file.object == 'file'">
+								<a :href="file.url" target="_blank" class="flex gap-2.5 items-center px-3 py-2 rounded-xl border border-line-dimmed bg-main hover:border-line hover:bg-intermediate/40 transition-colors max-w-[19rem] group/file" download>
+									<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/file:text-content shrink-0 transition-colors">
+										<i class="text-lg ti" :class="isMediaFile(file) ? 'ti-file-music' : (['pdf', 'doc', 'docx', 'csv', 'xml'].includes((file.extension || '').toLowerCase()) ? `ti-file-type-${(file.extension || '').toLowerCase()}` : 'ti-file-text')" aria-hidden="true"></i>
+									</span>
 
-							<div class="flex min-w-0 flex-col gap-0.5">
-								<div class="flex gap-2 items-center text-sm font-bold">
-									<template x-if="file.object == 'image_file'">
-										<span>{{ __('Image file') }}</span>
-									</template>
+									<span class="flex min-w-0 flex-col gap-0.5 grow">
+										<span class="flex gap-1.5 items-center text-[13px] font-medium text-content">
+											<span class="truncate" x-text="file.name || {{ __('File')|json_encode }}"></span>
+											<template x-if="!file.generated && !file.is_vectorized && !isMediaFile(file)">
+												<i class="text-sm ti ti-alert-square-rounded-filled text-failure shrink-0" x-tooltip.raw="{{ __("Couldn't extract the file contents") }}"></i>
+											</template>
+										</span>
 
-									<template x-if="file.object == 'file'">
-										<span class="break-all" x-text="file.name || {{ __('File')|json_encode }}"></span>
-									</template>
-
-									<template x-if="file.object == 'file' && !file.generated && !file.is_vectorized && !isMediaFile(file)">
-										<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __("Couldn't extract the file contents") }}"></i>
-									</template>
-								</div>
-
-								<div class="text-xs text-content-dimmed">
-									<template x-if="file.object == 'image_file'">
-										<div>
-											<span class="uppercase" x-text="file.extension"></span>
-											·
-											<span>
-												<span x-text="file.width"></span>
-												x
-												<span x-text="file.height"></span>
-											</span>
-										</div>
-									</template>
-
-									<template x-if="file.object == 'file'">
-										<div>
-											<span class="uppercase" x-text="file.extension"></span>
-											·
+										<span class="flex items-center gap-1.5 text-[11px] text-content-dimmed">
+											<span class="px-1 py-px rounded bg-intermediate text-[10px] font-semibold uppercase tracking-wide shrink-0" x-show="file.extension" x-text="file.extension"></span>
 											<x-filesize x-show="file.size !== null && file.size !== undefined" :data-value="file.size"></x-filesize>
-										</div>
-									</template>
-								</div>
-							</div>
+										</span>
+									</span>
 
-							<i class="text-2xl ms-auto ti text-content-dimmed"
-								:class="file.object == 'image_file' ? 'ti-arrows-diagonal' : 'ti-download'"></i>
-						</a>
+									<span class="flex justify-center items-center size-7 rounded-lg text-content-dimmed group-hover/file:text-content shrink-0 transition-colors">
+										<i class="text-base ti ti-download" aria-hidden="true"></i>
+									</span>
+								</a>
+							</template>
+						</div>
 					</template>
 				</div>
 			</template>
@@ -236,13 +258,13 @@
 
 			<template x-if="{{ ref }}.call && {{ ref }}.call.name == 'file_analyse'">
 				<div class="flex">
-					<div class="flex gap-2 items-center p-2 pe-4 box min-w-72 hover:border-line">
-						<div class="flex justify-center items-center w-10 h-10">
-							<i class="text-2xl ti ti-file-description"></i>
-						</div>
+					<div class="flex gap-2.5 items-center px-3 py-2 rounded-xl border border-line-dimmed bg-main max-w-[19rem]">
+						<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed shrink-0">
+							<i class="text-lg ti ti-file-text" aria-hidden="true"></i>
+						</span>
 
-						<div>
-							<div class="flex gap-2 items-center text-sm font-bold">
+						<div class="min-w-0">
+							<div class="text-[13px] font-medium text-content">
 								{{ __('File') }}
 							</div>
 
@@ -557,6 +579,11 @@
 								// stays in the activity row.
 								flush();
 								result.push({ type: 'connector_approval', part });
+							} else if (type === 'tool' && part.name === 'on_my_computer' && !part.result && {{ ref }}.isProcessing) {
+								// Portia waits for the person's computer (lot 1 bis, 24/11): its card says what is
+								// asked and lets a write be approved here, while the turn waits.
+								flush();
+								result.push({ type: 'computer_waiting', part });
 							} else if (type === 'tool' && part.name === 'ask_questions') {
 								// Its own card, never folded into the activity row:
 								// this is the turn's live surface.
@@ -568,6 +595,25 @@
 							} else if (type === 'tool' && part.name === 'schedule_agent' && part.result) {
 								flush();
 								result.push({ type: 'agent_schedule', part });
+							} else if (type === 'tool' && part.name === 'savoir_faire_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of a savoir-faire the chat wrote (lot 7, 15/11): its own card and the right pane.
+								flush();
+								result.push({ type: 'savoir_faire_sheet', part });
+							} else if (type === 'tool' && part.name === 'process_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of a process the chat wrote (lot 1, 15/11): its own card and the right pane.
+								flush();
+								result.push({ type: 'process_sheet', part });
+							} else if (type === 'tool' && part.name === 'workflow' && /^\{.status.:.launched/.test(String(part.result || ''))) {
+								// A workflow launched from the Chat (lot 11.1 of « Projets »): its card, read live.
+								flush();
+								result.push({ type: 'workflow', part });
+							} else if (type === 'tool' && part.name === 'agent_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of an Agent the chat wrote (14/11): its own card, opened on the Agent's page.
+								flush();
+								result.push({ type: 'agent_sheet', part });
+							} else if (type === 'tool' && part.name === 'suggest_follow_ups') {
+								// LLM-proposed, server-verified follow-up actions: rendered cleanly below
+								// .avata-message-footer, never folded into the tool activity pill.
 							} else if (type === 'tool' && part.name === 'call_agent' && part.result) {
 								// L'Agent mobilisé par le chat : sa propre carte, avec l'accord
 								// à donner puis le suivi du travail.
@@ -638,12 +684,14 @@
 						flush();
 
 						if (sources.length) { result.push({ type: 'sources', parts: sources }); }
-						// Le chat parle d'abord, l'Agent ensuite, comme le chef d'équipe puis l'ingénieur chez Atoms.
+						// Le chat parle d'abord, l'Agent et le processus ensuite, comme dans un groupe WhatsApp.
 						if (agentCall) { result.splice(result.indexOf(agentCall), 1); result.push(agentCall); }
+						const workflows = result.filter(g => g.type === 'workflow');
+						workflows.forEach(w => { result.splice(result.indexOf(w), 1); result.push(w); });
 
 						// A group can be emptied by a later revision claiming its
 						// only card. Canvas cards split by where they are read.
-						return result
+						return normalizeMessageGroups(result, {{ ref }}.isProcessing)
 							.filter(g => g && (g.type !== 'canvas' || g.cards.length > 0))
 							.filter(g => g && (g.type !== 'media' || g.cards.length > 0))
 							.map(g => {
@@ -666,59 +714,20 @@
 					<template x-for="(group, groupIdx) in groups"
 						:key="group.type + ':' + groupIdx + ':' + (group.part?.id || group.cards?.[0]?.id || '')">
 						<div>
-							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant'">
-								<div x-data="{ expanded: false }">
-									<button type="button" @click="expanded = !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
+							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant' && ({{ ref }}.isProcessing || group.parts.some(p => p.type === 'tool'))">
+								<div x-data="{ expanded: false, get opens() { return group.parts.some(p => p.type === 'tool'); } }">
+									<button type="button" @click="expanded = opens && !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
 										<span class="min-w-0 truncate" :class="groupIdx === groups.length - 1 && {{ ref }}.isProcessing && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
 
-										<i class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
+										<i x-show="opens" class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
 									</button>
 
 									<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
 										<div class="overflow-hidden flex flex-col gap-2">
 											<template x-for="(part, partIdx) in group.parts" :key="partIdx">
 												<div>
-													<template x-if="part.type === 'reasoning' && ((part.sections && part.sections.some(s => (s.text || '').trim().length > 0 || s.title)) || ((!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0))">
-														<div class="flex gap-4">
-															<div class="flex flex-col gap-2 items-center w-4 shrink-0">
-																<i class="ti ti-point text-base text-content-dimmed"></i>
-																<span class="w-px h-full grow bg-line"></span>
-															</div>
-
-															<div class="text-content-dimmed flex flex-col gap-4 w-full min-w-0" :class="groupIdx < groups.length-1 || !{{ ref }}.isProcessing ? 'pb-2' : ''">
-																<template x-if="part.sections && part.sections.length > 0">
-																	<template x-for="(section, sIdx) in part.sections" :key="sIdx">
-																		<div class="flex flex-col gap-1" x-data="{ showFull: false }" x-show="(section.text || '').trim().length > 0 || section.title">
-																			<template x-if="section.title">
-																				<p class="font-semibold text-sm text-content" x-text="section.title"></p>
-																			</template>
-																			<template x-if="(section.text || '').trim().length > 0">
-																				<div>
-																					<div :class="!showFull && 'line-clamp-2'">
-																						<x-markdown size="sm" x-effect="$el.setContent(section.text || '')" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
-																					</div>
-																					<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content mt-1">
-																						<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
-																					</button>
-																				</div>
-																			</template>
-																		</div>
-																	</template>
-																</template>
-																<template x-if="(!part.sections || part.sections.length === 0) && (part.text || '').trim().length > 0">
-																	<div x-data="{ showFull: false }">
-																		<div :class="!showFull && 'line-clamp-2'">
-																			<x-markdown size="sm" x-effect="$el.setContent(part.text)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
-																		</div>
-																		<button type="button" @click="showFull = !showFull" class="font-medium text-sm text-content-dimmed hover:text-content" :class="showFull ? 'mt-5' : 'mt-2'">
-																			<span x-text="showFull ? {{ __('Show less')|json_encode|e('html_attr') }} : {{ __('Show more')|json_encode|e('html_attr') }}"></span>
-																		</button>
-																	</div>
-																</template>
-															</div>
-														</div>
-													</template>
-
+													{# The model's reasoning notes are not shown (11/12): they come in English whatever the user's language,
+													   and a general public reader has no use for them. « Thinking… » says the model is at work. #}
 													<template x-if="part.type === 'tool'">
 														<div class="flex gap-4">
 															<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
@@ -825,10 +834,10 @@
 							</template>
 
 							<template x-if="group.type === 'text'">
-								<div class="content selection:bg-accent/50">
+								<div class="content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
 									{# setSources first: the chips are built during the render,
 									   so the sources have to be known by then. #}
-									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(group.content)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
+									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(linkAgentMentions(group.content, {{ ref }}))" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
 								</div>
 							</template>
 
@@ -852,37 +861,39 @@
 
 									<div class="flex flex-wrap gap-2" x-show="group.panel.length > 0">
 									<template x-for="(card, cardIdx) in group.panel" :key="card.id || cardIdx">
-										{# `=== true` on purpose: x-bind replaces an undefined result with
-										   an empty string when the expression contains a dot, and for a
-										   boolean attribute that reads as "set" — so `:disabled="card.pending"`
-										   would disable every resolved card. #}
+										{# Claude-style artifact document card: rounded-xl surface, soft icon tile,
+										   medium title, concise format · size subtitle, and clear « Open » cue.
+										   `=== true` on purpose so unresolved undefined never disables the card. #}
 										<button type="button"
-											class="flex grow basis-72 max-w-sm gap-2 items-center p-2 pe-4 box text-start cursor-pointer hover:border-line disabled:cursor-default"
+											class="flex grow basis-72 max-w-[26rem] gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main text-start cursor-pointer hover:border-line hover:bg-intermediate/40 transition-colors disabled:cursor-default group/artifact"
 											:disabled="card.pending === true"
 											@click="openCanvas(card)">
-											<div class="flex justify-center items-center size-10 shrink-0">
-												<i class="text-2xl ti ti-file-description" :class="card.pending && 'shimmer'"></i>
-											</div>
+											<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/artifact:text-content shrink-0 transition-colors">
+												<i class="text-lg ti" :class="[({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[card.format] || 'ti-code', card.pending && 'shimmer']" aria-hidden="true"></i>
+											</span>
 
-											<div class="min-w-0 grow">
-												<div class="text-sm font-bold truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></div>
+											<span class="min-w-0 grow">
+												<span class="block text-[13.5px] font-medium text-content truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></span>
 
 												<template x-if="card.pending">
-													<div class="mt-0.5 text-xs text-content-dimmed shimmer">
+													<span class="block mt-0.5 text-xs text-content-dimmed shimmer">
 														{{ __('Writing document...') }}
-													</div>
+													</span>
 												</template>
 
 												<template x-if="!card.pending">
-													<div class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1">
-														<span class="uppercase" x-text="card.format === 'code' ? (card.language || 'code') : card.format"></span>
-														<span>·</span>
+													<span class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1.5">
+														<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
+														<span aria-hidden="true">·</span>
 														<x-filesize :data-value="card.size"></x-filesize>
-													</div>
+													</span>
 												</template>
-											</div>
+											</span>
 
-											<i class="text-xl ti ti-layout-sidebar-right-expand text-content-dimmed shrink-0" x-show="!card.pending"></i>
+											<span class="hidden sm:inline-flex items-center px-2.5 h-7 rounded-lg bg-intermediate/75 group-hover/artifact:bg-intermediate text-xs font-medium text-content-dimmed group-hover/artifact:text-content transition-colors shrink-0" x-show="!card.pending">
+												{{ p__('button', 'Open') }}
+											</span>
+											<i class="sm:hidden text-base ti ti-chevron-right text-content-dimmed shrink-0" x-show="!card.pending" aria-hidden="true"></i>
 										</button>
 									</template>
 									</div>
@@ -924,6 +935,37 @@
 
 							<template x-if="group.type === 'agent_schedule' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/agent-schedule.twig" %}
+							</template>
+
+							<template x-if="group.type === 'agent_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-sheet.twig" %}
+							</template>
+
+							<template x-if="group.type === 'process_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/process-sheet.twig" %}
+							</template>
+
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && !(typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }}))">
+								{% include "/snippets/chat/workflow-card.twig" %}
+							</template>
+
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }})">
+								<button type="button"
+									class="inline-flex items-center gap-2 mt-1 px-2.5 py-1 rounded-lg bg-intermediate/55 hover:bg-intermediate text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer max-w-full"
+									data-testid="workflow-launch-marker"
+									@click="const r = workflowLaunchMeta(group.part); if (r?.id && r?.folder_id) focusProcessRun({ runId: r.id, folderId: r.folder_id, name: r.name })">
+									<i class="ti ti-route text-xs shrink-0" aria-hidden="true"></i>
+									<span class="truncate" x-text="`{{ __('Process started: :name')|e('js') }}`.replace(':name', workflowLaunchMeta(group.part)?.name || '{{ __('Process')|e('js') }}')"></span>
+									<i class="ti ti-chevron-right text-[11px] opacity-70 shrink-0" aria-hidden="true"></i>
+								</button>
+							</template>
+
+							<template x-if="group.type === 'computer_waiting'">
+								{% include "/snippets/chat/computer-approval.twig" %}
+							</template>
+
+							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/savoir-faire-sheet.twig" %}
 							</template>
 
 
@@ -983,7 +1025,7 @@
 											<x-avatar :style="{backgroundColor: conversation.preset.color, color: '#fff'}" :title="conversation.preset.title" :icon="conversation.preset.image"></x-avatar>
 
 											<div class="min-w-0 grow">
-												<div class="text-sm font-bold" x-text="conversation.preset.title"></div>
+												<div class="text-sm font-medium" x-text="conversation.preset.title"></div>
 												<div class="text-sm text-content-dimmed line-clamp-2" x-text="conversation.preset.description"></div>
 											</div>
 
@@ -1004,21 +1046,8 @@
 						</div>
 					</template>
 
-					{# Closes the message rather than sitting in the card: the
-					   turn is unfinished until the card is dealt with, and that
-					   is a fact about the message. isAnswerable() is false the
-					   moment it is answered, skipped or dismissed, so this
-					   disappears with it. The wording follows whichever card is
-					   open — "answer the questions" over a list of voices reads
-					   like a second, missing prompt. #}
-					<template x-if="isAnswerable({{ ref }})">
-						<div class="text-sm text-content-dimmed"
-							x-text="pendingPrompt === 'pick_voice'
-								? `{{ __('Choose a voice above to continue') }}`
-								: (pendingPrompt === 'approval'
-									? `{{ __('Allow or deny the request above to continue') }}`
-									: `{{ __('Answer the questions above to continue') }}`)"></div>
-					</template>
+					{# Active interactive cards (questions, approvals, voices) already show
+					   their own controls directly — no redundant caption underneath. #}
 				</div>
 			</template>
 
@@ -1033,15 +1062,15 @@
 			<template x-if="!editing && unclaimedItems.length > 0">
 				<div class="flex flex-wrap gap-2">
 					<template x-for="item in unclaimedItems">
-						<div class="flex shrink-0">
-							<a :href="`app/${toolKey(item)}/${item.id}`" class="flex gap-2 items-center p-2 pe-4 box min-w-64 max-w-full hover:border-line" target="_blank" x-tooltip="item.title || item.params?.prompt">
-								<div class="flex items-center justify-center size-10 rounded-lg bg-line overflow-hidden text-main">
+						<div class="flex shrink-0 max-w-full">
+							<a :href="`app/${toolKey(item)}/${item.id}`" class="flex gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main hover:border-line hover:bg-intermediate/40 transition-colors min-w-60 max-w-[22rem] group/item" target="_blank" x-tooltip="item.title || item.params?.prompt">
+								<div class="flex items-center justify-center size-9 rounded-lg bg-intermediate/90 overflow-hidden text-content-dimmed shrink-0">
 									<template x-if="item.object == 'image' && item.output_file">
 										<img :src="item.output_file.url" alt="" class="object-cover object-center w-full h-full"/>
 									</template>
 
 									<template x-if="item.object == 'image' && !item.output_file">
-										<i class="text-2xl ti ti-photo text-content"></i>
+										<i class="text-lg ti ti-photo"></i>
 									</template>
 
 									<template x-if="item.object == 'video' && item.cover_image">
@@ -1049,35 +1078,76 @@
 									</template>
 
 									<template x-if="item.object == 'video' && !item.cover_image">
-										<i class="text-2xl ti ti-video text-content"></i>
+										<i class="text-lg ti ti-video"></i>
 									</template>
 
 									<template x-if="item.object == 'speech'">
-										<i class="text-2xl ti ti-microphone text-content"></i>
+										<i class="text-lg ti ti-microphone"></i>
 									</template>
 
 									<template x-if="item.object == 'composition'">
-										<i class="text-2xl ti ti-music text-content"></i>
+										<i class="text-lg ti ti-music"></i>
 									</template>
 
 									<template x-if="item.object == 'transcription'">
-										<i class="text-2xl ti ti-file-text text-content"></i>
+										<i class="text-lg ti ti-file-text"></i>
 									</template>
 
 									<template x-if="item.object == 'document'">
-										<i class="text-2xl ti ti-file-text text-content"></i>
+										<i class="text-lg ti ti-file-text"></i>
 									</template>
 								</div>
 
-								<div>
-									<div class="text-sm font-bold truncate max-w-48" x-text="item.title || item.params?.prompt"></div>
+								<div class="min-w-0 grow">
+									<div class="text-[13.5px] font-medium truncate text-content" x-text="item.title || item.params?.prompt"></div>
 
-									<div class="mt-0.5 text-xs uppercase text-content-dimmed" x-text="item.model"></div>
+									<div class="mt-0.5 text-[11px] text-content-dimmed truncate" x-text="item.model"></div>
 								</div>
 
-								<i class="text-2xl ms-auto ti ti-arrow-up-right text-content-dimmed"></i>
+								<i class="text-base ms-auto ti ti-arrow-up-right text-content-dimmed group-hover/item:text-content shrink-0 transition-colors"></i>
 							</a>
 						</div>
+					</template>
+				</div>
+			</template>
+
+			{# « Rangées dans Promo de Noël · 12 crédits · Ranger ailleurs » (mockup « Chat », lot 2 of « Projets »). #}
+			<template x-if="!editing && !{{ ref }}.isProcessing && filedMedia.length > 0 && $data.selectedWorkFolderId && $data.workFolder?.name && typeof $data.openWorkFolderLinkModal === 'function'">
+				<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="message-filed">
+					<i class="ti ti-folder"></i>
+					<span>
+						<span x-text="filedMedia.length > 1 ? `{{ p__('several', 'Filed in')|e('js') }}` : `{{ __('Filed in')|e('js') }}`"></span>
+						<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`" class="font-semibold text-content hover:underline" x-text="$data.workFolder.name"></a>
+					</span>
+					<template x-if="Number({{ ref }}.cost) > 0">
+						<span x-text="'· ' + `{{ __(':count credits')|e('js') }}`.replace(':count', Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
+					</template>
+					<span>·</span>
+					<button type="button" class="link hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
+				</p>
+			</template>
+
+			{# Agent deliverables stay permanently inside the Agent's WhatsApp message at the exact
+			   chronological moment they were produced, opening in the right Claude Artifact pane. #}
+			<template x-if="!editing && ({{ ref }}.deliverables || []).length > 0">
+				<div class="flex flex-wrap gap-2 mt-1" data-testid="agent-deliverables">
+					<template x-for="doc in ({{ ref }}.deliverables || [])" :key="doc.id">
+						<a :href="doc.href || `/app/editor/${doc.id}`"
+							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }"
+							class="flex grow basis-72 max-w-[26rem] gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main text-start cursor-pointer hover:border-line hover:bg-intermediate/40 transition-colors group/artifact"
+							data-testid="agent-deliverable-card">
+							<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/artifact:text-content shrink-0 transition-colors">
+								<i class="text-lg ti ti-file-text" aria-hidden="true"></i>
+							</span>
+							<span class="min-w-0 grow">
+								<span class="block text-[13.5px] font-medium text-content truncate" x-text="doc.title"></span>
+								<span class="block mt-0.5 text-xs text-content-dimmed truncate" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
+							</span>
+							<span class="hidden sm:inline-flex items-center px-2.5 h-7 rounded-lg bg-intermediate/75 group-hover/artifact:bg-intermediate text-xs font-medium text-content-dimmed group-hover/artifact:text-content transition-colors shrink-0">
+								{{ p__('button', 'Open') }}
+							</span>
+							<i class="sm:hidden text-base ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+						</a>
 					</template>
 				</div>
 			</template>
@@ -1090,10 +1160,11 @@
 				</div>
 			</template>
 
-			{# A preset seed turn is excluded: the user did not write it, so
-			   there is nothing to copy or edit. #}
-			<template x-if="!editing && !isPresetSeed({{ ref }}) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
-				<div class="avata-message-footer flex gap-4 items-center mt-2 text-sm text-content-dimmed">
+			{# A preset seed turn, process handoff/user-validation turn, or active interactive card is excluded:
+			   no Regenerate/Edit/model-badge noise or phantom blank gap above inline follow-up choices. #}
+			<template x-if="!editing && !{{ ref }}.process_handoff && !{{ ref }}.process_user_action && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }})) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
+				<div class="avata-message-footer flex gap-3 items-center min-h-5 text-xs text-content-dimmed transition-opacity duration-150"
+					:class="isLatestMessage({{ ref }}) ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'">
 					<template x-if="{{ ref }}.silent">
 						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
 							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
@@ -1105,38 +1176,46 @@
 
 					<template x-if="!{{ ref }}.silent">
 						<div class="flex flex-wrap gap-2 items-center">
-							<button type="button" @click="copy({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
-								<i class="text-xl ti ti-copy"></i>
+							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
+							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+								<i class="text-[17px] leading-none ti ti-copy"></i>
 							</button>
 
 							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
-								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
-									<i class="text-xl ti ti-refresh"></i>
+								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
+									<i class="text-[17px] leading-none ti ti-refresh"></i>
 								</button>
 							</template>
 
 							<template x-if="{{ ref }}.role == 'user' && (!{{ ref }}.files || {{ ref }}.files.length === 0)">
 								<button type="button" @click="editing=true" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Edit') }}" x-tooltip.raw="{{ __('Edit') }}">
-									<i class="text-xl ti ti-pencil"></i>
+									<i class="text-[17px] leading-none ti ti-pencil"></i>
 								</button>
 							</template>
 
 							<template x-if="{{ ref }}.role == 'assistant'">
-								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Change model') }}">
-									<i class="text-xl ti ti-sparkles"></i>
+								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Change model') }}" x-tooltip.raw="{{ __('Change model') }}">
+									<i class="text-[17px] leading-none ti ti-sparkles"></i>
 								</button>
 							</template>
 
 							{# Avatawork's actions on an answer, in the same shape. #}
 							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
 								<span class="contents">
-									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Open in editor') }}">
-										<i class="text-xl ti ti-file-text-spark"></i>
+									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Open in editor') }}" x-tooltip.raw="{{ __('Open in editor') }}">
+										<i class="text-[17px] leading-none ti ti-file-text-spark"></i>
 									</button>
 
 									<template x-if="selectedWorkFolderId">
-										<button type="button" @click="openMemorySaveModal({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Save to folder memory') }}">
-											<i class="text-xl ti ti-database-plus"></i>
+										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
+											<i class="text-[17px] leading-none ti ti-database-plus"></i>
+										</button>
+									</template>
+
+									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
+									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
+										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
+											<i class="text-[17px] leading-none ti ti-folder-plus"></i>
 										</button>
 									</template>
 
@@ -1144,20 +1223,21 @@
 									   (`apply` comes from brainstormWidget); the editor side
 									   chat inserts into, or replaces, the document selection. #}
 									<template x-if="brainstorm">
-										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Use this text') }}">
-											<i class="text-xl ti ti-arrow-bar-to-down"></i>
+										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="flex gap-1 items-center transition-all hover:text-content" :class="applyText ? 'button button-xs button-outline' : ''" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'" x-tooltip="applyText ? '' : '{{ __('Use this text')|e('js') }}'">
+											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-[17px] leading-none ti-arrow-bar-to-down'"></i>
+											<span x-show="applyText" x-text="applyText"></span>
 										</button>
 									</template>
 
 									<template x-if="embedded && !brainstorm">
 										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-insert-assistant', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantInsertLabel()">
-											<i class="text-xl ti ti-table-plus"></i>
+											<i class="text-[17px] leading-none ti ti-table-plus"></i>
 										</button>
 									</template>
 
 									<template x-if="embedded && !brainstorm">
 										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-replace-selection', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantReplaceLabel()">
-											<i class="text-xl ti ti-replace"></i>
+											<i class="text-[17px] leading-none ti ti-replace"></i>
 										</button>
 									</template>
 								</span>
@@ -1166,7 +1246,7 @@
 					</template>
 
 					<template x-if="!{{ ref }}.silent">
-						<div class="avata-message-meta flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
+						<div class="avata-message-meta hidden md:flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
 							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 								<span class="flex gap-1 items-center">
 									<i class="text-base ti ti-cpu"></i>
@@ -1189,6 +1269,13 @@
 					</template>
 				</div>
 			</template>
+
+			{# Claude-style dynamic follow-up actions sit cleanly below the message footer (Copier · Régénérer). #}
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && followUpPart">
+				{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref, 'partExpr': 'followUpPart' } %}
+			</template>
 		</div>
+	</div>
+	</template>
 	</div>
 </template>

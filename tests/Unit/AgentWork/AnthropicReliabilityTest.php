@@ -41,7 +41,7 @@ final class AnthropicReliabilityTest extends TestCase
     }
     public function testClaudePluginCanBePublishedWithoutAnOpenAiZip(): void
     {
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(\User\Domain\ValueObjects\Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(\User\Domain\Entities\AdminRoleEntity::superAdministrator());
         $service = new \AgentWork\Application\RuntimeComponents($this->store);
         $definition = ['provider' => \AgentWork\Domain\Provider::ANTHROPIC, 'integrity' => 'sha256:fixture',
             'skills' => [['type' => 'custom', 'skill_id' => 'skill_1', 'version' => 'version_1']]];

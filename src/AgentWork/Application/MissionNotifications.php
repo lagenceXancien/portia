@@ -6,7 +6,8 @@ use AgentWork\Infrastructure\RuntimeProfile;
 use Shared\Infrastructure\Email\EmailService;
 final class MissionNotifications
 {
-    public function __construct(private MissionStore $store, private RuntimeProfile $profile, private MissionAccess $access, private EmailService $email, private \Presentation\Security\CanonicalPublicUrl $urls) {}
+    public function __construct(private MissionStore $store, private RuntimeProfile $profile, private MissionAccess $access, private EmailService $email, private \Presentation\Security\CanonicalPublicUrl $urls,
+        private ?\Shared\Infrastructure\Notifications\Notifications $bell = null, private ?\Shared\Infrastructure\I18n\LocaleTranslator $locales = null) {}
     public function dispatch(): void
     {
         foreach ($this->profile->get('workspace_ids', []) as $ws) {
@@ -24,12 +25,36 @@ final class MissionNotifications
                 if (!isset($current[$job['payload']['request_key'] ?? ''])) { $job['status'] = 'cancelled'; $this->store->save($job); continue; }
                 [$workspace, $user] = $this->access->identities($mission);
                 $this->access->assert($mission, $workspace, $user);
+                // The mail and the bell name the Agent and open where it waits: its conversation (17/11).
+                $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+                $conversation = $mission['payload']['conversation_id'] ?? null;
+                $path = is_string($conversation) && $conversation !== '' ? '/app/chat/' . $conversation : '/app/missions?mission_id=' . rawurlencode($mission['id']);
+                // « À vous » (22/11): a question, an approval or a budget rings the bell once, at once.
+                $status = (string) $job['payload']['status'];
+                if (str_starts_with($status, 'waiting_') && empty($job['payload']['rung']) && $this->bell !== null) {
+                    $line = match ($status) {
+                        'waiting_approval' => fn (): string => __(':agent needs your approval', [':agent' => $agent]),
+                        'waiting_budget' => fn (): string => __(':agent has reached its budget', [':agent' => $agent]),
+                        default => fn (): string => __(':agent asks you a question', [':agent' => $agent]),
+                    };
+                    $this->bell->notify((string) $user->getId(), $mission['workspace_id'], 'agent',
+                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(), $path);
+                    $job['payload']['rung'] = true;
+                    $job = $this->store->save($job);
+                }
+                // Its e-mail waits: still waiting after 30 minutes, the owner is not in Portia to see it.
+                $mailAt = (int) $job['created_at'] + (int) ($job['payload']['mail_after'] ?? 0);
+                if ($mailAt > time()) {
+                    $job['next_at'] = $mailAt;
+                    $this->store->save($job);
+                    continue;
+                }
                 $job['status'] = 'sending';
                 $job['payload']['message_id'] = 'mission-' . $job['id'] . '@avatawork.local';
                 $job['payload']['send_started_at'] = time();
                 $job = $this->store->save($job);
                 $this->email->sendTemplateOrFail($user->requireContactEmail()->value, '@emails/mission-notification.twig',
-                    ['locale' => $user->getLanguage()->value, 'mission_id' => $mission['id'], 'needs_action' => str_starts_with($job['payload']['status'], 'waiting_'), 'mission_url' => $this->urls->forPath('/app/missions?mission_id=' . rawurlencode($mission['id']))], messageId: 'mission-' . $job['id'] . '@avatawork.local');
+                    ['locale' => $user->getLanguage()->value, 'agent' => $agent, 'needs_action' => str_starts_with($job['payload']['status'], 'waiting_'), 'mission_url' => $this->urls->forPath($path)], messageId: 'mission-' . $job['id'] . '@avatawork.local');
                 $job['status'] = 'done'; $this->store->save($job);
             } catch (\Throwable $error) {
                 $job = $this->store->get($job['id']); $job['payload']['attempts'] = ($job['payload']['attempts'] ?? 0) + 1;

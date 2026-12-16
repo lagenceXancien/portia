@@ -198,8 +198,9 @@ Relevé du premier montage réel (recette.avatawork.com, Ubuntu 26.04, 29/09) :
 - Un déploiement à la main passe le commit en entier (40 caractères) dans
   `DEPLOY_SHA`, sinon le contrôle de version final échoue.
 
-Les veilles tournent par le cron (`WATCH_ORCHESTRATOR=queued`), comme sur
-l'hébergement actuel ; les passer sur Temporal est une étape ultérieure.
+Temporal fait tourner les passages des Agents (file `avatawork-missions-v1`).
+Les imports SharePoint n'y passent que pour les espaces de la liste pilote
+(`SHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS`) ; sinon ils tournent par le cron.
 
 ## 6. Déployer depuis GitHub
 

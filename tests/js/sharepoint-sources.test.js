@@ -11,11 +11,11 @@ describe('SharePoint source workflow', () => {
         const fetch = vi.fn().mockResolvedValue(response({data:[],breadcrumbs:[{id:'real-root',name:'Documents'}],continuation:null}));
         vi.stubGlobal('fetch', fetch);
         const view = Object.assign(sharePointSourcePicker(), {$store:store()});
-        const site = {id:'site-a',drive:{id:'drive-a',root_item_id:null,name:'Docs'}};
+        const site = {id:'site-a',drives:[{id:'drive-a',root_item_id:null,name:'Docs'}]};
         await view.chooseScope(site, mode);
         expect(fetch.mock.calls[0][0]).toContain('parent_id=root');
         expect(fetch.mock.calls[0][0]).not.toContain('parent_id=null');
-        expect(site.drive.root_item_id).toBe('real-root');
+        expect(site.drives[0].root_item_id).toBe('real-root');
         expect(view.folderBrowsers[site.id].currentId).toBe('real-root');
         expect(view.canSelectCurrentFolder(site)).toBe(false);
         if (mode === 'library') expect(view.selectedScope(site).id).toBe('real-root');
@@ -74,7 +74,7 @@ describe('SharePoint source workflow', () => {
         const view=Object.assign(sharePointSourcePicker(),{$store:store()});
         view.folderChoices={'site-a':'folder-a'};
         view.scopeChoices={'site-a':{id:'root-a',drive_id:'drive-a',name:'Docs',path:'/'}};
-        await view.addSource({id:'site-a',drive:{id:'drive-a',root_item_id:'root-a',name:'Docs'},bindings:[{id:'binding-a',work_folder_id:'folder-a',drive_id:'drive-a',root_item_id:'root-a'}]});
+        await view.addSource({id:'site-a',drives:[{id:'drive-a',root_item_id:'root-a',name:'Docs'}],bindings:[{id:'binding-a',work_folder_id:'folder-a',drive_id:'drive-a',root_item_id:'root-a'}]});
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0][0]).toContain('/sources/sharepoint');
         expect(post.mock.calls[0][1].binding_id).toBe('binding-a');
@@ -82,7 +82,7 @@ describe('SharePoint source workflow', () => {
 });
 
 describe('Microsoft setup state', () => {
-    const template=readFileSync(new URL('../../resources/views/templates/app/workspace/microsoft-setup.twig',import.meta.url),'utf8');
+    const template=readFileSync(new URL('../../resources/views/snippets/workspace/microsoft-connection.twig',import.meta.url),'utf8');
     // Twig renders each text server-side; run the script with its English source.
     const script=template.match(/<script>([\s\S]*?)<\/script>/)[1]
         .replace(/\{\{ __\('((?:[^'\\]|\\.)*)'\)\|e\('js'\) \}\}/g, '$1');
@@ -110,7 +110,7 @@ describe('Microsoft setup state', () => {
 });
 
 describe('SharePoint folder scope selection', () => {
-    const site = () => ({id:'site-a', drive:{id:'drive-a', root_item_id:'root-a', name:'Documents'}, bindings:[]});
+    const site = () => ({id:'site-a', drives:[{id:'drive-a', root_item_id:'root-a', name:'Documents'}], bindings:[]});
     const picker = () => Object.assign(sharePointSourcePicker(), {$store:store()});
     const page = (data, breadcrumbs = [{id:'root-a',name:'Documents'}], continuation = null) => response({data,breadcrumbs,continuation});
     afterEach(() => {vi.useRealTimers(); vi.unstubAllGlobals();});

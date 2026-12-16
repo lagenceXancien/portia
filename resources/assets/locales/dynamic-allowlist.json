@@ -569,6 +569,14 @@
     "Knowledge can’t be turned on right now.",
     "This work reached its maximum time and stopped. What it already made stays available; “Resume” restarts it to finish.",
     "This work stopped before handing over its film. What it made is kept: “Resume” picks up where it left off.",
-    "This request isn’t allowed on the platform: it breaks the content rules. Rephrase it."
+    "This request isn’t allowed on the platform: it breaks the content rules. Rephrase it.",
+    "The catalog could not be read.",
+    "The model could not be added.",
+    "Portia cannot use this model yet.",
+    "Add the provider key first.",
+    "This provider has no catalog.",
+    "The provider did not give its list of models.",
+    "The Agent reported that it could not complete this work.",
+    "The Agent reported that it is blocked and cannot continue."
   ]
 }

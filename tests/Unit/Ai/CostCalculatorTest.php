@@ -342,4 +342,67 @@ final class CostCalculatorTest extends TestCase
         $revision = 2;
         self::assertEqualsWithDelta(6.0, $calc->estimate('seedance')->value, 0.0);
     }
+
+    public function testAVideoEditIsPricedOnItsSourceNotOnTheLongestDuration(): void
+    {
+        // #444, 25/11 (fal's Seedance 2.5 page, 11/11): editing forces the duration to the source's,
+        // bills the source beside the output, and counts the whole at 0.6. The edit input says so.
+        $durations = ['key' => 'duration', 'options' => [['value' => 'auto'], ['value' => '4'], ['value' => '30']]];
+        $pricing = ['output_follows_input' => true, 'bills_input' => true, 'factor' => 0.6];
+        $inputs = [
+            ['key' => 'reference_videos', 'field' => 'video_urls', 'mime' => ['video/mp4']],
+            ['key' => 'video', 'field' => 'video_urls', 'mime' => ['video/mp4'], 'workflows' => ['video.edit'], 'pricing' => $pricing],
+        ];
+        $card = [
+            'key' => 'seedance', 'type' => 'video', 'multiplier' => 3,
+            'rates' => [['key' => 'seedance', 'unit' => '1000 tokens']], 'fal_pricing' => ['unit' => '1000 tokens'],
+            'config' => ['params' => [$durations], 'media_inputs' => $inputs],
+        ];
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([['key' => 'falai', 'models' => [$card]]]);
+        $calc = new CostCalculator($registry, ['seedance' => 1]);
+        $estimate = fn (array $params) => $calc->estimate('seedance', params: $params)->value;
+
+        // 720p by default: 720 × 1280 × 24 / 1024 = 21,6 thousand tokens a second ; 30 s held without a duration.
+        self::assertEqualsWithDelta(648.0, $estimate([]), 0.0001, 'sans source : la plus longue durée');
+        // An 8 s retouch: 8 s out and 8 s in, 345,6 thousand tokens, at 0.6.
+        $edit = ['source_video_id' => 'generated', 'source_video_target' => 'media:video', 'input_seconds' => 8.0];
+        self::assertEqualsWithDelta(207.36, $estimate($edit), 0.0001);
+        // The same source dropped as a reference in « Créer » prices nothing special: the duration asked.
+        $reference = ['source_video_target' => 'media:reference_videos'] + $edit;
+        self::assertEqualsWithDelta(86.4, $estimate($reference + ['duration' => '4']), 0.0001);
+        self::assertEqualsWithDelta(648.0, $estimate($reference), 0.0001);
+        // Named without being given, the edit zone changes nothing either.
+        self::assertEqualsWithDelta(648.0, $estimate(['source_video_target' => 'media:video', 'input_seconds' => 8.0]), 0.0001);
+        // fal ignores a duration asked beside the video to edit: the source's length still wins.
+        self::assertEqualsWithDelta(207.36, $estimate($edit + ['duration' => '30']), 0.0001);
+        // A video uploaded into the edit zone, rather than picked from the Library, is priced the same way.
+        self::assertEqualsWithDelta(207.36, $estimate(['media_video' => ['a file'], 'input_seconds' => 8.0]), 0.0001);
+        // A source of unknown length is held as long as the longest output, and billed twice: 30 s + 30 s, at 0.6.
+        self::assertEqualsWithDelta(777.6, $estimate(['source_video_id' => 'generated', 'source_video_target' => 'media:video']), 0.0001);
+    }
+
+    public function testTheSeedance25CardPricesAnEditOnItsSource(): void
+    {
+        // The real card, fal's invoices known (21,6 units a second): an 8 s edit costs 0.32 of the 30 s held before.
+        $registry = json_decode((string) file_get_contents(__DIR__ . '/../../../config/registry/base.json'), true);
+        $models = $this->createMock(ModelRegistry::class);
+        $models->method('offsetGet')->with('directory')->willReturn($registry['directory']);
+        $db = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $db->executeStatement(
+            'CREATE TABLE library_item (discr TEXT, model TEXT, state INT, created_at TEXT, request_params TEXT, meta TEXT)'
+        );
+        $db->insert('library_item', [
+            'discr' => 'video', 'model' => 'bytedance/seedance-2.5', 'state' => 3, 'created_at' => '2026-11-20 10:00:00',
+            'request_params' => json_encode(['duration' => '10']), 'meta' => json_encode(['falai_billable_units' => 216]),
+        ]);
+        $calc = new CostCalculator($models, ['bytedance/seedance-2.5' => 1], $db);
+        $edit = ['source_video_id' => 'generated', 'source_video_target' => 'media:video', 'input_seconds' => 8.0];
+
+        self::assertEqualsWithDelta(648.0, $calc->estimate('bytedance/seedance-2.5')->value, 0.0001);
+        self::assertEqualsWithDelta(207.36, $calc->estimate('bytedance/seedance-2.5', params: $edit)->value, 0.0001);
+        // The same source as a reference video in « Créer » keeps the create price.
+        $reference = ['source_video_target' => 'media:reference_videos'] + $edit;
+        self::assertEqualsWithDelta(648.0, $calc->estimate('bytedance/seedance-2.5', params: $reference)->value, 0.0001);
+    }
 }

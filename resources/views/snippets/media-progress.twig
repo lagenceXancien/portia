@@ -12,6 +12,8 @@
     note      Alpine expression: true to add the "you can leave" line and the
               progress bar -- off on tiles too small to hold them
     progress  Alpine expression for the 0-100 progress, default 'item.progress'
+    created   Alpine expression for the start time (seconds): shows the time
+              elapsed, next to the "you can leave" line
 #}
 <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center">
 	<canvas is="x-orb" data-state="composing" data-size="{{ size|default(48) }}"></canvas>
@@ -22,6 +24,10 @@
 				<p class="text-sm text-content-dimmed">
 					{{ __('This may take a while. You can leave this page.') }}
 				</p>
+
+				{% if created is defined %}
+					<p class="text-xs tabular-nums text-content-dimmed" x-text="$elapsed({{ created }})"></p>
+				{% endif %}
 
 				{# Only some providers report progress, and a bar stuck at
 				   zero reads worse than no bar at all. #}

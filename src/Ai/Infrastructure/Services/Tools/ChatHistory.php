@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services\Tools;
 
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\Repositories\ConversationSummaryRepositoryInterface;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ItemType;
 use Ai\Domain\ValueObjects\SortParameter;
@@ -13,6 +14,7 @@ use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Billing\Domain\ValueObjects\CreditCount;
 use Easy\Container\Attributes\Inject;
 use Override;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\MaxResults;
 use Shared\Domain\ValueObjects\SortDirection;
 use User\Domain\Entities\UserEntity;
@@ -29,6 +31,7 @@ class ChatHistory extends AbstractTool implements ToolInterface
         // A missing dedicated setting inherits the historical memory switch.
         #[Inject('option.features.tools.memory.is_enabled')]
         private ?bool $legacyIsEnabled = null,
+        private ?ConversationSummaryRepositoryInterface $summaries = null,
     ) {
     }
 
@@ -41,7 +44,7 @@ class ChatHistory extends AbstractTool implements ToolInterface
     #[Override]
     public function getDescription(): string
     {
-        return 'Retrieves recent chat conversations from the workspace. Returns relevant messages and context from past discussions.';
+        return 'Searches or retrieves past chat conversations from the workspace, using episodic summaries when available. Pass "query" to find discussions about a specific topic, project, or decision across past months.';
     }
 
     #[Override]
@@ -49,7 +52,7 @@ class ChatHistory extends AbstractTool implements ToolInterface
         ?MessageEntity $message = null
     ): ?string
     {
-        return 'Use the ' . self::LOOKUP_KEY . ' tool when: 1) the user explicitly references previous conversations (e.g., "what did we discuss", "remember when"), 2) you need additional context from past discussions to answer the current question, or 3) when other information sources don\'t contain the answer and past conversations might help.';
+        return 'Use the ' . self::LOOKUP_KEY . ' tool when: 1) the user explicitly references previous conversations (e.g., "what did we discuss", "remember when"), 2) you need additional context from past discussions to answer the current question, or 3) when other information sources don\'t contain the answer and past conversations might help. Pass a "query" whenever looking for a specific subject.';
     }
 
     #[Override]
@@ -58,12 +61,16 @@ class ChatHistory extends AbstractTool implements ToolInterface
         return [
             "type" => "object",
             "properties" => [
+                "query" => [
+                    "type" => "string",
+                    "description" => "Optional keywords or topic to search across past conversations and their episodic summaries."
+                ],
                 "limit" => [
                     "type" => "integer",
-                    "description" => "The number of memories to retrieve. Minimum 1, maximum 50. Defaults to 10 if not specified."
+                    "description" => "The number of conversations to retrieve. Minimum 1, maximum 50. Defaults to 10 if not specified."
                 ]
             ],
-            "required" => []  // Changed from ["limit"] to make it optional
+            "required" => []
         ];
     }
 
@@ -149,43 +156,84 @@ class ChatHistory extends AbstractTool implements ToolInterface
         ?array $params = null,
     ): CallResponse {
         $limit = $this->boundedLimit($params['limit'] ?? 10);
-        $entities = $this->repo->filterByUser($user, $workspace)
-            ->filterByType(ItemType::CONVERSATION)
-            // Private chats are nobody's history, this chat's included.
-            ->excludeTemporary()
-            ->sort(SortDirection::DESC, SortParameter::UPDATED_AT)
-            ->setMaxResults(new MaxResults($limit));
+        $query = trim((string) ($params['query'] ?? ''));
+
+        if ($query !== '' && $this->summaries !== null) {
+            $matched = $this->summaries->searchForUser($user, $workspace, $query, $limit);
+            if ($matched !== []) {
+                $conversations = [];
+                foreach ($matched as $summary) {
+                    $convId = $summary->getConversationId()->toString();
+                    $title = null;
+                    $owner = [
+                        'id' => (string) $user->getId()->getValue(),
+                        'first_name' => $user->getFirstName(),
+                        'last_name' => $user->getLastName(),
+                    ];
+
+                    try {
+                        $entity = $this->repo->ofId(new Id($convId));
+                        if (!$entity instanceof ConversationEntity || $entity->isTemporary()) {
+                            continue;
+                        }
+                        $title = $entity->getTitle()->value;
+                        $owner = [
+                            'id' => $entity->getUser()->getId()->getValue()->toString(),
+                            'first_name' => $entity->getUser()->getFirstName(),
+                            'last_name' => $entity->getUser()->getLastName(),
+                        ];
+                    } catch (\Throwable) {
+                        continue;
+                    }
+
+                    $conversations[] = [
+                        'id' => $convId,
+                        'title' => $title,
+                        'episodic_summary' => $summary->getSummaryText(),
+                        'keywords' => $summary->getKeywords(),
+                        'updated_at' => $summary->getUpdatedAt()->getTimestamp(),
+                        'owner' => $owner,
+                    ];
+                }
+
+                if ($conversations !== []) {
+                    $content = "Relevant past conversations matching the query are listed below. <chat_history>: "
+                        . json_encode($conversations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                        . "</chat_history>";
+
+                    return new CallResponse($content, new CreditCount(0));
+                }
+            }
+        }
+
+        $entities = iterator_to_array(
+            $this->repo->filterByUser($user, $workspace)
+                ->filterByType(ItemType::CONVERSATION)
+                // Private chats are nobody's history, this chat's included.
+                ->excludeTemporary()
+                ->sort(SortDirection::DESC, SortParameter::UPDATED_AT)
+                ->setMaxResults(new MaxResults($limit)),
+            false,
+        );
+
+        $summaryMap = [];
+        if ($this->summaries !== null && $entities !== []) {
+            $ids = array_values(array_map(
+                static fn($e): Id => $e->getId(),
+                array_filter($entities, static fn($e): bool => $e instanceof ConversationEntity),
+            ));
+            $summaryMap = $this->summaries->findByConversationIds($ids);
+        }
 
         $conversations = [];
         /** @var ConversationEntity $entity */
         foreach ($entities as $entity) {
-            $messages = [];
+            $convId = $entity->getId()->getValue()->toString();
+            $summary = $summaryMap[$convId] ?? null;
 
-            foreach ($entity->getMessages(-10) as $m) {
-                $message = [
-                    'id' => $m->getId()->getValue()->toString(),
-                    'role' => $m->getRole()->name,
-                    'content' => $this->truncateToCompleteSentence($m->getText() ?? '', 100, 500),
-                    'created_at' => $m->getCreatedAt()->getTimestamp(),
-                    'owner' => null,
-                ];
-
-                $user = $m->getUser();
-                if ($user) {
-                    $message['owner'] = [
-                        'id' => $user->getId()->getValue()->toString(),
-                        'first_name' => $user->getFirstName(),
-                        'last_name' => $user->getLastName(),
-                    ];
-                }
-
-                $messages[] = $message;
-            }
-
-            $conversations[] = [
-                'id' => $entity->getId()->getValue()->toString(),
+            $entry = [
+                'id' => $convId,
                 'title' => $entity->getTitle()->value,
-                'messages' => $messages,
                 'created_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())->getTimestamp(),
                 'owner' => [
                     'id' => $entity->getUser()->getId()->getValue()->toString(),
@@ -193,9 +241,39 @@ class ChatHistory extends AbstractTool implements ToolInterface
                     'last_name' => $entity->getUser()->getLastName(),
                 ],
             ];
+
+            if ($summary !== null) {
+                $entry['episodic_summary'] = $summary->getSummaryText();
+                $entry['keywords'] = $summary->getKeywords();
+            } else {
+                $messages = [];
+                foreach ($entity->getMessages(-10) as $m) {
+                    $message = [
+                        'id' => $m->getId()->getValue()->toString(),
+                        'role' => $m->getRole()->name,
+                        'content' => $this->truncateToCompleteSentence($m->getText() ?? '', 100, 500),
+                        'created_at' => $m->getCreatedAt()->getTimestamp(),
+                        'owner' => null,
+                    ];
+
+                    $owner = $m->getUser();
+                    if ($owner) {
+                        $message['owner'] = [
+                            'id' => $owner->getId()->getValue()->toString(),
+                            'first_name' => $owner->getFirstName(),
+                            'last_name' => $owner->getLastName(),
+                        ];
+                    }
+
+                    $messages[] = $message;
+                }
+                $entry['messages'] = $messages;
+            }
+
+            $conversations[] = $entry;
         }
 
-        $content = "Workspace recent chats are listed below. Pick the most relevant chat to answer the user's question. <chat_history>: " . json_encode($conversations, JSON_PRETTY_PRINT) . "</chat_history>";
+        $content = "Workspace recent chats are listed below. Pick the most relevant chat to answer the user's question. <chat_history>: " . json_encode($conversations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "</chat_history>";
 
         return new CallResponse(
             $content,

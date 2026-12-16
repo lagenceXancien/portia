@@ -43,6 +43,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 // Colonne portee par MemoryEntity, mais l'index se declare sur la racine :
 // l'heritage est en table unique. Sans cette ligne, schema-tool le supprimerait.
 #[ORM\Index(columns: ['memory_hash'], name: 'IDX_LIBRARY_ITEM_MEMORY_HASH')]
+#[ORM\Index(columns: ['memory_kind'], name: 'IDX_LIBRARY_ITEM_MEMORY_KIND')]
+#[ORM\Index(columns: ['memory_valid_until'], name: 'IDX_LIBRARY_ITEM_MEMORY_VALID_UNTIL')]
 #[ORM\Index(columns: ['visibility', 'discr'])]
 #[ORM\Index(columns: ['is_community', 'discr', 'community_shared_at'])]
 #[ORM\Index(columns: ['private_session'])]
@@ -334,6 +336,16 @@ abstract class AbstractLibraryItemEntity
     public function getUpdatedAt(): ?DateTimeInterface
     {
         return $this->updatedAt;
+    }
+
+    /**
+     * Dates of origin for an item that existed elsewhere before it was
+     * imported: the history shows it where it belongs in time.
+     */
+    public function setOriginalDates(DateTimeInterface $createdAt, ?DateTimeInterface $updatedAt = null): void
+    {
+        $this->createdAt = new DateTimeImmutable($createdAt->format(DATE_RFC3339_EXTENDED));
+        $this->updatedAt = $updatedAt === null ? null : new DateTime($updatedAt->format(DATE_RFC3339_EXTENDED));
     }
 
     public function isPinned(): bool

@@ -1,0 +1,12 @@
+{# One Agent waiting for the person: who, why, what it was asked, « Your turn », Open. The same card in « My tasks »
+   and on the Projects page (Yves 24/11: one visual grammar for the Agents' tasks). `agent` is the Alpine loop
+   variable; `href` and `why` are JS expressions taking it. #}
+<li class="flex flex-wrap gap-3 items-center p-3 rounded-xl border bg-main border-line-dimmed" data-testid="agent-waiting-row">
+	<a :href="{{ href }}" class="flex flex-col gap-0.5 min-w-0 text-start grow basis-56 hover:no-underline">
+		<span class="font-medium break-words" x-text="agent.agent_label || `{{ __('Agent')|e('js') }}`"></span>
+		<span class="text-xs text-content-dimmed" x-text="{{ why }}"></span>
+		<span class="text-xs truncate text-content-dimmed" x-text="agent.prompt" x-show="agent.prompt"></span>
+	</a>
+	<span class="inline-flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg shrink-0 bg-accent text-accent-content"><i class="ti ti-hand-finger"></i>{{ __('Your turn') }}</span>
+	<a :href="{{ href }}" class="button button-sm"><i class="ti ti-message"></i>{{ p__('button', 'Open') }}</a>
+</li>

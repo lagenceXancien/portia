@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class WorkFolderAccessControlTest extends TestCase
 {
@@ -45,7 +45,7 @@ final class WorkFolderAccessControlTest extends TestCase
     {
         [, $workspace] = Fixtures::userAndWorkspace();
         [$admin] = Fixtures::userAndWorkspace();
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $access = new WorkFolderAccessControl();
 
         self::assertTrue($access->isGranted(Permission::WORK_FOLDER_DELETE, $admin, $workspace));

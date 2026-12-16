@@ -1,0 +1,68 @@
+name: Déploiement automatique VPS (Coolify)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      branche:
+        description: "Branche à déployer sur le VPS (défaut : main)"
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-vps-coolify
+  cancel-in-progress: false
+
+env:
+  VPS_HOST: ${{ vars.VPS_HOST || '169.58.241.95' }}
+  VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+  VPS_USER: ${{ vars.VPS_USER || 'root' }}
+  VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS || '169.58.241.95 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHZ9IZfEtu9rR3RlbLMy/Pp76e7vfbYTPsBlyQ4En0wZ' }}
+  TARGET_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branche || github.ref_name }}
+
+jobs:
+  deploy:
+    name: "Déploiement VPS (${{ github.event_name == 'workflow_dispatch' && inputs.branche || github.ref_name }})"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Préparer la clé SSH du VPS
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${VPS_SSH_KEY:-}" ]]; then
+            echo "::error::Le secret VPS_SSH_KEY est absent dans Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/vps_deploy
+          chmod 600 ~/.ssh/vps_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Déployer sur le VPS (169.58.241.95)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -p "$VPS_PORT" -i ~/.ssh/vps_deploy \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=20 \
+            "$VPS_USER@$VPS_HOST" \
+            "/usr/local/bin/deploy-portia-vps.sh '$TARGET_BRANCH'"
+
+      - name: Nettoyer la clé SSH
+        if: ${{ always() }}
+        shell: bash
+        run: rm -f ~/.ssh/vps_deploy

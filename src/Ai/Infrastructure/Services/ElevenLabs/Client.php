@@ -13,6 +13,7 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Symfony\Component\HttpClient\Psr18Client;
 
 class Client
 {
@@ -35,7 +36,8 @@ class Client
         string $method,
         string $path,
         array $data = [],
-        array $headers = []
+        array $headers = [],
+        ?int $timeout = null,
     ): ResponseInterface {
         $req = $this->requestFactory->createRequest(
             $method,
@@ -63,7 +65,19 @@ class Client
             $builder = new MultipartStreamBuilder($this->streamFactory);
 
             foreach ($data as $key => $value) {
-                $builder->addResource($key, $value);
+                // A list sends one part per item under the same name (keyterms).
+                if (is_array($value) && array_is_list($value)) {
+                    foreach ($value as $item) {
+                        $builder->addResource($key, (string) $item);
+                    }
+                    continue;
+                }
+                $options = [];
+                if (is_array($value) && array_key_exists('resource', $value)) {
+                    $options = array_intersect_key($value, array_flip(['filename', 'headers']));
+                    $value = $value['resource'];
+                }
+                $builder->addResource($key, $value, $options);
             }
 
             $multipartStream = $builder->build();
@@ -78,7 +92,12 @@ class Client
             $req = $req->withBody($stream);
         }
 
-        return self::assertSucceeded($this->client->sendRequest($req));
+        // A long meeting is heard in one request: up to a few minutes without a byte.
+        $client = $timeout !== null && $this->client instanceof Psr18Client
+            ? $this->client->withOptions(['timeout' => $timeout, 'max_duration' => 2 * $timeout])
+            : $this->client;
+
+        return self::assertSucceeded($client->sendRequest($req));
     }
 
     /**

@@ -159,7 +159,9 @@ test.describe.serial('studio batch', () => {
         expect(box && box.y + box.height).toBeLessThanOrEqual(900);
         await page.screenshot({ path: path.join(outputDir, '06-arrows-desktop.png') });
         await picture.click();
-        await expect(page.locator('x-preview.open')).toBeVisible();
+        // The viewer loads on its first opening; the bench's single php -S queues its file behind the
+        // studio's own calls (6 s each seen on 27/11), so the 5 s default gave up before it came.
+        await expect(page.locator('x-preview.open')).toBeVisible({ timeout: 30_000 });
         await page.screenshot({ path: path.join(outputDir, '07-viewer-desktop.png') });
 
         // Zoom as far as one wants (28/10), and the page behind keeps still.
@@ -179,10 +181,10 @@ test.describe.serial('studio batch', () => {
         await next.click();
         await expect.poll(() => page.url()).not.toBe(before);
 
-        // On a phone the same choices sit in the settings.
+        // On a phone the same choices sit behind « More options » too (#439: the bar is the only way in).
         await page.setViewportSize({ width: 412, height: 915 });
         await studio(page);
-        await page.locator('form button i.ti-settings').first().click();
+        await page.getByTestId('studio-more-options').first().click();
         await expect(page.getByText('Number of times').first()).toBeVisible();
         await expect(page.getByText('One or more formats').first()).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '04-settings-phone.png') });

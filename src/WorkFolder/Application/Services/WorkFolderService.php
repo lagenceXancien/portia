@@ -57,18 +57,32 @@ class WorkFolderService
     }
 
     /** A person's own project, found by its owner and name: renamed, a new one is made. */
-    public function ownProject(WorkspaceEntity $workspace, UserEntity $owner, string $name): WorkFolderEntity
+    /**
+     * The person's own project, made the first time. Found under a former name
+     * (« My tasks », renamed « Personal » on 09/11), it takes the new one.
+     *
+     * @param list<string> $formerNames
+     */
+    public function ownProject(WorkspaceEntity $workspace, UserEntity $owner, string $name, array $formerNames = []): WorkFolderEntity
     {
-        $found = $this->folders
-            ->filterByWorkspace($workspace)
-            ->filterByType(WorkFolderType::PROJECT)
-            ->filterByStatus(WorkFolderStatus::ACTIVE)
-            ->filterNotTrashed()
-            ->filterRoot()
-            ->search($name);
+        foreach ([$name, ...$formerNames] as $known) {
+            $found = $this->folders
+                ->filterByWorkspace($workspace)
+                ->filterByType(WorkFolderType::PROJECT)
+                ->filterByStatus(WorkFolderStatus::ACTIVE)
+                ->filterNotTrashed()
+                ->filterRoot()
+                ->search($known);
 
-        foreach ($found as $folder) {
-            if ($folder->getName() === $name && $folder->getOwner()?->getId()->equals($owner->getId())) {
+            foreach ($found as $folder) {
+                if ($folder->getName() !== $known || !$folder->getOwner()?->getId()->equals($owner->getId())) {
+                    continue;
+                }
+                if ($known !== $name) {
+                    $folder->setName($name);
+                    $this->folders->flush();
+                }
+
                 return $folder;
             }
         }
@@ -105,9 +119,7 @@ class WorkFolderService
         }
 
         if (!(new WorkFolderPlacement())->allows($type, $parent?->getType())) {
-            throw new InvalidArgumentException($type === WorkFolderType::TEAM
-                ? 'A team stays at the top of the workspace.'
-                : 'A client folder sits at the top of the workspace or in a team.');
+            throw new InvalidArgumentException('A team stays at the top of the workspace.');
         }
     }
 }

@@ -45,13 +45,10 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     {
         $this->validator->validateRequest($request, [
             'name' => 'required|string',
-            'type' => 'required|string|in:client,project,team',
+            'type' => 'required|string|in:project,team',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
             'parent_id' => 'sometimes|nullable|uuid',
-            'website' => 'sometimes|nullable|string',
-            'industry' => 'sometimes|nullable|string',
-            'primary_need' => 'sometimes|nullable|string',
         ]);
 
         /** @var WorkspaceEntity */
@@ -87,22 +84,6 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
                 $status,
                 $parent
             );
-
-            if ($type === WorkFolderType::CLIENT) {
-                if (property_exists($payload, 'website')) {
-                    $folder->setClientWebsite($payload->website ?: null);
-                }
-
-                if (property_exists($payload, 'industry')) {
-                    $folder->setClientIndustry($payload->industry ?: null);
-                }
-
-                if (property_exists($payload, 'primary_need')) {
-                    $folder->setClientPrimaryNeed($payload->primary_need ?: null);
-                }
-
-                $this->folders->flush();
-            }
         } catch (InvalidArgumentException $th) {
             throw new ValidationException(
                 'Invalid work folder configuration.',

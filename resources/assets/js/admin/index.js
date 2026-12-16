@@ -28,6 +28,8 @@ const componentLoaders = [
     { names: ['analytics'], load: () => import('./analytics.js').then(({ analyticsView }) => analyticsView()) },
     { names: ['preset'], load: () => import('./preset.js').then(({ presetView }) => presetView()) },
     { names: ['user'], load: () => import('./user.js').then(({ userView }) => userView()) },
+    { names: ['roles', 'role'], load: () => import('./roles.js').then(({ rolesView }) => rolesView()) },
+    { names: ['audit'], load: () => import('./audit.js').then(({ auditView }) => auditView()) },
     { names: ['workspace'], load: () => import('./workspace.js').then(({ workspaceView }) => workspaceView()) },
     { names: ['category'], load: () => import('./category.js').then(({ categoryView }) => categoryView()) },
     { names: ['plan'], load: () => import('./plan.js').then(({ planView }) => planView()) },

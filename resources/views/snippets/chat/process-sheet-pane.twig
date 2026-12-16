@@ -1,0 +1,232 @@
+{#
+	The sheet of a process the chat wrote, in the Chat's right pane (lot 1, 15/11): read it as a sentence (what starts
+	it, its steps in order, who does each), then make it with its Agents and method. Laid out like savoir-faire-pane.twig.
+	Logic: processSheetPane in process-sheet.js.
+#}
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=process-sheet]/sidebar:flex px-4 grow" data-pane="process-sheet" data-resizable data-testid="process-sheet-pane"
+	x-data="{ get s() { return $store.processSheet } }">
+
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ __('The process') }}</h2>
+		<button type="button" class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}" @click="window.sidebar?.close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="s.sheet && s.made">
+		<div class="flex flex-col gap-4 items-center py-10 text-center">
+			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
+			<div class="flex flex-col gap-1">
+				<h3 x-text="s.made.process.name"></h3>
+				<p class="text-sm text-content-dimmed" x-text="s.sheet.process_id ? '{{ __('The process is changed and published. The folders under way keep their version.')|e('js') }}' : '{{ __('The process is made and published.')|e('js') }}'"></p>
+				<p class="text-sm text-content-dimmed" x-show="s.made.agents.length" x-text="'{{ __('Agents made with it: :names.')|e('js') }}'.replace(':names', s.made.agents.map((a) => a.name).join(', '))"></p>
+			</div>
+			<a class="button button-sm button-outline" href="/app/processes">{{ __('See it among the processes') }}</a>
+
+			{# The trial on a real folder (lot 3, 15/11): nothing is written or sent; the Agents really work. #}
+			<div class="flex flex-col gap-3 w-full text-start border-t border-line-dimmed pt-4" data-testid="process-sheet-trial">
+				<h4>{{ __('Try it on a folder') }}</h4>
+				<ul class="info"><li>{{ __('Nothing is written, given or sent: you see what would happen. Its Agents really work, which uses credits.') }}</li></ul>
+				<label class="sr-only" for="process-sheet-folder">{{ p__('label', 'Folder') }}</label>
+				<select id="process-sheet-folder" class="input input-sm" x-model="s.folderId">
+					<option value="">{{ __('Choose a folder') }}</option>
+					<template x-for="folder in s.folders" :key="folder.id"><option :value="folder.id" x-text="folder.name"></option></template>
+				</select>
+				<button type="button" class="button button-sm self-start" :processing="s.trying" :disabled="!s.folderId || !!s.trial?.running" @click="s.tryOn()" data-testid="process-sheet-try">
+					{% include "/snippets/spinner.twig" %}
+					<span>{{ p__('button', 'Try on this folder') }}</span>
+				</button>
+				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+
+				<template x-if="s.trial">
+					<ol class="flex flex-col gap-3">
+						<template x-for="(line, index) in s.trial.lines" :key="index">
+							<li class="flex gap-3 items-start text-sm">
+								<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" x-text="index + 1"></span>
+								<div class="flex flex-col gap-1 pt-0.5 min-w-0 grow">
+									<span x-text="line.label"></span>
+									<span class="text-xs text-content-dimmed" x-show="line.who || line.detail" x-text="[line.who, line.detail].filter(Boolean).join(' · ')"></span>
+									<template x-if="line.type === 'agent'">
+										<div class="flex flex-col gap-1 text-xs">
+											<span class="text-content-dimmed" x-show="line.status === 'running'">{{ __('The Agent is working…') }}</span>
+											<span class="text-failure" x-show="line.status === 'failed'">{{ __('The Agent did not finish this step.') }}</span>
+											<template x-for="would in line.would" :key="would"><span x-text="'{{ __('Would have done: :what')|e('js') }}'.replace(':what', would)"></span></template>
+											<template x-if="line.deposit && !line.mail">
+												<div class="p-2 mt-1 rounded-lg bg-intermediate whitespace-pre-line max-h-60 overflow-y-auto scrollbar-hairline" x-text="line.deposit"></div>
+											</template>
+											<template x-if="line.mail">
+												<div class="flex flex-col gap-1 p-2 mt-1 rounded-lg bg-intermediate">
+													<span class="font-medium" x-text="'{{ __('Mail prepared for :to')|e('js') }}'.replace(':to', line.mail.to)"></span>
+													<span class="font-semibold" x-text="line.mail.subject"></span>
+													<span class="whitespace-pre-line" x-text="line.mail.body"></span>
+												</div>
+											</template>
+										</div>
+									</template>
+								</div>
+							</li>
+						</template>
+					</ol>
+				</template>
+			</div>
+		</div>
+	</template>
+
+	<template x-if="s.sheet && !s.made">
+		{# -ms-1 ps-1: room for a focused field's outline, which the scroll area would clip. #}
+		<div class="flex flex-col gap-6 -ms-1 ps-1 -me-3 pe-3 min-h-0 grow overflow-y-auto scrollbar-hairline pb-4">
+
+			<div class="flex flex-col gap-3">
+				<div class="flex gap-3 items-center">
+					<x-avatar icon="sitemap"></x-avatar>
+					<h3 class="min-w-0 truncate" x-text="s.sheet.name"></h3>
+				</div>
+				<p class="text-sm" x-show="s.sheet.description" x-text="s.sheet.description"></p>
+			</div>
+
+			<div>
+				<h4 class="text-sm">{{ __('Starts') }}</h4>
+				<p class="mt-1 text-sm" x-text="s.sheet.starts"></p>
+			</div>
+
+			<hr>
+
+			<div class="flex flex-col gap-2">
+				<h4>{{ __('Its steps') }}</h4>
+				<ol class="flex flex-col gap-3">
+					<template x-for="(step, index) in s.sheet.steps" :key="index">
+						<li class="flex gap-3 items-start text-sm">
+							<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" x-text="index + 1"></span>
+							<span class="flex flex-col pt-0.5 min-w-0">
+								<span x-text="step.label"></span>
+								<span class="text-xs text-content-dimmed" x-show="step.kind || step.who" x-text="[step.kind, step.who].filter(Boolean).join(' · ')"></span>
+								{# An « Action » step (08/12): the application and its action, set with menus. #}
+								<template x-if="step.type === 'action'">
+									<span class="flex flex-col gap-1 mt-1">
+										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action && s.actionName(step)].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
+										<button type="button" class="self-start button button-sm button-outline" x-show="s.acting?.index !== index" @click="s.editAction(index)"><i class="ti ti-adjustments-horizontal"></i>{{ __('Set the action') }}</button>
+										<template x-if="s.acting?.index === index">
+											<span class="flex flex-col gap-2 p-3 mt-1 text-left rounded-lg border border-line-dimmed">
+												<select class="input" x-model="s.acting.app" @change="s.loadActions()" aria-label="{{ __('Application') }}">
+													<option value="">{{ __('Choose the application') }}</option>
+													<template x-for="one in s.acting.apps" :key="one.app"><option :value="one.app" x-text="one.label" :selected="one.app === s.acting.app"></option></template>
+												</select>
+												<select class="input" x-model="s.acting.action" @change="s.loadFields()" x-show="s.acting.actions.length" aria-label="{{ __('Action') }}">
+													<option value="">{{ __('Choose what to do') }}</option>
+													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.label" :selected="one.action === s.acting.action"></option></template>
+												</select>
+												<p class="text-xs text-content-dimmed" x-show="s.acting.loading">{{ __('Reading the application…') }}</p>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.description && !s.acting.loading" x-text="s.acting.description"></p>
+												{# What most people fill first; identifiers, formats and switches wait under « More settings ». #}
+												{# Each field as it is filled (08/12): a document of the Library for a file, a switch for a yes / no,
+												   a menu for set choices, a box for a message; {Question} still fits everywhere text does. #}
+												<template x-for="field in s.acting.fields" :key="field.name">
+													<div class="flex flex-col gap-1 text-sm text-start" x-show="!field.advanced || s.acting.more">
+														<template x-if="field.input !== 'switch'">
+															<label class="font-medium text-start" :for="'action-field-' + field.name"><span x-text="field.label"></span><span class="text-content-dimmed" x-show="field.required"> *</span></label>
+														</template>
+														<template x-if="['text', 'number', 'list'].includes(field.input || 'text')">
+															<input type="text" class="input" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]" :inputmode="field.input === 'number' ? 'decimal' : 'text'"
+																:placeholder="field.example ? '{{ __('e.g.')|e('js') }} ' + field.example : ''">
+														</template>
+														<template x-if="field.input === 'long'">
+															<textarea class="input" rows="4" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]" :placeholder="field.example ? '{{ __('e.g.')|e('js') }} ' + field.example : ''"></textarea>
+														</template>
+														<template x-if="field.input === 'choice'">
+															<select class="input" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]">
+																<option value="">{{ __('As the application decides') }}</option>
+																<template x-for="option in field.options" :key="option"><option :value="option" x-text="option" :selected="option === s.acting.values[field.name]"></option></template>
+															</select>
+														</template>
+														<template x-if="field.input === 'switch'">
+															<label class="flex gap-4 items-center cursor-pointer text-start box hover:border-line">
+																<span class="font-medium" x-text="field.label"></span>
+																<span class="ms-auto"><input type="checkbox" class="hidden peer" :checked="s.isOn(field.name)" @change="s.acting.values[field.name] = $event.target.checked ? '{{ p__('process-tag', 'yes')|e('js') }}' : '{{ p__('process-tag', 'no')|e('js') }}'"><span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span></span>
+															</label>
+														</template>
+														<template x-if="field.input === 'file' || field.input === 'files'">
+															<div class="flex flex-col gap-2">
+																<template x-for="one in s.picked(field.name)" :key="one">
+																	<span class="flex gap-2 items-center px-3 py-2 rounded-lg border border-line-dimmed">
+																		<i class="ti" :class="one.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i>
+																		<span class="truncate grow" x-text="s.fileName(one)"></span>
+																		<button type="button" class="button button-sm button-ghost" @click="s.unpick(field.name, one)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
+																	</span>
+																</template>
+																<template x-if="field.input === 'files' || !s.picked(field.name).length">
+																	<div class="flex flex-col gap-1" @click.outside="s.acting.found[field.name] = []" @keydown.escape.stop="s.acting.found[field.name] = []">
+																		<input type="search" class="input" :id="'action-field-' + field.name" placeholder="{{ __('Search the Library, or write {Question}') }}"
+																			x-model="s.acting.finding[field.name]" @input.debounce.300ms="s.findFiles(field.name)" @focus="s.findFiles(field.name)">
+																		{# A list of its own height that scrolls, closed by a click elsewhere or Escape. #}
+																		<div class="flex overflow-y-auto flex-col p-1 max-h-60 rounded-lg border border-line-dimmed" x-show="(s.acting.found[field.name] || []).length">
+																			<template x-for="doc in s.acting.found[field.name] || []" :key="doc.id">
+																				<button type="button" class="flex gap-2 items-center px-3 py-2 text-start rounded-lg shrink-0 hover:bg-intermediate" @click="s.pick(field.name, doc.id, doc.title)">
+																					<i class="ti" :class="doc.id.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i><span class="truncate" x-text="doc.title"></span>
+																				</button>
+																			</template>
+																		</div>
+																	</div>
+																</template>
+															</div>
+														</template>
+														<span class="text-xs text-start text-content-dimmed" x-show="field.help" x-text="field.help"></span>
+														<span class="text-xs text-start text-content-dimmed" x-show="field.input === 'list'">{{ __('Several? Separate them with commas.') }}</span>
+													</div>
+												</template>
+												<button type="button" class="self-start button button-sm button-ghost" x-show="s.acting.fields.some((field) => field.advanced)" @click="s.acting.more = !s.acting.more" :aria-expanded="s.acting.more.toString()">
+													<span x-text="s.acting.more ? '{{ __('Fewer settings')|e('js') }}' : '{{ p__('button', 'More settings')|e('js') }}'"></span><i class="ti" :class="s.acting.more ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
+												</button>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
+												<label class="flex gap-4 items-center text-sm cursor-pointer text-start box hover:border-line">
+													<span>{{ __('Ask whoever launches to approve it first') }}</span>
+													<span class="ms-auto"><input type="checkbox" class="hidden peer" x-model="s.acting.approve"><span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span></span>
+												</label>
+												<p class="text-xs text-failure" x-show="s.acting.error" x-text="s.acting.error"></p>
+												<span class="flex gap-2">
+													<button type="button" class="button button-sm" @click="s.applyAction()" :disabled="!s.acting.app || !s.acting.action">{{ __('Apply') }}</button>
+													<button type="button" class="button button-sm button-outline" @click="s.acting = null">{{ __('Cancel') }}</button>
+												</span>
+											</span>
+										</template>
+									</span>
+								</template>
+							</span>
+						</li>
+					</template>
+				</ol>
+			</div>
+
+			<template x-if="s.sheet.new_agents.length || s.sheet.savoir_faire">
+				<div class="flex flex-col gap-3">
+					<hr>
+					<h4>{{ __('Made with it') }}</h4>
+					<ul class="flex flex-col gap-2 text-sm">
+						<template x-for="agent in s.sheet.new_agents" :key="agent.name">
+							<li class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span></li>
+						</template>
+						<li class="flex gap-2 items-center" x-show="s.sheet.savoir_faire"><i class="ti ti-book-2 text-content-dimmed"></i><span x-text="'{{ __('Savoir-faire :name')|e('js') }}'.replace(':name', s.sheet.savoir_faire?.name || '')"></span></li>
+					</ul>
+					<ul class="info" x-show="s.sheet.new_agents.length">
+						<li>{{ __('Each new Agent works alone on its steps, up to :credits credits a run. You can change it on its sheet.', {':credits': '1 000'}) }}</li>
+					</ul>
+				</div>
+			</template>
+
+			<template x-if="s.sheet.notes.length">
+				<ul class="info">
+					<template x-for="note in s.sheet.notes" :key="note"><li x-text="note"></li></template>
+				</ul>
+			</template>
+
+			<div class="flex flex-col gap-3">
+				<button type="button" class="w-full button" :processing="s.saving" @click="s.make()" data-testid="process-sheet-make">
+					{% include "/snippets/spinner.twig" %}
+					<span x-text="s.sheet.process_id ? '{{ p__('button', 'Save the changes')|e('js') }}' : '{{ p__('button', 'Make the process')|e('js') }}'"></span>
+				</button>
+				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
+			</div>
+		</div>
+	</template>
+</div>

@@ -72,6 +72,10 @@ class UpdateLibraryItemCommandHandler
             }
         }
 
+        if ($item instanceof MemoryEntity && $cmd->memoryKind !== null) {
+            $item->setKind($cmd->memoryKind);
+        }
+
         if ($cmd->visibility) {
             $item->setVisibility($cmd->visibility);
         }

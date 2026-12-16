@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Infrastructure\Chat;
+
+use AgentWork\Application\SavoirFaire;
+use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
+use Ai\Infrastructure\Services\Tools\{CallResponse, ToolInterface};
+use Billing\Domain\ValueObjects\CreditCount;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The chat writes the sheet of a savoir-faire a member wants (lot 7, 15/11), as it writes an Agent's: it never
+ * makes it, the right pane shows the sheet and the person makes it from there.
+ */
+final class SavoirFaireSheetTool implements ToolInterface
+{
+    public const KEY = 'savoir_faire_sheet';
+
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    public function getDescription(): string
+    {
+        return 'Writes the sheet of a savoir-faire (a procedure the Agents of this workspace follow) the person wants to make: '
+            . 'its name, when to use it, its steps. Call it first without a sheet: it returns how to write it. Then call it '
+            . 'with the whole sheet each time it changes; the person reads it beside the chat and makes it. Nothing is created by this tool.';
+    }
+
+    public function getDefinitions(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'sheet' => [
+                    'type' => 'object',
+                    'description' => 'The whole sheet, as the guide returned by a first call says. Leave it out to read the guide.',
+                    'properties' => [
+                        'name' => ['type' => 'string'], 'when' => ['type' => 'string'],
+                        'steps' => ['type' => 'string'], 'shared' => ['type' => 'boolean'],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    public function call(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        $sheet = $params['sheet'] ?? null;
+        if (!is_array($sheet) || $sheet === []) {
+            return new CallResponse(SavoirFaire::guide(), new CreditCount(0));
+        }
+
+        return new CallResponse((string) json_encode(['status' => 'prepared', 'sheet' => SavoirFaire::sheet($sheet)],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
+    }
+
+    public function getSystemInstructions(?MessageEntity $message = null): ?string
+    {
+        return null;
+    }
+}

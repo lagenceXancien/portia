@@ -1,9 +1,11 @@
-# ElevenLabs — voix de synthèse (lecture de texte) et isolation de voix dans le Studio son
+# ElevenLabs — voix de synthèse (lecture de texte), isolation de voix dans le Studio son, transcription des Réunions et des sous-titres (Scribe v2)
 
 Vérifié le 19/10/2026. Entité contractante : Eleven Labs Inc., 169 Madison Ave #2484, New York, NY 10016 (États-Unis), y compris pour les clients de l'UE (version « EU » des conditions, même société). Droit applicable / tribunal : droit de l'État de New York ; arbitrage obligatoire JAMS (sauf petits litiges et propriété intellectuelle), renonciation aux actions collectives, possibilité de refuser l'arbitrage dans les 30 jours ([conditions §12-13](https://elevenlabs.io/terms-of-use)).
 
 ## Ce que Portia lui envoie
 Le texte à lire (lecture vocale), les fichiers audio des utilisateurs pour l'isolation de voix (donc des voix réelles, parfois de tiers), et la liste des voix du compte. Le code actuel de Portia n'appelle pas le clonage de voix ElevenLabs (seulement synthèse + isolation de voix, `src/Ai/Infrastructure/Services/ElevenLabs/`). La musique et les sons ElevenLabs ne sont pas appelés en direct (le code de composition musicale qui cite ElevenLabs passe par fal, voir le dossier `fal/`).
+
+Depuis le 10/11/2026 (remplacement des modèles OpenAI arrêtés le 26/02/2027), et seulement une fois le modèle « Scribe v2 » activé par l'administrateur : les enregistrements des Réunions (voix et propos des participants, clients et tiers compris) et le son des montages à sous-titrer, pour une transcription qui sépare les intervenants et minute chaque mot (`speech-to-text`, `scribe_v2`). ElevenLabs garde chaque transcription jusqu'à ce qu'on l'efface (vérifié le 10/11/2026) : Portia l'efface dès réception (`DELETE /v1/speech-to-text/transcripts/{id}`).
 
 ## Documents de référence
 | Document | Lien | Copie locale |
@@ -42,6 +44,7 @@ Autres pages utiles : Zero Retention Mode https://elevenlabs.io/docs/eleven-api/
 | Spécifique (voix, visages, données biométriques, mineurs, données de santé…) | La vérification qu'une voix appartient à son propriétaire peut constituer une donnée biométrique ; « Voice Processing Notice » dans la politique de confidentialité. Pas de données de santé (HIPAA) sans accord spécifique. Clonage professionnel soumis à une vérification technique ; voix de célébrités bloquées. | [Confidentialité](https://elevenlabs.io/privacy-policy) ; [Conditions §4(h)](https://elevenlabs.io/terms-of-use) ; [Safety](https://elevenlabs.io/safety) |
 
 ## Points d'attention pour Portia
+- **Réunions (Scribe v2, 10/11/2026)** : nouvel usage, à faire accepter par le DPO avant d'activer le modèle. Les enregistrements de réunion contiennent des voix et des propos de clients et de tiers. Zéro conservation (`enable_logging=false`) et résidence des données en UE : offre Enterprise seulement ; sinon Portia efface chaque transcription aussitôt reçue. La clé de la base locale était sur l'offre gratuite le 10/11/2026 : revente interdite.
 - **Revente** : Portia revend l'accès. C'est permis uniquement avec un forfait Scale, Business ou Enterprise et sous les conditions OEM. Vérifier le forfait du compte de L'Agence X ; sur un forfait Pro ou inférieur, la situation actuelle est contraire aux conditions.
 - **Contrat avec nos clients** : nos conditions doivent reprendre au moins les interdits d'ElevenLabs (Prohibited Use Policy) et dire que nos clients ne sont pas des agents d'ElevenLabs. Pas de vente à une entité publique sans accord écrit d'ElevenLabs.
 - **Entraînement** : désactiver « Data use » dans le compte ElevenLabs (opt-out). Sans cela, les textes et les voix envoyés par nos clients peuvent servir à entraîner les modèles, avec une licence perpétuelle.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Composio;
 
+use Composio\Application\ComposioAuthConfigRequiredException;
+use Composio\Application\ComposioRequestException;
 use Composio\Infrastructure\Http\ComposioClient;
 use Composio\Infrastructure\Http\ComposioToolkitDirectory;
 use Laminas\Diactoros\RequestFactory;
@@ -13,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\SimpleCache\CacheInterface;
 
 /** The catalogue as the administration browses it, on the shapes read from the live service. */
 final class ComposioCatalogueTest extends TestCase
@@ -105,6 +108,69 @@ final class ComposioCatalogueTest extends TestCase
         (new ComposioToolkitDirectory($this->client(['auth_config' => []])))->createManagedAuthConfig('notion');
     }
 
+    public function testResolveAuthConfigReusesExistingEnabledConfigAndCachesIt(): void
+    {
+        $store = [];
+        $cache = $this->arrayCache($store);
+        $directory = new ComposioToolkitDirectory($this->sequenceClient([
+            [200, ['items' => [
+                ['id' => 'ac_old', 'status' => 'DISABLED'],
+                ['id' => 'ac_live', 'status' => 'ENABLED', 'is_composio_managed' => true],
+            ]]],
+        ]), $cache);
+
+        self::assertSame('ac_live', $directory->resolveAuthConfig('GMAIL'));
+        self::assertSame('ac_live', $directory->resolveAuthConfig('gmail'));
+        self::assertCount(1, $this->requests, 'Second lookup must come from cache.');
+    }
+
+    public function testResolveAuthConfigCreatesManagedConfigWhenNoneEnabled(): void
+    {
+        $store = [];
+        $directory = new ComposioToolkitDirectory($this->sequenceClient([
+            [200, ['items' => [['id' => 'ac_old', 'status' => 'DISABLED']]]],
+            [200, ['auth_config' => ['id' => 'ac_created']]],
+        ]), $this->arrayCache($store));
+
+        self::assertSame('ac_created', $directory->resolveAuthConfig('notion'));
+        self::assertSame(['GET /api/v3.1/auth_configs', 'POST /api/v3/auth_configs'], $this->requests);
+        self::assertSame('ac_created', $store['composio.auth_config.notion'] ?? null);
+    }
+
+    public function testResolveAuthConfigRecoversFromConcurrentCreationConflict(): void
+    {
+        $directory = new ComposioToolkitDirectory($this->sequenceClient([
+            [200, ['items' => []]],
+            [409, ['error' => ['message' => 'Already exists']]],
+            [200, ['items' => [['id' => 'ac_raced', 'status' => 'ENABLED']]]],
+        ]));
+
+        self::assertSame('ac_raced', $directory->resolveAuthConfig('slack'));
+    }
+
+    public function testResolveAuthConfigThrowsAuthConfigRequiredWhenComposioCannotManageIt(): void
+    {
+        $directory = new ComposioToolkitDirectory($this->sequenceClient([
+            [200, ['items' => []]],
+            [400, ['error' => ['message' => 'Managed auth not supported for this toolkit']]],
+            [200, ['items' => []]],
+        ]));
+
+        $this->expectException(ComposioAuthConfigRequiredException::class);
+        $directory->resolveAuthConfig('custom_oauth_app');
+    }
+
+    public function testResolveAuthConfigRethrowsTransientServerError(): void
+    {
+        $directory = new ComposioToolkitDirectory($this->sequenceClient([
+            [200, ['items' => []]],
+            [502, ['error' => ['message' => 'Bad gateway']]],
+        ]));
+
+        $this->expectException(ComposioRequestException::class);
+        $directory->resolveAuthConfig('notion');
+    }
+
     /** @param array<string,mixed> $body */
     private function client(array $body): ComposioClient
     {
@@ -123,5 +189,47 @@ final class ComposioCatalogueTest extends TestCase
         );
 
         return new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'secret-key');
+    }
+
+    /** @param list<array{0:int,1:array<string,mixed>}> $responses */
+    private function sequenceClient(array $responses): ComposioClient
+    {
+        $index = 0;
+        $transport = $this->createMock(ClientInterface::class);
+        $transport->method('sendRequest')->willReturnCallback(
+            function (RequestInterface $request) use ($responses, &$index): ResponseInterface {
+                $this->queries[] = $request->getUri()->getQuery();
+                $this->requests[] = $request->getMethod() . ' ' . $request->getUri()->getPath();
+                $this->bodies[] = json_decode((string) $request->getBody(), true);
+                [$status, $body] = $responses[$index++] ?? [500, []];
+                $response = new Response('php://memory', $status);
+                $response->getBody()->write((string) json_encode($body));
+                $response->getBody()->rewind();
+
+                return $response;
+            }
+        );
+
+        return new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'secret-key');
+    }
+
+    /** @param array<string,mixed> $store */
+    private function arrayCache(array &$store): CacheInterface
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(
+            static function (string $key, mixed $default = null) use (&$store): mixed {
+                return $store[$key] ?? $default;
+            }
+        );
+        $cache->method('set')->willReturnCallback(
+            static function (string $key, mixed $value) use (&$store): bool {
+                $store[$key] = $value;
+
+                return true;
+            }
+        );
+
+        return $cache;
     }
 }

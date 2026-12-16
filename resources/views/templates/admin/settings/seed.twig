@@ -56,6 +56,7 @@
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search an entry'),
     total: __('Total :count entries'),
     filters: filters
   } %}

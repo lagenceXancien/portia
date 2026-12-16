@@ -136,6 +136,7 @@ final class WebIngestionPageService
         // same source id; it cannot create an orphan vector for a discarded
         // in-memory entity.
         $this->sources->flush();
+        $spentBefore = $existing === null ? 0.0 : (float) $source->getCost()->value;
         $embeddingCost = $this->embeddings->embed(
             $folder->getWorkspace(),
             $source,
@@ -148,6 +149,9 @@ final class WebIngestionPageService
             ),
             $canonicalUrl,
         );
+        // What the page cost to read and index, added to what it cost before: its project counts it (« Projets »,
+        // 19/11). The embedding alone overwrote it, the read was nowhere.
+        $source->setCost(new CreditCount($spentBefore + (float) $readCost->value + (float) $embeddingCost->value));
 
         return [
             'url' => $url,

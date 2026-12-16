@@ -8,6 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
+import { normalizeMessageGroups, linkAgentMentions, linkProcessMentions, launchedWorkflowRun } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -19,6 +20,11 @@ import { modelPicker } from './model-picker.js';
 import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
+import { accessSummary } from './access-summary.js';
+import { readProjectStyle } from './studio-project.js';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
+import { processLaunchMixin } from './chat-process-launch.js';
+import { followUpsMixin } from './chat-follow-ups.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -213,29 +219,6 @@ function generateSummary(text) {
     return truncated + '...';
 }
 
-function generateReasoningSummary(text) {
-    text = String(text || '').trim();
-    if (!text) return '';
-
-    const emphasizedTitle = text.match(/^\s*(?:\*\*|__)(.+?)(?:\*\*|__)(?=\s|$)/s);
-    if (emphasizedTitle) {
-        return generateSummary(reasoningPlainText(emphasizedTitle[1]));
-    }
-
-    return generateSummary(reasoningPlainText(text));
-}
-
-function reasoningPlainText(markdown) {
-    return String(markdown || '')
-        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-        .replace(/^\s{0,3}(?:#{1,6}|>|[-+*]\s|\d+[.)]\s)\s*/gm, '')
-        .replace(/```|\*\*|__|~~|`/g, '')
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
 // Mirrors UploadPolicy::CHAT_MAX_BYTES / CHAT_MAX_TOTAL_BYTES: over these
 // the server answers 413 with a non-JSON body the client cannot explain.
 const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -270,6 +253,65 @@ export function chat() {
         conversation: null,
         assistant: assistant,
         workFolderId: options.workFolderId || null,
+        isCompacting: false,
+        expandedCompactions: {},
+
+        get canCompactConversation() {
+            const id = this.conversation?.id;
+            return Boolean(
+                id
+                && !String(id).startsWith('tmp-')
+                && (this.conversation?.messages?.length || 0) >= 4
+                && !this.hasActiveGeneration
+                && !this.isCompacting
+            );
+        },
+
+        compactionForMessage(messageId) {
+            if (!messageId || !Array.isArray(this.conversation?.compactions)) {
+                return null;
+            }
+            const matches = this.conversation.compactions.filter(
+                row => row && row.up_to_message_id === messageId
+            );
+            return matches.length > 0 ? matches[matches.length - 1] : null;
+        },
+
+        toggleCompactionExpanded(compactionId) {
+            if (!compactionId) return;
+            this.expandedCompactions = {
+                ...this.expandedCompactions,
+                [compactionId]: !this.expandedCompactions[compactionId],
+            };
+        },
+
+        async compactConversation() {
+            if (!this.canCompactConversation) {
+                return;
+            }
+            this.isCompacting = true;
+            try {
+                const leaf = this.getLastMessage?.() || null;
+                const response = await api.post(`/ai/conversations/${this.conversation.id}/compact`, {
+                    leaf_message_id: leaf?.id || null,
+                    model: this.adapter?.model?.key || null,
+                });
+                const compaction = response?.data?.compaction || null;
+                if (compaction) {
+                    const existing = Array.isArray(this.conversation.compactions)
+                        ? this.conversation.compactions.filter(c => c.id !== compaction.id)
+                        : [];
+                    this.conversation.compactions = [...existing, compaction];
+                    toast.success(__('Conversation compacted.'));
+                } else {
+                    toast.show(__('This conversation is already compact enough.'));
+                }
+            } catch (error) {
+                this.error(friendlyError(error) || __('Unable to compact this conversation right now.'));
+            } finally {
+                this.isCompacting = false;
+            }
+        },
 
         /**
          * Les Agents de l'administration ouverts à cet espace : le chat peut
@@ -281,7 +323,25 @@ export function chat() {
         async loadAgents() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
-            this.startAgentHints();
+            // Calm Claude-style static placeholder on empty Chat (no auto-typing @Agent hint).
+            this.resumeFolderAgent();
+        },
+
+        /**
+         * Reopened, a folder's chat goes on with the Agent that worked in it last (14/11): the next message is
+         * for it, as when it was chosen by hand; its chip's cross hands back to the chat. Called when the
+         * conversation opens and when the Agents arrive, whichever comes last.
+         */
+        resumeFolderAgent() {
+            const conversation = this.conversation;
+            if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
+            // Only when that Agent's work is the last thing said (essai 15/12): after other exchanges, or for the Agent
+            // a process step started, the next message is for the chat, as with Claude.
+            const last = [...(conversation.messages || [])].reverse().find(message => message.role === 'assistant');
+            if (!last || last.process_handoff) return;
+            const call = [...(last.parts || [])].reverse()
+                .find(part => part?.name === 'call_agent' && part.params?.agent_id);
+            if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
         },
 
 
@@ -360,32 +420,87 @@ export function chat() {
             return chosen === PLAN_MODE ? 'manual' : chosen;
         },
 
-        toggleAgentPlanning() {
-            this.agentPlanning = !this.agentPlanning;
-        },
-
         agentModeLabel() {
             return agentModeLabel(this.agentModeId());
         },
 
-        agentModeHelp() {
-            return agentModes().find(mode => mode.id === this.agentModeId())?.help || '';
+        /** L'Agent surligné dans le menu « @ » (chantier 5, lot 5.3) : ↑ ↓ le déplacent, Entrée le prend. */
+        mentionIndex: 0,
+
+        mentionStep(delta) {
+            const count = this.mentionMatches().length;
+            if (count) this.mentionIndex = (Math.min(this.mentionIndex, count - 1) + delta + count) % count;
         },
 
-        /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
+        mentionPicked() {
+            const matches = this.mentionMatches();
+            return matches[Math.min(this.mentionIndex, matches.length - 1)];
+        },
+
+        /**
+         * « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09), puis les dossiers de mon ordinateur
+         * rangés dans le projet de la conversation (24/11) : le Chat les connaît déjà, la mention dit lequel.
+         */
         mentionMatches() {
-            if (!this.showsAgentControls()) return [];
-            const typed = /(?:^|\s)@([\p{L}\p{N}_-]*)$/u.exec(this.prompt || '');
-            if (!typed) return [];
-            const query = typed[1].toLocaleLowerCase();
-            return this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6);
+            const query = this.mentionQuery();
+            if (query === null) return [];
+            const lower = query.toLocaleLowerCase();
+            // In a project its folders come first (25/11): « @Ess » meant the folder « Essai Portia ».
+            const folders = this.projectLocalFolders()
+                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(lower))
+                .map(folder => ({ id: 'local-' + folder.id, name: folder.label, role: folder.device_name, folder }));
+            // A space only goes on inside a folder's name (« @Essai P »); an Agent's mention stops at it.
+            const agents = this.showsAgentControls() && !/\s/.test(query)
+                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(lower)).slice(0, 6)
+                : [];
+            return [...folders, ...agents].slice(0, 8);
         },
 
-        /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
-        pickMention(agent) {
-            this.chooseAgent(agent.id);
-            this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
-            this.$nextTick(() => this.$refs.prompt?.focus());
+        /** What follows the last « @ » typed at the end (spaces allowed, one line, 40 signs), or null. */
+        mentionQuery() {
+            const typed = /(?:^|\s)@([^\n@]{0,40})$/u.exec(this.prompt || '');
+            if (!typed) return null;
+            if (/\s/.test(typed[1]) && !this.projectLocalFolders().length) return null;
+            return typed[1];
+        },
+
+        /** The project's folders on my computers, read once per project (24/11). */
+        localFolders: [],
+        localFoldersFor: null,
+
+        projectLocalFolders() {
+            const projectId = this.workFolderId || this.conversation?.meta?.work_folder_id || null;
+            if (projectId !== this.localFoldersFor) {
+                this.localFoldersFor = projectId;
+                this.localFolders = [];
+                if (projectId) {
+                    api.get(`/companion/projects/${projectId}/local-folders`, {}, { errorHandler: false })
+                        .then(response => { if (this.localFoldersFor === projectId) this.localFolders = response.data?.data || []; })
+                        .catch(() => {});
+                }
+            }
+            return this.localFolders;
+        },
+
+        /** La mention choisit l'Agent, comme le menu, et s'efface du texte ; un dossier reste écrit, « @DOSSIER TEST ». */
+        pickMention(item) {
+            this.mentionIndex = 0;
+            if (item.folder) {
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '@' + item.folder.label + ' ');
+            } else {
+                this.chooseAgent(item.id);
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '');
+            }
+            // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
+            // went to the end of the message).
+            // Picked with the mouse, $refs is the list's, not the composer's: the composer keeps the focus, find it there.
+            const input = this.$refs.prompt || document.activeElement?.closest?.('x-composer-input');
+            this.$nextTick(() => {
+                if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
+                else input?.focus();
+                // Once the click is over, the caret at the end again.
+                setTimeout(() => input?.caretToEnd?.(), 120);
+            });
         },
 
         /** Le menu Agent du composeur (25/09) : les modes permis, à choisir plutôt qu'à faire défiler. */
@@ -538,7 +653,7 @@ export function chat() {
 
         // Le panneau droit, à plusieurs usages comme dans Codex : l'onglet
         // ouvert reste en mémoire quand on ferme, pour rouvrir au même endroit.
-        panelTab: 'deliverables',
+        panelTab: 'work',
         panelDeliverables: [],
         /** Les travaux d'Agent de la conversation, pour l'onglet Tâches. */
         panelMissions: [],
@@ -566,6 +681,8 @@ export function chat() {
         // Des images de la Bibliothèque jointes par identifiant (library-attachments.js).
         ...libraryAttachmentsState(),
         ...libraryAttachmentsMethods,
+        // « Ranger ailleurs » under what a message made (mockup « Chat », lot 2 of « Projets »).
+        ...libraryWorkFolderLinkBindings(),
 
         // Le mode Studio : les pastilles du Studio Image ou Vidéo dans le composeur. Leurs
         // réglages partent avec le message ; l'outil du chat ou l'Agent les applique.
@@ -639,11 +756,22 @@ export function chat() {
         workFolders: [],
         workFoldersLoaded: false,
         workFoldersLoading: false,
+        // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
+        workFoldersAsk: 0,
         workFolderQuery: '',
+        workFolderTab: 'projects',
+        workFolderCreateOpen: false,
+        workFolderCreateName: '',
+        workFolderCreating: false,
+        workFolderCreateError: '',
+        // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
+        folderMove: null,
+        folderSettled: null,
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
-        workFolderOutputSaving: false,
+        ...processLaunchMixin(),
+        ...followUpsMixin(),
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
@@ -702,6 +830,9 @@ export function chat() {
         // Hosted outside the Chat: post the message for real, then join the
         // conversation where the answer is written.
         handoff: Boolean(options.handoff),
+        // Words put before the message handed to the Chat (14/11: « Make an Agent: » from the Agent's page).
+        handoffPrefix: options.handoffPrefix || '',
+        placeholderText: options.placeholder || '',
         preserveCurrentUrl: Boolean(options.preserveCurrentUrl),
         disableHistory: Boolean(options.disableHistory),
         // Inside the floating brainstorm panel an answer goes to the host
@@ -749,12 +880,36 @@ export function chat() {
          * A paused job still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation'].includes(thread.executionStatus()));
+            // An Agent waiting for the person's answer still works for them (essai 15/12): what they type goes to it.
+            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation', 'waiting_user'].includes(thread.executionStatus?.()));
         },
 
-        /** The composer stop control belongs to the chat response, not a separate Agent job. */
+        /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
         get composerShowsStop() {
-            return this.hasActiveGeneration;
+            return this.hasActiveGeneration || (this.agentWorking && !this.canSend);
+        },
+
+        /** True once stop has been requested on every active Agent thread in this conversation. */
+        get isStoppingAgent() {
+            return Boolean(
+                !this.hasActiveGeneration
+                && this.agentWorking
+                && this.activeAgentThreads.length > 0
+                && this.activeAgentThreads.every(row => row.isStopping?.())
+            );
+        },
+
+        /** Unified Stop handler: cancels the Chat stream when generating, otherwise confirms stopping the active Agent. */
+        stopActiveWork() {
+            if (this.hasActiveGeneration) {
+                return this.stopAllGenerations();
+            }
+            const candidates = this.activeAgentThreads.filter(row => !row.isStopping?.());
+            const thread = candidates.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
+                || candidates[0];
+            if (thread) {
+                this.confirmStop(thread);
+            }
         },
 
         composerRoute: 'chat',
@@ -950,6 +1105,19 @@ export function chat() {
         },
 
         /**
+         * True while an Agent attached to this message is running, loading, or waiting on
+         * an approval/question card, keeping footer actions and ↳ follow-ups out of the way.
+         */
+        hasPendingAgentWork(message) {
+            if (!message) return false;
+            if (this.messageRequests(message).length > 0) return true;
+            const thread = this.messageController(message);
+            if (!thread) return false;
+            if (thread.isRunning()) return true;
+            return Boolean(thread.missionId && !thread.mission && !thread.gone && !thread.error && thread.state !== 'unavailable' && thread.state !== 'continued');
+        },
+
+        /**
          * An agent's questions in the shape of an ask_questions tool part, so
          * V5's questions card (cards/questions.twig) renders and pages them.
          * Nothing is preselected, and an answer of one's own is always possible.
@@ -969,6 +1137,20 @@ export function chat() {
                 },
                 result: null,
             };
+        },
+
+        /**
+         * « Allow all » (17/11): one sentence gave twelve cards to click one by one. Allows exactly the cards
+         * shown, one after the other; unlike « Always for this work », later actions still ask.
+         */
+        async allowAllRequests(message) {
+            const thread = this.messageController(message);
+            if (!thread?.canSteer() || thread.busy) return;
+            for (const operation of [...thread.pendingApprovals()]) {
+                thread.refusals[operation.id] = '';
+                thread.blanket[operation.id] = false;
+                await thread.decide(operation, true);
+            }
         },
 
         async respondToMessage(message, request, response) {
@@ -1571,33 +1753,18 @@ export function chat() {
                 return this.processingLabel;
             }
 
-            const lastReasoning = [...g.parts].reverse().find(p => ['thinking', 'reasoning'].includes(p.type));
-            if (lastReasoning) return this.getReasoningSummary(lastReasoning);
+            // Once done, the group is named by what was done, not by « Thinking… ».
             const lastTool = [...g.parts].reverse().find(p => ['tool', 'tool_call'].includes(p.type));
             if (lastTool) return this.getToolLabel(lastTool, isProcessing);
+            const lastReasoning = [...g.parts].reverse().find(p => ['thinking', 'reasoning'].includes(p.type));
+            if (lastReasoning) return this.getReasoningSummary(lastReasoning);
             return this.processingLabel;
         },
 
-        getReasoningSummary(part) {
-            const sections = part.sections || [];
-            const lastSection = sections[sections.length - 1];
-            // Le modèle titre sa réflexion en anglais (« Refining Promo Strategy ») : hors anglais, un
-            // libellé neutre plutôt qu'une phrase étrangère en tête de réponse (recette 27/09).
-            const text = lastSection?.text || part.text || part.content || '';
-            const summary = lastSection?.title ? generateReasoningSummary(lastSection.title) : (text ? generateReasoningSummary(text) : '');
-            const english = /^[A-Z][a-z]+ing\b/.test(String(summary || '').replace(/^[*_#\s]+/, ''))
-                && !String(document.documentElement.lang || 'en').toLowerCase().startsWith('en');
-            return summary && !english ? summary : this.thinkingLabel;
-        },
-
-        reasoningContent(part) {
-            const sections = Array.isArray(part?.sections) ? part.sections : [];
-            const content = sections
-                .map(section => [section?.title, section?.text].filter(Boolean).join('\n\n'))
-                .filter(Boolean)
-                .join('\n\n');
-
-            return content || part?.text || part?.content || '';
+        // The model's reasoning notes are not shown (11/12): they come in English whatever the user's
+        // language. A neutral label says the model is at work.
+        getReasoningSummary() {
+            return this.thinkingLabel;
         },
 
         generationPhaseLabel(phase, fallback = null) {
@@ -1609,6 +1776,7 @@ export function chat() {
                 accepted: __('Message sent.'),
                 preparing: __('Preparing the response...'),
                 context: __('Reading the context...'),
+                compacting: __('Summarizing earlier conversation...'),
                 model: __('Connecting to the model...'),
                 reasoning: this.thinkingLabel,
                 tool: __('Checking tools...'),
@@ -1831,6 +1999,22 @@ export function chat() {
                     assistantMessage.generation_failed = true;
                 } else if (!failed) {
                     assistantMessage.status_label = null;
+                    if (Array.isArray(assistantMessage.parts)) {
+                        for (const p of assistantMessage.parts) {
+                            if ((p?.type === 'tool' || p?.type === 'tool_call') && p?.name === 'workflow' && typeof p?.result === 'string') {
+                                try {
+                                    const parsed = JSON.parse(p.result);
+                                    if (parsed?.run?.id && ['saved_document', 'retried', 'stopped', 'answered'].includes(parsed?.status)) {
+                                        window.dispatchEvent(new CustomEvent('process-run-updated', {
+                                            detail: { runId: parsed.run.id, folderId: parsed.run.folder_id || this.selectedWorkFolderId || '' },
+                                        }));
+                                    }
+                                } catch {
+                                    // Non-JSON workflow output ignored.
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2027,7 +2211,8 @@ export function chat() {
             if (this.contentElement && typeof MutationObserver === 'function' && !this.handoff) {
                 let queued = false;
                 this._followObserver = new MutationObserver(() => {
-                    if (queued || !this._followBottom) return;
+                    // The home page is no thread: its placeholder typing kept it at its foot on a phone (23/11).
+                    if (queued || !this._followBottom || !this.conversation) return;
                     queued = true;
                     requestAnimationFrame(() => {
                         queued = false;
@@ -2072,10 +2257,22 @@ export function chat() {
             if (!this.embedded && !this.brainstorm) {
                 this._onAgentThread = event => this.followAgentThread(event.detail || {});
                 window.addEventListener('agent-thread-refreshed', this._onAgentThread);
+                this._onProcessThreadSync = () => this.refreshProcessThread();
+                window.addEventListener('process-run-updated', this._onProcessThreadSync);
+                window.addEventListener('process-thread-sync', this._onProcessThreadSync);
+                this._onTaskChangedSync = event => {
+                    if (event?.detail?.task?.metadata?.process_run) {
+                        setTimeout(() => this.refreshProcessThread(), 180);
+                    }
+                };
+                window.addEventListener('task-changed', this._onTaskChangedSync);
                 // Changer de conversation change ce que le panneau montre.
                 this.$watch('conversation?.id', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
-                // The head bar's "…" menu opens the pane through window.sidebar.
-                window.addEventListener('sidebar-change', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
+                // The head bar's "…" menu and other right panes (task, details, canvas) change #sidebar state.
+                window.addEventListener('sidebar-change', () => {
+                    this.sidebarVersion += 1;
+                    if (this.panelOpen()) this.loadPanel(this.panelTab);
+                });
             }
             this.fetchWorkspaceKnowledgeCapability();
             if (!this.embedded && !this.brainstorm) { this.loadAgents(); }
@@ -2093,7 +2290,8 @@ export function chat() {
             this.$watch(() => [this.agentWorking, this.agentMissionUnsettled, this.hasActiveGeneration, this.queuePaused, this.queue.length].join(), () => this.flushQueue());
             this.$watch(() => JSON.stringify(this.queue), () => this.saveQueue());
             // While an Agent works, the next message waits for it by default (as in Atoms).
-            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'queue' : 'chat'; });
+            // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
+            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
             this.$watch('conversation?.id', () => this.restoreQueue());
             if (!this.embedded) {
                 const microsoftReturnUrl = new URL(window.location.href);
@@ -2128,6 +2326,21 @@ export function chat() {
                 }
             }
 
+            // « Change it in the Chat » (lot 5, 16/11): the Processes page hands over the process to change,
+            // quoted with its id; the person says the change, the chat writes the sheet again.
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                let edit = null;
+                try {
+                    edit = JSON.parse(sessionStorage.getItem('avatawork:process-edit') || 'null');
+                    sessionStorage.removeItem('avatawork:process-edit');
+                } catch (_) { edit = null; }
+                if (edit?.id && edit?.text) {
+                    this.quote = `${__('Process to change: “:name”', { ':name': edit.name || '' })} (process_id: ${edit.id})
+
+${edit.text}`;
+                }
+            }
+
             if (artifactId) {
                 this.openCanvas({ id: artifactId });
 
@@ -2137,6 +2350,10 @@ export function chat() {
             }
 
             this.$watch('workFolderQuery', () => this.fetchWorkFolders(true));
+
+            if (!this.embedded && !this.brainstorm && !this.handoffPrefix && !Alpine.store('privateMode')?.active) {
+                this.loadLaunchableProcesses();
+            }
 
             if (this.embedded) {
                 this._onEditorAskChat = event => this.receiveEditorPrompt(event.detail || {});
@@ -2181,7 +2398,10 @@ export function chat() {
             if (workFolderId) {
                 this.workFolderId = workFolderId;
                 this.resolveWorkFolderSelection(workFolderId);
+                // Opened from « Créer » with « Avec le style du projet ».
+                this.loadProjectStyle(workFolderId, url.searchParams.get('project_style') === '1');
             }
+            this.$watch('selectedWorkFolderId', (id) => this.loadProjectStyle(id));
 
             if (query) {
                 this.prompt = query;
@@ -2301,6 +2521,13 @@ export function chat() {
 
         destroy() {
             window.removeEventListener('agent-thread-refreshed', this._onAgentThread);
+            if (this._onProcessThreadSync) {
+                window.removeEventListener('process-run-updated', this._onProcessThreadSync);
+                window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+            }
+            if (this._onTaskChangedSync) {
+                window.removeEventListener('task-changed', this._onTaskChangedSync);
+            }
             window.removeEventListener('agent-call-bound', this._onAgentCallBound);
             this.workspaceKnowledgeDestroyed = true;
             clearTimeout(this.workspaceKnowledgeTimer);
@@ -2518,6 +2745,26 @@ export function chat() {
             }
         },
 
+        // « Style du projet » (lot 8 of « Projets »): the chosen project's style, off until turned on.
+        projectStyle: null,
+        withProjectStyle: false,
+        projectStyleFor: null,
+        // A host whose page was made with the style (the Editor) starts the chip on.
+        projectStyleOn: options.projectStyleOn || null,
+
+        loadProjectStyle(id, turnOn = false) {
+            if (id === this.projectStyleFor) return;
+            this.projectStyleFor = id;
+            this.projectStyle = null;
+            this.withProjectStyle = false;
+            if (!id) return;
+            readProjectStyle(id).then((style) => {
+                if (this.projectStyleFor !== id) return;
+                this.projectStyle = style;
+                this.withProjectStyle = Boolean(style) && (turnOn || Boolean(this.projectStyleOn?.()));
+            });
+        },
+
         get selectedWorkFolderId() {
             return this.workFolder?.id || this.workFolderId || this.conversation?.meta?.work_folder_id || null;
         },
@@ -2597,32 +2844,13 @@ export function chat() {
             return __('No folder');
         },
 
-        workFolderDisplayLabel() {
-            if (!this.selectedWorkFolderId) {
-                return __('No folder');
-            }
-
-            if (this.workFolderLoading && !this.workFolder?.name) {
-                return __('Loading context');
-            }
-
-            return this.workFolderContextLabel(this.workFolder);
-        },
-
-        workFolderDisplayDescription() {
-            if (!this.selectedWorkFolderId) {
-                return __('Conversation without folder context.');
-            }
-
-            return this.workFolderContextDescription(this.workFolder);
-        },
-
         fetchWorkFolders(force = false) {
-            if (this.workFoldersLoading || (this.workFoldersLoaded && !force && !this.workFolderQuery)) {
+            if (!force && (this.workFoldersLoading || (this.workFoldersLoaded && !this.workFolderQuery))) {
                 return;
             }
 
             this.workFoldersLoading = true;
+            const ask = ++this.workFoldersAsk;
 
             const params = {
                 limit: 100,
@@ -2636,7 +2864,17 @@ export function chat() {
 
             api.get('/work-folders', params)
                 .then((response) => {
-                    this.workFolders = response.data.data || [];
+                    if (ask !== this.workFoldersAsk) {
+                        return;
+                    }
+                    const rawFolders = response.data.data || [];
+                    const folderRank = (folder) => {
+                        if (!folder) return 4;
+                        if (folder.type === 'team') return 3;
+                        if (!folder.nested || folder.parent?.type === 'team') return 0;
+                        return Number(folder.depth || 1) <= 1 ? 1 : 2;
+                    };
+                    this.workFolders = [...rawFolders].sort((a, b) => folderRank(a) - folderRank(b));
                     this.workFoldersLoaded = true;
 
                     if (this.selectedWorkFolderId) {
@@ -2648,16 +2886,148 @@ export function chat() {
                     }
                 })
                 .finally(() => {
-                    this.workFoldersLoading = false;
+                    if (ask === this.workFoldersAsk) {
+                        this.workFoldersLoading = false;
+                    }
                 });
         },
 
-        openWorkFolderPicker() {
+        openWorkFolderPicker(opts = {}) {
+            if (!opts || !opts.keepPending) {
+                this.pendingProcessLaunch = null;
+            }
+            this.workFolderTab = 'projects';
+            this.workFolderCreateOpen = false;
+            this.workFolderCreateName = '';
+            this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
         },
 
-        chooseWorkFolder(folder) {
+        workFolderCategory(folder) {
+            if (!folder) return 'subfolders';
+            if (folder.type === 'team') return 'teams';
+            if (!folder.nested || folder.parent?.type === 'team') return 'projects';
+            return 'subfolders';
+        },
+
+        workFolderCountByTab(tab) {
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === tab).length;
+        },
+
+        filteredWorkFolders() {
+            if (this.workFolderQuery && this.workFolderQuery.trim() !== '') {
+                return this.workFolders;
+            }
+            return this.workFolders.filter((folder) => this.workFolderCategory(folder) === this.workFolderTab);
+        },
+
+        toggleWorkFolderQuickCreate() {
+            this.workFolderCreateOpen = !this.workFolderCreateOpen;
+            this.workFolderCreateError = '';
+            if (this.workFolderCreateOpen) {
+                if (!this.workFolderCreateName && this.workFolderQuery.trim()) {
+                    this.workFolderCreateName = this.workFolderQuery.trim();
+                }
+                this.$nextTick(() => this.$refs.workFolderQuickCreateInput?.focus());
+            }
+        },
+
+        async createAndChooseWorkFolder() {
+            const name = (this.workFolderCreateName || '').trim();
+            if (!name || this.workFolderCreating) return;
+            this.workFolderCreating = true;
+            this.workFolderCreateError = '';
+            try {
+                const response = await api.post('/work-folders', {
+                    type: 'project',
+                    name,
+                    summary: '',
+                    parent_id: '',
+                }, { errorHandler: false });
+                const created = response.data;
+                if (created && created.id) {
+                    this.workFolderCreateName = '';
+                    this.workFolderCreateOpen = false;
+                    this.workFolders = [created, ...this.workFolders.filter((f) => f.id !== created.id)];
+                    await this.chooseWorkFolder(created);
+                }
+            } catch (error) {
+                this.workFolderCreateError = error?.response?.data?.message || __('Unable to create this project.');
+            } finally {
+                this.workFolderCreating = false;
+            }
+        },
+
+        /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
+        async chooseWorkFolder(folder) {
+            if (await this.settleFolderMove(folder)) this.applyWorkFolder(folder);
+        },
+
+        /**
+         * Whether this conversation may go on in `folder` now. The server alone knows the folder it is in (the bar's
+         * chip may be remembered from before), so it is asked: already there → yes; nobody's access changes → moved
+         * at once; otherwise the dialog asks, and `sendAfter` sends the waiting message once it is moved.
+         */
+        async settleFolderMove(folder, sendAfter = false) {
+            const conversation = this.conversation;
+            const underWay = conversation && !String(conversation.id || '').startsWith('tmp-') && (conversation.messages || []).length > 0;
+            const key = underWay ? `${conversation.id}:${folder.id}` : null;
+            if (!underWay || this.folderSettled === key) return true;
+            this.folderMove = { folder, preview: null, error: '', processing: false, sendAfter };
+            try {
+                const preview = (await api.post(`/access/library_item/${conversation.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
+                if (this.folderMove?.folder !== folder) return false;
+                if (preview.from_folder_id === preview.to_folder_id) {
+                    this.folderMove = null;
+                    this.folderSettled = key;
+                    return true;
+                }
+                this.folderMove.preview = preview;
+                if (!preview.requires_confirmation) {
+                    return await this.confirmConversationMove(false);
+                }
+                window.modal.open(this.modalName('conversation-move'));
+            } catch (error) {
+                this.folderMove = null;
+                toast.error(__('This conversation can’t be put in this folder.'));
+            }
+            return false;
+        },
+
+        conversationMoveSummary() {
+            return accessSummary(this.folderMove?.preview);
+        },
+
+        /** Moves the conversation as previewed; from the dialog (`fromDialog`) it also sends the message that waited. */
+        async confirmConversationMove(fromDialog = true) {
+            const move = this.folderMove;
+            if (!move?.preview || move.processing || !this.conversation) return false;
+            move.processing = true;
+            try {
+                await api.post(`/access/library_item/${this.conversation.id}/move`, { folder_id: move.folder.id, fingerprint: move.preview.fingerprint }, { errorHandler: false });
+                this.folderSettled = `${this.conversation.id}:${move.folder.id}`;
+                this.folderMove = null;
+                if (move.folder.name) toast.success(__('The conversation is now in « :name ».').replace(':name', move.folder.name));
+                if (fromDialog) {
+                    this.applyWorkFolder(move.folder);
+                    if (move.sendAfter) await this.submit();
+                }
+                return true;
+            } catch (error) {
+                move.processing = false;
+                move.error = __('Access changed in the meantime, or the move was refused. Try again.');
+                window.modal.open(this.modalName('conversation-move'));
+                return false;
+            }
+        },
+
+        cancelConversationMove() {
+            this.folderMove = null;
+            window.modal.close();
+        },
+
+        applyWorkFolder(folder) {
             this.workFolder = folder;
             this.workFolderId = folder.id;
 
@@ -2670,9 +3040,16 @@ export function chat() {
             }
 
             window.modal.close();
+
+            const pending = this.pendingProcessLaunch;
+            if (pending) {
+                this.pendingProcessLaunch = null;
+                this.$nextTick(() => this.launchProcessInChat(pending));
+            }
         },
 
         clearWorkFolder() {
+            this.pendingProcessLaunch = null;
             this.workFolder = null;
             this.workFolderId = null;
 
@@ -2692,7 +3069,7 @@ export function chat() {
                 return __('Folder');
             }
 
-            return folder.type_label || (folder.type === 'client' ? __('Client folder') : __('Project folder'));
+            return folder.type_label || __('Project folder');
         },
 
         workFolderContextDescription(folder = null) {
@@ -2705,7 +3082,7 @@ export function chat() {
                 return path || folder.parent.name;
             }
 
-            return folder.summary || folder.client_profile?.industry || '';
+            return folder.summary || '';
         },
 
         openMemorySaveModal(message) {
@@ -2759,7 +3136,7 @@ export function chat() {
         },
 
         memorySaveModalTitle() {
-            return __('Save to folder memory');
+            return __('Keep for the project');
         },
 
         memoryArtifactType(action = null, body = '') {
@@ -2880,67 +3257,13 @@ export function chat() {
                         },
                     }));
 
-                    toast.success(__('The output was saved to folder memory.'));
+                    toast.success(__('Kept for the project: the AI will read it before each creation.'));
                     window.modal.close();
                 })
                 .finally(() => {
                     if (this.memorySaveDraft) {
                         this.memorySaveDraft.isSaving = false;
                     }
-                });
-        },
-
-        saveWorkFolderOutput(message) {
-            const folderId = this.selectedWorkFolderId;
-            const body = this.messagePlainText(message).trim();
-
-            if (!folderId) {
-                toast.error(__('Select a work folder first.'));
-                return;
-            }
-
-            if (!body) {
-                toast.error(__('No AI output to save.'));
-                return;
-            }
-
-            if (message.work_folder_saving || this.workFolderOutputSaving) {
-                return;
-            }
-
-            message.work_folder_saving = true;
-            this.workFolderOutputSaving = true;
-
-            const currentUrl = new URL(window.location.href);
-            const payload = {
-                type: 'artifact',
-                title: this.workFolderOutputTitle(message, body),
-                body,
-                is_done: true,
-            };
-
-            api.post(`/work-folders/${folderId}/items`, payload)
-                .then((response) => {
-                    if (response.data?.id) {
-                        message.work_folder_saved_item_id = response.data.id;
-                        message.work_folder_saved_at = Date.now();
-                    }
-
-                    window.dispatchEvent(new CustomEvent('work-folder-item-saved', {
-                        detail: {
-                            folder_id: folderId,
-                            item: response.data || null,
-                            conversation_id: this.conversation?.id || null,
-                            message_id: message?.id || null,
-                            saved_from_path: currentUrl.pathname,
-                        },
-                    }));
-
-                    toast.success(__('The output was saved to folder memory.'));
-                })
-                .finally(() => {
-                    message.work_folder_saving = false;
-                    this.workFolderOutputSaving = false;
                 });
         },
 
@@ -3123,8 +3446,12 @@ export function chat() {
                 return this.openConversation(conversation);
             }
 
+            const previousConversationId = this.conversation?.id || null;
             conversation = this.normalizeConversation(conversation);
             this.conversation = conversation;
+            if (previousConversationId && previousConversationId !== conversation?.id) {
+                this.focusedProcess = null;
+            }
 
             this.map = new Map();
             this.conversation.messages.forEach(message => {
@@ -3153,6 +3480,8 @@ export function chat() {
                 this.selectAssistant(lastMessage.assistant);
                 this.applyModel(lastMessage.model);
             }
+
+            this.resumeFolderAgent();
 
             this.resolveWorkFolderSelection(
                 conversation.is_temporary
@@ -3429,25 +3758,6 @@ export function chat() {
             return null;
         },
 
-        markAsSilent(exceptIds = []) {
-            const keepVisible = new Set(exceptIds);
-
-            // Mark processing messages as silent in both current conversation and history
-            if (this.history) {
-                this.history.forEach(conversation => {
-                    (conversation.messages || []).forEach(message => {
-                        if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                    });
-                });
-            }
-
-            if (this.conversation?.messages) {
-                this.conversation.messages.forEach(message => {
-                    if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                });
-            }
-        },
-
         isMessageVisible(messageId) {
             return this.tree.some(node => {
                 // Check if the message at current node's index matches the messageId
@@ -3455,22 +3765,33 @@ export function chat() {
             });
         },
 
+        // Reactive tick bumped on sidebar-change so the Work button's aria-expanded always reflects #sidebar state.
+        sidebarVersion: 0,
+
         // One pane of the shared right panel (beside V5's Details and Canvas);
         // its tabs are this component's own state.
         panelOpen() {
+            void this.sidebarVersion;
             return Boolean(document.documentElement.dataset.sidebar)
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
 
-        openPanel(tab) {
-            this.panelTab = tab;
+        /**
+         * Chat V2 (23/11): three tabs. The former « Agents at work », « Live », « Tasks » and
+         * « Routines » are all « In progress » now; the header's « Work » button calls openPanel('work').
+         */
+        openPanel(tab = 'work') {
+            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
+            this.panelTab = key;
             window.sidebar?.open('work');
-            this.loadPanel(tab);
+            this.sidebarVersion += 1;
+            this.loadPanel(key);
         },
 
         closePanel() {
             if (this.panelOpen()) {
                 window.sidebar?.close();
+                this.sidebarVersion += 1;
             }
         },
 
@@ -3479,17 +3800,152 @@ export function chat() {
          * défaut et retenu dans ce navigateur ; un clic ailleurs dans le panneau
          * le suspend jusqu'à « Suivre les agents ».
          */
-        following: (() => { try { return localStorage.getItem('agent-follow') !== 'off'; } catch { return true; } })(),
+        // Chat V2 (23/11): following is the default, no longer a switch (the panel opens by itself on a wide screen only).
+        following: true,
         focusedStep: null,
         /** Une version ouverte depuis sa carte : le Suivi montre ce travail-là. */
         focusedThread: null,
+        /** Fallback identity/brief when clicking an @AgentName mention in the Chat. */
+        focusedAgentMeta: null,
+        /** A process run opened from @Nom du processus or its progress summary bar. */
+        focusedProcess: null,
+
+        /** Whether the right Travail pane is showing a dedicated Agent detail view. */
+        get isAgentFocused() {
+            return Boolean(this.focusedStep || this.focusedThread || this.focusedAgentMeta);
+        },
+
+        clearAgentFocus() {
+            this.focusedStep = null;
+            this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.focusedProcess = null;
+            this.following = false;
+        },
 
         setFollowing(on) {
             this.following = on;
             this.focusedStep = null;
             this.focusedThread = null;
-            try { localStorage.setItem('agent-follow', on ? 'on' : 'off'); } catch { /* préférence locale seulement */ }
-            if (on) this.openPanel('follow');
+            this.focusedAgentMeta = null;
+            this.focusedProcess = null;
+            if (on) this.openPanel('work');
+        },
+
+        /** Clicking @AgentName or its live line opens that Agent in the existing right pane. */
+        focusAgentThread(thread, meta = null) {
+            if (this.embedded || !window.sidebar) return false;
+            this.focusedThread = thread || null;
+            this.focusedAgentMeta = meta || null;
+            this.focusedStep = null;
+            this.focusedProcess = null;
+            this.following = false;
+            this.openPanel('work');
+            return true;
+        },
+
+        /** Clicking @ProcessName or its progress summary opens that Process in the existing right pane. */
+        focusProcessRun(detail) {
+            if (this.embedded || !window.sidebar || !detail?.runId || !detail?.folderId) return false;
+            this.focusedStep = null;
+            this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.following = false;
+            this.focusedProcess = {
+                runId: detail.runId,
+                folderId: detail.folderId,
+                name: detail.name || '',
+            };
+            this.openPanel('work');
+            return true;
+        },
+
+        /** Extracts `{ id, name, folder_id }` from a launched workflow tool part. */
+        workflowLaunchMeta(part) {
+            if (!part?.result) return null;
+            try {
+                return JSON.parse(String(part.result))?.run || null;
+            } catch {
+                return null;
+            }
+        },
+
+        /**
+         * Latest launched workflow in the active branch, docked fixed right above the
+         * composer bar (completely outside the scrollable conversation feed) so progress
+         * is always visible while 100% of messages, validations, and deliverables stay
+         * in the chronological WhatsApp thread.
+         */
+        get bottomWorkflowParts() {
+            if (this.embedded || this.brainstorm || !Array.isArray(this.tree) || this.tree.length === 0) {
+                return [];
+            }
+            const docked = [];
+            const seenRunIds = new Set();
+
+            for (let i = 0; i < this.tree.length; i++) {
+                const msg = this.tree[i]?.children?.[this.tree[i].index];
+                if (!msg || msg.role !== 'assistant' || !Array.isArray(msg.parts)) {
+                    continue;
+                }
+                for (const rawPart of msg.parts) {
+                    if (
+                        (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                        && rawPart.name === 'workflow'
+                        && /^\{.status.:.launched/.test(String(rawPart.result || ''))
+                    ) {
+                        const run = this.workflowLaunchMeta(rawPart);
+                        const runId = run?.id || '';
+                        if (runId && seenRunIds.has(runId)) continue;
+                        if (runId) seenRunIds.add(runId);
+                        docked.push({ key: runId || rawPart.id || `wf-${i}`, part: rawPart, messageId: msg.id });
+                    }
+                }
+            }
+
+            return docked.length > 0 ? [docked[docked.length - 1]] : [];
+        },
+
+        isWorkflowDockedToBottom(message) {
+            if (this.embedded || this.brainstorm || !message?.id) return false;
+            return Array.isArray(message.parts) && message.parts.some(
+                rawPart => (rawPart.type === 'tool' || rawPart.type === 'tool_call')
+                    && rawPart.name === 'workflow'
+                    && /^\{.status.:.launched/.test(String(rawPart.result || '')),
+            );
+        },
+
+        /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
+        agentStepsOf(thread) {
+            if (!thread) return [];
+            const parts = (thread.boundMessage?.parts || []).filter(part => part.step && part.type !== 'thinking');
+            return parts.map(part => {
+                const text = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const rawDetail = part.type === 'tool'
+                    ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n').trim()
+                    : '';
+                // Skip redundant "Détails" fold when the detail merely repeats the step label.
+                const detail = rawDetail && rawDetail !== text ? rawDetail : '';
+                return {
+                    id: part.id,
+                    kind: part.type === 'tool' ? 'action' : part.type === 'instruction' ? 'you' : 'note',
+                    text,
+                    running: part.type === 'tool' && part.result === null,
+                    detail,
+                };
+            }).filter(row => row.text);
+        },
+
+        /** Signed budget cap bar, kept in the right side pane instead of crowding the Chat feed. */
+        agentBudgetOf(thread) {
+            const mission = thread?.mission;
+            if (!mission || mission.auto_budget !== false || !Number(mission.credit_cap)) return null;
+            const cap = Number(mission.credit_cap);
+            const spent = Math.max(0, Number(mission.committed_credits || 0));
+            return {
+                text: __(':spent credits of :cap').replace(':spent', Math.ceil(spent).toLocaleString()).replace(':cap', Math.ceil(cap).toLocaleString()),
+                percent: Math.min(100, Math.round((spent / cap) * 100)),
+            };
         },
 
         /** Les travaux d'Agent de la conversation, le plus récent d'abord. */
@@ -3521,13 +3977,20 @@ export function chat() {
             return [...stack.values()];
         },
 
-        /** Ce que montre l'onglet Suivi : l'étape choisie, sinon la dernière de l'Agent suivi. */
+        /** Ce que montre l'onglet Suivi : l'étape choisie, sinon la vue claire de l'Agent suivi. */
         followView() {
             const thread = this.focusedThread || this.followedThread;
-            if (this.focusedStep) return { thread, step: this.focusedStep };
-            if (!thread) return null;
-            const steps = (thread.boundMessage?.parts || []).filter(part => part.step && part.type === 'tool');
-            return { thread, step: steps.at(-1) || null };
+            if (this.focusedStep) return { thread, step: this.focusedStep, meta: this.focusedAgentMeta };
+            if (!thread && !this.focusedAgentMeta) return null;
+            return { thread, step: null, meta: this.focusedAgentMeta };
+        },
+
+        normalizeMessageGroups(groups, isProcessing) {
+            return normalizeMessageGroups(groups, isProcessing);
+        },
+
+        linkAgentMentions(text, message) {
+            return linkProcessMentions(linkAgentMentions(text, message), message);
         },
 
         /** The icon and plain name of a deliverable's type, shared by every card that shows one. */
@@ -3592,6 +4055,29 @@ export function chat() {
             if (!link) return;
             event.preventDefault();
             const target = link.getAttribute('href').slice('#open:'.length);
+            if (target === 'agent') {
+                const thread = this.messageController(message);
+                const call = (message?.parts || []).find(part => part.name === 'call_agent' && part.result);
+                let parsed = null;
+                try { parsed = call?.result ? JSON.parse(call.result) : null; } catch { parsed = null; }
+                const profile = (this.agents || []).find(agent => agent.id === call?.params?.agent_id) || this.agentOf(thread);
+                this.focusAgentThread(thread, {
+                    name: parsed?.agent || profile?.name || __('Agent'),
+                    avatar: profile?.avatar || null,
+                });
+                return;
+            }
+            if (target === 'process') {
+                const run = launchedWorkflowRun(message);
+                if (run?.id && run?.folder_id) {
+                    this.focusProcessRun({
+                        runId: run.id,
+                        folderId: run.folder_id,
+                        name: run.name || '',
+                    });
+                }
+                return;
+            }
             if (target === 'folder') { if (this.workFolder?.href) window.location.href = this.workFolder.href; return; }
             const file = (message?.files || []).find(row => String(row.id) === target);
             if (file) this.openDeliverable(file);
@@ -3615,13 +4101,13 @@ export function chat() {
             this.sharing = null;
         },
 
-        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line. */
+        /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line.
+         *  Workspace knowledge status lives calmly inside the `+` menu (like Claude's connectors) instead of
+         *  cluttering the empty Chat landing with a permanent warning strip. */
         composerNotice() {
             if (this.conversation && !this.canContinueConversation) return 'readonly';
             if (this.resumingMessageId) return 'resume';
             if (typeof this.budgetBlocked !== 'undefined' && this.budgetBlocked && !this.queue.length) return 'budget';
-            if (this.workspaceKnowledge?.enabled && !Alpine.store('privateMode')?.active && this.workspaceKnowledge.label && !this.queue.length
-                && this.assistant?.reads_workspace_knowledge !== false) return 'knowledge';
             return null;
         },
 
@@ -3637,19 +4123,19 @@ export function chat() {
             if (this.embedded || !window.sidebar) return false;
             this.focusedStep = step;
             this.focusedThread = null;
+            this.focusedAgentMeta = null;
+            this.focusedProcess = null;
             this.following = false;
-            this.openPanel('follow');
+            this.openPanel('work');
             return true;
         },
 
         loadPanel(tab) {
-            if (tab === 'tasks') {
-                return this.fetchDeliverables(true);
-            }
             if (tab === 'deliverables') {
                 return this.fetchDeliverables();
             }
-            if (tab === 'automations') {
+            if (tab === 'work') {
+                // Its Routines line counts them; the list folds out on demand.
                 return this.fetchAutomations();
             }
             return Promise.resolve();
@@ -3715,8 +4201,40 @@ export function chat() {
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // La prochaine vérification réessaiera.
+            }
+        },
+
+        /**
+         * Appends newly posted WhatsApp-style process handoff messages (e.g. an Agent finished
+         * its analysis or a human chose an option) live without touching the draft or model.
+         */
+        async refreshProcessThread() {
+            const id = this.conversation?.id;
+            if (!id || String(id).startsWith('tmp-') || this.conversation.is_temporary
+                || this.hasActiveGeneration || this.isProcessing || this._refreshingProcessThread) {
+                return;
+            }
+            this._refreshingProcessThread = true;
+            try {
+                const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
+                if (this.conversation?.id !== id || this.hasActiveGeneration || !Array.isArray(loaded?.messages)) {
+                    return;
+                }
+                const fresh = loaded.messages.filter(message => !this.map.has(message.id));
+                if (!fresh.length) {
+                    return;
+                }
+                fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
+                this.conversation.meta = loaded.meta ?? this.conversation.meta;
+                this.generateTree(loaded.meta?.last_message_id || null);
+                this.$nextTick(() => this.scrollToBottom());
+            } catch {
+                // Next run event or poll will retry quietly.
+            } finally {
+                this._refreshingProcessThread = false;
             }
         },
 
@@ -3763,16 +4281,14 @@ export function chat() {
          * Refresh files silently. Only an explicit user gesture opens a pane;
          * generation stays in the conversation throughout the turn.
          */
-        followAgentThread({ conversationId, missionId, running, artifacts, chargedCredits }) {
+        followAgentThread({ conversationId, missionId, running, status, artifacts, chargedCredits }) {
             if (!missionId || conversationId !== this.conversation?.id) {
                 return;
             }
-            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, conversationId };
-            // Le panneau suit l'Agent qui part, comme chez Atoms : une fois par travail,
-            // sur un écran assez large pour que le fil reste lisible à côté.
-            if (running && this.following && !seen.followed && globalThis.window?.matchMedia?.('(min-width: 1024px)').matches) {
-                seen.followed = true;
-                this.openPanel('follow');
+            const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, status: null, conversationId };
+            // Never force-open the right panel when an Agent starts: it opens strictly on user click.
+            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status)) {
+                this.$nextTick(() => this.scrollToBottom?.());
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
                 seen.chargedCredits = chargedCredits;
@@ -3785,6 +4301,7 @@ export function chat() {
             }
             seen.artifacts = artifacts;
             seen.running = running;
+            seen.status = status || seen.status;
         },
 
         async refreshAgentConversationCost(conversationId) {
@@ -4038,7 +4555,24 @@ export function chat() {
                     this.prompt = '';
                     return;
                 }
-                const thread = this.activeAgentThreads[0];
+                const threads = this.activeAgentThreads;
+                const asking = threads.find(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
+                if (asking) {
+                    // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
+                    const text = this.prompt.trim();
+                    const [operation] = asking.pendingQuestions();
+                    const more = (operation.arguments?.more_questions || []).map(() => ({ selected: [], text }));
+                    this.prompt = '';
+                    this.sendingAgentMessage = true;
+                    try {
+                        await asking.answer(operation, [], text, more);
+                    } finally {
+                        this.sendingAgentMessage = false;
+                    }
+                    if (asking.error) this.prompt = text;
+                    return;
+                }
+                const thread = threads[0];
                 if (!thread) return;
                 this.sendingAgentMessage = true;
                 try {
@@ -4054,8 +4588,31 @@ export function chat() {
                 return;
             }
 
+            // The folder on the bar may not be the conversation's yet (a chip remembered from before): moved first, or asked.
+            const folderId = this.selectedWorkFolderId;
+            if (folderId && !this.handoff && !(await this.settleFolderMove(this.workFolder?.id === folderId ? this.workFolder : { id: folderId, name: '' }, true))) {
+                return;
+            }
+
             if (!this.agentWorking && this.composerRoute !== 'chat') this.composerRoute = 'chat';
             this.planDeclined = false;
+
+            if (
+                !this.handoff
+                && this.prompt?.trim() === '/compact'
+                && this.files.length === 0
+                && !this.recording
+                && (this.libraryAttachments?.length || 0) === 0
+            ) {
+                if (!this.canCompactConversation) {
+                    toast.show(__('This conversation is already compact enough.'));
+                    this.prompt = '';
+                    return;
+                }
+                this.prompt = '';
+                await this.compactConversation();
+                return;
+            }
 
             const runnableModel = this.resolveRunnableModel(this.adapter?.model?.key);
             if (!runnableModel) {
@@ -4081,6 +4638,13 @@ export function chat() {
             }
 
             const promptText = this.prompt || '';
+            // A host page hands the panel what it shows now (the process being drawn, 12/11): asked
+            // at each send, since the person may have changed it by hand since the last answer.
+            if (this.brainstorm && !this.quote) {
+                const asked = { quote: '' };
+                window.dispatchEvent(new CustomEvent('brainstorm-context', { detail: asked }));
+                this.quote = String(asked.quote || '').trim() || null;
+            }
             const quote = this.quote;
             // Comments staged in the Canvas panel ride on this message rather
             // than each firing one of their own.
@@ -4102,7 +4666,7 @@ export function chat() {
                 queuedItemId: this.queuedChatItemId,
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
-            this.prompt = null;
+            this.prompt = '';
             this.quote = null;
 
             if (!this.conversation || String(this.conversation.id || '').startsWith('tmp-')) {
@@ -4141,16 +4705,19 @@ export function chat() {
 
             if (selectedWorkFolderId) {
                 data.append('work_folder_id', selectedWorkFolderId);
+                if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
             if (this.showsAgentControls()) {
                 data.append('authorization_mode', this.agentModeId());
             }
 
-            // L'Agent choisi vaut pour ce message : le suivant repart en automatique.
+            // L'Agent choisi vaut pour ce message : le suivant repart en automatique. Sauf dans le chat d'un
+            // dossier, où l'Agent suit le travail d'un message à l'autre (14/11 : « mail parti », un devis
+            // déposé partaient au chat ordinaire) ; la croix de sa pastille rend la main au chat.
             if (this.selectedAgentId) {
                 data.append('agent_id', this.selectedAgentId);
-                this.selectedAgentId = null;
+                if (!selectedWorkFolderId) this.selectedAgentId = null;
             }
 
             if (parentId) {
@@ -4174,11 +4741,10 @@ export function chat() {
         },
 
         async handOff(model) {
-            const prompt = this.prompt || '';
-
-            if (!prompt && !this.files.length) {
+            if (!this.prompt && !this.files.length) {
                 return;
             }
+            const prompt = [this.handoffPrefix, this.prompt || ''].filter(Boolean).join(' ');
 
             this.isProcessing = true;
 
@@ -4835,7 +5401,7 @@ export function chat() {
             }
 
             if (pendingWorkFolder) {
-                this.chooseWorkFolder(pendingWorkFolder);
+                this.applyWorkFolder(pendingWorkFolder);
             }
         },
 

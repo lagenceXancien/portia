@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 use DomainException;
 use Microsoft\Domain\ValueObjects\SharePointWriteAction;
 use Microsoft\Domain\ValueObjects\SharePointWriteState;
+use Microsoft\Domain\ValueObjects\SharePointWriteTarget;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -25,8 +26,12 @@ final class SharePointWriteOperationEntity
     #[ORM\JoinColumn(name: 'workspace_id', nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
     #[ORM\ManyToOne(targetEntity: SharePointBindingEntity::class)]
-    #[ORM\JoinColumn(name: 'binding_id', nullable: false, onDelete: 'CASCADE')]
-    private SharePointBindingEntity $binding;
+    #[ORM\JoinColumn(name: 'binding_id', nullable: true, onDelete: 'CASCADE')]
+    private ?SharePointBindingEntity $binding;
+    /** The library written to: the binding's, or the one chosen in « Ranger dans SharePoint » (24/11). */
+    #[ORM\ManyToOne(targetEntity: SharePointDriveSelectionEntity::class)]
+    #[ORM\JoinColumn(name: 'drive_selection_id', nullable: true, onDelete: 'CASCADE')]
+    private ?SharePointDriveSelectionEntity $drive;
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
     #[ORM\JoinColumn(name: 'actor_id', nullable: true, onDelete: 'SET NULL')]
     private ?UserEntity $actor;
@@ -60,7 +65,7 @@ final class SharePointWriteOperationEntity
     #[ORM\Column(name: 'completed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)] private ?DateTimeImmutable $completedAt = null;
 
     public function __construct(
-        SharePointBindingEntity $binding,
+        SharePointBindingEntity|SharePointWriteTarget $target,
         UserEntity $actor,
         SharePointWriteAction $action,
         string $parentItemId,
@@ -79,15 +84,19 @@ final class SharePointWriteOperationEntity
         ) {
             throw new DomainException('Invalid SharePoint write operation.');
         }
-        if (
-            $action === SharePointWriteAction::UPLOAD_FILE
-            && ($sourceUnit === null || !$sourceUnit->getWorkspace()?->getId()->equals($binding->getWorkspace()->getId()))
-        ) {
+        $target = $target instanceof SharePointBindingEntity ? SharePointWriteTarget::ofBinding($target) : $target;
+        // An upload comes from a file unit of the workspace, or, for « Ranger dans
+        // SharePoint » (lot 6), from bytes the service hashed itself.
+        $foreignUnit = $sourceUnit !== null
+            && !$sourceUnit->getWorkspace()?->getId()->equals($target->workspace->getId());
+        $noSource = $sourceUnit === null && $sourceHash === null;
+        if ($action === SharePointWriteAction::UPLOAD_FILE && ($foreignUnit || $noSource)) {
             throw new DomainException('SharePoint upload source is unavailable.');
         }
         $this->id = new Id();
-        $this->workspace = $binding->getWorkspace();
-        $this->binding = $binding;
+        $this->workspace = $target->workspace;
+        $this->binding = $target->binding;
+        $this->drive = $target->drive;
         $this->actor = $actor;
         $this->action = $action;
         $this->parentItemId = $parentItemId;
@@ -109,9 +118,22 @@ final class SharePointWriteOperationEntity
     {
         return $this->workspace;
     }
-    public function getBinding(): SharePointBindingEntity
+    /** Null when the write went to a folder chosen in a library, outside any binding. */
+    public function getBinding(): ?SharePointBindingEntity
     {
         return $this->binding;
+    }
+
+    public function getDrive(): SharePointDriveSelectionEntity
+    {
+        // Rows written before 24/11 only carry the binding.
+        return $this->drive ?? $this->binding?->getDrive()
+            ?? throw new DomainException('SharePoint write operation has no library.');
+    }
+
+    public function getSite(): SharePointSiteConnectionEntity
+    {
+        return $this->getDrive()->getSite();
     }
     public function getActor(): ?UserEntity
     {
@@ -225,13 +247,15 @@ final class SharePointWriteOperationEntity
         $this->updatedAt = new DateTimeImmutable();
     }
     public function matches(
-        SharePointBindingEntity $binding,
+        SharePointWriteTarget $target,
         SharePointWriteAction $action,
         string $parentItemId,
         string $targetName,
         ?string $sourceHash,
     ): bool {
-        return $this->binding->getId()->equals($binding->getId())
+        $key = $this->binding !== null ? (string) $this->binding->getId() : 'drive:' . (string) $this->getDrive()->getId();
+
+        return $key === $target->key()
             && $this->action === $action
             && hash_equals($this->parentItemId, $parentItemId)
             && hash_equals($this->targetName, $targetName)

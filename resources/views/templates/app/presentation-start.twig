@@ -1,0 +1,53 @@
+{% extends "/layouts/main.twig" %}
+{# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
+{% set private_mode_excluded = true %}
+
+{% set active_menu = '/app/work-folders' %}
+{% set main_content_max_width = 'max-w-3xl' %}
+{% set mobile_head_button = { link: 'app/work-folders/' ~ folder.id } %}
+{% set xdata %}presentationStart({{ folder|json_encode|raw }}){% endset %}
+
+{% block title p__('title', 'New presentation')|title %}
+
+{#
+	« Créer → Présentation » (Yves, 22/11): the person says what the presentation is for; the AI writes a first draft
+	from the project, opened in the presentation to reread before sharing. Logic in js/app/work-folder.js.
+#}
+{% block template %}
+	<div class="flex flex-col gap-6" data-testid="presentation-start">
+		<div class="flex flex-col gap-1">
+			<a href="/app/work-folders/{{ folder.id }}" class="flex gap-1 items-center self-start text-xs text-content-dimmed hover:text-content hover:no-underline">
+				<i class="ti ti-arrow-left"></i>
+				<span>{{ folder.name }}</span>
+			</a>
+			<h1>{{ p__('heading', 'New presentation') }}</h1>
+			<p class="text-sm text-content-dimmed">{{ __('Say what it is for: the AI writes a first draft from the project, its tasks and its creations. You reread it before sharing it.') }}</p>
+		</div>
+
+		<div class="grid gap-3 sm:grid-cols-2">
+			{% for goal in [
+				{ key: 'update', icon: 'chart-line', title: __('Where we stand'), text: __('What is done, what is in progress, what waits for an answer.') },
+				{ key: 'showcase', icon: 'photo', title: __('Show our creations'), text: __('The images, videos and documents of the project, each introduced.') },
+				{ key: 'proposal', icon: 'file-description', title: __('Make a proposal'), text: __('The need, what we propose, the timeline and the decision expected.') },
+				{ key: 'blank', icon: 'file', title: __('Blank page'), text: __('You write it yourself, and bring in the project’s creations as you go.') },
+			] %}
+				<button type="button" class="flex flex-col gap-3 p-5 text-start box hover:border-line disabled:opacity-50 disabled:cursor-wait"
+					:disabled="busy !== null" @click="start('{{ goal.key }}')" data-testid="presentation-goal-{{ goal.key }}">
+					<span class="flex justify-between items-center w-full">
+						<i class="text-2xl ti ti-{{ goal.icon }} text-content-dimmed"></i>
+						<i class="ti ti-loader-2 animate-spin text-content-dimmed" x-show="busy === '{{ goal.key }}'"></i>
+					</span>
+					<span class="flex flex-col gap-1">
+						<span class="font-semibold">{{ goal.title }}</span>
+						<span class="text-sm text-content-dimmed">{{ goal.text }}</span>
+					</span>
+				</button>
+			{% endfor %}
+		</div>
+
+		<p class="flex gap-2 items-center text-sm text-content-dimmed" x-show="busy !== null && busy !== 'blank'" x-cloak role="status">
+			<i class="ti ti-sparkles"></i>
+			{{ __('The AI reads the project and writes your presentation… It takes a few seconds.') }}
+		</p>
+	</div>
+{% endblock %}

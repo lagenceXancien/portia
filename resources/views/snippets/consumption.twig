@@ -68,20 +68,6 @@
 				{% endif %}
 			</div>
 
-			{# A client's monthly budget (t29): this calendar month against it, whatever the period shown. #}
-			<template x-if="report.budget">
-				<div class="flex flex-col gap-2 p-4 box">
-					<div class="flex gap-2 justify-between items-center text-sm">
-						<span class="font-semibold">{{ p__('label', 'Monthly budget') }}</span>
-						<span class="tabular-nums" x-text="`${credits(report.budget.spent)} / ${credits(report.budget.monthly)}`"></span>
-					</div>
-					<div class="h-2 rounded-full bg-line-dimmed" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.min(100, report.budget.share)">
-						<div class="h-full rounded-full" :class="report.budget.share >= 100 ? 'bg-failure' : (report.budget.share >= 80 ? 'bg-alert' : 'bg-content')" :style="`width: ${Math.max(2, Math.min(100, report.budget.share))}%`"></div>
-					</div>
-					<p class="text-xs text-content-dimmed" x-text="'{{ __(':share % of the budget used this month')|e('js') }}'.replace(':share', report.budget.share)"></p>
-				</div>
-			</template>
-
 			<template x-if="report.total === 0 && !(report.unattributed > 0)">
 				<p class="text-sm text-content-dimmed">{{ __('Nothing was spent over this period.') }}</p>
 			</template>

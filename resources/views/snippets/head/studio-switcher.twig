@@ -6,25 +6,30 @@
   (its ?image= way in, the one « Animer en vidéo » uses).
 
   Takes (from head_config):
-    studio  'image' | 'video' | 'music', the studio this page is
+    studio  'image' | 'video' | 'music' | 'voice', the studio this page is
 #}
 {% set studios = [
 	{key: 'image', label: p__('nav', 'Image'), icon: 'ti-photo', url: 'app/imagine'},
 	{key: 'video', label: p__('nav', 'Video'), icon: 'ti-movie', url: 'app/video'},
 	{key: 'music', label: p__('nav', 'Music'), icon: 'ti-music', url: 'app/composer'},
+	{key: 'voice', label: p__('nav', 'Voice'), icon: 'ti-microphone', url: 'app/voiceover'},
 ] %}
 {% set current = studios|filter(s => s.key == head_config.studio)|first %}
 
 <div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
 	<button type="button"
-		class="flex gap-1 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content peer"
+		class="flex gap-1.5 items-center px-2 h-8 text-sm font-medium rounded-lg transition-colors text-content hover:bg-intermediate peer"
 		:data-open="studioMenu ? '' : null"
 		:aria-expanded="studioMenu ? 'true' : 'false'"
 		aria-haspopup="menu"
 		@click="studioMenu = !studioMenu">
 		<i class="text-base ti {{ current.icon }}"></i>
-		<span>{{ current.label }}</span>
-		<i class="text-xs ti ti-chevron-down"></i>
+		{# On a phone the tab strip (tool-tabs.twig), centred over the bar, has no
+		   room left for the name: while the strip shows there, the icon alone
+		   stands for the studio and the name stays for screen readers. #}
+		{% set beside_strip = head_config.tabs|default(null) ? '!item && showTabs() && (tabs().templates || tabs().community)' : null %}
+		<span{% if beside_strip %} :class="{ 'max-md:sr-only': {{ beside_strip }} }"{% endif %}>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio'), voice: p__('heading', 'Voice studio')}[current.key]|default(current.label) }}</span>
+		<i class="text-xs ti ti-chevron-down"{% if beside_strip %} :class="{ 'max-md:hidden': {{ beside_strip }} }"{% endif %}></i>
 	</button>
 
 	<div class="menu menu-bl" role="menu" :data-open="studioMenu ? '' : null">

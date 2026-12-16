@@ -61,6 +61,9 @@ class UserResource implements JsonSerializable
 
             // Calculated amount of workspaces user can have
             'workspace_cap' => $cap,
+            // 12/11: shared workspaces this person may still create, from the plan of their personal one.
+            // The site's limit is the one read above when the person has none of their own.
+            'shared_workspaces_left' => \Workspace\Application\SharedWorkspaceAllowance::left($u, $cap),
 
             'created_at' => new DateTimeResource($u->getCreatedAt()),
             'updated_at' => new DateTimeResource($u->getUpdatedAt()),

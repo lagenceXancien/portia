@@ -66,7 +66,7 @@ final class SharePointImportClaimDoctrineTest extends TestCase
             $site = new SharePointSiteConnectionEntity($workspace, $tenant, 'site-id', 'https://tenant.sharepoint.com/sites/team', $urls);
             $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
             $drive = new SharePointDriveSelectionEntity($site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls, 'root');
-            $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Documents', $actor);
+            $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Documents', $actor);
             $binding = new SharePointBindingEntity($folder, $site, $drive, 'root', '/');
             $first = new SharePointImportJobEntity($binding, $actor, 'file', 'old-etag', 'file.txt',
                 'text/plain', 5, 'https://tenant.sharepoint.com/sites/team/file', null, null, 'first:0123456789abcdef');

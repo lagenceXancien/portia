@@ -103,7 +103,7 @@ export function workspaceKnowledgePresentation(capability = {}, translator = def
 
     // One label per action, everywhere: the chat, the workspace and Sources.
     const actions = {
-        configure_microsoft: { label: translate('Set up Microsoft 365'), href: '/app/workspace/microsoft' },
+        configure_microsoft: { label: translate('Set up Microsoft 365'), href: '/app/workspace/ax-brain' },
         review_sources: { label: translate('Choose the documents'), href: '/app/sources?add=sharepoint' },
         link_microsoft: { label: translate('Link my Microsoft account'), href: null, delegated: true },
         reconnect_microsoft: { label: translate('Renew my Microsoft connection'), href: null, delegated: true },

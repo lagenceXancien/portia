@@ -1,0 +1,127 @@
+{# Claude-inspired sticky right context rail for a Project:
+   borderless, pure white surface with clean 1px hairline rows for Instructions, Contexte, Mémoire, Style, À faire,
+   and a discreet visibility footer underneath. Hidden <lg where the « À savoir » and « À faire » tabs carry mobile. #}
+<aside class="hidden lg:flex lg:flex-col lg:w-[18.5rem] xl:w-[20rem] shrink-0 lg:sticky lg:top-8 pt-1"
+	x-show="!sharedAlone()"
+	x-cloak
+	aria-label="{{ p__('folder-tab', 'Good to know') }}"
+	data-testid="project-context-rail">
+
+	<div class="divide-y divide-line-dimmed/70 border-b border-line-dimmed/70">
+		{# 1. Instructions (Project brief / summary) #}
+		<div class="py-3.5 first:pt-2" data-testid="project-rail-instructions">
+			<div class="flex items-center justify-between gap-3">
+				<button type="button"
+					class="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+					@click="openProjectTab('know'); {% if can_edit %}$nextTick(() => editSummary()){% endif %}">
+					<i class="ti ti-file-description text-base text-content-dimmed group-hover:text-content transition-colors shrink-0" aria-hidden="true"></i>
+					<span class="text-sm font-medium text-content truncate">{{ __('Instructions') }}</span>
+				</button>
+				<button type="button"
+					class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+					@click="openProjectTab('know'); {% if can_edit %}$nextTick(() => editSummary()){% endif %}"
+					x-text="folder.summary ? `{{ (can_edit ? p__('button', 'Edit') : p__('label', 'View'))|e('js') }}` : `{{ (can_edit ? p__('button', 'Add') : p__('label', 'View'))|e('js') }}`"></button>
+			</div>
+			<p class="mt-1.5 ps-6.5 text-xs leading-relaxed text-content-dimmed line-clamp-2 break-words"
+				x-show="folder.summary"
+				x-text="folder.summary"></p>
+		</div>
+
+		{# 2. Contexte (Files & creations) #}
+		<div class="py-3.5" data-testid="project-rail-context">
+			<div class="flex items-center justify-between gap-3">
+				<button type="button"
+					class="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+					@click="openProjectTab('all')">
+					<i class="ti ti-files text-base text-content-dimmed group-hover:text-content transition-colors shrink-0" aria-hidden="true"></i>
+					<span class="text-sm font-medium text-content shrink-0">{{ __('Context') }}</span>
+					<span class="text-xs text-content-dimmed truncate" x-show="creationCount() > 0" x-text="creationsText()"></span>
+				</button>
+				{% if can_create %}
+					<label class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer">
+						<span x-show="!importing">{{ p__('button', 'Add') }}</span>
+						<span x-show="importing" x-cloak class="inline-flex items-center gap-1"><i class="ti ti-loader-2 animate-spin" aria-hidden="true"></i></span>
+						<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''" data-testid="project-rail-import-input">
+					</label>
+				{% else %}
+					<button type="button"
+						class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+						@click="openProjectTab('all')">{{ p__('label', 'View') }}</button>
+				{% endif %}
+			</div>
+			<p class="mt-1.5 ps-6.5 text-xs text-failure" x-show="importFailure" x-text="importFailure"></p>
+		</div>
+
+		{# 3. Mémoire (Notes) #}
+		<div class="py-3.5" data-testid="project-rail-memory">
+			<div class="flex items-center justify-between gap-3">
+				<button type="button"
+					class="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+					@click="openProjectTab('know')">
+					<i class="ti ti-brain text-base text-content-dimmed group-hover:text-content transition-colors shrink-0" aria-hidden="true"></i>
+					<span class="text-sm font-medium text-content shrink-0">{{ __('Memory') }}</span>
+					<span class="text-xs text-content-dimmed truncate" x-show="items.length > 0" x-text="items.length"></span>
+				</button>
+				<button type="button"
+					class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+					@click="openProjectTab('know')"
+					x-text="items.length > 0 ? `{{ p__('label', 'View')|e('js') }}` : `{{ (can_edit ? p__('button', 'Add') : p__('label', 'View'))|e('js') }}`"></button>
+			</div>
+		</div>
+
+		{# 4. Style (Brand kit) #}
+		<div class="py-3.5" data-testid="project-rail-style">
+			<div class="flex items-center justify-between gap-3">
+				<button type="button"
+					class="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+					@click="{% if can_edit %}openStyle(){% else %}openProjectTab('know'){% endif %}">
+					<i class="ti ti-palette text-base text-content-dimmed group-hover:text-content transition-colors shrink-0" aria-hidden="true"></i>
+					<span class="text-sm font-medium text-content shrink-0">{{ p__('heading', 'Style') }}</span>
+					<span class="inline-flex items-center gap-1" x-show="hasStyle() && (styleKit().colors || []).length > 0">
+						<template x-for="color in (styleKit().colors || []).slice(0, 4)" :key="color.hex + color.name">
+							<span class="size-2.5 rounded-full ring-1 ring-inset ring-black/10 shrink-0" :style="`background:${color.hex}`" :title="color.name || color.hex"></span>
+						</template>
+					</span>
+				</button>
+				<button type="button"
+					class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+					@click="{% if can_edit %}openStyle(){% else %}openProjectTab('know'){% endif %}"
+					x-text="hasStyle() ? `{{ (can_edit ? p__('button', 'Edit') : p__('label', 'View'))|e('js') }}` : `{{ (can_edit ? p__('button', 'Add') : p__('label', 'View'))|e('js') }}`"></button>
+			</div>
+		</div>
+
+		{# 5. À faire (Tasks) #}
+		<div class="py-3.5" x-show="!inSubfolder()" data-testid="project-rail-todo">
+			<div class="flex items-center justify-between gap-3">
+				<button type="button"
+					class="flex items-center gap-2.5 min-w-0 text-start cursor-pointer group"
+					@click="openProjectTab('todo')">
+					<i class="ti ti-circle-check text-base text-content-dimmed group-hover:text-content transition-colors shrink-0" aria-hidden="true"></i>
+					<span class="text-sm font-medium text-content shrink-0">{{ p__('folder-tab', 'To do') }}</span>
+					<span class="text-xs text-content-dimmed" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
+				</button>
+				<button type="button"
+					class="shrink-0 px-2 py-1 -me-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+					@click="openProjectTab('todo')"
+					x-text="openTasksCount() > 0 ? `{{ p__('label', 'View')|e('js') }}` : `{{ (can_edit ? p__('button', 'Add') : p__('label', 'View'))|e('js') }}`"></button>
+			</div>
+		</div>
+	</div>
+
+	{# Quiet visibility footer — mirrors Claude's discreet « Privé » indicator under the right column. #}
+	<div class="pt-3.5" x-show="accessText()" data-testid="project-rail-access">
+		{% if can_share %}
+			<button type="button"
+				class="inline-flex items-center gap-1.5 px-1.5 py-1 -ms-1.5 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-intermediate transition-colors cursor-pointer"
+				@click="shareProject()">
+				<i class="ti text-[13px]" :class="accessIcon()" aria-hidden="true"></i>
+				<span x-text="accessText()"></span>
+			</button>
+		{% else %}
+			<span class="inline-flex items-center gap-1.5 text-xs text-content-dimmed">
+				<i class="ti text-[13px]" :class="accessIcon()" aria-hidden="true"></i>
+				<span x-text="accessText()"></span>
+			</span>
+		{% endif %}
+	</div>
+</aside>

@@ -8,7 +8,8 @@
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="save">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}save{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			{# Header: where it sits, and what it is. A skill is named by its SKILL.md. #}
 			{# The tab says what the page is: « Skill : name », « New skill ». #}
 			<div class="flex gap-4 justify-between items-start" x-effect="if (uploadsSkill) document.title = (id ? `{{ p__('title', 'Skill')|e('js') }} : ${form.name || ''}` : `{{ __('New skill')|e('js') }}`) + ' | ' + document.title.split(' | ').pop()">
@@ -51,7 +52,7 @@
 								<div class="flex gap-3 justify-between items-center p-3 rounded-lg bg-intermediate lg:min-w-64">
 									<span class="text-sm">{{ __('Offered to Agents') }}</span>
 									<label class="inline-flex gap-2 items-center cursor-pointer">
-										<input type="checkbox" class="hidden peer" :checked="form.status == 1" @change="toggleStatus()">
+										<input {% if not admin_can_write() %}disabled {% endif %}type="checkbox" class="hidden peer" :checked="form.status == 1" @change="toggleStatus()">
 										<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 										<span class="text-sm text-content-dimmed peer-checked:hidden">{{ p__('status', 'Inactive') }}</span><span class="hidden text-sm text-success peer-checked:inline">{{ p__('status', 'Active') }}</span>
 									</label>
@@ -209,16 +210,20 @@
 
 			{# Actions: a new skill is published in one gesture; a new version once its ZIP is chosen. #}
 			<template x-if="uploadsSkill && !id">
+				{% if admin_can_write() %}
 				<button type="submit" class="w-full button" :disabled="saving || !valid" :processing="saving">{% include "/snippets/spinner.twig" %}{{ __('Publish the skill') }}</button>
+				{% endif %}
 			</template>
 			<template x-if="uploadsSkill && id && skillFile">
 				<div class="flex gap-4 justify-end">
 					<button type="button" class="button button-outline" @click="clearSkill()" :disabled="saving">{{ p__('button', 'Cancel') }}</button>
+					{% if admin_can_write() %}
 					<button type="submit" class="button" :disabled="saving || !valid" :processing="saving">{% include "/snippets/spinner.twig" %}{{ __('Publish the new version') }}</button>
+					{% endif %}
 				</div>
 			</template>
 			<template x-if="!uploadsSkill">
-				<div class="flex gap-4 justify-end"><a href="/admin/agents/resources" class="button button-outline">{{ p__('button', 'Cancel') }}</a><button class="button" type="submit" :disabled="saving || !valid" :processing="saving">{% include "/snippets/spinner.twig" %}<span x-text="id ? '{{ __('Save')|e('js') }}' : '{{ __('Create resource')|e('js') }}'"></span></button></div>
+				<div class="flex gap-4 justify-end"><a href="/admin/agents/resources" class="button button-outline">{{ p__('button', 'Cancel') }}</a>{% if admin_can_write() %}<button class="button" type="submit" :disabled="saving || !valid" :processing="saving">{% include "/snippets/spinner.twig" %}<span x-text="id ? '{{ __('Save')|e('js') }}' : '{{ __('Create resource')|e('js') }}'"></span></button>{% endif %}</div>
 			</template>
 		</form>
 	</x-form>

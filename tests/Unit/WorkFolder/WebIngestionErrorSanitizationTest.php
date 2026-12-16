@@ -30,19 +30,6 @@ final class WebIngestionErrorSanitizationTest extends TestCase
         );
     }
 
-    public function testMonitorCreationLetsUnexpectedFailuresReachTheGlobalMiddleware(): void
-    {
-        $source = file_get_contents(
-            dirname(__DIR__, 3)
-                . '/src/Presentation/RequestHandlers/Api/WorkFolders/'
-                . 'WebMonitors/CreateWorkFolderWebMonitorRequestHandler.php',
-        );
-
-        self::assertIsString($source);
-        self::assertStringNotContainsString('catch (Throwable', $source);
-        self::assertStringNotContainsString('use Throwable;', $source);
-    }
-
     public function testUnknownCrawlAcceptanceReturnsPollableJob(): void
     {
         $root = dirname(__DIR__, 3);
@@ -85,16 +72,6 @@ final class WebIngestionErrorSanitizationTest extends TestCase
             'src/Presentation/RequestHandlers/Api/WorkFolders/'
                 . 'WebImport/CrawlWorkFolderWebImportRequestHandler.php',
             'web_provider_error',
-        ];
-        yield 'monitor' => [
-            'src/Presentation/RequestHandlers/Api/WorkFolders/'
-                . 'WebMonitors/CreateWorkFolderWebMonitorRequestHandler.php',
-            'watch_invalid_configuration',
-        ];
-        yield 'monitor update' => [
-            'src/Presentation/RequestHandlers/Api/WorkFolders/'
-                . 'WebMonitors/UpdateWorkFolderWebMonitorRequestHandler.php',
-            'watch_invalid_configuration',
         ];
     }
 }

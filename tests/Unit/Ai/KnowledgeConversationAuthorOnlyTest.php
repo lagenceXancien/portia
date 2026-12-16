@@ -8,11 +8,11 @@ use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Visibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 
 /** Audit AX Brain 02/10 (P1): a shared conversation showed internal passages to people without the right. */
 final class KnowledgeConversationAuthorOnlyTest extends TestCase
@@ -24,7 +24,7 @@ final class KnowledgeConversationAuthorOnlyTest extends TestCase
         $workspace->addUser($member);
         $member->setCurrentWorkspace($workspace);
         $admin = new UserEntity(new Email('admin@example.test'), new FirstName('Admin'), new LastName('Test'));
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $admin->setCurrentWorkspace($workspace);
         $conversation = Fixtures::conversation($workspace, $author);
         $policy = new LibraryItemReadPolicy();

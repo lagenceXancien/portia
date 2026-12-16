@@ -11,7 +11,6 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Resources\Api\VisualStudioProjectResource;
-use Presentation\Resources\Api\WorkFolderContactResource;
 use Presentation\Resources\Api\WorkFolderItemResource;
 use Presentation\Resources\Api\WorkFolderLinkResource;
 use Presentation\Resources\Api\WorkFolderResource;
@@ -109,10 +108,6 @@ final class ReadWorkFolderOverviewRequestHandler extends WorkFoldersApi implemen
                 'siblings' => $this->collection(
                     $overview->siblings,
                     static fn ($sibling): array => (new WorkFolderResource($sibling))->jsonSerialize(),
-                ),
-                'contacts' => $this->collection(
-                    $overview->contacts,
-                    static fn ($contact): array => (new WorkFolderContactResource($contact))->jsonSerialize(),
                 ),
                 'tasks' => $this->collection(
                     $overview->tasks,

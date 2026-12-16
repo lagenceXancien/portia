@@ -47,32 +47,95 @@ export class AvatarElement extends HTMLElement {
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue === newValue || this._rendering) {
+            return;
+        }
         this.render();
     }
 
+    isUnreachableLocalhostSrc(src) {
+        try {
+            const url = new URL(src, window.location.origin);
+            const targetIsLocal = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
+            const pageIsLocal = window.location.hostname === 'localhost' || window.location.hostname.endsWith('.localhost');
+            return targetIsLocal && !pageIsLocal;
+        } catch {
+            return false;
+        }
+    }
+
+    isGravatarBlankSrc(src) {
+        try {
+            const url = new URL(src, window.location.origin);
+            return (
+                (url.hostname === 'gravatar.com' || url.hostname.endsWith('.gravatar.com')) &&
+                url.searchParams.get('d') === 'blank'
+            );
+        } catch {
+            return false;
+        }
+    }
+
     render() {
-        let title = this.normalizeOptionalValue(this.getAttribute('title') || this.dataset.title);
+        if (this._rendering) {
+            return;
+        }
+        this._rendering = true;
+        try {
+        const rawTitleAttr = this.getAttribute('title');
+        if (rawTitleAttr !== null) {
+            this.removeAttribute('title');
+            if (rawTitleAttr.trim()) {
+                this.dataset.title = rawTitleAttr;
+            }
+        }
+
+        let title = this.normalizeOptionalValue(this.dataset.title);
         let icon = this.normalizeOptionalValue(this.getAttribute('icon') || this.dataset.icon);
         let src = this.normalizeOptionalValue(this.getAttribute('src') || this.dataset.src);
         let mask = this.normalizeOptionalValue(this.getAttribute('mask') || this.dataset.mask);
         let hash = this.getAttribute('hash') || this.dataset.hash;
         let initials = title ? avatarInitials(title, this.initialsLength()) : null;
 
+        if (src && this.isUnreachableLocalhostSrc(src)) {
+            src = null;
+        }
+
         this.innerHTML = '';
 
         if (src && src !== this.failedSrc) {
+            if (initials && !this.classList.contains('contain') && this.isGravatarBlankSrc(src)) {
+                let initialsDom = document.createElement('span');
+                initialsDom.textContent = initials;
+                this.appendChild(initialsDom);
+            }
             let el = document.createElement('img');
             el.alt = title || '';
-            el.addEventListener('error', () => {
-                if (this.contains(el)) {
-                    this.failedSrc = src;
+            const fallbackToInitials = () => {
+                if (!this.contains(el)) {
+                    return;
+                }
+                this.failedSrc = src;
+                if (this._rendering) {
+                    queueMicrotask(() => this.render());
+                } else {
                     this.render();
+                }
+            };
+            el.addEventListener('error', fallbackToInitials, { once: true });
+            el.addEventListener('load', () => {
+                // Gravatar ?d=blank returns a 1x1 transparent pixel with HTTP 200.
+                if (el.naturalWidth <= 1 && el.naturalHeight <= 1) {
+                    fallbackToInitials();
                 }
             }, { once: true });
             el.src = src;
 
             if (el) {
                 this.appendChild(el);
+                if (el.complete && el.naturalWidth <= 1 && el.naturalHeight <= 1) {
+                    fallbackToInitials();
+                }
             }
         } else if (icon) {
             if (icon.startsWith('<svg')) {
@@ -122,6 +185,9 @@ export class AvatarElement extends HTMLElement {
             el.style.mask = 'url(' + mask + ')';
 
             this.appendChild(el);
+        }
+        } finally {
+            this._rendering = false;
         }
     }
 

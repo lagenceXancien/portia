@@ -1,56 +1,137 @@
-{# The client presentation's entries in the head bar "…" menu: publishing,
-   review, exports, refresh and the way back to its work folder. #}
-<template x-if="can('publish')">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); publish()" :disabled="isPublishing">
-			<i class="ti ti-link"></i>
-			{{ __('Publish link') }}
-		</button>
-	</li>
-</template>
+{# The client presentation's "…" menu (one menu per zone, Yves 24/11): the usual gestures first, then sub-menus with
+   a way back, as the project's « Create » (#599). Everything but « Send » and the comments lives here; the block
+   picker and the history open anchored in the bar (head/client-presentation.twig). #}
+{% set sub = 'flex items-center gap-2 w-full menu-item' %}
+{% set back = 'menu-item font-semibold' %}
+<li x-data="{ sub: null }">
+	<ul x-show="!sub">
+		<template x-if="can('edit')">
+			<li>
+				<button type="button" class="menu-item" data-testid="presentation-menu-add-block" @click="closeMenu(); loadAssets(); $dispatch('presentation-open', 'blocks')">
+					<i class="ti ti-square-rounded-plus"></i>
+					{{ p__('button', 'Add a block') }}
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); previewAsClient()">
+				<i class="ti ti-eye"></i>
+				{{ __('See it as they will') }}
+			</button>
+		</li>
+		<li>
+			<button type="button" class="menu-item" data-testid="presentation-menu-history" @click="closeMenu(); $dispatch('presentation-open', 'history')">
+				<i class="ti ti-history"></i>
+				{{ __('History') }}
+			</button>
+		</li>
+		<li class="my-1 border-t border-line-super-dimmed" role="presentation"></li>
+		<template x-if="can('edit')">
+			<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'edit'" data-testid="presentation-menu-edit"><i class="ti ti-pencil"></i>{{ p__('heading', 'Edit') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		</template>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'share'" data-testid="presentation-menu-share"><i class="ti ti-user-plus"></i>{{ p__('heading', 'Share') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'export'" data-testid="presentation-menu-export"><i class="ti ti-download"></i>{{ p__('heading', 'Export') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'this'" data-testid="presentation-menu-this"><i class="ti ti-presentation"></i>{{ p__('heading', 'This presentation') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+	</ul>
 
-<template x-if="can('publish') && item.public_url && item.status === 'published'">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); disablePublicLink()">
-			<i class="ti ti-link-off"></i>
-			{{ p__('button', 'Disable link') }}
-		</button>
-	</li>
-</template>
+	<ul x-show="sub === 'edit'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Edit') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); undo()" :disabled="!canUndo">
+				<i class="ti ti-arrow-back-up"></i>
+				{{ p__('button', 'Undo') }}
+			</button>
+		</li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); redo()" :disabled="!canRedo">
+				<i class="ti ti-arrow-forward-up"></i>
+				{{ p__('button', 'Redo change') }}
+			</button>
+		</li>
+	</ul>
 
-<template x-if="can('publish')">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); requestReview()">
-			<i class="ti ti-circle-check"></i>
-			{{ p__('button', 'Request approval') }}
-		</button>
-	</li>
-</template>
+	<ul x-show="sub === 'share'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Share') }}</button></li>
+		<template x-if="can('publish')">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); publish()" :disabled="isPublishing">
+					<i class="ti ti-link"></i>
+					{{ __('Publish link') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="can('publish') && item.public_url && item.status === 'published'">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); disablePublicLink()">
+					<i class="ti ti-link-off"></i>
+					{{ p__('button', 'Disable link') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="can('publish')">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); requestReview()">
+					<i class="ti ti-circle-check"></i>
+					{{ p__('button', 'Request approval') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="!menu.is_temporary">
+			<li>
+				<button type="button" class="menu-item" @click="share(menu)">
+					<i class="ti ti-user-plus"></i>
+					{{ __('Share with the team') }}
+				</button>
+			</li>
+		</template>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('html')">
-		<i class="ti ti-code"></i>
-		HTML
-	</button>
-</li>
+	<ul x-show="sub === 'export'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Export') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('pdf')">
+				<i class="ti ti-file-type-pdf"></i>
+				PDF
+			</button>
+		</li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('html')">
+				<i class="ti ti-code"></i>
+				HTML
+			</button>
+		</li>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); exportPresentation('pdf')">
-		<i class="ti ti-file-type-pdf"></i>
-		PDF
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); loadAssets(); loadPresentation()">
-		<i class="ti ti-refresh"></i>
-		{{ __('Refresh') }}
-	</button>
-</li>
-
-<li>
-	<a :href="item.folder.href" class="menu-item">
-		<i class="ti ti-folder"></i>
-		{{ __('Back to folder') }}
-	</a>
+	<ul x-show="sub === 'this'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'This presentation') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="togglePane('details')">
+				<i class="ti ti-info-circle"></i>
+				{{ p__('button', 'Details') }}
+				<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
+			</button>
+		</li>
+		<template x-if="canRename(menu)">
+			<li>
+				<button type="button" class="menu-item" @click="startRename(menu)">
+					<i class="ti ti-pencil"></i>
+					{{ p__('button', 'Rename') }}
+					<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); loadAssets(); loadPresentation()">
+				<i class="ti ti-refresh"></i>
+				{{ __('Refresh') }}
+			</button>
+		</li>
+		<li>
+			<a :href="item.folder.href" class="menu-item">
+				<i class="ti ti-folders"></i>
+				{{ __('Back to the project') }}
+			</a>
+		</li>
+		{% include "/snippets/head/item-tail.twig" %}
+	</ul>
 </li>

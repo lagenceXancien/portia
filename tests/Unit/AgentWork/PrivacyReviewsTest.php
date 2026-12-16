@@ -9,9 +9,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
 use User\Infrastructure\Privacy\{PrivacyGovernance, PrivacySubjectHasher};
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class PrivacyReviewsTest extends TestCase
 {
@@ -23,7 +23,7 @@ final class PrivacyReviewsTest extends TestCase
         foreach (['privacy_erasure_request', 'privacy_erasure_outbox', 'privacy_erasure_asset'] as $table) { $db->executeStatement("CREATE TABLE $table (id INT)"); }
         $db->executeStatement('CREATE TABLE privacy_legal_hold (subject_digest TEXT, is_active INT, expires_at TEXT)');
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $user, 'Version à examiner');
         $document->addMeta('agent_privacy_review', ['required' => true]);
         $document->addMeta('agent_mission_id', 'mission');

@@ -120,6 +120,24 @@ final class MissionStore
         });
     }
 
+    /**
+     * The records of a kind still under way (active or blocked) under any of these parents, the latest first:
+     * one query for a whole list of folders (lot 4, 09/11).
+     *
+     * @param list<string> $parents
+     */
+    public function underWay(string $kind, string $workspace, array $parents): array
+    {
+        if ($parents === []) {
+            return [];
+        }
+        $marks = implode(', ', array_fill(0, count($parents), '?'));
+        $sql = 'SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ? AND status IN (\'active\', \'blocked\')'
+            . ' AND parent_id IN (' . $marks . ') ORDER BY created_at DESC, id DESC LIMIT 500';
+
+        return array_map($this->decode(...), $this->db->fetchAllAssociative($sql, [$kind, $workspace, ...array_values($parents)]));
+    }
+
     public function list(string $kind, string $workspace, ?string $parent = null, int $limit = 100, int $offset = 0): array
     {
         $sql = 'SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ?';
@@ -127,6 +145,29 @@ final class MissionStore
         if ($parent !== null) { $sql .= ' AND parent_id = ?'; $params[] = $parent; }
         $sql .= ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, min($limit, 500)) . ' OFFSET ' . max(0, $offset);
         return array_map($this->decode(...), $this->db->fetchAllAssociative($sql, $params));
+    }
+
+    /**
+     * Lists records of one kind in a workspace matching any of the given statuses, newest first.
+     * Filters by status directly in SQL so finished or cancelled history never crowds out live work.
+     *
+     * @param list<string> $statuses
+     * @return list<array<string,mixed>>
+     */
+    public function listByStatuses(string $kind, string $workspace, array $statuses, int $limit = 500, int $offset = 0): array
+    {
+        $clean = array_values(array_filter($statuses, static fn (mixed $s): bool => is_string($s) && $s !== ''));
+        if ($clean === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($clean), '?'));
+        $sql = "SELECT * FROM agent_work_record WHERE kind = ? AND workspace_id = ? AND status IN ({$placeholders})"
+            . ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, min($limit, 500)) . ' OFFSET ' . max(0, $offset);
+
+        return array_map(
+            $this->decode(...),
+            $this->db->fetchAllAssociative($sql, [$kind, $workspace, ...$clean]),
+        );
     }
 
     /**

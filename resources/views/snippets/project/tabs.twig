@@ -1,0 +1,22 @@
+{# Claude-style underline tabs for the project workspace: calm active underline, subtle muted counts (no loud red pill, no vertical overflow). #}
+<div class="overflow-x-auto overflow-y-hidden scrollbar-hairline border-b border-line-dimmed/70" x-show="!sharedAlone()">
+	<div class="flex items-center gap-6 w-max" role="tablist" aria-label="{{ p__('label', 'Project tabs') }}">
+		{% for tab in [
+			{ id: 'all', label: p__('folder-tab', 'All'), count: '0' },
+			{ id: 'todo', label: p__('folder-tab', 'To do'), count: 'inSubfolder() ? 0 : openTasksCount()' },
+			{ id: 'know', label: p__('folder-tab', 'Good to know'), count: '0' },
+		] %}
+			<button type="button" role="tab"
+				class="relative inline-flex items-center gap-1.5 pb-2.5 text-sm transition-colors cursor-pointer whitespace-nowrap after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition-colors"
+				:aria-selected="activePanel === '{{ tab.id }}'"
+				:class="activePanel === '{{ tab.id }}' ? 'text-content font-medium after:bg-content active' : 'text-content-dimmed hover:text-content font-normal after:bg-transparent'"
+				@click="openProjectTab('{{ tab.id }}')"
+				data-testid="project-tab-{{ tab.id }}">
+				<span>{{ tab.label }}</span>
+				{% if tab.count != '0' %}
+					<span class="text-xs font-normal text-content-dimmed" x-show="({{ tab.count }}) > 0" x-cloak x-text="{{ tab.count }}"></span>
+				{% endif %}
+			</button>
+		{% endfor %}
+	</div>
+</div>

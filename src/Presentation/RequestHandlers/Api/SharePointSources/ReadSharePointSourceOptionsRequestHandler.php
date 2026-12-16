@@ -75,7 +75,13 @@ final class ReadSharePointSourceOptionsRequestHandler extends SharePointSourcesA
             );
         $items = [];
         foreach ($this->sites->listForWorkspaceConnection($workspace->getId(), $connection) as $site) {
-            $drive = $this->drives->findForWorkspaceSite($workspace->getId(), $site);
+            // Several libraries per site (lot 2); `drive` keeps the first one for older readers.
+            $drives = array_map(static fn ($drive): array => [
+                'id' => (string) $drive->getId(),
+                'name' => $drive->getDisplayName(),
+                'state' => $drive->getState()->value,
+                'root_item_id' => $drive->getRootItemId(),
+            ], $this->drives->listForWorkspaceSite($workspace->getId(), $site));
             $siteBindings = [];
             foreach ($this->bindings->listForWorkspaceSite($workspace->getId(), $site->getId()) as $binding) {
                 $siteBindings[] = [
@@ -91,12 +97,8 @@ final class ReadSharePointSourceOptionsRequestHandler extends SharePointSourcesA
                 'hostname' => $site->getHostname(),
                 'web_url' => $site->getWebUrl(),
                 'state' => $site->getState()->value,
-                'drive' => $drive === null ? null : [
-                    'id' => (string) $drive->getId(),
-                    'name' => $drive->getDisplayName(),
-                    'state' => $drive->getState()->value,
-                    'root_item_id' => $drive->getRootItemId(),
-                ],
+                'drives' => $drives,
+                'drive' => $drives[0] ?? null,
                 'bindings' => $siteBindings,
             ];
         }

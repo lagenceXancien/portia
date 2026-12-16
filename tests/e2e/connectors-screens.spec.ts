@@ -99,3 +99,23 @@ test.describe.serial('connector screens', () => {
     });
   }
 });
+
+// Lot 1 of « Processus par consigne » (Yves 14/11): each gesture is ticked on the Agent's sheet, none by default.
+test('The agent sheet lists the folder gestures, none ticked by default', async ({ page }) => {
+  await page.goto('/admin/agents/new');
+
+  const gestures = page.getByTestId('agent-gestures');
+  await expect(gestures).toBeVisible({ timeout: 60_000 });
+  await expect(gestures).toContainText('Gestures in folders');
+  for (const label of ['Give a task', 'Ask for an approval', 'Notify someone', 'Create sub-folders']) {
+    await expect(gestures.getByLabel(label)).toHaveValue('off');
+  }
+  await expect(gestures).toContainText('0 of 4');
+  // Lot 4: on, or on with the person's approval each time; and the credits one run may spend.
+  await gestures.getByLabel('Give a task').selectOption('ask');
+  await expect(gestures.getByLabel('Give a task')).toHaveValue('ask');
+  await expect(gestures).toContainText('1 of 4');
+  await expect(gestures.getByLabel('Credits per run')).toBeVisible();
+  await gestures.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/agent-gestes/1-fiche-agent.png' });
+});

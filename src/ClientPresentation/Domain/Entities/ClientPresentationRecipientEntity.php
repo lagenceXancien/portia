@@ -10,7 +10,6 @@ use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'client_presentation_recipient')]
@@ -28,10 +27,6 @@ class ClientPresentationRecipientEntity
     #[ORM\ManyToOne(targetEntity: ClientPresentationEntity::class)]
     #[ORM\JoinColumn(name: 'presentation_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private ClientPresentationEntity $presentation;
-
-    #[ORM\ManyToOne(targetEntity: WorkFolderContactEntity::class)]
-    #[ORM\JoinColumn(name: 'contact_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
-    private ?WorkFolderContactEntity $contact = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, name: 'name')]
     private string $name;
@@ -83,13 +78,11 @@ class ClientPresentationRecipientEntity
         ClientPresentationEntity $presentation,
         string $name,
         string $email,
-        ?WorkFolderContactEntity $contact = null
     ) {
         $this->id = new Id();
         $this->presentation = $presentation;
         $this->name = trim($name) ?: trim($email);
         $this->email = trim($email);
-        $this->contact = $contact;
         $this->issueToken();
         $this->createdAt = new DateTimeImmutable();
         $this->updatedAt = new DateTime();
@@ -103,11 +96,6 @@ class ClientPresentationRecipientEntity
     public function getPresentation(): ClientPresentationEntity
     {
         return $this->presentation;
-    }
-
-    public function getContact(): ?WorkFolderContactEntity
-    {
-        return $this->contact;
     }
 
     public function getName(): string

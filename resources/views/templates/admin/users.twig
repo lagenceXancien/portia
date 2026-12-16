@@ -35,9 +35,11 @@ list("users",
 				<i class="text-lg ti ti-adjustments-horizontal"></i>
 			</button>
 
+			{% if admin_can_write() %}
 			<a href="admin/users/new" class="w-8 h-8 rounded-full button button-accent button-sm">
 				<i class="text-lg ti ti-plus"></i>
 			</a>
+			{% endif %}
 		</div>
 
 		<div class="hidden gap-2 items-center md:flex">
@@ -47,15 +49,18 @@ list("users",
 				{{ p__('button', 'Export') }}
 			</button>
 
+			{% if admin_can_write() %}
 			<a data-shortcut="create" href="admin/users/new" class="button button-accent button-sm">
 				{{ p__('button', 'Add user') }}
 				{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search a user'),
     total: __('Total :count users'),
     sort: [
       {

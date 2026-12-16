@@ -5,9 +5,16 @@ declare(strict_types=1);
 namespace Ai\Infrastructure\Services\Custom;
 
 use Ai\Domain\ValueObjects\Model;
+use Ai\Infrastructure\Services\PromptCacheTokenCalculator;
 
 class Helper
 {
+    private PromptCacheTokenCalculator $cacheTokens;
+
+    public function __construct(?PromptCacheTokenCalculator $cacheTokens = null)
+    {
+        $this->cacheTokens = $cacheTokens ?? new PromptCacheTokenCalculator();
+    }
     /**
      * Recursively searches for a 'usage' property in the given object and its 
      * nested properties.
@@ -53,14 +60,7 @@ class Helper
      */
     public function billableInputTokens(object $usage, string $providerModel): float
     {
-        $prompt = (float) ($usage->prompt_tokens ?? 0);
-        $details = $usage->prompt_tokens_details ?? null;
-        $cached = (float) ($details->cached_tokens ?? 0);
-        $written = (float) ($details->cache_write_tokens ?? 0);
-        $readRatio = str_starts_with($providerModel, 'x-ai/') ? 0.25 : 0.1;
-        $writeRatio = str_starts_with($providerModel, 'anthropic/') ? 1.25 : 1.0;
-
-        return max(0.0, $prompt - $cached - $written) + $cached * $readRatio + $written * $writeRatio;
+        return $this->cacheTokens->billableForOpenRouter($usage, $providerModel);
     }
 
     public function resolveModelName(Model $model, ?array $config = null): string
@@ -86,17 +86,54 @@ class Helper
     ): array {
         $body['model'] = $this->resolveModelName($model, $config);
 
-        // Claude keeps a prompt cached only where asked (OpenAI and Gemini cache on their own). One breakpoint on the
-        // system prompt caches it with the tools sent before it; a re-read costs a tenth (15/10: 111 000 tokens re-paid
-        // on every message of a conversation).
-        if (str_starts_with($body['model'], 'anthropic/')) {
-            foreach ($body['messages'] ?? [] as $i => $entry) {
+        // Claude keeps a prompt cached only where asked (OpenAI and Gemini cache on their own).
+        // Place up to 3 ephemeral breakpoints:
+        // 1) static system prompt (with tools),
+        // 2) compaction checkpoint message when present,
+        // 3) penultimate history message before the current user turn.
+        if (str_starts_with($body['model'], 'anthropic/') && isset($body['messages']) && is_array($body['messages'])) {
+            $marked = [];
+            foreach ($body['messages'] as $i => $entry) {
                 $content = $entry['content'] ?? null;
                 if (($entry['role'] ?? null) === 'system' && is_string($content) && $content !== '') {
                     $body['messages'][$i]['content'] = [
                         ['type' => 'text', 'text' => $content, 'cache_control' => ['type' => 'ephemeral']],
                     ];
+                    $marked[$i] = true;
                     break;
+                }
+            }
+
+            foreach ($body['messages'] as $i => $entry) {
+                if (isset($marked[$i])) {
+                    continue;
+                }
+                $content = $entry['content'] ?? null;
+                if (is_string($content) && str_starts_with($content, '<conversation_summary')) {
+                    $body['messages'][$i]['content'] = [
+                        ['type' => 'text', 'text' => $content, 'cache_control' => ['type' => 'ephemeral']],
+                    ];
+                    $marked[$i] = true;
+                    break;
+                }
+            }
+
+            $count = count($body['messages']);
+            if ($count >= 3) {
+                $penultimate = $count - 2;
+                if (!isset($marked[$penultimate]) && ($body['messages'][$penultimate]['role'] ?? null) !== 'system') {
+                    $content = $body['messages'][$penultimate]['content'] ?? null;
+                    if (is_string($content) && $content !== '') {
+                        $body['messages'][$penultimate]['content'] = [
+                            ['type' => 'text', 'text' => $content, 'cache_control' => ['type' => 'ephemeral']],
+                        ];
+                    } elseif (is_array($content) && $content !== []) {
+                        $lastIdx = array_key_last($content);
+                        if ($lastIdx !== null && is_array($content[$lastIdx])) {
+                            $content[$lastIdx]['cache_control'] = ['type' => 'ephemeral'];
+                            $body['messages'][$penultimate]['content'] = $content;
+                        }
+                    }
                 }
             }
         }

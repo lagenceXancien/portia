@@ -1,0 +1,76 @@
+{% extends "/layouts/main.twig" %}
+
+{# The back-office log (custom admin roles, lot 5): the admin.* events of the
+   security journal, newest first. The page opens only with admin.audit.view. #}
+
+{% set active_menu = '/admin/audit' %}
+{% set xdata = 'audit' %}
+
+{% block title p__('title', 'Back-office log')|title %}
+
+{% block template %}
+	<div class="flex flex-wrap gap-4 justify-between items-end">
+		<div class="flex flex-col gap-1">
+			<h1>{{ p__('heading', 'Back-office log') }}</h1>
+			<p class="max-w-2xl text-sm text-content-dimmed">{{ __('Who changed a role, gave a role to an account or changed an account, and when. The log is sealed: nothing here can be edited.') }}</p>
+		</div>
+
+		<div class="w-full sm:w-64">
+			<label for="audit-event" class="sr-only">{{ p__('label', 'Event') }}</label>
+			<select id="audit-event" class="input" x-model="event" @change="reload()">
+				<option value="">{{ p__('input-value', 'All events') }}</option>
+				{% for event in events %}
+					<option value="{{ event }}">{{ p__('audit-event', event) }}</option>
+				{% endfor %}
+			</select>
+		</div>
+	</div>
+
+	<template x-if="entries === null">
+		<div class="flex flex-col gap-2">
+			{% for i in range(1, 5) %}
+				<div class="h-20 box loading"></div>
+			{% endfor %}
+		</div>
+	</template>
+
+	<template x-if="entries !== null && entries.length === 0">
+		<div class="text-sm box text-content-dimmed" data-density="comfortable">{{ __('Nothing has been logged yet.') }}</div>
+	</template>
+
+	<div class="flex flex-col gap-2" x-show="entries !== null && entries.length > 0" x-cloak>
+		<template x-for="entry in entries" :key="entry.id">
+			<div class="grid gap-2 text-sm md:grid-cols-12 box" data-density="comfortable">
+				<div class="md:col-span-3">
+					<div class="font-medium" x-text="eventLabel(entry)"></div>
+					<div class="text-xs text-content-dimmed" x-text="when(entry.at)"></div>
+				</div>
+
+				<div class="md:col-span-3">
+					<div class="text-xs text-content-dimmed">{{ p__('label', 'By') }}</div>
+					<div x-text="entry.actor ? entry.actor.name : '{{ __('Unknown account')|e('js') }}'"></div>
+					<div class="text-xs text-content-dimmed" x-text="entry.actor ? entry.actor.email : ''"></div>
+				</div>
+
+				<div class="md:col-span-6">
+					<div class="text-xs text-content-dimmed" x-text="subjectLabel(entry)"></div>
+					<div>
+						<span x-text="subjectName(entry)"></span>
+						<span class="text-xs text-content-dimmed" x-show="entry.subject && entry.subject.email" x-text="entry.subject ? entry.subject.email : ''"></span>
+					</div>
+					<ul class="flex flex-col gap-1 mt-1 text-content-dimmed">
+						<template x-for="line in summary(entry)">
+							<li x-text="line"></li>
+						</template>
+					</ul>
+				</div>
+			</div>
+		</template>
+
+		<div class="flex justify-center" x-show="next !== null">
+			<button type="button" class="button button-outline button-sm" @click="more()" :processing="isLoading">
+				{{ p__('button', 'Load more') }}
+			</button>
+		</div>
+	</div>
+{% endblock %}

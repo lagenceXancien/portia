@@ -28,7 +28,7 @@ final class TemporalSharePointImportContractTest extends TestCase
                 return 'activity-promise';
             }
         };
-        $runtime = new \Watch\Infrastructure\Temporal\TemporalWorkflowRuntime(
+        $runtime = new \Shared\Infrastructure\Temporal\TemporalWorkflowRuntime(
             static fn() => $proxy,
         );
         $workflow = new \Microsoft\Infrastructure\Temporal\SharePointImportWorkflow(runtime: $runtime);

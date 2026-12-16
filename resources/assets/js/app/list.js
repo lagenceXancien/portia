@@ -326,6 +326,7 @@ export function listView() {
         uncount() {
             if (Number.isFinite(this.total) && this.total > 0) this.total -= 1;
             if (Number.isFinite(this.all) && this.all > 0) this.all -= 1;
+            if (this.resources.length === 0 && !this.hasMore) this.state = 'empty';
         },
 
         retrieveResources(reset = false) {
@@ -492,10 +493,6 @@ export function listView() {
                     this.isDeleting = false;
                 })
                 .catch(error => { this.isDeleting = false; });
-        },
-
-        linkTypeForResource() {
-            return this.isConversationList() ? 'conversation' : 'library_item';
         },
 
 

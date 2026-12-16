@@ -7,7 +7,7 @@ namespace Presentation\AccessControls;
 use Easy\Http\Message\StatusCode;
 use Presentation\Exceptions\HttpException;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ProgressionAccessControl
@@ -41,7 +41,7 @@ class ProgressionAccessControl
             return false;
         }
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             return true;
         }
 

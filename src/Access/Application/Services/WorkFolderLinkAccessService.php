@@ -178,8 +178,10 @@ final class WorkFolderLinkAccessService
         $principals = [];
         $cursor = $folder;
         $seen = [];
+        $cut = false;
         while ($cursor instanceof WorkFolderEntity) {
-            foreach ($this->grants->ofResource(ResourceType::WORK_FOLDER, $cursor->getId()) as $grant) {
+            // Above a folder reserved to certain people, only the owners still reach it (decision 5 of « Projets »).
+            foreach ($cut ? [] : $this->grants->ofResource(ResourceType::WORK_FOLDER, $cursor->getId()) as $grant) {
                 $key = $grant->getPrincipalType()->value . ':' . (string) $grant->getPrincipalId();
                 $existing = $principals[$key]['role'] ?? null;
                 if ($existing === null || $grant->getRole()->level() > $existing->level()) {
@@ -206,6 +208,7 @@ final class WorkFolderLinkAccessService
                 break;
             }
             $seen[$id] = true;
+            $cut = $cut || $cursor->isRestricted();
             $cursor = $cursor->getParent();
         }
 

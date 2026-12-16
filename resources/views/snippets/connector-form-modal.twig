@@ -4,7 +4,7 @@
 #}
 <modal-element name="connector-form" x-data="connectorForm({{ connector is defined ? connector|json_encode : 'null' }}, {{ connector_agents|default([])|json_encode }})">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="submit">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="submit">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl" x-text="connector?.id ? `{{ p__('heading', 'Edit connector') }}` : `{{ p__('heading', 'Add custom connector') }}`"></h2>
 

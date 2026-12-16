@@ -79,8 +79,15 @@ class ListPlansRequestHandler extends BillingApi implements
             );
         }
 
+        // 12/11: the plans made for the current workspace's kind, and packs of credits.
+        $workspace = $request->getAttribute(\Workspace\Domain\Entities\WorkspaceEntity::class);
         $res = new ListResource();
         foreach ($plans as $plan) {
+            if ($workspace instanceof \Workspace\Domain\Entities\WorkspaceEntity
+                && $plan->getBillingCycle() !== \Billing\Domain\ValueObjects\BillingCycle::ONE_TIME
+                && !$plan->getConfig()->fits($workspace)) {
+                continue;
+            }
             $res->pushData(new PlanResource($plan));
         }
 

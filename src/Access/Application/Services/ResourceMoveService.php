@@ -63,7 +63,11 @@ final class ResourceMoveService
         $this->assertSupportedMove($resource, $newFolder);
         $current = $this->audience($descriptor->folder);
         $next = $this->audience($newFolder);
-        [$gained, $lost, $changed] = $this->diff($current, $next);
+        [$gained, $lost, $changed] = $this->diff(
+            $current,
+            $next,
+            $descriptor->owner !== null ? PrincipalType::USER->value . ':' . (string) $descriptor->owner->getId() : null,
+        );
 
         $identity = [
             'resource_type' => $descriptor->type->value,
@@ -146,9 +150,7 @@ final class ResourceMoveService
                 }
             }
             if (!(new WorkFolderPlacement())->allows($resource->getType(), $newFolder?->getType())) {
-                throw new DomainException($resource->getType() === WorkFolderType::TEAM
-                    ? 'A team stays at the top of the workspace.'
-                    : 'A client folder sits at the top of the workspace or in a team.');
+                throw new DomainException('A team stays at the top of the workspace.');
             }
             $sameWorkspace = $newFolder?->getWorkspace()->getId()->equals($resource->getWorkspace()->getId());
             if ($newFolder !== null && !$sameWorkspace) {
@@ -174,6 +176,7 @@ final class ResourceMoveService
     {
         $audience = [];
         $seen = [];
+        $cut = false;
         while ($folder !== null) {
             $folderId = (string) $folder->getId();
             if (isset($seen[$folderId])) {
@@ -184,6 +187,11 @@ final class ResourceMoveService
             $owner = $folder->getOwner();
             if ($owner !== null) {
                 $this->putAudience($audience, PrincipalType::USER, (string) $owner->getId(), AccessRole::MANAGER);
+            }
+            if ($cut) {
+                // Above a folder reserved to certain people, only the owners still reach it.
+                $folder = $folder->getParent();
+                continue;
             }
             $hasWorkspaceGrant = false;
             foreach ($this->grants->ofResource(ResourceType::WORK_FOLDER, $folder->getId()) as $grant) {
@@ -205,6 +213,7 @@ final class ResourceMoveService
                     AccessRole::MANAGER,
                 );
             }
+            $cut = $folder->isRestricted();
             $folder = $folder->getParent();
         }
 
@@ -230,12 +239,18 @@ final class ResourceMoveService
     }
 
     /**
+     * The resource's owner owns it wherever it sits: filing one's creation in one's project is no one « gaining
+     * access » (lot 7 of « Projets », 18/11: « 1 personne gagne l'accès » named the person filing).
+     *
      * @param array<string,array{principal_type:string,principal_id:string,role:string}> $current
      * @param array<string,array{principal_type:string,principal_id:string,role:string}> $next
      * @return array{0:list<array<string,string>>,1:list<array<string,string>>,2:list<array<string,mixed>>}
      */
-    private function diff(array $current, array $next): array
+    private function diff(array $current, array $next, ?string $ownerKey = null): array
     {
+        if ($ownerKey !== null) {
+            unset($current[$ownerKey], $next[$ownerKey]);
+        }
         $gained = array_values(array_diff_key($next, $current));
         $lost = array_values(array_diff_key($current, $next));
         $changed = [];

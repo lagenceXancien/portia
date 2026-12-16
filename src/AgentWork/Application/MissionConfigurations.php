@@ -5,6 +5,7 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 /** Immutable execution versions referencing the existing assistant/PromptKit sources. */
 final class MissionConfigurations
@@ -24,7 +25,9 @@ final class MissionConfigurations
         // un assistant dont l'appelant a déjà prouvé qu'il peut le modifier.
         // Son audience est celle de l'assistant, pas celle d'un catalogue.
         if (!in_array($scope, ['personal', 'workspace', 'platform', 'assistant'], true) || ($scope === 'workspace' && !$workspace->getOwner()->getId()->equals($user->getId()))
-            || ($scope === 'platform' && $user->getRole() !== \User\Domain\ValueObjects\Role::ADMIN)) { throw new MissionException('configuration_publication_forbidden', 403); }
+            || ($scope === 'platform' && !$user->canAdmin(AdminPermission::AGENTS_MANAGE))) {
+            throw new MissionException('configuration_publication_forbidden', 403);
+        }
         $definition = array_intersect_key($input['definition'] ?? [], array_flip(['model', 'instructions', 'sources', 'tools']));
         $modelName = (string) ($definition['model'] ?? '');
         $model = $this->profile->model($modelName);
@@ -74,7 +77,8 @@ final class MissionConfigurations
         $this->access->member($workspace, $user);
         $result = [];
         foreach ([...iterator_to_array($this->store->all('configuration', (string) $workspace->getId()), false), ...iterator_to_array($this->store->all('configuration', 'platform'), false)] as $row) {
-            $manageable = $row['owner_id'] === (string) $user->getId() && ($row['workspace_id'] !== 'platform' || $user->getRole() === \User\Domain\ValueObjects\Role::ADMIN);
+            $manageable = $row['owner_id'] === (string) $user->getId()
+                && ($row['workspace_id'] !== 'platform' || $user->canAdmin(AdminPermission::AGENTS_MANAGE));
             if (!($manageable && $row['status'] === 'draft')) {
                 try { $row = $this->resolve($row['id'], $workspace, $user); } catch (MissionException) { continue; }
             }
@@ -94,7 +98,9 @@ final class MissionConfigurations
         // Le cycle brouillon / publier / retirer ne vaut plus que pour ce qu'un
         // administrateur publie pour tous les espaces. Ce qui appartient à une
         // personne s'enregistre depuis son assistant, et c'est enregistré.
-        if ($payload['scope'] !== 'platform' || $user->getRole() !== \User\Domain\ValueObjects\Role::ADMIN) { throw new MissionException('configuration_publication_forbidden', 403); }
+        if ($payload['scope'] !== 'platform' || !$user->canAdmin(AdminPermission::AGENTS_MANAGE)) {
+            throw new MissionException('configuration_publication_forbidden', 403);
+        }
         if ($payload['scope'] === 'platform' && !empty($definition['sources'])) { throw new MissionException('platform_configuration_cannot_embed_workspace_sources', 422); }
         $row = $this->store->create('configuration', $payload['scope'] === 'platform' ? 'platform' : (string) $workspace->getId(), (string) $user->getId(), 'draft:' . $user->getId() . ':' . $key, $payload, status: 'draft');
         if (MissionStore::fingerprint($row['payload']) !== MissionStore::fingerprint($payload)) { throw new MissionException('idempotency_payload_mismatch'); }
@@ -104,7 +110,9 @@ final class MissionConfigurations
     {
         $this->access->member($workspace, $user); $row = $this->find($id, $workspace);
         if ($row['kind'] !== 'configuration' || $row['owner_id'] !== (string) $user->getId()) { throw new MissionException('configuration_not_found', 404); }
-        if ($row['workspace_id'] === 'platform' && $user->getRole() !== \User\Domain\ValueObjects\Role::ADMIN) { throw new MissionException('configuration_not_found', 404); }
+        if ($row['workspace_id'] === 'platform' && !$user->canAdmin(AdminPermission::AGENTS_MANAGE)) {
+            throw new MissionException('configuration_not_found', 404);
+        }
         return $row;
     }
     public function revise(array $row, WorkspaceEntity $workspace, UserEntity $user, array $input, string $key): array

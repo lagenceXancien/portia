@@ -17,7 +17,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use VisualStudio\Domain\Repositories\VisualStudioProjectRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -65,7 +65,7 @@ class UpdateVisualStudioTemplateRequestHandler extends VisualStudioProjectsApi i
         }
 
         if (property_exists($payload, 'system')) {
-            if ($user->getRole() !== Role::ADMIN) {
+            if (!$user->canAdmin(AdminPermission::CATALOG_MANAGE)) {
                 throw new HttpException(
                     message: 'Only administrators can publish system Canva templates.',
                     statusCode: StatusCode::FORBIDDEN

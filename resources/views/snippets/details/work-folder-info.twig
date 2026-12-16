@@ -1,0 +1,28 @@
+{# A project's lines in the Details pane's « Informations » (chantier 3, lot 3.5, mockup « Projet · Détails »), after
+   « Créé » and « Modifié »: status, where it sits, its owner. #}
+<template x-if="item.type === 'project'">
+<div class="contents">
+<div class="flex items-center min-h-9 text-[13px] border-b border-line-super-dimmed">
+	<span class="w-28 text-content-dimmed shrink-0">{{ p__('label', 'Status') }}</span>
+	<span class="truncate ms-auto text-end" x-text="item.status_label || item.status"></span>
+</div>
+<template x-if="item.root_project && item.root_project.id !== item.id">
+<div class="flex items-center min-h-9 text-[13px] border-b border-line-super-dimmed">
+	<span class="w-28 text-content-dimmed shrink-0">{{ p__('label', 'Project') }}</span>
+	<a class="truncate ms-auto text-end hover:underline" :href="`/app/work-folders/${item.root_project?.id}`" x-text="item.root_project?.name"></a>
+</div>
+</template>
+<template x-if="item.parent && item.parent.id !== item.root_project?.id">
+<div class="flex items-center min-h-9 text-[13px] border-b border-line-super-dimmed">
+	<span class="w-28 text-content-dimmed shrink-0">{{ p__('label', 'In folder') }}</span>
+	<a class="truncate ms-auto text-end hover:underline" :href="parentFolderHref()" x-text="item.parent?.name"></a>
+</div>
+</template>
+<template x-if="item.owner">
+<div class="flex items-center min-h-9 text-[13px] border-b border-line-super-dimmed">
+	<span class="w-28 text-content-dimmed shrink-0">{{ p__('label', 'Owner') }}</span>
+	<span class="truncate ms-auto text-end" x-text="item.owner?.name"></span>
+</div>
+</template>
+</div>
+</template>

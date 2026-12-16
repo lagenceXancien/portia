@@ -141,7 +141,7 @@ export function downloadFormatsFor(artifact, templates = []) {
 
         // The PromptKit's output templates, once the document is saved: the
         // server fills the layout from the document and the wizard's answers.
-        ...(artifact.id ? templates : []).map((t) => ({
+        ...(artifact.id && !artifact.readonly_document ? templates : []).map((t) => ({
             key: `template:${t.id}`,
             label: `${String(t.format || '').toUpperCase()} · ${t.title || t.file?.name || ''}`,
         })),
@@ -355,7 +355,7 @@ export function captureSelection(body, artifact, store) {
 
     const selection = window.getSelection();
 
-    if (!selection || selection.isCollapsed || !artifact?.id) {
+    if (!selection || selection.isCollapsed || !artifact?.id || artifact?.readonly_document) {
         return;
     }
 
@@ -517,6 +517,40 @@ export function canvasView() {
             this.isProcessing = false;
             this.collapseNav();
             sidebar.open('canvas');
+        },
+
+        /**
+         * Opens a Library document (e.g. an Agent's brief analysis report) directly
+         * inside the right-hand Claude Artifact pane so the reader stays in the Chat
+         * side-by-side with the active process step and follow-up choices.
+         */
+        async openDocument(id, title = '') {
+            if (!id || !this.isAvailable) return false;
+            this.openPending(title || __('Report'));
+            try {
+                const res = await api.get(`/library/documents/${id}`, {}, { errorHandler: false });
+                const doc = res?.data;
+                if (!doc || !doc.id) {
+                    throw new Error('Document missing');
+                }
+                const rawTitle = typeof doc.title === 'string' ? doc.title : (doc.title?.value || '');
+                const rawContent = typeof doc.content === 'string' ? doc.content : (doc.content?.value ?? '');
+                this.open({
+                    id: `doc:${doc.id}`,
+                    documentId: doc.id,
+                    editorUrl: `/app/editor/${doc.id}`,
+                    title: rawTitle || title || __('Report'),
+                    format: 'markdown',
+                    content: rawContent,
+                    version: 1,
+                    readonly_document: true,
+                });
+                return true;
+            } catch {
+                this.close();
+                toast.error(__('Could not open the document.'));
+                return false;
+            }
         },
 
         close() {
@@ -690,7 +724,7 @@ export function canvasView() {
         saving: false,
 
         get canEdit() {
-            return !!this.artifact?.id && !this.isProcessing && !this.resolvingVersion
+            return !!this.artifact?.id && !this.artifact?.readonly_document && !this.isProcessing && !this.resolvingVersion
                 && !this.viewingVersion
                 && (this.artifact.access?.capabilities?.edit
                     ?? (this.artifact.user?.id === this.$store.user?.id));
@@ -961,9 +995,9 @@ export function canvasView() {
                 return '';
             }
 
-            return artifact.format === 'code'
-                ? (artifact.language || 'code')
-                : artifact.format;
+            return { markdown: __('Text'), html: __('Web page'), svg: __('Image') }[artifact.format]
+                || artifact.language
+                || __('Code');
         },
 
         get sourceLanguage() {

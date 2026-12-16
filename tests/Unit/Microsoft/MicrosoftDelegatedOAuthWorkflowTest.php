@@ -50,7 +50,7 @@ final class MicrosoftDelegatedOAuthWorkflowTest extends TestCase
             $this->request($fixture, ['error' => 'access_denied', 'error_description' => 'private provider detail']),
         );
 
-        self::assertSame('/app/workspace/microsoft?error=consent_cancelled', $response->getHeaderLine('Location'));
+        self::assertSame('/app/workspace/ax-brain?error=consent_cancelled', $response->getHeaderLine('Location'));
         $this->assertCookieCleared($response->getHeaderLine('Set-Cookie'));
         self::assertStringNotContainsString('private provider detail', $response->getHeaderLine('Location'));
     }
@@ -125,7 +125,7 @@ final class MicrosoftDelegatedOAuthWorkflowTest extends TestCase
 
         $response = $fixture['handler']->handle($this->request($fixture, ['code' => 'authorization-code']));
 
-        self::assertSame('/app/workspace/microsoft?microsoft=connected', $response->getHeaderLine('Location'));
+        self::assertSame('/app/workspace/ax-brain?microsoft=connected', $response->getHeaderLine('Location'));
         $this->assertCookieCleared($response->getHeaderLine('Set-Cookie'));
     }
 
@@ -141,7 +141,7 @@ final class MicrosoftDelegatedOAuthWorkflowTest extends TestCase
 
         $response = $fixture['handler']->handle($this->request($fixture, ['code' => 'code']));
 
-        self::assertSame('/app/workspace/microsoft?error=permissions_invalid', $response->getHeaderLine('Location'));
+        self::assertSame('/app/workspace/ax-brain?error=permissions_invalid', $response->getHeaderLine('Location'));
     }
 
     public function testMemberReturnsToChatAfterSuccessfulPersonalConsent(): void

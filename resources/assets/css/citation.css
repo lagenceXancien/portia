@@ -1,7 +1,7 @@
 /*
 	Inline source citation.
 
-	Lifted out of veille.css so the chat can attribute a sentence exactly the
+	Lifted out of routines.css so the chat can attribute a sentence exactly the
 	way a watch article does — same chip, same hover card — instead of growing a
 	second look for the same idea. The `watch-` prefix is kept so the Veille
 	templates that already use these classes stay untouched.

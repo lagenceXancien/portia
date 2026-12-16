@@ -15,7 +15,7 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 class SourceAccessControl
 {
@@ -41,7 +41,7 @@ class SourceAccessControl
             default => null,
         };
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             if ($capability !== null && $this->access !== null) {
                 $this->access->isGranted($capability, $user, $unit);
             }

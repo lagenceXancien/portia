@@ -23,10 +23,6 @@
 							{% set kybdcls = 'h-10 block items-center justify-center gap-1 px-4 text-sm transition-all rounded-lg pointer-events-none' %}
 
 							<template x-if="prompt.length == 0">
-								<kbd class="{{ kybdcls }} group-focus-within:hidden hidden md:flex" dir="ltr" x-text="shortcuts.hint('search')"></kbd>
-							</template>
-
-							<template x-if="prompt.length == 0">
 								<kbd class="{{ kybdcls }} hidden md:group-focus-within:flex">
 									{{ p__('keyboard', 'ESC') }}
 								</kbd>

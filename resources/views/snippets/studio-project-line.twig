@@ -1,0 +1,8 @@
+{# « Chaque image est rangée dans Promo de Noël › Visuels » (mockup « Studio », lot 2 of « Projets »): where what is made
+   here goes, once a project is chosen. `sentence` is the Studio's own words. #}
+<template x-if="$store.studioProject.id">
+	<p class="flex gap-2 items-center px-6 pt-1 text-sm text-content-dimmed" data-testid="studio-project-line">
+		<i class="ti ti-folder shrink-0"></i>
+		<span class="min-w-0 truncate">{{ sentence }} <a :href="`/app/work-folders/${$store.studioProject.id}`" class="font-semibold text-content hover:underline" x-text="$store.studioProject.path || $store.studioProject.name"></a></span>
+	</p>
+</template>

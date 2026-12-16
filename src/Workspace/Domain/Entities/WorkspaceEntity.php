@@ -26,6 +26,8 @@ use Traversable;
 use User\Domain\Entities\UserEntity;
 use Voice\Domain\Entities\VoiceEntity;
 use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
+use Workspace\Domain\Exceptions\PersonalWorkspaceMembersException;
+use Workspace\Domain\Exceptions\WorkspacePlanRequiredException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\MemberAlreadyJoinedException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
@@ -576,6 +578,11 @@ class WorkspaceEntity
      */
     public function invite(Email $email): WorkspaceInvitationEntity
     {
+        // 12/11: working together needs a shared workspace, with its own plan.
+        if ($this->isPersonal()) {
+            throw new PersonalWorkspaceMembersException();
+        }
+
         if ($this->owner->getEmail()?->value === $email->value) {
             throw new MemberAlreadyJoinedException($email);
         }
@@ -593,8 +600,13 @@ class WorkspaceEntity
             }
         }
 
-        $plan = $this->getSubscription()?->getPlan();
-        $cap = $plan?->getMemberCap()->value;
+        // 12/11: the plan says how many members; without one the screen hid the button, the server let it pass.
+        if ($this->getSubscription() === null) {
+            throw new WorkspacePlanRequiredException();
+        }
+
+        $plan = $this->getSubscription()->getPlan();
+        $cap = $plan->getMemberCap()->value;
 
         if (
             $cap !== null
@@ -630,6 +642,11 @@ class WorkspaceEntity
         WorkspaceInvitationEntity|Id $invitation,
         UserEntity $user
     ): self {
+        // An invitation sent before 12/11 to a personal workspace leads nowhere.
+        if ($this->isPersonal()) {
+            throw new PersonalWorkspaceMembersException();
+        }
+
         if ($invitation instanceof Id) {
             $invitation = $this->getInvitationById($invitation);
         }

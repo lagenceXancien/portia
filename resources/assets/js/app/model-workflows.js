@@ -247,6 +247,60 @@ export function activeModelConfig(adapter, workflow = 'all', kind = 'image') {
         next.frames = filterWorkflowItem(config.frames, activeWorkflow) ? { ...config.frames } : null;
     }
 
+    if (!activeWorkflow) {
+        // Without studio categories, every option and input declared on the
+        // selected model stays visible. On multi-mode cards (Seedance 2.5,
+        // Kling O1), an input marked required only for a subset of modes must
+        // stay optional so creation, references and video editing never block
+        // each other; dedicated single-purpose models keep their required flag.
+        const modelWorkflows = adapterWorkflows(adapter, kind);
+        const relaxSubsetRequired = item => {
+            if (!item?.required || !Array.isArray(item.workflows) || item.workflows.length === 0) {
+                return item;
+            }
+
+            const isSubset = modelWorkflows.some(wf => !item.workflows.includes(wf));
+            return isSubset ? { ...item, required: false } : item;
+        };
+
+        if (next.images) {
+            next.images = relaxSubsetRequired(next.images);
+        }
+
+        if (next.frames) {
+            next.frames = relaxSubsetRequired(next.frames);
+        }
+
+        // Drop pure workflow-shadow duplicates that write to the exact same
+        // provider field without adding an endpoint, fixed payload or pricing
+        // rule (e.g. Kling O1's references_v2v alongside references).
+        const seenFields = new Set();
+        next.media_inputs = next.media_inputs
+            .filter(input => {
+                const field = input?.field || input?.key || '';
+                const isShadowDuplicate = field
+                    && seenFields.has(field)
+                    && !input.endpoint
+                    && !input.fixed
+                    && !input.pricing
+                    && Array.isArray(input.workflows)
+                    && input.workflows.length > 0;
+
+                if (isShadowDuplicate) {
+                    return false;
+                }
+
+                if (field) {
+                    seenFields.add(field);
+                }
+
+                return true;
+            })
+            .map(relaxSubsetRequired);
+
+        return next;
+    }
+
     if (kind === 'image') {
         if (activeWorkflow === 'image.create') {
             // Generating from references is creation, not modification. This

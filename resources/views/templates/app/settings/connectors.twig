@@ -57,12 +57,13 @@
 
 					<p>
 						{{ __('Connectors are turned off for your chats, so the AI will not use them.') }}
-						<a href="app/settings/capabilities" class="underline">{{ __('Turn them on in Capabilities') }}</a>
+						<a href="app/settings/capabilities" class="link">{{ __('Turn them on in Capabilities') }}</a>
 					</p>
 				</div>
 			{% endif %}
 
 			{% include "/snippets/filters.twig" with {
+				search_placeholder: p__('placeholder', 'Search a connector'),
 				tabs: {
 					model: 'tab',
 					options: [
@@ -154,7 +155,11 @@
 
 											<template x-if="connector.connection && connector.is_available && connector.is_enabled">
 												<span>
-													<template x-if="connector.connection.state == 'ready' && connector.connection.status == 1">
+													<template x-if="connector.connection.state == 'ready' && connector.connection.status == 1 && connector.connection.sync_attempts > 0">
+														<span class="flex gap-1 items-center text-failure"><i class="ti ti-alert-circle-filled"></i> {{ __('Not responding') }}</span>
+													</template>
+
+													<template x-if="connector.connection.state == 'ready' && connector.connection.status == 1 && !connector.connection.sync_attempts">
 														<i class="relative text-lg ti ti-check text-success" x-tooltip="`{{ __('Connected · :count tools') }}`.replace(':count', connector.connection.tool_count)"></i>
 													</template>
 

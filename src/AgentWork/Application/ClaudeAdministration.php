@@ -5,13 +5,15 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Anthropic\{ManagedAgentsClient, PluginImport};
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 final class ClaudeAdministration
 {
     public function __construct(private ManagedAgentsClient $client, private MissionStore $store) {}
     public function operate(UserEntity $user, array $input, string $key): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin(AdminPermission::AGENTS_MANAGE)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         $action = $input['action'] ?? 'inspect';
         if ($action === 'plugin_diagnostic') { return PluginImport::inspect($input['definition'] ?? []); }
         if ($action === 'inspect') {

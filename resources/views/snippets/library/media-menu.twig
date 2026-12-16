@@ -8,6 +8,10 @@
         @keydown.arrow-down.prevent="moveMediaMenuFocus($event)" @keydown.arrow-up.prevent="moveMediaMenuFocus($event)"
         @keydown.home.prevent="moveMediaMenuFocus($event)" @keydown.end.prevent="moveMediaMenuFocus($event)"
         x-init="$nextTick(() => $el.querySelector('a, button')?.focus())">
+        {% if trash|default(false) %}
+        {# The trash (e22): nothing but back where it was, or gone for good. #}
+        {% include "snippets/library/trash-menu-items.twig" with {item: 'item', before: 'const item = menu; closeMenu(); '} only %}
+        {% else %}
         <ul class="flex flex-col">
             <li>
                 <a :href="itemUrl(menu)" class="menu-item" @click="closeMenu()">
@@ -67,8 +71,15 @@
                 {% include "snippets/montage-uses.twig" with {item: 'menu'} %}
             {% endif %}
             <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); openWorkFolderLinkModal(item)">
-                <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'Link to a folder') }}
+                <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'File in a project') }}
             </button></li>
+            {% if ax_brain.active|default(false) %}
+            <template x-if="mediaReady(menu)">
+                <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); fileIntoSharePoint(item)">
+                    <i aria-hidden="true" class="ti ti-brand-office"></i>{{ p__('button', 'File into SharePoint') }}
+                </button></li>
+            </template>
+            {% endif %}
             <template x-if="mediaCan(menu, 'share')">
                 <li><button type="button" class="menu-item" @click="shareMedia(menu)">
                     <i aria-hidden="true" class="ti ti-share-2"></i>{{ p__('button', 'Share') }}
@@ -89,12 +100,13 @@
                 </button></li>
             </template>
         </ul>
+        {% endif %}
     </div>
 </template>
 
 <modal-element name="library-media-rename">
     <template x-if="renameResource">
-        <form class="flex flex-col gap-8 modal" @submit.prevent="saveMediaRename()">
+        <form class="flex flex-col gap-6 modal" @submit.prevent="saveMediaRename()">
             <div class="flex justify-between items-center">
                 <h2 class="text-xl">{{ p__('heading', 'Rename') }}</h2>
                 {% include '/snippets/modal-close.twig' %}
@@ -104,9 +116,12 @@
                 <input id="library-media-title" type="text" class="mt-2 input" x-model="renameValue" required maxlength="255"
                     x-init="$nextTick(() => { $el.focus(); $el.select() })" :disabled="isRenamingMedia">
             </div>
-            <button type="submit" class="button" :disabled="isRenamingMedia || !renameValue.trim()" :processing="isRenamingMedia">
-                {% include '/snippets/spinner.twig' %}{{ p__('button', 'Save') }}
-            </button>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+                <button type="submit" class="button justify-center w-full sm:w-auto" :disabled="isRenamingMedia || !renameValue.trim()" :processing="isRenamingMedia">
+                    {% include '/snippets/spinner.twig' %}{{ p__('button', 'Save') }}
+                </button>
+            </div>
         </form>
     </template>
 </modal-element>

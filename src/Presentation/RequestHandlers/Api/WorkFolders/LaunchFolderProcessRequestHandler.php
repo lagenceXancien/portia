@@ -33,8 +33,11 @@ final class LaunchFolderProcessRequestHandler extends WorkFolderTrackingApi impl
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_EDIT);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        $processId = (string) (((array) $request->getParsedBody())['process_id'] ?? '');
-        $run = $this->runs->launch($processId, $folder, $user);
+        $body = (array) $request->getParsedBody();
+        $processId = (string) ($body['process_id'] ?? '');
+        // The form filled at launch (07/11), by question.
+        $answers = array_map('strval', array_filter((array) ($body['answers'] ?? []), 'is_scalar'));
+        $run = $this->runs->launch($processId, $folder, $user, 0, $answers);
 
         return new JsonResponse($this->runs->view($run), StatusCode::CREATED);
     }

@@ -103,6 +103,16 @@ final class WorkspaceKnowledgeCitationGuard
         }
         $markers = array_keys($markers);
 
+        // An Agent's sheet, or questions put to the person: the answer is that card, not a fact from the
+        // documents (15/11, « no reliable source » under every sheet the chat wrote, documents found or not).
+        // Citing nothing, it stands without the document cards it did not use.
+        if ($markers === [] && $this->cardAnswered($parts)) {
+            return new WorkspaceKnowledgeCitationGuardResult(new PartCollection(array_values(array_filter(
+                $parts->all(), static fn (mixed $part): bool => !$part instanceof ReasoningPart
+                    && !($part instanceof SourcePart && str_starts_with(strtoupper((string) $part->citationId), 'D')),
+            ))), true, true, false);
+        }
+
         $cardsById = [];
         $allCardUrls = [];
         foreach ($sourceParts as $source) {
@@ -205,6 +215,17 @@ final class WorkspaceKnowledgeCitationGuard
         return $this->knowledgeResults($parts) === []
             ? new WorkspaceKnowledgeCitationGuardResult($parts, false, true, false)
             : $this->abstain($parts, 'KNOWLEDGE_STREAM_INTERRUPTED');
+    }
+
+    private function cardAnswered(PartCollection $parts): bool
+    {
+        foreach ($parts->all() as $part) {
+            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'savoir_faire_sheet', 'process_sheet', 'ask_questions'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function otherToolAnswered(PartCollection $parts): bool

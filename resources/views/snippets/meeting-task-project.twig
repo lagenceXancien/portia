@@ -1,29 +1,28 @@
-{# The project of a task, one's own « My tasks » first: it belongs to the transcriber component. #}
-<div class="relative flex gap-4 justify-between items-center px-4 min-h-12">
-	<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-folder"></i>{{ p__('label', 'Project') }}</span>
-	<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.folder_id ? '' : 'text-content-dimmed'" :disabled="isLoadingWorkFolders" @click.stop="taskMenu = taskMenu === 'project' ? null : 'project'">
-		<span class="truncate" x-text="taskProjectName() || `{{ p__('input-value', 'Choose a project')|e('js') }}`"></span>
-		<i class="text-xs ti ti-chevron-down"></i>
-	</button>
-	<div class="w-80 overflow-y-auto menu max-h-64" :data-open="taskMenu === 'project'">
-		<ul>
-			<li>
-				<button type="button" class="menu-item" @click="pickMyTasks(`{{ p__('heading', 'My tasks')|e('js') }}`)">
-					<i class="ti ti-user"></i>
-					<span class="truncate">{{ p__('heading', 'My tasks') }}</span>
-				</button>
-			</li>
-			<template x-for="folder in otherProjects(`{{ p__('heading', 'My tasks')|e('js') }}`)" :key="folder.id">
-				<li>
-					<button type="button" class="menu-item" @click="pickTaskFolder(folder.id)">
-						<span class="flex flex-col min-w-0">
-							<span class="truncate" x-text="folder.name"></span>
-							<span class="text-xs truncate text-content-dimmed" x-show="folder.ancestors?.length" x-text="(folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')"></span>
-						</span>
-						<i class="ti ti-check ms-auto text-success" x-show="taskDraft.folder_id === folder.id"></i>
-					</button>
-				</li>
-			</template>
-		</ul>
+{# The project of a task, one's own « Personal » folder first (« My tasks » until 09/11): it belongs to the transcriber component.
+   It unfolds inside the window, never over it, with a search and the one picker's tree (folder-tree.twig): projects
+   first, their numbered folders folded under them (16/12). #}
+{% set mine = "[`" ~ p__('heading', 'Personal')|e('js') ~ "`, `" ~ p__('heading', 'My tasks')|e('js') ~ "`, 'My tasks', 'Mes tâches']" %}
+<div @click.stop>
+	<div class="flex gap-4 justify-between items-center px-4 min-h-12">
+		<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-folder"></i>{{ p__('label', 'Project') }}</span>
+		<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="taskDraft.folder_id ? '' : 'text-content-dimmed'" :aria-expanded="taskMenu === 'project' ? 'true' : 'false'" :disabled="isLoadingWorkFolders" @click="taskMenu = taskMenu === 'project' ? null : 'project'; $nextTick(() => taskMenu === 'project' && $refs.taskProjectQuery?.focus())">
+			<span class="truncate" x-text="taskProjectName() || `{{ p__('input-value', 'Choose a project')|e('js') }}`"></span>
+			<i class="text-xs transition-transform ti ti-chevron-down" :class="taskMenu === 'project' && 'rotate-180'"></i>
+		</button>
+	</div>
+
+	<div class="flex flex-col gap-2 px-3 pb-3" x-show="taskMenu === 'project'">
+		<input type="search" class="input" x-ref="taskProjectQuery" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="taskProjectQuery" @keydown.escape.stop="taskProjectQuery ? taskProjectQuery = '' : taskMenu = null" @keydown.enter.prevent>
+
+		<div class="overflow-y-auto max-h-60">
+			<button type="button" class="flex gap-2 items-center px-2 py-1.5 w-full text-sm rounded-lg text-start hover:bg-intermediate" x-show="!taskProjectQuery.trim()" @click="pickMyTasks(`{{ p__('heading', 'Personal')|e('js') }}`, {{ mine }})">
+				<i class="ti ti-user text-content-dimmed"></i>
+				<span class="truncate grow">{{ p__('heading', 'Personal') }}</span>
+			</button>
+
+			{% include "/snippets/project/folder-tree.twig" with {rows: 'taskProjectRows(' ~ mine ~ ')', chosen: 'taskDraft.folder_id', choose: '((row) => pickTaskFolder(row.id))', toggle: 'toggleTaskProject', here: '(() => false)'} %}
+
+			<p class="px-2 py-3 text-sm text-content-dimmed" x-show="taskProjectQuery.trim() && !taskProjectRows({{ mine }}).length">{{ __('No project matches this search.') }}</p>
+		</div>
 	</div>
 </div>

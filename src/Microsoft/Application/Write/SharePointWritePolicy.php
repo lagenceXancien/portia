@@ -13,6 +13,7 @@ use Microsoft\Domain\Entities\SharePointBindingEntity;
 use Microsoft\Domain\ValueObjects\GraphAccessMode;
 use Microsoft\Domain\ValueObjects\SelectedGrantRole;
 use Microsoft\Domain\ValueObjects\SharePointResourceState;
+use Microsoft\Domain\ValueObjects\SharePointWriteTarget;
 
 final class SharePointWritePolicy
 {
@@ -24,19 +25,27 @@ final class SharePointWritePolicy
     ) {
     }
 
+    /**
+     * A write goes as the person, to an active site that allows delegated
+     * writing, inside the target: the bound folder, or the connected
+     * library (« Ranger dans SharePoint »). SharePoint then applies the
+     * person's own rights.
+     */
     public function assertWritable(
         GraphSecurityContext $context,
-        SharePointBindingEntity $binding,
+        SharePointBindingEntity|SharePointWriteTarget $target,
         string $parentItemId,
         string $name,
     ): void {
+        $target = $target instanceof SharePointBindingEntity ? SharePointWriteTarget::ofBinding($target) : $target;
+        $site = $target->site();
         if (
             $context->mode !== GraphAccessMode::DELEGATED
-            || !$binding->getWorkspace()->getId()->equals($context->workspaceId)
-            || $binding->getState() !== SharePointResourceState::ACTIVE
-            || !$binding->getSite()->isActive()
-            || $binding->getSite()->getDelegatedRole() !== SelectedGrantRole::WRITE
-            || $binding->getSite()->getServiceRole() !== SelectedGrantRole::READ
+            || !$target->workspace->getId()->equals($context->workspaceId)
+            || !$target->isActive()
+            || !$site->isActive()
+            || $site->getDelegatedRole() !== SelectedGrantRole::WRITE
+            || $site->getServiceRole() !== SelectedGrantRole::READ
         ) {
             throw new DomainException('SharePoint write target is unavailable.');
         }
@@ -44,9 +53,9 @@ final class SharePointWritePolicy
         $this->gate->assertAllowed($context, GraphCapability::WRITE);
         $parent = $this->browser->itemWithinRoot(
             $context,
-            $binding->getDrive(),
+            $target->drive,
             $parentItemId,
-            $binding->getFolderItemId(),
+            $target->rootItemId,
         );
         if (!$parent->folder) {
             throw new DomainException('SharePoint write parent must be a folder within the binding root.');

@@ -119,7 +119,7 @@ class AlertRecipients
             $this->members($workspace),
             fn (UserEntity $member): bool => match ($type) {
                 'user' => (string) $member->getId() === $entryId,
-                'position' => ($holders[(string) $member->getId()] ?? null) === $entryId,
+                'position' => in_array($entryId, AgentAudience::held($holders, (string) $member->getId()), true),
                 default => $team !== null && $this->canRead($member, $team),
             },
         );

@@ -14,7 +14,7 @@
 {% set composer_testid = composer_testid|default('chat') %}
 {% set chat_enabled = workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 {% set dictation = option.features.chat.dictation.is_enabled|default(false) %}
-{% set composer_strip = 'flex items-center justify-between gap-4 mx-6 px-4 py-3 text-sm rounded-t-3xl border border-line border-b-0 bg-line-dimmed' %}
+{% set composer_strip = 'flex items-center justify-between gap-3 mx-5 px-4 py-2 text-xs text-content-dimmed rounded-t-2xl border border-line-dimmed border-b-0 bg-intermediate/80' %}
 {% set composer_icon_button = 'flex shrink-0 justify-center items-center size-8 rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line' %}
 
 {# Hosts wrap this in a `relative` box: the scroll button sits above it. #}
@@ -29,8 +29,8 @@
 	<template x-if="queue.length">
 		<div class="mx-6 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed" data-testid="{{ composer_testid }}-queue">
 			<div class="flex gap-3 items-center py-2 ps-4 pe-2">
-				<span class="font-medium">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
-				<span class="text-xs text-content-dimmed" x-show="queuePaused">{{ __('paused') }}</span>
+				<span class="font-medium whitespace-nowrap">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
+				<span class="text-xs text-content-dimmed max-sm:hidden" x-show="queuePaused">{{ __('paused') }}</span>
 				<div class="flex gap-0.5 items-center ms-auto">
 					{% include "snippets/chat/composer-route.twig" %}
 					<button type="button" class="{{ composer_icon_button }}" @click="clearQueue()" x-tooltip.raw="{{ __('Clear the queue') }}" aria-label="{{ __('Clear the queue') }}"><i class="ti ti-circle-x"></i></button>
@@ -52,7 +52,7 @@
 						<span class="min-w-0 truncate grow" x-text="item.text" x-tooltip="item.text"></span>
 						<span class="badge badge-alert shrink-0" x-show="item.commandKey">{{ __('Agent · sending to check') }}</span>
 						<span class="badge badge-alert shrink-0" x-show="item.chatKey">{{ __('Chat · sending to check') }}</span>
-						<span class="text-xs text-content-dimmed shrink-0" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
+						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
 						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
 							<button type="button" class="{{ composer_icon_button }}" @click="sendQueuedNow(item)" :aria-label="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'" x-tooltip="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'"><i class="ti ti-corner-down-left"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="editQueued(item)" x-tooltip.raw="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>
@@ -81,226 +81,362 @@
 		</x-dropzone>
 	</template>
 
-	<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300" data-testid="{{ composer_testid }}-composer" x-init="$el.style.setProperty('--color-main', getComputedStyle(window.document.documentElement).getPropertyValue('--color-main'))">
-		<template x-if="quote">
-			<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-4 -mx-4 p-4 text-sm rounded-t-3xl bg-line-super-dimmed text-content-dimmed">
-				<i class="w-6 text-base text-center ti ti-corner-down-right mt-0.5"></i>
+	<div class="relative" x-data="{
+		panel: null,
+		agentQuery: '',
+		menuDown: false,
+		menuMaxH: 360,
+		placeMenu(anchor) {
+			const rect = (anchor || $el).getBoundingClientRect();
+			const above = rect.top - 56;
+			const below = window.innerHeight - rect.bottom - 16;
+			this.menuDown = above < 320 && below > above;
+			this.menuMaxH = Math.max(180, Math.floor(Math.min(this.menuDown ? below : above, window.innerHeight * 0.7)));
+		}
+	}"
+		x-effect="panel !== 'agent' && (agentQuery = '')"
+		@click.outside="panel = null"
+		@resize.window="panel && placeMenu()"
+		@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 
-				<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" :title="quote"></div>
+		<div class="bg-main dark:bg-(--surface-2) relative rounded-[1.375rem] border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/5 flex flex-col shadow-(--shadow-float) transition-all duration-200"
+			:class="conversation || $data.embedded ? 'px-2.5 py-2 gap-2' : 'px-3.5 py-3 gap-2.5'"
+			data-testid="{{ composer_testid }}-composer">
+			<template x-if="quote">
+				<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-2 -mx-2.5 px-3.5 py-2.5 text-sm rounded-t-[1.375rem] bg-line-super-dimmed text-content-dimmed">
+					<i class="w-5 text-base text-center ti ti-corner-down-right mt-0.5"></i>
 
-				<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center w-8 hover:text-content mt-0.5" aria-label="{{ __('Remove quote') }}">
-					<i class="text-base ti ti-x"></i>
-				</button>
-			</div>
-		</template>
+					<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" x-tooltip="quote"></div>
 
-		<template x-if="recording">
-			<div class="py-1">
-				<x-wave :src="previewUrl(recording)" class="flex gap-2 items-center group">
-					<button type="button" play-pause class="{{ composer_icon_button }}" aria-label="{{ __('Play recording') }}">
-						<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
-						<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
-
-						<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="20px" height="20px" viewbox="0 0 50 50" style="enable-background:new 0 0 50 50;" class="hidden group-[[state=loading]]:block group-[[state=loaded]]:block" xml:space="preserve">
-							<path fill="currentColor" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z">
-								<animateTransform attributetype="xml" attributename="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatcount="indefinite"></animateTransform>
-							</path>
-						</svg>
+					<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center w-7 hover:text-content mt-0.5" aria-label="{{ __('Remove quote') }}">
+						<i class="text-base ti ti-x"></i>
 					</button>
+				</div>
+			</template>
 
-					<div class="h-8 grow" wave></div>
+			<template x-if="recording">
+				<div class="py-1">
+					<x-wave :src="previewUrl(recording)" class="flex gap-2 items-center group">
+						<button type="button" play-pause class="{{ composer_icon_button }}" aria-label="{{ __('Play recording') }}">
+							<i class="text-2xl ti ti-player-play-filled group-[[state=loading]]:hidden group-[[state=loaded]]:hidden group-[[state=playing]]:hidden"></i>
+							<i class="text-2xl ti ti-player-pause-filled hidden group-[[state=playing]]:block"></i>
 
-					<span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">
-						00:00
-					</span>
+							<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="20px" height="20px" viewbox="0 0 50 50" style="enable-background:new 0 0 50 50;" class="hidden group-[[state=loading]]:block group-[[state=loaded]]:block" xml:space="preserve">
+								<path fill="currentColor" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z">
+									<animateTransform attributetype="xml" attributename="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatcount="indefinite"></animateTransform>
+								</path>
+							</svg>
+						</button>
 
-					<button type="button" class="{{ composer_icon_button }}" @click="removeRecording()" x-tooltip.raw="{{ __('Remove recording') }}" aria-label="{{ __('Remove recording') }}">
-						<i class="ti ti-x text-2xl"></i>
-					</button>
-				</x-wave>
-			</div>
-		</template>
+						<div class="h-8 grow" wave></div>
 
-		{# « @Rap » propose les Agents ; Entrée prend le premier (25/09, comme Atoms). #}
-		<template x-if="!recording && mentionMatches().length">
-			<div class="relative -mb-4 w-full h-0">
-				<ul data-open class="w-72 menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-					<template x-for="agent in mentionMatches()" :key="agent.id">
-						<li>
-							<button type="button" class="menu-item" @mousedown.prevent @click="pickMention(agent)">
-								<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
-								<span class="flex flex-col min-w-0">
-									<span class="truncate" x-text="agent.name"></span>
-									<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
-								</span>
-							</button>
-						</li>
-					</template>
-				</ul>
-			</div>
-		</template>
+						<span process class="text-xs text-content-dimmed w-9 group-[[state=loading]]:hidden">
+							00:00
+						</span>
 
-		<template x-if="!recording">
-			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
-				<x-composer-input
-					x-ref="prompt"
-					data-testid="{{ composer_testid }}-compose-input"
-					:value="prompt"
-					@input="prompt = $event.target.value"
-					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
-					:disabled="isRecording || !canContinueConversation"
-					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionMatches()[0])) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
-					@paste="paste"></x-composer-input>
-			</div>
-		</template>
+						<button type="button" class="{{ composer_icon_button }}" @click="removeRecording()" x-tooltip.raw="{{ __('Remove recording') }}" aria-label="{{ __('Remove recording') }}">
+							<i class="ti ti-x text-2xl"></i>
+						</button>
+					</x-wave>
+				</div>
+			</template>
 
-		{# Le mode Studio : l'îlot (après le formulaire) téléporte ici ses pastilles. #}
-		<div id="{{ composer_testid }}-studio-slot" x-show="$data.studioMode" x-cloak class="-mb-2"></div>
-
-			{# Four controls at rest, like ChatGPT (t06, 28/09): the +, the model, the
-			   microphone and send. Everything else sits in the + menu or the model
-			   menu, and what is chosen shows as a removable chip beside the +.
-			   `panel` names the open menu: root, agent or studio (the + menu), model. #}
-			<div class="flex flex-wrap gap-1 items-center cursor-text [&>*]:cursor-auto" x-data="{ panel: null }"
-				@click.self="panel = null; $refs.prompt.focus()"
-				@click.outside="panel = null"
-				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
-				<div class="relative">
-					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[70vh] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
-						<template x-if="panel === 'root'">
-							<ul>
-								<template x-if="adapter && adapter.file_types.length > 0">
-									<li>
-										<button type="button" class="menu-item" @click="panel = null; $refs.file.click()" :disabled="files.length >= maxFiles || !canContinueConversation">
-											<i class="text-base ti ti-paperclip" aria-hidden="true"></i>
-											<span>{{ __('Add files') }}</span>
-										</button>
-									</li>
-								</template>
-
-								{# Des images de la Bibliothèque, jointes par identifiant : le serveur les relit (library-attachments.js). #}
-								<template x-if="adapter && adapter.file_types.length > 0 && typeof $data.openLibraryPicker === 'function'">
-									<li>
-										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
-											<i class="text-base ti ti-photo" aria-hidden="true"></i>
-											<span>{{ __('Attach from Library') }}</span>
-										</button>
-									</li>
-								</template>
-
-								<template x-if="!$store.privateMode?.active">
-									<li>
-										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
-											<i class="text-base ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')" aria-hidden="true"></i>
-											<span class="flex flex-col min-w-0">
-												<span>{{ __('Work context') }}</span>
-												<span class="text-xs truncate text-content-dimmed" x-text="selectedWorkFolderId ? workFolderDisplayName() : {{ __('No folder')|json_encode|e('html_attr') }}"></span>
-											</span>
-										</button>
-									</li>
-								</template>
-
-								{# Only the editor owns contextEnabled/toggleContext(). #}
-								{% if show_document_context|default(false) %}
-									<li>
-										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-document-context-toggle" :aria-pressed="contextEnabled ? 'true' : 'false'" @click="toggleContext()">
-											<i class="text-base ti ti-file-text-spark" aria-hidden="true"></i>
-											<span class="flex flex-col min-w-0">
-												<span>{{ __('Read this document') }}</span>
-												<span class="text-xs text-content-dimmed" x-text="contextEnabled ? {{ __('Document context on')|json_encode|e('html_attr') }} : {{ __('Document context off')|json_encode|e('html_attr') }}"></span>
-											</span>
-										</button>
-									</li>
-								{% endif %}
-
-								<template x-if="showsAgentControls()">
-									<li>
-										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-agent-toggle" @click="panel = 'agent'">
-											<i class="text-base ti" :class="agentPlanning ? 'ti-list-check' : 'ti-robot'" aria-hidden="true"></i>
-											<span class="flex flex-col min-w-0">
-												<span>{{ __('Agent') }}</span>
-												<span class="text-xs truncate text-content-dimmed" x-text="[selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }}, agentPlanning ? {{ __('Plan first')|json_encode|e('html_attr') }} : agentModeLabel()].join(' · ')"></span>
-											</span>
-											<i class="ti ti-chevron-right ms-auto text-content-dimmed" aria-hidden="true"></i>
-										</button>
-									</li>
-								</template>
-
-								{# Mode Image ou Vidéo : les réglages du Studio pour ce message, que le chat applique ou confie à l'Agent. #}
-								<template x-if="typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
-									<li>
-										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-studio-toggle" @click="panel = 'studio'">
-											<i class="text-base ti" :class="studioMode === 'video' ? 'ti-movie' : 'ti-photo-video'" aria-hidden="true"></i>
-											<span class="flex flex-col min-w-0">
-												<span>{{ __('Studio mode') }}</span>
-												<span class="text-xs text-content-dimmed" x-text="studioMode === 'video' ? {{ __('Video mode')|json_encode|e('html_attr') }} : (studioMode === 'image' ? {{ __('Image mode')|json_encode|e('html_attr') }} : {{ __('Text only')|json_encode|e('html_attr') }})"></span>
-											</span>
-											<i class="ti ti-chevron-right ms-auto text-content-dimmed" aria-hidden="true"></i>
-										</button>
-									</li>
-								</template>
-
+			{# « @Rap » propose les Agents (25/09, comme Atoms). #}
+			<template x-if="!recording && mentionMatches().length">
+				<div class="relative -mb-2 w-full h-0">
+					<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
+						<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
+						<ul>
+							<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
 								<li>
-									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-composer-avatar" @click="panel = null; showOptions()">
-										<template x-if="assistant">
-											<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
-										</template>
-										<template x-if="!assistant">
-											<x-avatar class="avatar-xs shrink-0" src="{{ option.features.chat.avatar|default(null) }}" icon="box"></x-avatar>
-										</template>
+									<button type="button" class="gap-3 py-2 menu-item" :class="mentionPicked()?.id === agent.id && 'bg-intermediate'" @mousedown.prevent @mouseenter="mentionIndex = index" @click="pickMention(agent)">
+										<template x-if="!agent.folder"><x-avatar class="rounded-[10px] size-8 shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar></template>
+										<template x-if="agent.folder"><span class="grid place-items-center rounded-[10px] size-8 shrink-0 bg-line-dimmed text-content-dimmed"><i class="text-base ti ti-device-laptop"></i></span></template>
 										<span class="flex flex-col min-w-0">
-											<span>{{ __('Assistant') }}</span>
-											<span class="text-xs truncate text-content-dimmed" x-text="assistant ? assistant.name : {{ (option.features.chat.name|default(p__('heading', 'AI Chat')))|json_encode|e('html_attr') }}"></span>
+											<span class="font-semibold truncate" x-text="agent.name"></span>
+											<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
 										</span>
 									</button>
 								</li>
-							</ul>
-						</template>
+							</template>
+						</ul>
+					</div>
+				</div>
+			</template>
 
-						{# L'Agent comme capacité du chat (25/09 : un seul menu). En automatique,
-						   le chat le mobilise quand il faut agir ; la personne peut aussi en
-						   choisir un, dire ce qu'il peut faire sans redemander, ou lui faire
-						   préparer un plan d'abord, comme chez Codex. #}
+			{# Claude-style staged file & library attachment cards strip (top of composer, only visible when files are attached). #}
+			<div class="flex flex-wrap gap-2 items-center pt-1 pb-0.5"
+				x-show="!recording && ((adapter && adapter.file_types.length > 0 && files.length > 0) || ($data.libraryAttachments || []).length > 0)"
+				x-cloak>
+				{% include "snippets/chat/attachment-stack.twig" %}
+
+				<template x-for="item in ($data.libraryAttachments || [])" :key="item.id">
+					<div class="relative group/lib shrink-0">
+						<span class="flex size-14 rounded-xl border border-line-dimmed hover:border-line overflow-hidden bg-intermediate/50 items-center justify-center" x-tooltip.placement.bottom="item.kind === 'image' ? item.title : `${item.title} — {{ __('for the Agent')|e('js') }}`">
+							<template x-if="!item.kind || item.kind === 'image'">
+								<img :src="item.url" alt="" class="object-cover size-full">
+							</template>
+							<template x-if="item.kind === 'video'">
+								<video :src="item.url" muted preload="metadata" playsinline class="object-cover size-full"></video>
+							</template>
+							<template x-if="item.kind === 'audio'">
+								<span class="flex flex-col items-center justify-center gap-0.5 px-1 text-content-dimmed"><i class="ti ti-music text-base"></i><span class="text-[9px] uppercase font-semibold">AUDIO</span></span>
+							</template>
+						</span>
+						<button type="button" class="flex size-5 items-center justify-center rounded-full bg-main border border-line text-content-dimmed hover:text-content shadow-xs absolute -top-1.5 -end-1.5 opacity-0 group-hover/lib:opacity-100 focus:opacity-100 max-sm:opacity-100 transition-opacity cursor-pointer" @click="removeLibraryAttachment(item.id)" aria-label="{{ __('Unlink') }}">
+							<i class="ti ti-x text-xs" aria-hidden="true"></i>
+						</button>
+					</div>
+				</template>
+			</div>
+
+			{# Active context chips (assistant, agent, folder, studio): only occupy vertical space when active. #}
+			<div class="flex flex-wrap gap-1.5 items-center"
+				x-show="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)){{ not hide_folder_line|default(false) ? ' || (!$store.privateMode?.active && selectedWorkFolderId && !conversation)' : '' }} || (!$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (studioMode && typeof $data.setStudioMode === 'function'))"
+				x-cloak>
+				<template x-if="assistant">
+					<span class="flex items-center h-7 rounded-lg bg-line-dimmed text-xs font-medium min-w-0 max-w-60" data-testid="{{ composer_testid }}-assistant-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-1.5 pe-1 min-w-0 h-full" @click="showOptions()">
+							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
+							<span class="truncate" x-text="'@' + assistant.name"></span>
+						</button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
+					</span>
+				</template>
+
+				<template x-if="showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
+					<div class="relative" x-data="{ agentMenu: false }" @click.outside="agentMenu = false" @keydown.escape="agentMenu = false" data-testid="{{ composer_testid }}-agent-chip">
+						<button type="button" class="flex gap-1.5 items-center px-2 h-7 rounded-lg bg-line-dimmed text-xs font-medium max-w-60" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
+							<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-user-circle'"></i>
+							<span class="truncate" x-text="'@' + (selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }})"></span>
+							<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+						</button>
+						<div class="w-64 menu menu-tl whitespace-normal" x-anchored :data-open="agentMenu ? '' : null" data-testid="{{ composer_testid }}-agent-mode">
+							<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-content-dimmed">{{ __('Before acting') }}</div>
+							<ul>
+								<template x-for="m in agentModeWheel()" :key="String(m.id)">
+									<li>
+										<button type="button" class="menu-item" @click="setAgentModeValue(m.id); agentMenu = false" x-tooltip="m.help || ''">
+											<span x-text="m.label"></span>
+											<i class="ti ti-check ms-auto text-success" x-show="String(agentModeValue()) === String(m.id)"></i>
+										</button>
+									</li>
+								</template>
+							</ul>
+							<hr class="my-1 border-line-dimmed">
+							<ul>
+								<li><button type="button" class="menu-item" @click="agentMenu = false; panel = 'agent'"><i class="ti ti-switch-horizontal"></i>{{ __('Change the Agent') }}</button></li>
+								<li><button type="button" class="menu-item" @click="agentMenu = false; chooseAgent(null); agentPlanning = false; agentMode = null"><i class="ti ti-x"></i>{{ __('Remove the Agent') }}</button></li>
+							</ul>
+						</div>
+					</div>
+				</template>
+
+				{% if not hide_folder_line|default(false) %}
+				<template x-if="!$store.privateMode?.active && selectedWorkFolderId && !conversation">
+					<span class="flex items-center h-7 rounded-lg border border-line-dimmed bg-intermediate text-xs font-medium min-w-0 max-w-52" data-testid="{{ composer_testid }}-work-folder-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
+							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'"></i>
+							<span class="truncate" x-text="workFolderDisplayName()"></span>
+						</button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="clearWorkFolder()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', workFolderDisplayName())"><i class="ti ti-x"></i></button>
+					</span>
+				</template>
+				{% endif %}
+
+				{% include "/snippets/studio-style-chip.twig" with {shown: '!$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
+
+				<template x-if="studioMode && typeof $data.setStudioMode === 'function'">
+					<span class="flex items-center h-7 rounded-lg border border-line-dimmed bg-intermediate text-xs font-medium" data-testid="{{ composer_testid }}-studio-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-2 h-full" @click="panel = 'studio'">
+							<i class="ti" :class="studioLoading ? 'ti-loader-2 animate-spin' : (studioMode === 'video' ? 'ti-movie' : 'ti-photo')"></i>
+							<span x-text="studioMode === 'video' ? {{ __('Video')|json_encode|e('html_attr') }} : {{ __('Image')|json_encode|e('html_attr') }}"></span>
+						</button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="setStudioMode(null)" aria-label="{{ __('Text only') }}"><i class="ti ti-x"></i></button>
+					</span>
+				</template>
+			</div>
+
+			{# Le mode Studio : l'îlot (après le formulaire) téléporte ici ses pastilles. #}
+			<div id="{{ composer_testid }}-studio-slot" x-show="$data.studioMode" x-cloak></div>
+
+			{# The plan rendered by an earlier request: start again from it, in the assistant's usual mode. #}
+			<template x-if="showsAgentControls()">
+				<span class="hidden" x-init="$el.closest('form, div').addEventListener('agent-plan-accepted', event => acceptPlan(event.detail))"></span>
+			</template>
+
+			{# Main Claude-style bar: [+] on left, growing input in center, [mic] + [send/stop] on right. #}
+			<div class="relative flex items-end gap-1.5 cursor-text [&>*]:cursor-auto"
+				@click.self="panel = null; $refs.prompt.focus()">
+				<div class="relative shrink-0 avata-composer-popover-anchor">
+					{# Primary Claude-style + menu: single-line entries, subtle dividers, desktop flyout submenus.
+					   Adaptively flips downwards (menu-bl) when the composer sits near the top of the viewport (e.g. inside a Project). #}
+					<div data-testid="{{ composer_testid }}-plus-menu"
+						class="w-64 max-w-[calc(100vw-2rem)] menu overflow-y-auto whitespace-normal"
+						:class="[menuDown ? 'menu-bl' : 'menu-tl', ['agent', 'studio'].includes(panel) && 'max-md:!hidden avata-narrow-more-open']"
+						:style="{ maxHeight: menuMaxH + 'px' }"
+						:data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
+						<ul>
+							<template x-if="adapter && adapter.file_types.length > 0">
+								<li>
+									<button type="button" class="menu-item" @click="panel = null; $refs.file.click()" :disabled="files.length >= maxFiles || !canContinueConversation">
+										<i class="ti ti-upload" aria-hidden="true"></i>
+										<span>{{ p__('button', 'Files') }}</span>
+									</button>
+								</li>
+							</template>
+
+							<template x-if="adapter && adapter.file_types.length > 0 && typeof $data.openLibraryPicker === 'function'">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
+										<i class="ti ti-photo" aria-hidden="true"></i>
+										<span>{{ __('Library') }}</span>
+									</button>
+								</li>
+							</template>
+
+							<template x-if="adapter && adapter.file_types.length > 0">
+								<li role="separator" class="my-1 border-t border-line-dimmed"></li>
+							</template>
+
+							<template x-if="!$store.privateMode?.active && $data.workspaceKnowledge?.enabled && $data.assistant?.reads_workspace_knowledge !== false">
+								<li>
+									<a :href="($data.workspaceKnowledge.action === 'link_microsoft' || $data.workspaceKnowledge.action === 'reconnect_microsoft') ? knowledgeLinkHref() : '/app/sources#knowledge'"
+										class="menu-item"
+										data-testid="{{ composer_testid }}-knowledge-item"
+										x-tooltip="$data.workspaceKnowledge.label || ''"
+										@click="panel = null">
+										<i class="ti ti-database-search" :class="$data.workspaceKnowledge.status === 'ready' ? 'text-success' : ''" aria-hidden="true"></i>
+										<span>{{ __('Sources') }}</span>
+										<template x-if="$data.workspaceKnowledge.status === 'ready'">
+											<i class="ti ti-check ms-auto text-success" aria-hidden="true"></i>
+										</template>
+										<template x-if="$data.workspaceKnowledge.status !== 'ready'">
+											<span class="ms-auto px-1.5 py-0.5 rounded-md text-[11px] bg-intermediate text-content-dimmed"
+												x-text="$data.workspaceKnowledge.actionLabel || {{ p__('button', 'Configure')|json_encode|e('html_attr') }}"></span>
+										</template>
+									</a>
+								</li>
+							</template>
+
+							<template x-if="!$store.privateMode?.active">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
+										<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'" aria-hidden="true"></i>
+										<span>{{ __('Project') }}</span>
+										<span class="ms-auto max-w-28 truncate text-xs text-content-dimmed" x-show="selectedWorkFolderId" x-text="workFolderDisplayName()"></span>
+									</button>
+								</li>
+							</template>
+
+							{% if show_document_context|default(false) %}
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-document-context-toggle" :aria-pressed="contextEnabled ? 'true' : 'false'" @click="toggleContext()">
+										<i class="ti ti-file-text-spark" aria-hidden="true"></i>
+										<span>{{ __('Read this document') }}</span>
+										<i class="ti ti-check ms-auto text-success" x-show="contextEnabled" aria-hidden="true"></i>
+									</button>
+								</li>
+							{% endif %}
+
+							<template x-if="showsAgentControls()">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-agent-toggle" :class="panel === 'agent' && 'bg-intermediate'" @click="panel = panel === 'agent' ? 'root' : 'agent'">
+										<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-robot'" aria-hidden="true"></i>
+										<span>{{ __('Agent') }}</span>
+										<span class="ms-auto flex items-center gap-1 min-w-0 text-content-dimmed">
+											<span class="max-w-24 truncate text-xs" x-show="selectedAgentId" x-text="selectedAgent()?.name"></span>
+											<i class="ti ti-chevron-right shrink-0" aria-hidden="true"></i>
+										</span>
+									</button>
+								</li>
+							</template>
+
+							<template x-if="!$store.privateMode?.active && !$data.embedded && !$data.brainstorm && !$data.handoffPrefix && typeof $data.openProcessLauncher === 'function' && (!launchableProcessesLoaded || launchableProcessesTotal > 0)">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-process-launch-open" :disabled="isProcessing || hasActiveGeneration || !canContinueConversation" @click="panel = null; openProcessLauncher()">
+										<i class="ti ti-route" aria-hidden="true"></i>
+										<span>{{ p__('button', 'Launch a process') }}</span>
+										<i class="ti ti-chevron-right ms-auto text-content-dimmed" aria-hidden="true"></i>
+									</button>
+								</li>
+							</template>
+
+							<template x-if="{{ (studio_islands is not defined or studio_islands) ? 'true' : 'false' }} && typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-studio-toggle" :class="panel === 'studio' && 'bg-intermediate'" @click="panel = panel === 'studio' ? 'root' : 'studio'">
+										<i class="ti" :class="studioMode === 'video' ? 'ti-movie' : 'ti-photo-video'" aria-hidden="true"></i>
+										<span>{{ __('Studio mode') }}</span>
+										<span class="ms-auto flex items-center gap-1 text-content-dimmed">
+											<span class="text-xs" x-show="studioMode" x-text="studioMode === 'video' ? {{ __('Video')|json_encode|e('html_attr') }} : {{ __('Image')|json_encode|e('html_attr') }}"></span>
+											<i class="ti ti-chevron-right shrink-0" aria-hidden="true"></i>
+										</span>
+									</button>
+								</li>
+							</template>
+
+							<li role="separator" class="my-1 border-t border-line-dimmed"></li>
+
+							<li>
+								<button type="button" class="menu-item" data-testid="{{ composer_testid }}-composer-avatar" @click="panel = null; showOptions()">
+									<template x-if="assistant">
+										<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
+									</template>
+									<template x-if="!assistant">
+										<x-avatar class="avatar-xs shrink-0" src="{{ option.features.chat.avatar|default(null) }}" icon="box"></x-avatar>
+									</template>
+									<span>{{ __('Assistant') }}</span>
+									<span class="ms-auto max-w-28 text-xs truncate text-content-dimmed" x-text="assistant ? assistant.name : {{ (option.features.chat.name|default(p__('heading', 'AI Chat')))|json_encode|e('html_attr') }}"></span>
+								</button>
+							</li>
+						</ul>
+					</div>
+
+					{# Flyout sub-menu for Agent & Studio mode (beside + menu on desktop, in-place with Back on mobile/narrow). #}
+					<div data-testid="{{ composer_testid }}-plus-submenu"
+						class="w-64 max-w-[calc(100vw-2rem)] menu md:start-[16.5rem] overflow-y-auto whitespace-normal"
+						:class="menuDown ? 'menu-bl' : 'menu-tl'"
+						:style="{ maxHeight: menuMaxH + 'px' }"
+						:data-open="['agent', 'studio'].includes(panel) ? '' : null">
 						<template x-if="panel === 'agent'">
 							<div data-testid="{{ composer_testid }}-agent-menu">
-								<button type="button" class="menu-item" @click="panel = 'root'">
-									<i class="ti ti-chevron-left text-content-dimmed" aria-hidden="true"></i>
-									<span>{{ __('Agent') }}</span>
+								<button type="button" class="menu-item md:hidden text-content-dimmed" @click="panel = 'root'">
+									<i class="ti ti-chevron-left rtl:rotate-180" aria-hidden="true"></i>
+									<span>{{ __('Back') }}</span>
 								</button>
+								<template x-if="agents.length > 4">
+									<div class="px-1.5 pb-1.5 mb-1 border-b border-line-dimmed">
+										<input type="search" x-model="agentQuery" placeholder="{{ __('Search') }}…"
+											class="w-full h-8 px-2.5 text-xs rounded-lg bg-intermediate text-content placeholder:text-content-dimmed border-0 focus:ring-1 focus:ring-line"
+											@click.stop>
+									</div>
+								</template>
 								<ul @click="panel = null">
-									<li>
+									<li x-show="!agentQuery.trim()">
 										<button type="button" class="menu-item" @click="chooseAgent(null)">
-											<span class="flex flex-col">
-												<span>{{ __('Automatic') }}</span>
-												<span class="text-xs text-content-dimmed">{{ __('The chat calls on an Agent when something must be done.') }}</span>
-											</span>
+											<i class="ti ti-sparkles" aria-hidden="true"></i>
+											<span>{{ __('Automatic') }}</span>
 											<i class="ti ti-check ms-auto text-success" x-show="!selectedAgentId"></i>
 										</button>
 									</li>
-									<template x-for="agent in agents" :key="agent.id">
+									<template x-for="agent in agents.filter(a => !agentQuery.trim() || (a.name || '').toLowerCase().includes(agentQuery.trim().toLowerCase()))" :key="agent.id">
 										<li>
 											<button type="button" class="menu-item" @click="chooseAgent(agent.id)">
 												<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
-												<span class="flex flex-col min-w-0">
-													<span class="truncate" x-text="agent.name"></span>
-													<span class="text-xs text-content-dimmed line-clamp-2" x-text="agent.description || agent.usage"></span>
-													<span class="text-xs text-content-dimmed truncate" x-show="agent.mcp_connections?.length"
-														x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (agent.mcp_connections || []).join(', '))"></span>
-												</span>
+												<span class="truncate" x-text="agent.name"></span>
 												<i class="ti ti-check ms-auto text-success" x-show="selectedAgentId === agent.id"></i>
 											</button>
 										</li>
 									</template>
 								</ul>
-
 							</div>
 						</template>
 
 						<template x-if="panel === 'studio'">
 							<div data-testid="{{ composer_testid }}-studio-menu">
-								<button type="button" class="menu-item" @click="panel = 'root'">
-									<i class="ti ti-chevron-left text-content-dimmed" aria-hidden="true"></i>
-									<span>{{ __('Studio mode') }}</span>
+								<button type="button" class="menu-item md:hidden text-content-dimmed" @click="panel = 'root'">
+									<i class="ti ti-chevron-left rtl:rotate-180" aria-hidden="true"></i>
+									<span>{{ __('Back') }}</span>
 								</button>
 								<ul @click="panel = null">
 									<li>
@@ -313,20 +449,14 @@
 									<li>
 										<button type="button" class="menu-item" @click="setStudioMode('image')">
 											<i class="ti ti-photo"></i>
-											<span class="flex flex-col">
-												<span>{{ __('Image mode') }}</span>
-												<span class="text-xs text-content-dimmed">{{ __('Image Studio model, format and style.') }}</span>
-											</span>
+											<span>{{ __('Image mode') }}</span>
 											<i class="ti ti-check ms-auto text-success" x-show="studioMode === 'image'"></i>
 										</button>
 									</li>
 									<li>
 										<button type="button" class="menu-item" @click="setStudioMode('video')">
 											<i class="ti ti-movie"></i>
-											<span class="flex flex-col">
-												<span>{{ __('Video mode') }}</span>
-												<span class="text-xs text-content-dimmed">{{ __('Video Studio model, duration, style and Cinema.') }}</span>
-											</span>
+											<span>{{ __('Video mode') }}</span>
 											<i class="ti ti-check ms-auto text-success" x-show="studioMode === 'video'"></i>
 										</button>
 									</li>
@@ -336,328 +466,276 @@
 					</div>
 
 					<button type="button" class="{{ composer_icon_button }}" data-testid="{{ composer_testid }}-plus"
-						:class="['root', 'agent', 'studio'].includes(panel) && 'bg-line-dimmed text-content border border-line'"
-						@click="panel = ['root', 'agent', 'studio'].includes(panel) ? null : 'root'"
+						:class="['root', 'agent', 'studio'].includes(panel) && 'bg-line-dimmed text-content'"
+						@click="placeMenu($el.parentElement); panel = ['root', 'agent', 'studio'].includes(panel) ? null : 'root'"
 						:aria-expanded="['root', 'agent', 'studio'].includes(panel).toString()"
 						aria-label="{{ __('Add and choose') }}" x-tooltip.raw="{{ __('Add and choose') }}">
-						<i class="text-2xl ti ti-plus"></i>
+						<i class="text-xl ti ti-plus"></i>
 					</button>
 				</div>
 
-				{% include "snippets/chat/attachment-stack.twig" %}
+				<template x-if="!recording">
+					<div class="overflow-y-auto max-h-36 scrollbar text-content grow min-w-0 py-1 cursor-text" @click="$refs.prompt.focus()">
+						<x-composer-input
+							x-ref="prompt"
+							{# On the Chat page the box is ready to type in; not on a phone, where it would raise the keyboard. #}
+							{% if autofocus|default(false) %}x-init="matchMedia('(pointer: fine)').matches && $el.focus()"{% endif %}
+							@chat-reply-step.window="$nextTick(() => { $el.focus(); $el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); })"
+							data-testid="{{ composer_testid }}-compose-input"
+							:value="prompt"
+							@input="prompt = $event.target.value; mentionIndex = 0"
+							@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
+							@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
+							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`))))"
+							:disabled="isRecording || !canContinueConversation"
+							@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
+							@paste="paste"></x-composer-input>
+					</div>
+				</template>
 
-				<template x-for="item in ($data.libraryAttachments || [])" :key="item.id">
-					<span class="relative size-8 shrink-0 rounded-[0.625rem] border border-line overflow-hidden group" x-tooltip.placement.bottom="item.kind === 'image' ? item.title : `${item.title} — {{ __('for the Agent')|e('js') }}`">
-						<template x-if="!item.kind || item.kind === 'image'">
-							<img :src="item.url" alt="" class="object-cover size-full">
+				<div class="flex gap-1 items-center shrink-0">
+					{% if chat_enabled %}
+						{% if dictation %}
+							<template x-if="adapter && !prompt && !recording && !composerShowsStop">
+								<button type="button" class="text-content-dimmed hover:text-content gap-1 size-8 rounded-xl hover:bg-line-dimmed flex justify-center items-center group" :aria-label="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" x-tooltip="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" @click="isRecording ? stopRecording() : startRecording()">
+									<template x-if="!isRecording">
+										<i class="ti ti-microphone text-xl"></i>
+									</template>
+
+									<template x-if="isRecording">
+										<i class="ti ti-player-stop-filled text-xl hidden group-hover:block"></i>
+									</template>
+
+									<template x-if="isRecording">
+										<template x-for="bar in visualizerBars" :key="bar.id">
+											<div :style="`height: ${bar.height}px`" class="w-1 rounded-full transition-all duration-100 ease-out group-hover:hidden" :class="bar.active ? 'bg-content' : 'bg-line'"></div>
+										</template>
+									</template>
+								</button>
+							</template>
+						{% endif %}
+
+						<template x-if="adapter">
+							<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-full" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
+								{% include "/snippets/spinner.twig" %}
+
+								<template x-if="!isStoppingGeneration && !isStoppingAgent">
+									<i class="ti" :class="composerShowsStop ? 'ti-player-stop-filled' : 'ti-arrow-up'"></i>
+								</template>
+							</button>
 						</template>
-						<template x-if="item.kind === 'video'">
-							<video :src="item.url" muted preload="metadata" playsinline class="object-cover size-full"></video>
+
+						<template x-if="!adapter">
+							<a href="app/billing" class="p-0 size-8 button button-dimmed rounded-xl" data-testid="{{ composer_testid }}-no-model" x-tooltip.raw="{{ __('Upgrade your plan') }}">
+								<i class="ti ti-lock-up"></i>
+							</a>
 						</template>
-						<template x-if="item.kind === 'audio'">
-							<span class="flex justify-center items-center size-full bg-line-dimmed text-content-dimmed"><i class="ti ti-music"></i></span>
-						</template>
-						<button type="button" class="hidden absolute inset-0 justify-center items-center group-hover:flex bg-main/70 text-content" @click="removeLibraryAttachment(item.id)" aria-label="{{ __('Unlink') }}">
-							<i class="ti ti-x"></i>
+					{% else %}
+						<a href="app/billing" class="p-0 size-8 button button-dimmed rounded-xl" x-tooltip.raw="{{ __('Upgrade your plan') }}">
+							<i class="ti ti-lock-up"></i>
+						</a>
+					{% endif %}
+				</div>
+			</div>
+		</div>
+
+		{# Claude-style footer strip beneath the bar: compact Project selector / folder badge (or calm disclaimer in active thread) on left, Model + Effort on right. #}
+		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
+			{% if not hide_folder_line|default(false) %}
+			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
+				<div class="min-w-0">
+					<template x-if="!conversation && typeof $data.openWorkFolderPicker === 'function'">
+						<button type="button"
+							data-testid="chat-project-line"
+							class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150 cursor-pointer"
+							@click="openWorkFolderPicker()">
+							<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+							<span class="truncate" x-text="$data.workFolder.name"></span>
+							<i class="ti ti-chevron-down text-xs opacity-70 shrink-0" aria-hidden="true"></i>
 						</button>
-					</span>
+					</template>
+					<template x-if="conversation || typeof $data.openWorkFolderPicker !== 'function'">
+						<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`"
+							data-prefetch
+							data-testid="chat-project-line"
+							class="inline-flex items-center gap-1.5 min-w-0 max-w-56 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150"
+							x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', $data.workFolder?.name || '')">
+							<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+							<span class="truncate" x-text="$data.workFolder.name"></span>
+						</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="!$data.selectedWorkFolderId && !$store.privateMode?.active && typeof $data.openWorkFolderPicker === 'function'">
+				<button type="button"
+					data-testid="chat-project-picker"
+					class="inline-flex items-center gap-1.5 px-1.5 h-7 rounded-lg text-xs font-normal text-content-dimmed hover:text-content hover:bg-intermediate transition-colors duration-150 cursor-pointer"
+					@click="openWorkFolderPicker()">
+					<i class="ti ti-folder text-sm shrink-0" aria-hidden="true"></i>
+					<span>{{ __('Project') }}</span>
+					<i class="ti ti-chevron-down text-xs opacity-70 shrink-0" aria-hidden="true"></i>
+				</button>
+			</template>
+			{% endif %}
+
+			{% if show_disclaimer|default(false) %}
+				<p class="min-w-0 truncate text-[11px] text-content-super-dimmed"
+					x-show="conversation && ($store.privateMode?.active || typeof $data.openWorkFolderPicker !== 'function')">
+					{{ __('AI can make mistakes. Check important information.') }}
+				</p>
+			{% endif %}
+
+			<div class="flex gap-0.5 items-center ms-auto shrink-0">
+				<template x-if="adapter && !attachmentsExpanded">
+					<div class="relative min-w-0 avata-composer-popover-anchor" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
+						<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu whitespace-normal overflow-visible" :class="[menuDown ? '' : 'menu-tr', more && 'max-md:!hidden avata-narrow-more-open']" :data-open="panel === 'model' ? '' : null">
+							<ul>
+								<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
+									<li>
+										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
+											<span class="truncate" x-text="m.model.name"></span>
+											<template x-if="m.model.key === config.model">
+												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
+											</template>
+											<span class="flex gap-2 items-center ms-auto text-content-dimmed">
+												<i class="ti ti-check text-success" x-show="adapter.model.key === m.model.key"></i>
+												<kbd class="w-3 text-xs text-end" x-text="i + 1"></kbd>
+											</span>
+										</button>
+									</li>
+								</template>
+							</ul>
+
+							<hr class="my-1 border-line-dimmed">
+							<button type="button" class="menu-item" data-testid="{{ composer_testid }}-model-more" :class="more && 'bg-intermediate'" :aria-expanded="more.toString()" @click="more = !more">
+								<span>{{ __('More models') }}</span>
+								<i class="ti ti-chevron-right ms-auto text-content-dimmed rtl:rotate-180"></i>
+							</button>
+
+							{% if capabilities|default([])|length > 0 %}
+								<template x-if="adapter.model.capabilities?.function_calling">
+									<div>
+										<hr class="my-1 border-line-dimmed">
+										<button type="button" class="menu-item" @click="panel = null; modal.open('supercharged')">
+											<span>{{ __('Supercharged') }}</span>
+											<i class="ti ti-bolt ms-auto text-content-dimmed" aria-hidden="true"></i>
+										</button>
+									</div>
+								</template>
+							{% endif %}
+						</div>
+
+						<div data-testid="{{ composer_testid }}-model-more-menu" class="w-60 menu md:end-[20.25rem] overflow-y-auto whitespace-normal" :class="menuDown ? '' : 'menu-tr'" :style="{ maxHeight: menuMaxH + 'px' }" :data-open="panel === 'model' && more ? '' : null">
+							<button type="button" class="menu-item md:hidden text-content-dimmed" @click="more = false">
+								<i class="ti ti-chevron-left rtl:rotate-180"></i>
+								<span>{{ __('Back') }}</span>
+							</button>
+							<ul>
+								<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
+									<li>
+										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
+											<span class="truncate" x-text="m.model.name"></span>
+											<template x-if="m.model.key === config.model">
+												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
+											</template>
+											<i class="ti ti-check ms-auto text-success" x-show="adapter.model.key === m.model.key"></i>
+										</button>
+									</li>
+								</template>
+							</ul>
+							<button type="button" class="menu-item text-content-dimmed" data-testid="{{ composer_testid }}-model-picker-all" @click="panel = null; options = null; modal.open(modalName('models'))">
+								<i class="ti ti-search" aria-hidden="true"></i>
+								<span>{{ __('All models') }}</span>
+							</button>
+						</div>
+
+						<button type="button" data-testid="{{ composer_testid }}-model-picker-open" class="flex items-center gap-1 text-xs font-medium h-7 rounded-lg hover:bg-intermediate justify-center px-2 text-content/85 hover:text-content min-w-0 transition-colors duration-150"
+							:class="panel === 'model' && 'bg-intermediate text-content'"
+							:aria-expanded="(panel === 'model').toString()"
+							@click="placeMenu($el.parentElement); panel = panel === 'model' ? null : 'model'">
+							<span class="truncate max-w-40" x-text="adapter.model.name"></span>
+							<i class="ti ti-chevron-down text-xs text-content-dimmed shrink-0 transition-transform duration-150" :class="panel === 'model' && 'rotate-180'" aria-hidden="true"></i>
+						</button>
+					</div>
 				</template>
 
-				{# What is chosen, as chips: a click reopens the choice, the cross takes it back. #}
-				<template x-if="!attachmentsExpanded && assistant">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-assistant-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="showOptions()">
-							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
-							<span class="truncate" x-text="assistant.name"></span>
-						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
-					</span>
-				</template>
-
-				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-work-folder-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
-							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')"></i>
-							<span class="truncate" x-text="workFolderDisplayName()"></span>
-						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="clearWorkFolder()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', workFolderDisplayName())"><i class="ti ti-x"></i></button>
-					</span>
-				</template>
-
-				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-64" data-testid="{{ composer_testid }}-agent-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="panel = 'agent'" x-tooltip.raw="{{ __('Choose the agent') }}">
-							<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-robot'"></i>
-							<span class="truncate" x-text="selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }}"></span>
-						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="chooseAgent(null); agentPlanning = false; agentMode = null" aria-label="{{ __('Back to automatic') }}"><i class="ti ti-x"></i></button>
-					</span>
-				</template>
-
-				{# Ce que l'agent choisi peut faire sans demander (01/10) : la molette du Cinéma des Studios (cinema-wheel.js,
-				   studio-cinema.css), en version fine, à côté de lui. Recréée quand l'agent change : ses modes permis aussi. #}
-				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
-					<template x-for="key in [String(selectedAgentId)]" :key="key">
-						<div class="cinema-panel is-slim" data-testid="{{ composer_testid }}-agent-mode" x-tooltip="agentModeWheel()[agentModeIndex()]?.help">
-							<section class="cinema-col" aria-label="{{ __('What it may do without asking') }}"
-								x-data="cinemaWheel(agentModeWheel().map((m) => ({ value: m.id, label: m.label })), () => agentModeValue(), (v) => setAgentModeValue(v))"
-								@keydown.up.prevent="step(-1)" @keydown.down.prevent="step(1)">
-								<div class="cinema-drum" tabindex="0" @wheel.prevent="step(Math.sign($event.deltaY))" @pointerdown="start($event)" @pointermove="move($event)" @pointerup="end($el.clientHeight)" @pointercancel="end($el.clientHeight)" @click.capture="dragged && ($event.stopPropagation(), dragged = false)">
-									<div class="cinema-track" :class="offset() !== null && 'is-dragging'" :style="'--i:' + index() + ';--drag:' + (offset() ?? 0) + 'px'">
-										<template x-for="(o, i) in options" :key="String(o.value)">
-											<div class="cinema-slot">
-												<button type="button" class="cinema-card" :class="{ 'is-active': i === index(), 'is-near': Math.abs(i - index()) === 1 }" :aria-pressed="i === index() ? 'true' : 'false'" :tabindex="i === index() ? 0 : -1" @click="i === index() ? step(1) : pick(o.value)">
-													<span class="cinema-card-label" x-text="o.label"></span>
-												</button>
-											</div>
+				<template x-if="adapter && !attachmentsExpanded && effortStops(adapter.model).length > 1">
+					<div class="relative shrink-0 avata-composer-popover-anchor">
+						<div data-testid="{{ composer_testid }}-effort-menu" class="w-72 menu whitespace-normal" :class="menuDown ? '' : 'menu-tr'" :data-open="panel === 'effort' ? '' : null">
+							<div class="flex flex-col gap-3 px-3 pt-2 pb-3">
+								<p class="flex gap-2 items-center">
+									<span class="text-content-dimmed">{{ __('Effort') }}</span>
+									<span class="font-semibold" x-text="formatEffortLabel(reasoning)" x-effect="reasoning; riseIn($el)"></span>
+									<i class="ti ti-help-circle ms-auto text-content-dimmed" x-tooltip.raw="{{ __('Higher effort means more thorough responses, but takes longer and uses your limits faster.') }}"></i>
+								</p>
+								<div class="flex justify-between text-xs text-content-dimmed">
+									<span>{{ p__('effort', 'Faster') }}</span>
+									<span>{{ p__('effort', 'Smarter') }}</span>
+								</div>
+								<div class="flex flex-col gap-2">
+									<div data-testid="{{ composer_testid }}-effort-slider" role="slider" tabindex="0"
+										class="relative h-8 rounded-full bg-line-dimmed cursor-grab select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-content/20"
+										x-data="{ dragging: false }" :class="dragging && 'cursor-grabbing'"
+										aria-label="{{ __('Effort') }}" aria-valuemin="0"
+										:aria-valuemax="effortStops(adapter.model).length - 1" :aria-valuenow="effortIndex()" :aria-valuetext="formatEffortLabel(reasoning)"
+										@pointerdown="dragging = true; $el.setPointerCapture($event.pointerId); effortFromPointer($event, $el)"
+										@pointermove="dragging && effortFromPointer($event, $el)"
+										@pointerup="dragging = false" @pointercancel="dragging = false"
+										@keydown.right.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? -1 : 1))"
+										@keydown.left.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? 1 : -1))"
+										@keydown.up.prevent="setEffortIndex(effortIndex() + 1)" @keydown.down.prevent="setEffortIndex(effortIndex() - 1)"
+										@keydown.home.prevent="setEffortIndex(0)" @keydown.end.prevent="setEffortIndex(effortStops(adapter.model).length - 1)">
+										<span class="absolute inset-y-1 start-1 rounded-full bg-content/10 transition-[width] duration-300 ease-out"
+											:style="'width: calc(24px + (100% - 32px) * ' + effortRatio() + ')'"></span>
+										<template x-for="(stop, i) in effortStops(adapter.model)" :key="i">
+											<span class="absolute top-1/2 size-1.5 rounded-full -translate-y-1/2 -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
+												:class="i <= effortIndex() ? 'bg-content/50' : 'bg-content/20'"
+												:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (i / (effortStops(adapter.model).length - 1)) + ')'"></span>
+										</template>
+										<span class="absolute top-1 size-6 rounded-full bg-white shadow-xs ring-1 ring-black/5 transition-[inset-inline-start,transform,box-shadow] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+											:class="dragging && 'scale-110 shadow-sm'"
+											:style="'inset-inline-start: calc(4px + (100% - 32px) * ' + effortRatio() + ')'"></span>
+									</div>
+									<div class="relative h-4">
+										<template x-if="effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) >= 0">
+											<button type="button" class="absolute text-xs whitespace-nowrap -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
+												:class="reasoning === recommendedEffort(adapter.model) ? 'text-content' : 'text-content-dimmed hover:text-content'"
+												@click="reasoning = recommendedEffort(adapter.model)"
+												:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) / (effortStops(adapter.model).length - 1)) + ')'">{{ __('Recommended') }}</button>
 										</template>
 									</div>
 								</div>
-								<div class="cinema-steps">
-									<button type="button" class="cinema-step" @click="step(-1)" :disabled="index() === 0" aria-label="{{ __('Previous') }}"><i class="ti ti-chevron-up"></i></button>
-									<button type="button" class="cinema-step" @click="step(1)" :disabled="index() === options.length - 1" aria-label="{{ __('Next') }}"><i class="ti ti-chevron-down"></i></button>
-								</div>
-							</section>
+							</div>
 						</div>
-					</template>
-				</template>
 
-				<template x-if="!attachmentsExpanded && studioMode && typeof $data.setStudioMode === 'function'">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm" data-testid="{{ composer_testid }}-studio-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 h-full" @click="panel = 'studio'">
-							<i class="ti" :class="studioLoading ? 'ti-loader-2 animate-spin' : (studioMode === 'video' ? 'ti-movie' : 'ti-photo')"></i>
-							<span x-text="studioMode === 'video' ? {{ __('Video')|json_encode|e('html_attr') }} : {{ __('Image')|json_encode|e('html_attr') }}"></span>
+						<button type="button" data-testid="{{ composer_testid }}-effort-toggle" class="flex items-center gap-1 text-xs h-7 rounded-lg hover:bg-intermediate justify-center px-2 text-content-dimmed hover:text-content transition-colors duration-150"
+							:class="panel === 'effort' && 'bg-intermediate text-content'"
+							:aria-expanded="(panel === 'effort').toString()"
+							@click="placeMenu($el.parentElement); panel = panel === 'effort' ? null : 'effort'">
+							<span x-text="formatEffortLabel(reasoning)"></span>
+							<i class="ti ti-chevron-down text-xs shrink-0 transition-transform duration-150" :class="panel === 'effort' && 'rotate-180'" aria-hidden="true"></i>
 						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="setStudioMode(null)" aria-label="{{ __('Text only') }}"><i class="ti ti-x"></i></button>
-					</span>
+					</div>
 				</template>
-
-				{# The plan rendered by an earlier request: start again from it, in the
-				   assistant's usual mode. #}
-				<template x-if="showsAgentControls()">
-					<span class="hidden" x-init="$el.closest('form, div').addEventListener('agent-plan-accepted', event => acceptPlan(event.detail))"></span>
-				</template>
-
-				<div class="flex gap-1 items-center ms-auto">
-					{# The model and its effort, as Claude shows them (13/10): two buttons. The model menu lists
-					   four models (keys 1 to 4), « More models » flies out with the rest; the effort is a slider
-					   from faster to smarter, the recommended stop marked. An agent works with the capability it
-					   was published with: the chat model shown here would say otherwise. #}
-					<template x-if="adapter && !attachmentsExpanded">
-						<div class="relative min-w-0" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
-							<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu menu-tr whitespace-normal overflow-visible" :class="more && 'max-md:!hidden'" :data-open="panel === 'model' ? '' : null">
-								<ul>
-									<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
-										<li>
-											<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-												<span class="truncate" x-text="m.model.name"></span>
-												<template x-if="m.model.key === config.model">
-													<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
-												</template>
-												<span class="flex gap-2 items-center ms-auto text-content-dimmed">
-													<i class="ti ti-check text-success" x-show="adapter.model.key === m.model.key"></i>
-													<span class="w-3 text-xs text-end" x-text="i + 1"></span>
-												</span>
-											</button>
-										</li>
-									</template>
-								</ul>
-
-								{# Always there: it also leads to the search over every model. #}
-								<hr>
-								<button type="button" class="menu-item" data-testid="{{ composer_testid }}-model-more" :class="more && 'bg-intermediate'" :aria-expanded="more.toString()" @click="more = !more">
-									<span>{{ __('More models') }}</span>
-									<i class="ti ti-chevron-right ms-auto text-content-dimmed rtl:rotate-180"></i>
-								</button>
-
-								{% if capabilities|default([])|length > 0 %}
-									<template x-if="adapter.model.capabilities?.function_calling">
-										<div>
-											<hr>
-											<button type="button" class="menu-item" @click="panel = null; modal.open('supercharged')">
-												<span>{{ __('Supercharged') }}</span>
-												<i class="ti ti-bolt ms-auto text-content-dimmed" aria-hidden="true"></i>
-											</button>
-										</div>
-									</template>
-								{% endif %}
-							</div>
-
-							{# « More models »: beside the menu on a large screen, in its place on a phone. #}
-							<div data-testid="{{ composer_testid }}-model-more-menu" class="w-60 menu menu-tr md:end-[20.25rem] max-h-[60vh] overflow-y-auto whitespace-normal" :data-open="panel === 'model' && more ? '' : null">
-								<button type="button" class="menu-item md:hidden text-content-dimmed" @click="more = false">
-									<i class="ti ti-chevron-left rtl:rotate-180"></i>
-									<span>{{ __('Back') }}</span>
-								</button>
-								<ul>
-									<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
-										<li>
-											<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-												<span class="truncate" x-text="m.model.name"></span>
-												<template x-if="m.model.key === config.model">
-													<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
-												</template>
-												<i class="ti ti-check ms-auto text-success" x-show="adapter.model.key === m.model.key"></i>
-											</button>
-										</li>
-									</template>
-								</ul>
-								<button type="button" class="menu-item text-content-dimmed" data-testid="{{ composer_testid }}-model-picker-all" @click="panel = null; options = null; modal.open(modalName('models'))">
-									<i class="ti ti-search" aria-hidden="true"></i>
-									<span>{{ __('All models') }}</span>
-								</button>
-							</div>
-
-							<button type="button" data-testid="{{ composer_testid }}-model-picker-open" class="flex items-center text-sm h-8 rounded-xl hover:bg-line-dimmed justify-center px-2 border border-transparent hover:border-line min-w-0"
-								:class="panel === 'model' && 'bg-line-dimmed border-line'"
-								:aria-expanded="(panel === 'model').toString()"
-								@click="panel = panel === 'model' ? null : 'model'">
-								<span class="truncate" x-text="adapter.model.name"></span>
-							</button>
-						</div>
-					</template>
-
-					<template x-if="adapter && !attachmentsExpanded && effortStops(adapter.model).length > 1">
-						<div class="relative shrink-0">
-							<div data-testid="{{ composer_testid }}-effort-menu" class="w-72 menu menu-tr whitespace-normal" :data-open="panel === 'effort' ? '' : null">
-								<div class="flex flex-col gap-3 px-3 pt-2 pb-3">
-									<p class="flex gap-2 items-center">
-										<span class="text-content-dimmed">{{ __('Effort') }}</span>
-										<span class="font-bold" x-text="formatEffortLabel(reasoning)" x-effect="reasoning; riseIn($el)"></span>
-										<i class="ti ti-help-circle ms-auto text-content-dimmed" x-tooltip.raw="{{ __('Higher effort means more thorough responses, but takes longer and uses your limits faster.') }}"></i>
-									</p>
-									<div class="flex justify-between text-xs text-content-dimmed">
-										<span>{{ p__('effort', 'Faster') }}</span>
-										<span>{{ p__('effort', 'Smarter') }}</span>
-									</div>
-									{# A slider of our own (13/10): a pill track with one dot per stop, a ball that rolls
-									   there with a slight spring, the part behind it filled. Pointer, touch and keyboard. #}
-									<div class="flex flex-col gap-2">
-										<div data-testid="{{ composer_testid }}-effort-slider" role="slider" tabindex="0"
-											class="relative h-8 rounded-full bg-line-dimmed cursor-grab select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-content/20"
-											x-data="{ dragging: false }" :class="dragging && 'cursor-grabbing'"
-											aria-label="{{ __('Effort') }}" aria-valuemin="0"
-											:aria-valuemax="effortStops(adapter.model).length - 1" :aria-valuenow="effortIndex()" :aria-valuetext="formatEffortLabel(reasoning)"
-											@pointerdown="dragging = true; $el.setPointerCapture($event.pointerId); effortFromPointer($event, $el)"
-											@pointermove="dragging && effortFromPointer($event, $el)"
-											@pointerup="dragging = false" @pointercancel="dragging = false"
-											@keydown.right.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? -1 : 1))"
-											@keydown.left.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? 1 : -1))"
-											@keydown.up.prevent="setEffortIndex(effortIndex() + 1)" @keydown.down.prevent="setEffortIndex(effortIndex() - 1)"
-											@keydown.home.prevent="setEffortIndex(0)" @keydown.end.prevent="setEffortIndex(effortStops(adapter.model).length - 1)">
-											<span class="absolute inset-y-1 start-1 rounded-full bg-content/10 transition-[width] duration-300 ease-out"
-												:style="'width: calc(24px + (100% - 32px) * ' + effortRatio() + ')'"></span>
-											<template x-for="(stop, i) in effortStops(adapter.model)" :key="i">
-												<span class="absolute top-1/2 size-1.5 rounded-full -translate-y-1/2 -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
-													:class="i <= effortIndex() ? 'bg-content/50' : 'bg-content/20'"
-													:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (i / (effortStops(adapter.model).length - 1)) + ')'"></span>
-											</template>
-											<span class="absolute top-1 size-6 rounded-full bg-white shadow-md ring-1 ring-black/5 transition-[inset-inline-start,transform,box-shadow] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
-												:class="dragging && 'scale-110 shadow-lg'"
-												:style="'inset-inline-start: calc(4px + (100% - 32px) * ' + effortRatio() + ')'"></span>
-										</div>
-										<div class="relative h-4">
-											<template x-if="effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) >= 0">
-												<button type="button" class="absolute text-xs whitespace-nowrap -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
-													:class="reasoning === recommendedEffort(adapter.model) ? 'text-content' : 'text-content-dimmed hover:text-content'"
-													@click="reasoning = recommendedEffort(adapter.model)"
-													:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) / (effortStops(adapter.model).length - 1)) + ')'">{{ __('Recommended') }}</button>
-											</template>
-										</div>
-									</div>
-								</div>
-							</div>
-
-							<button type="button" data-testid="{{ composer_testid }}-effort-toggle" class="flex items-center text-sm h-8 rounded-xl hover:bg-line-dimmed justify-center px-2 border border-transparent hover:border-line text-content-dimmed hover:text-content"
-								:class="panel === 'effort' && 'bg-line-dimmed border-line text-content'"
-								:aria-expanded="(panel === 'effort').toString()"
-								@click="panel = panel === 'effort' ? null : 'effort'"
-								x-text="formatEffortLabel(reasoning)"></button>
-						</div>
-					</template>
-
-				{% if chat_enabled %}
-					{% if dictation %}
-						<template x-if="adapter && !prompt && !recording && !composerShowsStop">
-							<button type="button" class="text-content-dimmed hover:text-content gap-1 size-8 rounded-xl hover:bg-line-dimmed flex justify-center items-center group hover:border hover:border-line" :aria-label="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" x-tooltip="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" @click="isRecording ? stopRecording() : startRecording()">
-								<template x-if="!isRecording">
-									<i class="ti ti-microphone text-2xl"></i>
-								</template>
-
-								<template x-if="isRecording">
-									<i class="ti ti-player-stop-filled text-2xl hidden group-hover:block"></i>
-								</template>
-
-								<template x-if="isRecording">
-									<template x-for="bar in visualizerBars" :key="bar.id">
-										<div :style="`height: ${bar.height}px`" class="w-1 rounded-full transition-all duration-100 ease-out group-hover:hidden" :class="bar.active ? 'bg-content' : 'bg-line'"></div>
-									</template>
-								</template>
-							</button>
-						</template>
-					{% endif %}
-
-					{# Send, or stop while a generation runs. #}
-					<template x-if="adapter && (composerShowsStop || canSend || {{ dictation ? 'false' : 'true' }})">
-						<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-xl" :processing="isStoppingGeneration || sendingAgentMessage" :disabled="!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage)" :aria-label="composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }}" @click.prevent.stop="composerShowsStop ? stopAllGenerations() : submit()">
-							{% include "/snippets/spinner.twig" %}
-
-							<template x-if="!isStoppingGeneration">
-								<i class="ti" :class="composerShowsStop ? 'ti-player-stop-filled' : 'ti-arrow-up'"></i>
-							</template>
-						</button>
-					</template>
-
-					<template x-if="!adapter">
-						<a href="app/billing" class="p-0 size-8 button button-dimmed rounded-xl" data-testid="{{ composer_testid }}-no-model" x-tooltip.raw="{{ __('Upgrade your plan') }}">
-							<i class="ti ti-lock-up"></i>
-						</a>
-					</template>
-				{% else %}
-					<a href="app/billing" class="p-0 size-8 button button-dimmed rounded-xl" x-tooltip.raw="{{ __('Upgrade your plan') }}">
-						<i class="ti ti-lock-up"></i>
-					</a>
-				{% endif %}
 			</div>
 		</div>
 	</div>
 </form>
 
-{# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
-   portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
-{% set studio_modal_prefix = 'studio-' %}
-{# Its price, as the Studio's box shows it (media-composer.twig): it follows the model and the settings chosen. #}
-{% set studio_cost %}
-	{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-		<template x-if="generationEstimate() > 0">
-			<span class="flex gap-1 items-center ms-auto text-xs font-semibold shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
-				<i class="text-base ti ti-coins"></i>
-				<x-credit data-empty-label="—" :data-value="generationEstimate()" format="{{ __(":count") }}"></x-credit>
-			</span>
-		</template>
-	{% endif %}
-{% endset %}
-<template x-if="$data.studioMode === 'image' && $data.studioServices?.image">
-	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
+{# Not in the floating panel of a Studio page (`studio_islands: false`, 23/11): the page is the Studio already, and
+   these two islands with their models, options and styles windows weighed ~100 KB of every Studio page. #}
+{% if (studio_islands is not defined or studio_islands) %}
+{# Chat V2 (23/11): the Image or Video studio of the Studio mode comes from /app/chat-studio-island the first time
+   the mode is chosen (snippets/chat/studio-island.twig), not with every Chat page: most visits never use it. The
+   answer is kept for the next switch. #}
+{% for kind in ['image', 'video'] %}
+<template x-if="$data.studioMode === '{{ kind }}' && $data.studioServices?.{{ kind }}">
+	<div x-init="(window.chatStudioIslands ??= {})['{{ kind }}:{{ composer_testid }}'] ??= fetch(new URL('app/chat-studio-island?kind={{ kind }}&slot={{ composer_testid|url_encode }}', document.baseURI), { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status));
+		window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'].then(html => window.avataworkInsertMarkup($el, html)).catch(() => { delete window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'] })"></div>
 </template>
-<template x-if="$data.studioMode === 'video' && $data.studioServices?.video">
-	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
-</template>
-{% set studio_modal_prefix = '' %}
+{% endfor %}
+{% endif %}
 
 {% include "/snippets/media-library-picker-modal.twig" with {picker_name: 'chat-library', picker_submit: __('Attach'), picker_heading: __('Your Library'),
 	picker_empty: __('Nothing of this type in your Library yet.'),

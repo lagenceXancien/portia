@@ -156,6 +156,13 @@ final class MessageResourceToolPartsTest extends TestCase
         self::assertSame('text', $data['parts'][0]['type']);
         self::assertStringContainsString('PDF is ready', $data['parts'][0]['text']);
         self::assertSame($data['parts'][0]['text'], $data['content']);
+
+        // Mid-stream the answer text has not arrived yet: no fallback then.
+        $live = (new MessageResource($message, ['conversation', 'streaming']))->jsonSerialize();
+        self::assertSame([], array_values(array_filter(
+            $live['parts'],
+            static fn(array $part): bool => ($part['type'] ?? null) === 'text'
+        )));
     }
 
     /**

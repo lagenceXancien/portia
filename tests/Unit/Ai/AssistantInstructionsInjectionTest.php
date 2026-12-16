@@ -58,12 +58,17 @@ final class AssistantInstructionsInjectionTest extends TestCase
             $source = file_get_contents($root . '/' . $relativePath) ?: '';
 
             self::assertStringContainsString(
-                '$instructions = $this->instructions->build($message, $model);',
+                '$instructionSplit = $this->instructions->buildSplit($message, $model);',
                 $source,
                 $relativePath
             );
             self::assertStringContainsString(
                 '$body[\'instructions\'] = $instructions;',
+                $source,
+                $relativePath
+            );
+            self::assertStringContainsString(
+                'attachToOpenAiInput',
                 $source,
                 $relativePath
             );

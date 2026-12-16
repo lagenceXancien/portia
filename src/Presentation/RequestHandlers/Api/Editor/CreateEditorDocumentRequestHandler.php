@@ -46,6 +46,8 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         private EntityManagerInterface $em,
         ?EditorDocumentFormatter $formatter = null,
         private ?WorkFolderRepositoryInterface $folders = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\Presentation\Services\EditorFileImport $import = null,
     ) {
         $this->formatter = $formatter ?? new EditorDocumentFormatter();
     }
@@ -67,7 +69,13 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        $content = (string) ($payload->content ?? '');
+        // A file given with the page (dropped on a project) is its text from the start: whoever waits for this
+        // document, a process step or an Agent, never meets an empty page (recette 11/12).
+        // ponytail: a file over 200,000 characters is cut without a word here; say it when one is met.
+        $file = $request->getUploadedFiles()['file'] ?? null;
+        $content = $file !== null && $this->import !== null
+            ? $this->import->read($file)['markdown']
+            : (string) ($payload->content ?? '');
         $editorValue = property_exists($payload, 'editor_value')
             ? $this->formatter->normalizeEditorValue($payload->editor_value)
             : $this->formatter->markdownToEditorValue($content);
@@ -103,6 +111,10 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
             }
 
             $document->setWorkFolder($folder)->addMeta('work_folder_name', $folder->getName());
+            // Created with « Avec le style du projet » (lot 8 of « Projets »): the AI follows its style in this page.
+            if (filter_var($payload->project_style ?? false, FILTER_VALIDATE_BOOL)) {
+                $document->addMeta('project_style', true);
+            }
             if ($folder->getParent()) {
                 $document
                     ->addMeta('work_folder_parent_id', (string) $folder->getParent()->getId())
@@ -112,6 +124,10 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
 
         $this->documents->add($document);
         $this->em->flush();
+        if ($document->getWorkFolder() !== null) {
+            $this->missionEvents?->documentAdded($document->getWorkFolder(), $document,
+                byAgent: isset($request->getServerParams()[\Presentation\Services\PortiaApi::AGENT]));
+        }
 
         return new JsonResponse(
             new EditorDocumentResource($document, $this->formatter),

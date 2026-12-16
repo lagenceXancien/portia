@@ -27,11 +27,11 @@ use Shared\Infrastructure\Bootstrappers\MailerBootstrapper;
 use Shared\Infrastructure\Bootstrappers\PreferencesBootstrapper;
 use Shared\Infrastructure\Bootstrappers\RoutingBootstrapper;
 use Stat\Infrastructure\StatModuleBootstrapper;
+use User\Infrastructure\AdminRoleBootstrapper;
 use User\Infrastructure\UserModuleBootstrapper;
 use Microsoft\Infrastructure\MicrosoftModuleBootstrapper;
 use VisualStudio\Infrastructure\VisualStudioModuleBootstrapper;
 use Voice\Infrastructure\VoiceModuleBootstrapper;
-use Watch\Infrastructure\WatchModuleBootstrapper;
 use WorkFolder\Infrastructure\WorkFolderModuleBootstrapper;
 use Workspace\Infrastructure\WorkspaceModuleBootstrapper;
 
@@ -44,6 +44,7 @@ return [
     WorkspaceModuleBootstrapper::class,
     OptionModuleBootstrapper::class,
     UserModuleBootstrapper::class,
+    AdminRoleBootstrapper::class,
     MicrosoftModuleBootstrapper::class,
     ComposioModuleBootstrapper::class,
     RagModuleBootstrapper::class,
@@ -55,10 +56,10 @@ return [
     AiModuleBootstrapper::class,
     \AgentWork\Infrastructure\AgentWorkModuleBootstrapper::class,
     McpModuleBootstrapper::class, // after Ai: attaches to its tool collection
+    \Companion\Infrastructure\CompanionModuleBootstrapper::class, // after Ai: offers the Chat a tool
     ImportModuleBootstrapper::class,
     StatModuleBootstrapper::class,
     WorkFolderModuleBootstrapper::class,
-    WatchModuleBootstrapper::class,
     ClientPresentationModuleBootstrapper::class,
     ProgressionModuleBootstrapper::class,
     VisualStudioModuleBootstrapper::class,

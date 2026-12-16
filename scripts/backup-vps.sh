@@ -60,7 +60,7 @@ dump() { mysqldump --single-transaction --quick --routines --triggers --no-table
     -h "${DB_HOST:-127.0.0.1}" -P "${DB_PORT:-3306}" -u "$DB_USER" -p"$DB_PASSWORD" "$DB_NAME"; }
 
 # Ce qui fait l'état de l'application, en dehors du code.
-STATE=(public_html/uploads var/private var/security var/registry var/microsoft-local var/watch-workflows)
+STATE=(public_html/uploads var/private var/security var/registry var/microsoft-local)
 STATE_FILES=(.env var/agent-work-local.json)
 
 if [[ "${1:-}" == "--check" ]]; then

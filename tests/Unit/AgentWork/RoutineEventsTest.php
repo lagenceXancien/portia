@@ -37,7 +37,7 @@ final class RoutineEventsTest extends TestCase
     public function testEachNewEventIsEmittedOnceWithItsFolderAndThoseAboveIt(): void
     {
         [$store, $events, $workspace, $owner, $em] = $this->setUpEvents();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site', $owner))->setParent($client);
 
         // A transcript linked to the project: a document added, and a meeting transcribed.
@@ -71,12 +71,30 @@ final class RoutineEventsTest extends TestCase
         self::assertSame('Le logo plus grand', $byType['presentation.changes_requested']['context']['message']);
     }
 
+    /** « Projets », 18/11: a project made in a team is « a project is created »; processes still hear a folder. */
+    public function testAProjectCreatedInATeamIsItsOwnEvent(): void
+    {
+        [$store, $events, $workspace, $owner] = $this->setUpEvents();
+        $team = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'Lucioles', $owner);
+        $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Fête', $owner))->setParent($team);
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Affiches', $owner))->setParent($project);
+
+        $events->folderCreated($project);
+        $events->folderCreated($folder);
+
+        $routines = array_map(static fn (array $row): string => $row['payload']['type'], $store->list('trigger_event', (string) $workspace->getId()));
+        sort($routines);
+        self::assertSame(['folder.created', 'project.created'], $routines);
+        $processes = array_map(static fn (array $row): string => $row['payload']['type'], $store->list('process_event', (string) $workspace->getId()));
+        self::assertSame(['folder.created', 'folder.created'], $processes);
+    }
+
     /** 27/10: where Agents are off, events are still kept, for a process waiting for one. */
     public function testAnEventIsKeptEvenWhereAgentsAreOff(): void
     {
         [$store, , $workspace, $owner, $em] = $this->setUpEvents();
         $events = new MissionSourceEvents($store, new RuntimeProfile(['enabled' => false]), $em);
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site', $owner))->setParent($client);
         $task = new WorkFolderTaskEntity($project, 'Livrer', Fixtures::document($workspace, $owner, 'Livrer'), $owner);
         $task->setStatus(WorkFolderTaskStatus::DONE);
@@ -84,21 +102,6 @@ final class RoutineEventsTest extends TestCase
         $events->taskCompleted($task);
 
         self::assertCount(1, $store->list('trigger_event', (string) $workspace->getId()));
-    }
-
-    /** 27/10: the folders a work structure creates are heard like folders created by hand. */
-    public function testFoldersAWorkStructureCreatesAreHeard(): void
-    {
-        [$store, $events, $workspace, $owner, $em] = $this->setUpEvents();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
-        $phase = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Cadrage', $owner))->setParent($client);
-        $em->method('find')->willReturnCallback(static fn (string $class, $id) => (string) $id === (string) $phase->getId() ? $phase : null);
-
-        $events->workSystemApplied(['folders' => [['id' => (string) $phase->getId()], ['id' => '01a00000-0000-7000-8000-000000000000']]]);
-
-        $rows = $store->list('trigger_event', (string) $workspace->getId());
-        self::assertSame(['folder.created'], array_map(static fn (array $row): string => $row['payload']['type'], $rows));
-        self::assertSame((string) $client->getId(), $rows[0]['payload']['folder_id']);
     }
 
     public function testAClientRoutineHearsItsProjectsButNotItsNeighbours(): void

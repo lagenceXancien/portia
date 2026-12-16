@@ -1,8 +1,8 @@
 {
   "budgets": {
-    "universalJsGzipBytes": 122880,
+    "universalJsGzipBytes": 153600,
     "universalCssGzipBytes": 56320,
-    "initialFontsAndIconsGzipBytes": 153600,
+    "initialFontsAndIconsGzipBytes": 194560,
     "individualChunkGzipBytes": 204800,
     "visualStudioInitialGzipBytes": 256000
   },

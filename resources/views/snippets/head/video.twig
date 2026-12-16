@@ -9,3 +9,13 @@
 </template>
 
 {% include "/snippets/head/work-folder-link.twig" %}
+{% if ax_brain.active|default(false) %}
+<template x-if="item.output_file && $itemState.success(item.state)">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); fileIntoSharePoint(item)">
+			<i class="ti ti-brand-office"></i>
+			{{ p__('button', 'File into SharePoint') }}
+		</button>
+	</li>
+</template>
+{% endif %}

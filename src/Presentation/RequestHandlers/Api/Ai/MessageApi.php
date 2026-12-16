@@ -183,6 +183,8 @@ class MessageApi extends ConversationApi implements
 
         if (property_exists($payload, 'work_folder_id') && $payload->work_folder_id) {
             $cmd->setWorkFolder($payload->work_folder_id);
+            // « Style du projet » (lot 8 of « Projets »): only with a project.
+            $cmd->projectStyle = filter_var($payload->project_style ?? false, FILTER_VALIDATE_BOOL);
         }
 
         // Answers to a clarifying-questions call left pending on parent_id.

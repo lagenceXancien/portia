@@ -1,0 +1,49 @@
+{# « Choisir qui » (trou n°3): everyone, positions, teams, people, for the audience `a.id` of $store.agentAccess —
+   an Agent, or since 20/11 the makers of the processes. #}
+<template x-if="$store.agentAccess.open === a.id">
+	<div class="grid grid-cols-1 gap-4 p-4 rounded-2xl md:grid-cols-2 bg-intermediate">
+		<label class="text-sm font-semibold md:col-span-2">
+			<input type="checkbox" class="checkbox" :checked="$store.agentAccess.isAll(a.id)" @change="$store.agentAccess.toggleAll(a.id)">
+			<span>{{ __('All members') }}</span>
+		</label>
+		<div class="flex flex-col gap-2" x-show="!$store.agentAccess.isAll(a.id)">
+			<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'Positions') }}</div>
+			<template x-if="!$store.agentAccess.positions.length">
+				<p class="text-sm text-content-dimmed">{{ __('Add a position above first.') }}</p>
+			</template>
+			<template x-for="p in $store.agentAccess.positions" :key="p.id">
+				<label class="text-sm">
+					<input type="checkbox" class="checkbox" :checked="$store.agentAccess.has(a.id, 'positions', p.id)" @change="$store.agentAccess.toggle(a.id, 'positions', p.id)">
+					<span x-text="p.name"></span>
+				</label>
+			</template>
+		</div>
+		{# A whole team: whoever reads its folder (trou n°3, 26/10), named as the workspace names its teams. #}
+		<div class="flex flex-col gap-2" x-show="!$store.agentAccess.isAll(a.id) && $store.agentAccess.teamList.length > 0">
+			<div class="text-xs font-semibold text-content-dimmed" x-text="$store.workspace.team_labels?.plural || '{{ p__('input-value', 'Teams')|e('js') }}'"></div>
+			<template x-for="t in $store.agentAccess.teamList" :key="t.id">
+				<label class="text-sm">
+					<input type="checkbox" class="checkbox" :checked="$store.agentAccess.has(a.id, 'teams', t.id)" @change="$store.agentAccess.toggle(a.id, 'teams', t.id)">
+					<span x-text="t.name"></span>
+				</label>
+			</template>
+		</div>
+		<div class="flex flex-col gap-2" x-show="!$store.agentAccess.isAll(a.id)">
+			<div class="text-xs font-semibold text-content-dimmed">{{ p__('heading', 'People') }}</div>
+			<template x-for="m in $store.agentAccess.memberList.filter((m) => !m.owner)" :key="m.id">
+				<label class="text-sm">
+					<input type="checkbox" class="checkbox" :checked="$store.agentAccess.has(a.id, 'users', m.id)" @change="$store.agentAccess.toggle(a.id, 'users', m.id)">
+					<span x-text="m.name || m.email"></span>
+				</label>
+			</template>
+			<template x-if="!$store.agentAccess.memberList.some((m) => !m.owner)">
+				<p class="text-sm text-content-dimmed">{{ __('No member yet.') }}</p>
+			</template>
+		</div>
+		{# Each tick saves at once (17/11): say so, and give a way to close. #}
+		<div class="flex gap-3 justify-end items-center md:col-span-2">
+			<span class="flex gap-1 items-center text-xs text-success" x-show="$store.agentAccess.saved" x-transition.opacity role="status"><i class="ti ti-check" aria-hidden="true"></i>{{ __('Saved') }}</span>
+			<button type="button" class="button button-sm button-outline" @click="$store.agentAccess.open = null">{{ __('OK') }}</button>
+		</div>
+	</div>
+</template>

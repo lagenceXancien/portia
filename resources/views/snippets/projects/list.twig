@@ -1,0 +1,6 @@
+{# Claude-style 2-column grid of compact horizontal project cards. `items` is the JS expression of the projects. #}
+<ul class="grid grid-cols-1 gap-3 md:grid-cols-2" role="list" aria-label="{{ p__('heading', 'Projects') }}">
+	<template x-for="project in {{ items }}" :key="project.id">
+		{% include "/snippets/projects/card.twig" %}
+	</template>
+</ul>

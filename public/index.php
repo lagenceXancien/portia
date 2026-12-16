@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Presentation\ServerRequestHandler;
 use Psr\Container\NotFoundExceptionInterface;
+use Shared\Infrastructure\Http\AfterResponse;
 use Shared\Infrastructure\Persistence\ResponsePersistenceFinalizer;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 
@@ -54,3 +55,6 @@ $container->get(PerformanceRecorder::class)->recordRequest(
 // The response is emitted only after persistence has succeeded or has been
 // explicitly discarded.
 $emitter->emit($response);
+
+// Long work that answered at once (meetings) ends here, the page released.
+$container->get(AfterResponse::class)->run();

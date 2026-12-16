@@ -43,6 +43,7 @@ class SpeechesApi extends AiServicesApi implements
         private VoiceRepositoyInterface $voiceRepo,
         private VoiceAccessControl $voiceAccessControl,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -57,6 +58,8 @@ class SpeechesApi extends AiServicesApi implements
         $this->features?->assert($ws, 'voiceover');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
         $payload = (object) $request->getParsedBody();
         $requestedModel = property_exists($payload, 'model')
             ? trim((string) $payload->model)
@@ -118,6 +121,8 @@ class SpeechesApi extends AiServicesApi implements
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
+
+        $this->filing?->file($folder, $speech, $user);
 
         return new JsonResponse(
             new SpeechResource($speech)

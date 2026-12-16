@@ -1,0 +1,198 @@
+{% extends "/layouts/main.twig" %}
+
+{% set nav_mode = 'settings' %}
+{% set active_menu = '/app/settings/computers' %}
+
+{% block title p__('title', 'My computers')|title %}
+
+{% set strings = {
+	unlink_confirm: __('Unlink this computer? The Chat will no longer reach it, and the app on it will ask to be linked again.'),
+	unlinked: __('The computer is unlinked.'),
+	linked: __('The computer is linked. You can go back to the Portia app on it.'),
+	refused: __('The link was refused. Nothing was shared with that computer.'),
+	expired: __('This code is unknown or has expired. Start again from the Portia app on your computer.'),
+	folder_added: __('The folder is added.'),
+	no_answer: __('The computer did not answer. Check that the Portia app is running on it.'),
+	undo_confirm: __('Undo this write? The file goes back to what it was before, or is removed if it was new.'),
+	undone: __('The write is undone.'),
+} %}
+
+{% block template %}
+	<div class="flex flex-col gap-2 items-start">
+		<a href="app/settings" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
+			<span>{{ p__('button', 'Settings') }}</span>
+			<i class="ti ti-chevron-right"></i>
+		</a>
+
+		<h1>{{ p__('heading', 'My computers') }}</h1>
+	</div>
+
+	<div class="flex flex-col gap-2" x-data="companionComputers({{ strings|json_encode|e('html_attr') }})" @companion-folder-picked.window="load()">
+		{# A computer waiting for its code to be confirmed #}
+		<template x-if="pairing && !decided">
+			<section class="flex flex-col gap-6 box" data-density="comfortable" data-testid="companion-pairing">
+				<div class="flex flex-col gap-2">
+					<h2 x-text="`{{ __('Link « :name » to your account?') }}`.replace(':name', pairing.name)"></h2>
+					<p class="text-sm text-content-dimmed">
+						{{ __('Check that this code is the one shown in the Portia app on your computer. If it is not, refuse.') }}
+					</p>
+				</div>
+
+				<div class="py-4 font-mono text-3xl font-semibold tracking-widest text-center rounded-lg bg-intermediate" x-text="pairing.code"></div>
+
+				<div class="flex flex-wrap gap-2 justify-end">
+					<button type="button" class="button button-outline" @click="decide(false)" :disabled="deciding">
+						{{ p__('button', 'Refuse') }}
+					</button>
+					<button type="button" class="button" @click="decide(true)" :processing="deciding" data-testid="companion-approve">
+						<i class="ti ti-device-laptop"></i>
+						{{ p__('button', 'Link this computer') }}
+					</button>
+				</div>
+			</section>
+		</template>
+
+		<template x-if="decided">
+			<section class="flex gap-4 items-center box" data-testid="companion-decided">
+				<x-avatar :icon="decided === 'linked' ? 'circle-check' : 'info-circle'"></x-avatar>
+				<p class="text-sm" x-text="strings[decided]"></p>
+			</section>
+		</template>
+
+		<template x-if="loaded && devices.length === 0">
+			<section class="flex flex-col gap-2 box" data-density="comfortable" data-testid="companion-empty">
+				<h2>{{ p__('heading', 'Linked computers') }}</h2>
+				<p class="text-sm text-content-dimmed">
+					{{ __('No computer linked yet. Install the Portia app on your Windows computer, then choose « Relier à Portia » in it.') }}
+				</p>
+			</section>
+		</template>
+
+		{# Each linked computer: its folders, what is allowed without asking, what the Chat did there #}
+		<template x-for="device in devices" :key="device.id">
+			<section class="flex flex-col gap-6 box" data-density="comfortable" data-testid="companion-device">
+				<div class="flex flex-wrap gap-4 justify-between items-center">
+					<div class="flex gap-3 items-center min-w-0">
+						<x-avatar icon="device-laptop"></x-avatar>
+						<div class="min-w-0">
+							<h2 class="truncate" x-text="device.name"></h2>
+							<span class="flex gap-1 items-center text-xs text-content-dimmed">
+								<span class="inline-block w-2 h-2 rounded-full" :class="device.online ? 'bg-success' : 'bg-line'"></span>
+								<span x-text="device.online ? '{{ __('Online')|e('js') }}' : '{{ __('Not connected')|e('js') }}'"></span>
+							</span>
+						</div>
+					</div>
+					<button type="button" class="shrink-0 button button-outline button-sm text-failure" @click="unlink(device)">
+						{{ p__('button', 'Unlink') }}
+					</button>
+				</div>
+
+				{# Folders: chosen here, in an explorer the computer serves; it refuses system folders on its own #}
+				<div class="flex flex-col gap-3">
+					<div class="flex flex-wrap gap-2 justify-between items-center">
+						<h3>{{ p__('heading', 'Authorized folders') }}</h3>
+						<button type="button" class="button button-outline button-sm" @click="addFolder(device)"
+							:disabled="!device.online || !!asking[device.id]" data-testid="companion-add-folder">
+							<i class="ti ti-folder-plus"></i>
+							{{ p__('button', 'Add a folder') }}
+						</button>
+					</div>
+
+					{# 24/11: the folders live in the projects; this list is where they are authorized and where they are filed. #}
+					<p class="text-sm text-content-dimmed">
+						{{ __('To work with a folder in a project, open the project, then Create › Add › « A folder of my computer ».') }}
+						<a href="app/work-folders" class="underline">{{ __('See my projects') }}</a>
+					</p>
+					<p class="text-sm text-content-dimmed" x-show="device.folders.length === 0">
+						{{ __('No folder yet. The Chat can only work in the folders you add.') }}
+					</p>
+					<template x-for="folder in device.folders" :key="folder.path">
+						<div class="flex gap-3 justify-between items-center" data-testid="companion-folder">
+							<div class="flex gap-2 items-center min-w-0">
+								<i class="ti ti-folder text-content-dimmed"></i>
+								<div class="min-w-0">
+									<p class="text-sm truncate" x-text="folder.label"></p>
+									<p class="text-xs truncate text-content-dimmed" x-text="folder.path"></p>
+									<p class="flex flex-wrap gap-x-2 text-xs text-content-dimmed" x-show="(folder.projects || []).length > 0" data-testid="companion-folder-projects">
+										<template x-for="project in (folder.projects || [])" :key="project.id">
+											<a :href="`app/work-folders/${project.id}`" class="underline truncate max-w-48"
+												x-text="`{{ __('In the project « :name »')|e('js') }}`.replace(':name', project.name)"></a>
+										</template>
+									</p>
+								</div>
+								<span class="shrink-0 text-xs text-content-dimmed" x-show="hasRule(device, folder)">· {{ __('writes without asking') }}</span>
+							</div>
+							<button type="button" class="shrink-0 button button-outline button-sm" @click="removeFolder(device, folder)" :disabled="!!asking[device.id]">
+								{{ p__('button', 'Take back') }}
+							</button>
+						</div>
+					</template>
+				</div>
+
+				{# Standing permissions #}
+				<div class="flex flex-col gap-3" x-show="(device.rules || []).length > 0">
+					<h3>{{ p__('heading', 'Allowed without asking') }}</h3>
+					<template x-for="rule in device.rules" :key="rule.path">
+						<div class="flex gap-3 justify-between items-center" data-testid="companion-rule">
+							<p class="text-sm truncate" x-text="`{{ __('Write files in « :folder »')|e('js') }}`.replace(':folder', rule.label)"></p>
+							<button type="button" class="shrink-0 button button-outline button-sm" @click="removeRule(device, rule)" :disabled="!!asking[device.id]">
+								{{ p__('button', 'Take back') }}
+							</button>
+						</div>
+					</template>
+				</div>
+
+				{# What the Chat did there #}
+				<div class="flex flex-col gap-3">
+					<h3>{{ p__('heading', 'Activity') }}</h3>
+					{# x-if, not x-show: seen on the recette (25/11), the x-show here kept its first value once the list loaded. #}
+					<template x-if="(activity[device.id] || []).length === 0">
+						<p class="text-sm text-content-dimmed">{{ __('Nothing yet.') }}</p>
+					</template>
+					<div class="flex flex-col divide-y divide-line-dimmed">
+						<template x-for="entry in (activity[device.id] || [])" :key="entry.id">
+							<div class="flex flex-wrap gap-3 justify-between items-center py-2" data-testid="companion-activity">
+								<div class="min-w-0 grow basis-60">
+									<p class="text-sm truncate" :title="entry.path" x-text="entry.summary || ({
+										list_folder: '{{ __('List')|e('js') }}',
+										read_file: '{{ __('Reading')|e('js') }}',
+										write_file: '{{ __('Writing')|e('js') }}',
+										run_command: '{{ __('Command')|e('js') }}',
+										add_folder: '{{ __('Folder access')|e('js') }}',
+									}[entry.kind] || '') + ' · ' + (entry.path.split(/[\\/]/).filter(Boolean).pop() || entry.path)"></p>
+									<p class="text-xs text-content-dimmed">
+										<span x-text="when(entry.created_at)"></span> ·
+										<span x-text="{
+											done: '{{ __('Done')|e('js') }}',
+											undone: '{{ __('Undone')|e('js') }}',
+											refused: '{{ __('Refused')|e('js') }}',
+											failed: '{{ __('Failed')|e('js') }}',
+											expired: '{{ __('No answer')|e('js') }}',
+										}[entry.status] || '{{ __('In progress')|e('js') }}'"></span>
+									</p>
+								</div>
+								<div class="flex gap-2 shrink-0">
+									<button type="button" class="button button-outline button-sm" x-show="entry.path && device.online && entry.status === 'done'"
+										@click="reveal(device, entry)" :disabled="!!asking[device.id]">{{ p__('button', 'Show') }}</button>
+									<button type="button" class="button button-outline button-sm" x-show="entry.undoable && device.online"
+										@click="undo(device, entry)" :disabled="!!asking[device.id]" data-testid="companion-undo">{{ p__('button', 'Undo') }}</button>
+								</div>
+							</div>
+						</template>
+					</div>
+				</div>
+			</section>
+		</template>
+
+		<section class="flex flex-col gap-3 box" data-density="comfortable">
+			<h2>{{ p__('heading', 'What Portia may do on your computer') }}</h2>
+			<ul class="flex flex-col gap-2 text-sm text-content-dimmed">
+				<li class="flex gap-2"><i class="mt-0.5 ti ti-folder"></i><span>{{ __('Only the folders you pick on the computer. Nothing else on it can be reached.') }}</span></li>
+				<li class="flex gap-2"><i class="mt-0.5 ti ti-hand-stop"></i><span>{{ __('Every write and every command waits for your approval in the Chat, unless you allowed it here.') }}</span></li>
+				<li class="flex gap-2"><i class="mt-0.5 ti ti-plug-connected-x"></i><span>{{ __('Unlinking here, or in the app, stops everything at once.') }}</span></li>
+			</ul>
+		</section>
+	</div>
+
+	{% include "/snippets/companion/explorer.twig" %}
+{% endblock %}

@@ -45,7 +45,7 @@ class InvitationView extends WorkspaceView implements
 
         try {
             $this->dispatcher->dispatch($cmd);
-        } catch (WorkspaceNotFoundException | InvitationNotFoundException $th) {
+        } catch (WorkspaceNotFoundException | InvitationNotFoundException | \Workspace\Domain\Exceptions\PersonalWorkspaceMembersException $th) {
             return new RedirectResponse("/app/workspace");
         } catch (InvitationEmailMismatchException $th) {
             return new ViewResponse(

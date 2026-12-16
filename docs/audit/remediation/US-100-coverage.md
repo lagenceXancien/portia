@@ -128,3 +128,22 @@ serait accepté. Risque faible, non corrigé.
 
 Aucun fichier de `src/` n'a été modifié : seuls des tests, la
 configuration de mesure et la CI changent.
+
+## Suivi C-050 — Franchissement du seuil de 50 % (29/11/2026)
+
+| Indicateur | 19/10/2026 (`f59bec8`) | 29/11/2026 (clôture audit) |
+| --- | --- | --- |
+| Tests unitaires | — | 4 509 tests |
+| Lignes exécutables (`src/`) | 122 366 | 126 376 |
+| Lignes couvertes | 60 762 | 64 101 |
+| **Couverture des lignes** | **49,66 %** | **50,72 %** |
+| Billing | 49,12 % | 49,33 % |
+| User | 70,56 % | 72,55 % |
+| Ai | 60,56 % | 62,00 % |
+| Workspace | 61,76 % | 65,60 % |
+| Privacy | 82,64 % | 82,63 % |
+| Migration | 75,59 % | 69,19 % |
+
+- L'objectif de **50,00 %** de couverture des lignes fixé par le point **C-050** est **atteint et dépassé** (`50,72 %`, mesuré sous PCOV / PHP 8.2.35 sur l'ensemble de `src/`).
+- La référence de non-régression `scripts/coverage-baseline.json` est relevée de `49,66 %` à **`50,72 %`** (`tolerance: 0.05`) afin de verrouiller l'acquis dans le job CI `php-coverage`.
+- Pour la suite post-acquisition (optionnel, à valider par L'AGENCE X), un calendrier de maintien et progression ciblée est proposé dans [COVERAGE.md, paragraphe 4](../../developer/COVERAGE.md) : maintien >= 50,72 % immédiat, puis 52,5 % au 31/03/2027 et 55 % au 30/09/2027 (priorité : `Billing` > 55 % et `Presentation`).

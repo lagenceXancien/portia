@@ -12,6 +12,7 @@ use User\Application\Commands\CreateUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Events\UserCreatedEvent;
 use User\Domain\Exceptions\EmailTakenException;
+use User\Domain\Repositories\AdminRoleRepositoryInterface;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Language;
 use User\Infrastructure\Services\EmailChecker;
@@ -23,6 +24,7 @@ class CreateUserCommandHandler
         private AffiliateRepositoryInterface $affiliateRepo,
         private EventDispatcherInterface $dispatcher,
         private EmailChecker $service,
+        private AdminRoleRepositoryInterface $roles,
         private ?LocaleSettings $locales = null,
     ) {}
 
@@ -67,6 +69,11 @@ class CreateUserCommandHandler
 
         if ($cmd->cityName) {
             $user->setCityName($cmd->cityName);
+        }
+
+        // The back-office role first, then the flag: ADMIN without a role is refused.
+        if ($cmd->adminRoleId !== false) {
+            $user->setAdminRole($cmd->adminRoleId === null ? null : $this->roles->ofId($cmd->adminRoleId));
         }
 
         if ($cmd->role) {

@@ -22,11 +22,11 @@
 
 /*
  * Le déclencheur remplace visuellement le <select> natif (rendu invisible) : il
- * reprend donc la primitive .input de V5 (bordure pleine border-line, fond
- * transparent, rounded-xl ; rounded-lg en taille compacte comme .input-sm).
+ * reprend donc la primitive .input (design system V2 : fond blanc, ombre légère
+ * sans bordure, rounded-control ; plus petit en taille compacte comme .input-sm).
  */
 .select-enhanced-trigger {
-  @apply absolute inset-0 z-10 flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-transparent px-3 py-0 text-left text-base font-normal text-content outline-hidden transition-colors;
+  @apply absolute inset-0 z-10 flex w-full items-center justify-between gap-3 rounded-control border-0 shadow-field bg-main px-3 py-0 text-left text-base sm:text-sm font-normal text-content outline-hidden transition-colors;
   height: 100%;
   cursor: pointer;
   pointer-events: auto;
@@ -37,21 +37,20 @@
 }
 
 .select-enhanced-trigger[data-variant='compact'] {
-  @apply rounded-lg px-3 text-sm;
+  @apply rounded-[9px] px-2.5 text-[13px];
 }
 
 .select-enhanced-trigger[data-open='true'],
 .select-enhanced-trigger:focus-visible {
-  @apply border-content;
+  @apply shadow-field-focus;
 }
 
 .select-enhanced-trigger[data-disabled='true'] {
-  @apply cursor-not-allowed bg-line-dimmed text-content-dimmed opacity-50;
+  @apply cursor-not-allowed bg-line-dimmed shadow-none text-content-dimmed opacity-50;
 }
 
 .select-enhanced-trigger[data-invalid='true'] {
-  border-color: var(--color-failure);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-failure) 50%, transparent);
+  box-shadow: 0 0 0 1px var(--color-failure), var(--shadow-field);
 }
 
 .select-enhanced-trigger-content {

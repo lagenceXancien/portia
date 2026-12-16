@@ -34,7 +34,8 @@
   </div>
 
   <x-form>
-    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-path="/pinecone" data-reload="true">
+    <form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit($event){% endif %}" x-ref="form" data-path="/pinecone" data-reload="true">
+    	{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
       <section class="flex flex-col gap-6 box" data-density="comfortable">
         <div class="flex gap-4 justify-between items-start">
           <div>
@@ -62,7 +63,9 @@
       </section>
 
       <div class="flex gap-4 justify-end">
+        {% if admin_can_write() %}
         <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save connection') }}</button>
+        {% endif %}
       </div>
     </form>
   </x-form>
@@ -93,7 +96,8 @@
   </section>
 
   <x-form>
-    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-reload="true">
+    <form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit($event){% endif %}" x-ref="form" data-reload="true">
+    	{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
       <section class="flex flex-col gap-6 box" data-density="comfortable">
         <div class="flex gap-4 justify-between items-start">
           <div>
@@ -129,13 +133,16 @@
       </section>
 
       <div class="flex gap-4 justify-end">
+        {% if admin_can_write() %}
         <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save authorization') }}</button>
+        {% endif %}
       </div>
     </form>
   </x-form>
 
   <x-form>
-    <form class="flex flex-col gap-8" @submit.prevent="submit($event)" x-ref="form" data-reload="true">
+    <form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit($event){% endif %}" x-ref="form" data-reload="true">
+    	{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
       <section class="flex flex-col gap-6 box" data-density="comfortable">
         <div>
           <h2>{{ __('Knowledge settings') }}</h2>
@@ -153,7 +160,9 @@
         </div>
       </section>
       <div class="flex gap-4 justify-end">
+        {% if admin_can_write() %}
         <button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+        {% endif %}
       </div>
     </form>
   </x-form>

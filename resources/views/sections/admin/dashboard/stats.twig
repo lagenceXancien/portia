@@ -9,22 +9,21 @@
 		</template>
 	</div>
 
-	<div class="grid grid-cols-2 md:grid-cols-4 gap-1">
-		<a href="admin/users?status=2" class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex items-center text-xs text-content-dimmed">
-				{{ __('Online users') }}
-
-				<i class="text-base leading-4 ti ti-point-filled text-success"></i>
+	<div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+		<a href="admin/users?status=2" class="box bg-line-super-dimmed hover:border-line flex flex-col gap-1.5">
+			<div class="flex items-center justify-between gap-1 text-xs text-content-dimmed">
+				<span>{{ __('Online users') }}</span>
+				<i class="text-sm leading-none ti ti-point-filled text-success shrink-0" aria-hidden="true"></i>
 			</div>
 
 			<span class="my-1 w-6 h-6 loading" :class="stats ? 'hidden' : ''"></span>
 
 			<template x-if="stats">
-				<x-credit class="text-2xl font-bold" :data-value="stats.online.metric"></x-credit>
+				<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.online.metric"></x-credit>
 			</template>
 		</a>
 
-		<a href="admin/orders?status=pending" class="box bg-line-super-dimmed flex flex-col gap-1">
+		<a href="admin/orders?status=pending" class="box bg-line-super-dimmed hover:border-line flex flex-col gap-1.5">
 			<div class="text-xs text-content-dimmed">
 				{{ __('Pending orders') }}
 			</div>
@@ -32,27 +31,26 @@
 			<span class="my-1 h-6 w-18 loading" :class="stats ? 'hidden' : ''"></span>
 
 			<template x-if="stats">
-				<x-credit class="text-2xl font-bold" :data-value="stats.orders.pending.metric"></x-credit>
+				<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.orders.pending.metric"></x-credit>
 			</template>
 		</a>
 
-		<a href="admin/affiliates/payouts?status=pending" class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('Pending payouts') }}
-
-				<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __("Pending affiliate payouts") }}"></i>
+		<a href="admin/affiliates/payouts?status=pending" class="box bg-line-super-dimmed hover:border-line flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('Pending payouts') }}</span>
+				<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __("Pending affiliate payouts") }}"></i>
 			</div>
 
 			<span class="my-1 h-6 w-18 loading" :class="stats ? 'hidden' : ''"></span>
 
 			<template x-if="stats">
-				<x-money class="text-2xl font-bold" :data-value="stats.affiliates.pending.metric" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
+				<x-money class="text-2xl font-semibold tabular-nums" :data-value="stats.affiliates.pending.metric" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
 			</template>
 		</a>
 
-		<div class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('MRR') }}
+		<div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('MRR') }}</span>
 
 				<template x-ref="date">
 					{% set date %}
@@ -65,15 +63,15 @@
 				</template>
 
 				<template x-if="stats && stats.mrr.calculated_at && !stats.mrr.error">
-					<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip="{content: () => $refs.date.innerHTML, allowHTML: true, appendTo: $root}"></i>
+					<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip="{content: () => $refs.date.innerHTML, allowHTML: true, appendTo: $root}"></i>
 				</template>
 
 				<template x-if="stats && !stats.mrr.calculated_at && !stats.mrr.error">
-					<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __('Not calculated yet') }}"></i>
+					<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __('Not calculated yet') }}"></i>
 				</template>
 
 				<template x-if="stats && stats.mrr.error">
-					<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __('Will be retried in an hour') }}"></i>
+					<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __('Will be retried in an hour') }}"></i>
 				</template>
 			</div>
 
@@ -83,29 +81,28 @@
 				<div class="flex flex-col gap-1">
 					<template x-if="stats.mrr.error">
 						<a href="admin/settings/billing" class="flex gap-1 items-center group" x-tooltip.raw="{{ __('Set up currency rate provider') }}">
-							<span class="text-2xl font-bold group-hover:underline">{{ __('N/A') }}</span>
+							<span class="text-2xl font-semibold tabular-nums group-hover:underline">{{ __('N/A') }}</span>
 							<i class="text-base ti ti-alert-triangle text-failure"></i>
 						</a>
 					</template>
 
 					<template x-if="stats.mrr.calculated_at && !stats.mrr.error">
-						<x-money class="text-2xl font-bold" :data-value="stats.mrr.metric" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
+						<x-money class="text-2xl font-semibold tabular-nums" :data-value="stats.mrr.metric" currency="{{ currency.code }}" minor-units="{{ currency.fraction_digits }}"></x-money>
 					</template>
 
 					<template x-if="!stats.mrr.calculated_at && !stats.mrr.error">
 						<div class="flex gap-1 items-center">
-							<span class="text-2xl font-bold">{{ __('N/A') }}</span>
+							<span class="text-2xl font-semibold tabular-nums">{{ __('N/A') }}</span>
 						</div>
 					</template>
 				</div>
 			</template>
 		</div>
 
-		<div class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('New users') }}
-
-				<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __("Today's new users") }}"></i>
+		<div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('New users') }}</span>
+				<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __("Today's new users") }}"></i>
 			</div>
 
 			<div class="flex gap-2 items-center my-1" :class="stats ? 'hidden' : ''">
@@ -115,7 +112,7 @@
 
 			<template x-if="stats">
 				<div class="flex gap-2 items-center">
-					<x-credit class="text-2xl font-bold" :data-value="stats.signup.metric"></x-credit>
+					<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.signup.metric"></x-credit>
 
 					<template x-if="stats.signup.change > 0">
 						<span class="badge badge-success">
@@ -141,11 +138,10 @@
 		</div>
 
 
-		<div class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('Credit usage') }}
-
-				<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __("Today's credit usage") }}"></i>
+		<div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('Credit usage') }}</span>
+				<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __("Today's credit usage") }}"></i>
 			</div>
 
 			<div class="flex gap-2 items-center my-1" :class="stats ? 'hidden' : ''">
@@ -155,7 +151,7 @@
 
 			<template x-if="stats">
 				<div class="flex gap-2 items-center">
-					<x-credit class="text-2xl font-bold" :data-value="stats.usage.metric"></x-credit>
+					<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.usage.metric"></x-credit>
 
 					<template x-if="stats.usage.change > 0">
 						<span class="badge badge-success">
@@ -181,11 +177,10 @@
 		</div>
 
 
-		<div class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('New orders') }}
-
-				<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __("Today's new orders") }}"></i>
+		<div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('New orders') }}</span>
+				<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __("Today's new orders") }}"></i>
 			</div>
 
 			<div class="flex gap-2 items-center my-1" :class="stats ? 'hidden' : ''">
@@ -195,7 +190,7 @@
 
 			<template x-if="stats">
 				<div class="flex gap-2 items-center">
-					<x-credit class="text-2xl font-bold" :data-value="stats.order.metric"></x-credit>
+					<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.order.metric"></x-credit>
 
 					<template x-if="stats.order.change > 0">
 						<span class="badge badge-success">
@@ -221,11 +216,10 @@
 		</div>
 
 
-		<div class="box bg-line-super-dimmed flex flex-col gap-1">
-			<div class="flex gap-1 items-center text-xs text-content-dimmed">
-				{{ __('New subscriptions') }}
-
-				<i class="text-base leading-4 ti ti-info-square-rounded-filled" x-tooltip.raw="{{ __("Today's new subscriptions") }}"></i>
+		<div class="box bg-line-super-dimmed flex flex-col gap-1.5">
+			<div class="flex gap-1 items-start justify-between text-xs text-content-dimmed">
+				<span>{{ __('New subscriptions') }}</span>
+				<i class="text-sm leading-none ti ti-info-circle text-content-super-dimmed hover:text-content shrink-0 mt-0.5 transition-colors" x-tooltip.raw="{{ __("Today's new subscriptions") }}"></i>
 			</div>
 
 			<div class="flex gap-2 items-center my-1" :class="stats ? 'hidden' : ''">
@@ -235,7 +229,7 @@
 
 			<template x-if="stats">
 				<div class="flex gap-2 items-center">
-					<x-credit class="text-2xl font-bold" :data-value="stats.subscription.metric"></x-credit>
+					<x-credit class="text-2xl font-semibold tabular-nums" :data-value="stats.subscription.metric"></x-credit>
 
 					<template x-if="stats.subscription.change > 0">
 						<span class="badge badge-success">

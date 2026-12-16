@@ -7,7 +7,7 @@
     :title="{{ agent_expression }} ? '{{ __('Conversation with an agent')|e('js') }}' : '{{ __('Simple chat')|e('js') }}'"
     class="{{ compact|default(false) ? 'inline-flex size-5 me-1 shrink-0 items-center justify-center' : 'badge h-5 shrink-0' }}"
     :class="{{ agent_expression }} ? '{{ compact|default(false) ? 'text-info' : 'badge-info' }}' : '{{ compact|default(false) ? 'text-content-dimmed' : 'badge-outline' }}'">
-    <i class="ti" :class="{{ agent_expression }} ? 'ti-message-bolt' : 'ti-message-circle'" aria-hidden="true"></i>
+    <i class="ti" :class="{{ agent_expression }} ? 'ti-message-bolt' : 'ti-message-dots'" aria-hidden="true"></i>
     <span{% if compact|default(false) %} class="sr-only"{% endif %}
         x-text="{{ agent_expression }} ? '{{ __('Agent')|e('js') }}' : '{{ __('Chat')|e('js') }}'"></span>
 </span>

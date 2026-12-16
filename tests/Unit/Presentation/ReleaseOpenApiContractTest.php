@@ -23,25 +23,6 @@ final class ReleaseOpenApiContractTest extends TestCase
         );
     }
 
-    public function testWatchMonthlyQuotaResponseIsDocumented(): void
-    {
-        $response = $this->document['paths']['/watches/{watch_id}/run']
-            ['post']['responses']['429'];
-        self::assertSame(
-            '#/components/schemas/WatchQuotaError',
-            $response['content']['application/json']['schema']['$ref'],
-        );
-
-        $schema = $this->document['components']['schemas']['WatchQuotaError'];
-        self::assertSame(
-            'monthly_provider_credit_cap',
-            $schema['properties']['code']['const'],
-        );
-        foreach (['required', 'remaining', 'resets_at'] as $field) {
-            self::assertContains($field, $schema['required']);
-        }
-    }
-
     public function testWebImportCreditBlockingAndItemCodesAreDocumented(): void
     {
         $crawl = $this->document['paths']

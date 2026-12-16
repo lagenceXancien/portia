@@ -30,6 +30,7 @@ class GenerateClientPresentationInlineAiRequestHandler extends ClientPresentatio
 {
     use InlineAiGeneration;
 
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) one service per concern */
     public function __construct(
         private ClientPresentationRepositoryInterface $presentations,
         private ClientPresentationRenderer $renderer,

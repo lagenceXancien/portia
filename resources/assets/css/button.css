@@ -1,29 +1,29 @@
 .button {
   @apply inline-flex items-center justify-center gap-2
 
-        px-6 h-12 rounded-xl
+        px-3.5 h-control rounded-control
 
         text-button-content
         bg-button
 
         text-center
-        text-base
-        font-semibold
+        text-sm
+        font-medium
 
         transition-colors
+        duration-150
 
-        hover:outline
-        focus:outline
-        outline-0
-        outline-offset-2
-        outline-button
+        hover:opacity-90
+        focus-visible:outline-2
+        focus-visible:outline-offset-2
+        focus-visible:outline-content
         whitespace-nowrap
         cursor-pointer
 
         shrink-0;
 
   & i {
-    @apply text-2xl;
+    @apply text-base;
   }
 
   &:disabled {
@@ -60,48 +60,51 @@ button {
 
 /* Styles */
 .button-accent {
-  @apply bg-button-accent text-button-accent-content outline-button-accent;
+  @apply bg-button-accent text-button-accent-content focus-visible:outline-content;
 }
 
 .button-dimmed {
-  @apply bg-button-dimmed text-button-dimmed-content outline-button-dimmed;
+  @apply bg-button-dimmed text-button-dimmed-content hover:opacity-100 hover:bg-line-dimmed focus-visible:outline-content;
 }
 
 .button-failure {
-  @apply bg-failure outline-failure;
+  @apply bg-failure text-white focus-visible:outline-failure;
 }
 
 .button-outline {
-  @apply bg-transparent
+  @apply bg-main
         border
         border-line
-        text-inherit
-        hover:shadow-xs
-        focus:shadow-xs
-        hover:outline-hidden
-        focus:outline-hidden;
+        text-content
+        hover:opacity-100
+        hover:bg-intermediate
+        hover:border-line
+        focus-visible:outline-2
+        focus-visible:outline-offset-2
+        focus-visible:outline-content;
 }
 
 /* Avatawork : variante discrète (barres d'outils des Studios, Dossiers). */
 .button-ghost {
   @apply bg-transparent
         text-content-dimmed
-        outline-line
+        hover:opacity-100
         hover:bg-intermediate
         hover:text-content
-        hover:outline-hidden
-        focus:bg-intermediate
-        focus:text-content
-        focus:outline-hidden;
+        focus-visible:bg-intermediate
+        focus-visible:text-content
+        focus-visible:outline-2
+        focus-visible:outline-offset-2
+        focus-visible:outline-content;
 }
 
-/* Sizes */
+/* Sizes — design system V2: 28 (xs), 32 (sm), 36 (default), 40 (lg). */
 .button-sm,
 .button-xs {
-  @apply h-9 px-2 text-sm rounded-lg gap-1;
+  @apply h-control-sm px-3 text-[13px] rounded-[9px] gap-1.5;
 
   & i {
-    @apply text-base;
+    @apply text-[15px];
   }
 
   & .spinner {
@@ -110,21 +113,33 @@ button {
 }
 
 .button-xs {
-  @apply h-6 px-1.5 gap-1;
+  @apply h-control-xs px-2.5 rounded-lg gap-1;
+
+  & i {
+    @apply text-sm;
+  }
+}
+
+.button-lg {
+  @apply h-control-lg px-4 rounded-tile;
 }
 
 /* ---- Avatawork : boutons propres à ses écrans. ---- */
 
 .button.icon-only {
-  width: 3rem;
+  width: var(--spacing-control);
   padding-inline: 0;
   flex-shrink: 0;
 }
 
 .button-sm.icon-only {
-  width: 2.25rem;
+  width: var(--spacing-control-sm);
 }
 
 .button-xs.icon-only {
-  width: 1.5rem;
+  width: var(--spacing-control-xs);
+}
+
+.button-lg.icon-only {
+  width: var(--spacing-control-lg);
 }

@@ -231,7 +231,9 @@
 
 					<div class="flex flex-col gap-2">
 						<div class="flex justify-between items-center text-sm">
-							<span>{{ __("%s used", option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent ~ '%') }}</span>
+							{# The value comes with two decimals for the bar below: the text reads « 100 % », in the reader's language. #}
+							{% set used_share = option.billing.usage_mode|default('unpaced') == "unpaced" ? workspace.subscription.usage_percentage : workspace.usage_session.used_percent %}
+							<span>{{ __("%s used", (used_share|replace({'%': '', ',': ''}) / 100)|format_percent_number({max_fraction_digit: 0}, locale=locale.code|default('en-US'))) }}</span>
 
 							{% if option.billing.usage_mode|default('unpaced') == "unpaced" %}
 								<x-credit data-value="{{ workspace.subscription.credit_count }}" format="{{ __(":count credits left") }}"></x-credit>
@@ -271,6 +273,66 @@
 						{% endif %}
 					</div>
 				</div>
+			{% endif %}
+
+			{% if workspace.owner.id == user.id %}
+				<section class="flex flex-col gap-5 box md:col-span-2" data-density="comfortable" data-testid="billing-credit-alerts" x-show="creditAlertsLoaded" x-cloak>
+					<div class="flex flex-wrap gap-4 justify-between items-start">
+						<div class="flex flex-col gap-1">
+							<h2>{{ p__('heading', 'Credit alerts') }}</h2>
+							<p class="text-sm text-content-dimmed">{{ __('Get notified before your credits reach zero so your Agents and processes never stop unexpectedly.') }}</p>
+						</div>
+
+						<label class="flex gap-3 items-start sm:items-center min-w-0 max-w-full text-sm cursor-pointer">
+							<span class="relative inline-flex items-center shrink-0 mt-0.5 sm:mt-0">
+								<input type="checkbox" class="sr-only" x-model="creditAlerts.enabled" data-testid="credit-alerts-toggle">
+								<span class="relative block w-[34px] h-[20px] rounded-[7px] transition-colors" :class="creditAlerts.enabled ? 'bg-button' : 'bg-line'" aria-hidden="true">
+									<span class="block absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-[5px] bg-main shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform" :class="creditAlerts.enabled ? 'translate-x-[14px]' : 'translate-x-0'"></span>
+								</span>
+							</span>
+							<span class="flex-1 min-w-0 break-words font-medium">{{ __('Warn me when credits run low') }}</span>
+						</label>
+					</div>
+
+					<div class="flex flex-wrap gap-3 items-end" x-show="creditAlerts.enabled">
+						<div class="flex flex-col gap-1">
+							<label for="billing-credit-threshold" class="text-xs font-medium text-content-dimmed">{{ __('Alert threshold') }}</label>
+							<div class="relative w-40">
+								<input
+									id="billing-credit-threshold"
+									type="number"
+									class="input input-sm pe-16"
+									:min="1"
+									:max="creditAlerts.threshold_mode === 'percent' ? 95 : 10000000"
+									step="1"
+									x-model.number="creditAlerts.threshold_value"
+									data-testid="credit-alerts-threshold"
+								>
+								<span class="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-content-dimmed pointer-events-none"
+									x-text="creditAlerts.threshold_mode === 'percent' ? '%' : `{{ __('credits')|e('js') }}`"></span>
+							</div>
+						</div>
+
+						<button
+							type="button"
+							class="button button-sm"
+							x-show="creditAlertsDirty()"
+							:disabled="creditAlertsSaving"
+							@click="saveCreditAlerts()"
+							data-testid="credit-alerts-save"
+						>
+							<i class="ti ti-check"></i>
+							<span>{{ p__('button', 'Save') }}</span>
+						</button>
+					</div>
+
+					<div class="flex justify-end" x-show="!creditAlerts.enabled && creditAlertsDirty()">
+						<button type="button" class="button button-sm" :disabled="creditAlertsSaving" @click="saveCreditAlerts()" data-testid="credit-alerts-save">
+							<i class="ti ti-check"></i>
+							<span>{{ p__('button', 'Save') }}</span>
+						</button>
+					</div>
+				</section>
 			{% endif %}
 
 			<template x-if="orders.length > 0">

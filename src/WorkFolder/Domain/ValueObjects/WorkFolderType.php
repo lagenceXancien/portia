@@ -6,8 +6,8 @@ namespace WorkFolder\Domain\ValueObjects;
 
 enum WorkFolderType: string
 {
-    case CLIENT = 'client';
+    /** A Projet at the top or in a team, and every folder inside one (lot 1 of « Projets », 18/11: no client any more). */
     case PROJECT = 'project';
-    /** A team (a « BU » at L'Agence X, renamed per workspace): it stays at the top and holds clients and folders (trou n°7). */
+    /** A team: it stays at the top and holds Projets (trou n°7). */
     case TEAM = 'team';
 }

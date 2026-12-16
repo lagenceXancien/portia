@@ -1,7 +1,18 @@
+@keyframes claude-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* Dropdown context menu */
 .menu {
   @apply absolute 
-    z-20 
+    z-30 
     
     end-0 
     mt-1 
@@ -9,10 +20,10 @@
     
     hidden
     
-    border 
-    border-line-dimmed 
-    rounded-2xl 
-    
+    border
+    border-line-dimmed
+    rounded-tile
+
     bg-main 
     text-content
     
@@ -26,33 +37,79 @@
     text-sm
     /* min-w-32 */
 
-    p-1
-    
-    shadow-content/10
-    shadow-xl;
+    p-1.5;
+
+  /* Design system V2 (lot 7): every floating thing wears the same shadow. */
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+
+  &[data-open] {
+    animation: claude-menu-in 150ms cubic-bezier(0, 0, 0.2, 1);
+  }
 
   &.menu-bl {
     @apply start-0 end-auto;
+    transform-origin: top left;
   }
 
   &.menu-b {
     @apply start-1/2 end-auto -translate-x-1/2;
+    transform-origin: top center;
   }
 
   &.menu-tr {
     @apply end-0 start-auto bottom-full top-auto mt-0 mb-1;
+    transform-origin: bottom right;
+  }
+
+  /* Set by base/index.js when the menu would run past the bottom of the screen. */
+  &.menu-up {
+    @apply bottom-full top-auto mt-0 mb-1;
   }
 
   &.menu-tl {
     @apply start-0 end-auto bottom-full top-auto mt-0 mb-1;
+    transform-origin: bottom left;
   }
 
   & li {
-    @apply rounded-xl overflow-hidden;
+    @apply rounded-lg overflow-hidden;
   }
 
+  .menu-label {
+    @apply px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-content-super-dimmed select-none;
+  }
+
+  /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */
   .menu-item {
-    @apply flex gap-2 items-center px-4 py-2 hover:bg-intermediate rounded-xl overflow-hidden text-start w-full;
+    @apply flex gap-2 items-center px-2.5 min-h-8 py-1.5 text-[13px] hover:bg-intermediate focus-visible:bg-intermediate focus-visible:outline-hidden rounded-lg overflow-hidden text-start w-full transition-colors duration-150;
+
+    & > i:first-child {
+      @apply text-[15px] text-content-dimmed;
+    }
+
+    &.text-failure > i:first-child {
+      @apply text-failure;
+    }
+
+    /* Hide visual shortcut badges inside menus; keyboard handlers remain active in JS. */
+    & kbd {
+      display: none;
+    }
+  }
+
+  .menu-item-desc {
+    @apply block text-xs text-content-dimmed font-normal whitespace-normal leading-snug;
+  }
+
+  /* A destructive action (red) stands apart: a hairline above the first one.
+     « ~ » and not « + »: Alpine leaves <template> tags between the items. */
+  & li:not(:has(> .text-failure)) ~ li:has(> .text-failure):not(li:has(> .text-failure) ~ li) {
+    @apply mt-1 pt-1 border-t border-line-dimmed rounded-none;
+
+    & > .menu-item {
+      @apply rounded-lg;
+    }
   }
 
   /*
@@ -64,4 +121,42 @@
     @apply text-base;
   }
   */
+}
+
+/* Navigation V2, lot 2.2: the « Créer » menu, wider, opening to the right
+   of its button. */
+.menu.create-menu {
+  @apply start-0 end-auto p-2 w-[380px] rounded-zone;
+  /* Never taller than the screen (Yves, 23/11): it scrolls within. */
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+}
+
+/* Navigation V2, lot 2.4: from the phone's bar the menu opens upward,
+   centred on the button. */
+.menu.create-menu.create-menu-up {
+  @apply top-auto bottom-full mt-0 mb-2 start-1/2 -translate-x-1/2 w-[min(380px,calc(100vw-1rem))];
+}
+
+/* Hide visual shortcut chips in the sidebar navigation menu; keyboard handlers remain active. */
+aside > nav kbd,
+aside a[data-shortcut] > kbd {
+  display: none;
+}
+
+/* On narrow mobile screens, anchor composer popovers to the full toolbar width so they never clip off-screen. */
+@media (max-width: 767px) {
+  .avata-composer-popover-anchor {
+    position: static !important;
+  }
+
+  [data-testid$='-model-menu'],
+  [data-testid$='-model-more-menu'],
+  [data-testid$='-effort-menu'],
+  [data-testid$='-plus-menu'],
+  [data-testid$='-plus-submenu'] {
+    inset-inline: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+  }
 }

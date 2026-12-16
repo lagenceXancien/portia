@@ -20,7 +20,7 @@
 			<div class="flex gap-0.5 items-center p-1 min-w-0 max-w-full rounded-xl ring-1 shadow-sm bg-main ring-line-dimmed">
 				<template x-if="sel.kind === 'clip'">
 					<div class="flex gap-0.5 items-center min-w-0">
-						<div class="flex overflow-x-auto gap-0.5 items-center min-w-0 [scrollbar-width:none]">
+						<div class="flex overflow-x-auto gap-0.5 items-center min-w-0 no-scrollbar">
 						{% for b in [['take', 'ti-replace', __('Replace')], ['speed', 'ti-gauge', __('Speed')], ['frame', 'ti-crop', __('Framing')], ['color', 'ti-color-filter', __('Colour')], ['effects', 'ti-wand', __('Effects')], ['sound', 'ti-volume', __('Sound')]] %}
 							<button type="button" class="{{ icon }}" :class="paneOpen && section === 'clip:{{ b[0] }}' ? 'bg-intermediate text-content' : '{{ bar_idle }}'" @click="openSection('clip:{{ b[0] }}')" x-tooltip.raw="{{ b[2] }}" aria-label="{{ b[2] }}">
 								<i class="text-lg ti {{ b[1] }}"></i>
@@ -40,8 +40,8 @@
 								<ul class="flex flex-col">
 									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:transition')" :disabled="sel.index === 0"><i class="ti ti-transition-right"></i>{{ __('Transition in') }}</button></li>
 									<li><button type="button" class="menu-item" @click="more = false; openSection('clip:key')"><i class="ti ti-background"></i>{{ __('Green screen') }}</button></li>
-									<li><button type="button" class="menu-item" @click="more = false; split()"><i class="ti ti-cut"></i>{{ __('Cut at the playhead') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl B</span></button></li>
-									<li><button type="button" class="menu-item" @click="more = false; duplicateSelected()"><i class="ti ti-copy"></i>{{ __('Duplicate') }}<span class="ms-auto text-xs text-content-dimmed">Ctrl D</span></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; split()"><i class="ti ti-cut"></i>{{ __('Cut at the playhead') }}<kbd class="ms-auto">Ctrl B</kbd></button></li>
+									<li><button type="button" class="menu-item" @click="more = false; duplicateSelected()"><i class="ti ti-copy"></i>{{ __('Duplicate') }}<kbd class="ms-auto">Ctrl D</kbd></button></li>
 									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, -1)" :disabled="sel.index === 0"><i class="ti ti-arrow-left"></i>{{ __('Move before') }}</button></li>
 									<li><button type="button" class="menu-item" @click="more = false; moveClip(sel.index, 1)" :disabled="sel.index === timeline.clips.length - 1"><i class="ti ti-arrow-right"></i>{{ __('Move after') }}</button></li>
 									<li><button type="button" class="menu-item text-failure" @click="more = false; removeSelected()" :disabled="timeline.clips.length === 1"><i class="ti ti-trash"></i>{{ __('Remove') }}</button></li>

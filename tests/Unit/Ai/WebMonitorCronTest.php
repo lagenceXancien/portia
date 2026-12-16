@@ -92,10 +92,6 @@ final class WebMonitorCronTest extends TestCase
             {
                 yield $this->monitor;
             }
-            public function filterByFolder(WorkFolderEntity $folder): static
-            {
-                return $this;
-            }
             public function getIterator(): Iterator
             {
                 yield $this->monitor;
@@ -133,161 +129,6 @@ final class WebMonitorCronTest extends TestCase
         self::assertSame(hash('sha256', 'New page summary'), $monitor->getLastHash());
         self::assertSame('New page summary', $monitor->getLastSummary());
         self::assertSame(WebMonitorEntity::STATUS_ACTIVE, $monitor->getStatus());
-    }
-
-    public function testCronCreatesFolderSourceWhenTrackedPageChanges(): void
-    {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Research', $user);
-        $monitor = new WebMonitorEntity(
-            $workspace,
-            $user,
-            'https://example.com/watch',
-            frequencyMinutes: 60,
-            folder: $folder
-        );
-        $monitor->markChecked('previous-hash', 'Previous summary');
-
-        $provider = new RecordingWebResearchProvider(
-            scrapeResponse: new WebResearchResponse([
-                'success' => true,
-                'data' => [
-                    'summary' => '',
-                    'metadata' => ['title' => 'Changed page'],
-                ],
-                'creditsUsed' => 2,
-            ], creditsUsed: 2)
-        );
-
-        $links = new InMemoryWorkFolderLinkRepository();
-        $dataUnits = new WebMonitorCronDataUnitRepository();
-        $urlGuard = new WebResearchUrlGuard();
-        $creditBilling = $this->createMock(BillingService::class);
-        $creditBilling->method('isBillable')->willReturn(false);
-        $reservations = $this->reservationService($creditBilling);
-        $billing = new WebIngestionBillingService(
-            $provider,
-            new CostCalculator(
-                $this->createMock(ModelRegistry::class),
-                ['web_research' => 0],
-            ),
-            $reservations,
-            chargeForDataUnits: false,
-        );
-        $operations = new WebIngestionOperationService(
-            $reservations,
-        );
-        $sources = new WebIngestionSourceService($dataUnits, $links);
-        $pages = new WebIngestionPageService(
-            $urlGuard,
-            $sources,
-            new WebIngestionEmbeddingService(
-                $this->createMock(AiServiceFactoryInterface::class),
-                new WebIngestionEmbeddingResultService(
-                    $this->createMock(VectorStoreInterface::class),
-                ),
-                $billing,
-                $operations,
-            ),
-        );
-        $scrapes = new WebIngestionScrapeService(
-            $provider,
-            $urlGuard,
-            $billing,
-            $operations,
-        );
-        $imports = new WebIngestionImportService(
-            $scrapes,
-            $pages,
-            $sources,
-        );
-        $preview = new WebIngestionPreviewService(
-            $provider,
-            $urlGuard,
-            new WebIngestionPreviewReservationService(
-                $billing,
-                $operations,
-            ),
-        );
-        $requests = new WebIngestionCrawlRequestService(
-            $provider,
-            $urlGuard,
-            $billing,
-            $operations,
-        );
-        $launch = new WebIngestionCrawlLaunchService(
-            $provider,
-            $billing,
-            $operations,
-            $requests,
-        );
-        $crawls = new WebIngestionCrawlService(
-            $provider,
-            $billing,
-            $launch,
-            new WebIngestionSyncLeaseService(),
-            $imports,
-        );
-        $ingestion = new WebIngestionService(
-            $preview,
-            $imports,
-            $crawls,
-            $scrapes,
-        );
-
-        $repo = new class ($monitor) implements WebMonitorRepositoryInterface {
-            public function __construct(private WebMonitorEntity $monitor)
-            {
-            }
-            public function add(WebMonitorEntity $monitor): static
-            {
-                return $this;
-            }
-            public function remove(WebMonitorEntity $monitor): static
-            {
-                return $this;
-            }
-            public function ofId(Id $id): WebMonitorEntity
-            {
-                return $this->monitor;
-            }
-            public function dueActive(int $limit = 20): Iterator
-            {
-                yield $this->monitor;
-            }
-            public function filterByFolder(WorkFolderEntity $folder): static
-            {
-                return $this;
-            }
-            public function getIterator(): Iterator
-            {
-                yield $this->monitor;
-            }
-            public function slice(int $start, int $size = 20): static
-            {
-                return $this;
-            }
-            public function count(): int
-            {
-                return 1;
-            }
-            public function flush(): void
-            {
-            }
-            public function setMaxResults(MaxResults $maxResults): static
-            {
-                return $this;
-            }
-        };
-
-        (new CheckWebMonitors($repo, $provider, $ingestion))(new CronEvent());
-
-        self::assertSame(1, $links->count());
-        self::assertSame(1, $dataUnits->count());
-
-        $link = iterator_to_array($links->getIterator(), false)[0];
-        self::assertSame('web_monitor', $link->getMetadata()['origin']);
-        self::assertSame((string) $monitor->getId(), $link->getMetadata()['monitor_id']);
     }
 
     public function testCronDoesNotScrapeWhenCreditsCannotBeReserved(): void
@@ -467,11 +308,6 @@ final class SingleWebMonitorRepository implements WebMonitorRepositoryInterface
     public function dueActive(int $limit = 20): Iterator
     {
         yield $this->monitor;
-    }
-
-    public function filterByFolder(WorkFolderEntity $folder): static
-    {
-        return $this;
     }
 
     public function getIterator(): Iterator

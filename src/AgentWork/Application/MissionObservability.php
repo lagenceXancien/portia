@@ -5,12 +5,12 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Watch\Infrastructure\Observability\OtlpHttpWatchTelemetry;
+use AgentWork\Infrastructure\OtlpGauges;
 
 /** Aggregate operational measures; no prompts, identities, file names or secrets. */
 final class MissionObservability
 {
-    public function __construct(private Connection $db, private MissionStore $store, private RuntimeProfile $profile, private OtlpHttpWatchTelemetry $telemetry) {}
+    public function __construct(private Connection $db, private MissionStore $store, private RuntimeProfile $profile, private OtlpGauges $telemetry) {}
     public function sample(): array
     {
         $measurements = [];

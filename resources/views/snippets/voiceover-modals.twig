@@ -2,7 +2,7 @@
 	The voice library and a voice's languages, for snippets/voiceover-composer.twig.
 #}
 	<modal-element name="voice-list-modal">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Voice library') }}</h2>
 
@@ -30,7 +30,7 @@
 
 	<modal-element name="voice-modal">
 		<template x-if="currentResource">
-			<div class="flex flex-col gap-8 modal">
+			<div class="flex flex-col gap-6 modal">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl" x-text="currentResource.name"></h2>
 

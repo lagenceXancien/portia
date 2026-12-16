@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers;
 
 use Composio\Application\ComposioConnectionService;
+use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\AuthorizationMiddleware;
 use Presentation\Middlewares\EmailVerificationMiddleware;
 use Presentation\Response\RedirectResponse;
+use Presentation\Services\ConnectorHealthService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -41,6 +43,8 @@ final class ComposioCallbackRequestHandler extends AbstractRequestHandler implem
     public function __construct(
         private ComposioConnectionService $connections,
         private ?LoggerInterface $logger = null,
+        private ?ConnectorHealthService $health = null,
+        private ?ComposioConnectionRepositoryInterface $connectionRepo = null,
     ) {
     }
 
@@ -67,6 +71,21 @@ final class ComposioCallbackRequestHandler extends AbstractRequestHandler implem
             ]);
 
             return new RedirectResponse(self::CONNECTIONS_PAGE . '?error=unavailable');
+        }
+
+        if ($connected && $this->health !== null && $this->connectionRepo !== null) {
+            try {
+                $entity = $this->connectionRepo->findForUserAndToolkit(
+                    $workspace->getId(),
+                    $user->getId(),
+                    $toolkit,
+                );
+                if ($entity !== null) {
+                    $this->health->onComposioHealthy((string) $workspace->getId(), (string) $entity->getId());
+                }
+            } catch (Throwable) {
+                // Never block callback redirect on alert cleanup.
+            }
         }
 
         return new RedirectResponse(

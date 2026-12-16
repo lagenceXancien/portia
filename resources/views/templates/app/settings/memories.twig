@@ -61,6 +61,7 @@ list("/library/memories",
 
 		{# Filters #}
 		{% include "/snippets/filters.twig" with {
+	  search_placeholder: p__('placeholder', 'Search a memory'),
 	  total: __("Total :count saved memories"),
 	  sort: [
 	    {
@@ -112,10 +113,21 @@ list("/library/memories",
 								</div>
 
 								{# Epingle veut dire « toujours dans le contexte » : ca se voit. #}
+								<template x-if="memory.kind && memory.kind !== 'fact'">
+									<span class="px-1.5 py-0.5 rounded bg-line-dimmed text-content text-[11px]"
+										x-text="{ preference: {{ __('Preference')|json_encode|e('html_attr') }}, project_state: {{ __('Ongoing project')|json_encode|e('html_attr') }}, reference: {{ __('Reference')|json_encode|e('html_attr') }} }[memory.kind] || memory.kind"></span>
+								</template>
+
 								<template x-if="memory.is_pinned">
 									<span class="flex gap-1 items-center text-success">
 										<i class="ti ti-pin"></i>
 										{{ __('Always in context') }}
+									</span>
+								</template>
+
+								<template x-if="memory.is_expired">
+									<span class="text-content-dimmed">
+										{{ __('Expired') }}
 									</span>
 								</template>
 							</div>
@@ -169,6 +181,16 @@ list("/library/memories",
 				</div>
 
 				<div>
+					<label for="memory-kind">{{ p__('label', 'Category') }}</label>
+					<select id="memory-kind" class="mt-2 input" x-model="kind">
+						<option value="fact">{{ __('Fact') }}</option>
+						<option value="preference">{{ __('Preference') }}</option>
+						<option value="project_state">{{ __('Ongoing project') }}</option>
+						<option value="reference">{{ __('Reference') }}</option>
+					</select>
+				</div>
+
+				<div>
 					<label for="memory-content">{{ p__('label', 'Memory') }}</label>
 
 					<textarea id="memory-content" class="mt-2 input" rows="4" x-model="draft" :maxlength="maxLength" placeholder="{{ __('One fact per memory, in a single sentence.') }}"></textarea>
@@ -183,12 +205,12 @@ list("/library/memories",
 					</template>
 				</div>
 
-				<div class="flex gap-2 justify-end">
-					<button type="button" class="button button-outline" @click="modal.close()">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 						{{ p__('button', 'Cancel') }}
 					</button>
 
-					<button type="button" class="button" :disabled="!isValid || isSaving" :processing="isSaving" @click="save()">
+					<button type="button" class="button justify-center w-full sm:w-auto" :disabled="!isValid || isSaving" :processing="isSaving" @click="save()">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save') }}
 					</button>

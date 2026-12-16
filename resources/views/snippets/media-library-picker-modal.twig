@@ -14,7 +14,7 @@
 	  - confirmReferenceLibrary()
 #}
 <modal-element name="{{ picker_name|default('reference-library') }}">
-	<form class="flex flex-col gap-8 modal" @submit.prevent="confirmReferenceLibrary()">
+	<form class="flex flex-col gap-6 modal" @submit.prevent="confirmReferenceLibrary()">
 		<div class="flex gap-4 justify-between items-start">
 			<div class="min-w-0">
 				{# The Video studio picks a video too, for an edit or an upscale (27/10). #}
@@ -37,9 +37,9 @@
 
 		{# Le chat choisit aussi des vidéos et des sons (library-attachments.js) ; les Studios, des images seulement. #}
 		{% if picker_kinds|default(false) %}
-			<div class="flex flex-wrap gap-1 -mt-4" role="tablist">
+			<div class="flex gap-1.5 -mt-3 overflow-x-auto no-scrollbar" role="tablist">
 				{% for kind in picker_kinds %}
-					<button type="button" role="tab" class="button button-sm" :class="libraryPicker.kind === '{{ kind.key }}' ? '' : 'button-dimmed'" :aria-selected="libraryPicker.kind === '{{ kind.key }}'" @click="switchLibraryKind('{{ kind.key }}')">
+					<button type="button" role="tab" class="button button-sm shrink-0 whitespace-nowrap" :class="libraryPicker.kind === '{{ kind.key }}' ? '' : 'button-dimmed'" :aria-selected="libraryPicker.kind === '{{ kind.key }}'" @click="switchLibraryKind('{{ kind.key }}')">
 						<i class="ti {{ kind.icon }}"></i>
 						{{ kind.label }}
 					</button>

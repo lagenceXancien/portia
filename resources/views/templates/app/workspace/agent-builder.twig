@@ -1,0 +1,340 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/app/workspace' %}
+{% block title %}{{ agent_id ? p__('title', 'Edit the Agent') : p__('title', 'New Agent') }}{% endblock %}
+{#
+	The owner of a shared workspace makes or changes an Agent (14/11). The path follows Claude Console — describe
+	it, pick a model or start blank, then the sheet — and every piece is a Portia V5 primitive, as on the
+	« Assistant » page: x-form, .box sections, x-avatar, .tabs, the toggle and the check of settings-toggle, ul.info,
+	the dashboard's prompt. Logic in owned-agents.js (agentBuilder).
+#}
+
+{% set check %}
+	<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
+	<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+{% endset %}
+{% set toggle = 'block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4' %}
+{% set documents = ['.pdf', '.doc', '.docx', '.odt', '.txt', '.md', 'text/*'] %}
+{% set row = 'flex flex-wrap gap-4 justify-between items-center py-4 first:pt-0 last:pb-0' %}
+
+{% block template %}
+<div x-data="agentBuilder({{ agent_id|json_encode }})" data-testid="agent-builder">
+	<template x-if="!loaded">
+		<div class="flex flex-col gap-4">
+			<div class="w-40 h-4 loading"></div>
+			<div class="h-48 rounded-2xl loading"></div>
+		</div>
+	</template>
+
+	{# Why it can't open, by cause (17/11): the network, an Agent gone, or not the owner; and a way back. #}
+	<template x-if="loaded && failed">
+		<div class="flex flex-col gap-4 items-center">
+			<template x-if="failed === 'owner'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('Only the owner of a shared workspace makes and changes its Agents.') } %}</div>
+			</template>
+			<template x-if="failed === 'missing'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('This Agent no longer exists. It may have been deleted.') } %}</div>
+			</template>
+			<template x-if="failed === 'network'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('The Agent couldn’t be loaded. Check your connection and reload the page.') } %}</div>
+			</template>
+			<a href="/app/workspace#agents" class="button button-sm button-outline">{{ __('Back to the Agents') }}</a>
+		</div>
+	</template>
+
+	{# ── What do you want to build? (the dashboard's prompt) ─────────────────── #}
+	<template x-if="loaded && !failed && step === 'start'">
+		<div class="flex flex-col gap-8" data-testid="agent-builder-start">
+			<a href="/app/workspace#agents" class="flex gap-1 items-center self-start text-xs font-semibold text-content-dimmed hover:text-content">
+				<span>{{ p__('heading', 'Agents') }}</span>
+				<i class="ti ti-chevron-right"></i>
+			</a>
+
+			<div class="flex flex-col gap-1 items-center text-center">
+				<h1 class="text-2xl font-bold">{{ __('What do you want to build?') }}</h1>
+				<p class="text-content-dimmed">{{ __('Describe your Agent or join a document (a workflow, a procedure…): the AI asks what it needs and fills the sheet.') }}</p>
+			</div>
+
+			{# The chat's own bar (14/11, Yves: « Réutilise la même bar de chat »): its text goes to the AI that fills the sheet. #}
+			<template x-if="scratch.models.length">
+				<div class="flex flex-col gap-2" data-testid="agent-builder-describe">
+					{% include "snippets/chat/composer-host.twig" with {
+						chat_services: chat_services,
+						chat_file_types: documents,
+						chat_handoff: true,
+						chat_handoff_prefix: __('Make an Agent:'),
+						chat_placeholder: __('Describe your Agent: what it does, for whom, with which tools…'),
+					} %}
+					<ul class="info">
+						<li>{{ __('The conversation goes on in the Chat: the AI asks what it needs and writes the sheet, which you review here before anything is made.') }}</li>
+						<li x-show="left !== null" x-text="left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : '{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', left)"></li>
+					</ul>
+				</div>
+			</template>
+
+			{# The limit, above every way in (17/11): the chat block that also says it may not show. #}
+			<p class="text-sm text-center" x-show="full" data-testid="agent-builder-full">
+				{{ __('Your plan’s number of Agents is reached.') }}
+				<a href="app/billing" class="font-semibold hover:underline">{{ p__('button', 'See plans') }}</a>
+			</p>
+
+			<div class="flex flex-col gap-2" x-show="models.length">
+				<h2>{{ __('Start from a model') }}</h2>
+				<div class="grid gap-2 md:grid-cols-2">
+					<template x-for="model in models" :key="model.id">
+						<button type="button" class="flex gap-4 items-start text-start box hover:border-line disabled:opacity-50" :disabled="full" @click="fromModel(model)" data-testid="agent-builder-model">
+							<x-avatar icon="robot"></x-avatar>
+							<div class="flex flex-col gap-2 min-w-0 grow">
+								<div>
+									<h3 x-text="model.name"></h3>
+									<p class="text-sm text-content-dimmed line-clamp-2" x-text="model.description"></p>
+								</div>
+								<div class="flex flex-wrap gap-2 items-center" x-show="(model.sheet?.connectors || []).length || model.sheet?.automation">
+									<template x-for="toolkit in (model.sheet?.connectors || [])" :key="toolkit">
+										<x-avatar class="avatar-xs contain" :src="connector(toolkit).logo" :title="connector(toolkit).label" icon="plug-connected"></x-avatar>
+									</template>
+									<span class="badge" x-show="model.sheet?.automation"><i class="ti ti-clock"></i>{{ __('Works alone') }}</span>
+								</div>
+							</div>
+						</button>
+					</template>
+				</div>
+			</div>
+
+			<p class="text-sm text-center text-content-dimmed" x-show="scratch.models.length">
+				{{ __('Or') }} <button type="button" class="text-content hover:underline" :disabled="full" @click="blank()" data-testid="agent-builder-blank">{{ __('start from a blank Agent') }}</button>.
+			</p>
+		</div>
+	</template>
+
+	{# ── The sheet (the « Assistant » page's form) ──────────────────────────── #}
+	<template x-if="loaded && !failed && step === 'sheet' && draft">
+		{# The header and the starting point stand outside the Agent's form: the chat's bar is a form of its own,
+		   and a form inside a form breaks both. #}
+		<div class="flex flex-col gap-8">
+				<div class="flex flex-col gap-2 items-start">
+					<a href="/app/workspace#agents" class="flex gap-1 items-center text-xs font-semibold text-content-dimmed hover:text-content">
+						<span>{{ p__('heading', 'Agents') }}</span>
+						<i class="ti ti-chevron-right"></i>
+					</a>
+					<h1>
+						<span x-show="!draft.id">{{ p__('heading', 'Make an Agent') }}</span>
+						<span x-show="draft.id">{{ p__('heading', 'Edit the Agent') }}: <span class="font-normal text-intermediate-content" x-text="draft.name"></span></span>
+					</h1>
+				</div>
+
+			<template x-if="chatBack">
+				<a :href="chatBack" class="flex gap-4 items-center text-start box hover:border-line" data-testid="agent-builder-back-to-chat">
+					<x-avatar class="avatar-sm" icon="message"></x-avatar>
+					<div class="min-w-0 grow">
+						<h3>{{ __('Back to the conversation') }}</h3>
+						<p class="text-sm text-content-dimmed">{{ __('Ask the AI for a change: it writes a new sheet in the Chat.') }}</p>
+					</div>
+					<i class="ti ti-chevron-right text-content-dimmed"></i>
+				</a>
+			</template>
+
+			<x-form>
+			<form class="flex flex-col gap-8" @submit.prevent="submit()" data-testid="agent-builder-sheet">
+				<div class="flex flex-col gap-2">
+					{# General #}
+					<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+						<h2 class="md:col-span-2">{{ p__('heading', 'General') }}</h2>
+						<div>
+							<label for="agent-name">{{ p__('label', 'Name') }}</label>
+							<input id="agent-name" type="text" class="mt-2 input" required maxlength="120" autocomplete="off" x-model="draft.name" placeholder="{{ __('E.g. New prospect')|e('html_attr') }}">
+						</div>
+						<div>
+							<label for="agent-role">{{ p__('label', 'Role') }}</label>
+							<input id="agent-role" type="text" class="mt-2 input" maxlength="40" autocomplete="off" x-model="draft.role" placeholder="{{ __('E.g. Analyst')|e('html_attr') }}">
+							<ul class="mt-2 info"><li>{{ __('A word shown under its name, e.g. Analyst.') }}</li></ul>
+						</div>
+						<template x-if="own">
+							<div class="md:col-span-2">
+								<label for="agent-model">{{ p__('label', 'AI model') }}</label>
+								<select id="agent-model" class="mt-2 input" x-model="draft.model" required>
+									<template x-for="model in modelChoices()" :key="model.id">
+										<option :value="model.id" x-text="model.label" :selected="draft.model === model.id"></option>
+									</template>
+								</select>
+								<ul class="mt-2 info"><li>{{ __('The models of your plan. A stronger model works better and costs more credits.') }}</li></ul>
+							</div>
+						</template>
+						<div class="md:col-span-2">
+							<label for="agent-usage">{{ p__('label', 'When to call it') }}</label>
+							<input id="agent-usage" type="text" class="mt-2 input" maxlength="500" autocomplete="off" x-model="draft.usage">
+							<ul class="mt-2 info"><li>{{ __('What it is for. The chat reads this to choose the right Agent.') }}</li></ul>
+						</div>
+						<div class="md:col-span-2">
+							<label for="agent-instructions" x-text="own ? '{{ p__('label', 'Instructions')|e('js') }}' : '{{ p__('label', 'Your instructions')|e('js') }}'"></label>
+							<textarea id="agent-instructions" class="mt-2 input" :rows="own ? 12 : 5" :maxlength="own ? 20000 : 8000" :required="own" x-model="draft.instructions"
+								placeholder="{{ __('Its whole job, in your words: the steps, who does what, what it must never do.')|e('html_attr') }}"></textarea>
+							<ul class="mt-2 info">
+								<li x-text="own ? '{{ __('The steps, who does what, what it must never do. The clearer, the better it works.')|e('js') }}' : '{{ __('They come after the rules of the starting model, which stay.')|e('js') }}'"></li>
+							</ul>
+						</div>
+					</section>
+
+					<template x-if="own">
+						<div class="flex flex-col gap-2">
+							{# « What it can do » and « With the team » left the sheet (15/11, after the bench): the Agent has every action
+							   and gesture, and « Access in Portia » below decides. #}
+
+							{# Connectors #}
+							<section class="flex flex-col gap-6 box" data-density="comfortable">
+								<div class="flex flex-wrap gap-4 justify-between items-start">
+									<div>
+										<h2>{{ __('Connectors') }}</h2>
+										<p class="text-sm text-content-dimmed">{{ __('Outlook, Gmail, Drive… It uses them with the account of the person who launches it.') }}</p>
+									</div>
+									<div class="relative" x-show="addable().length" @click.outside="adding = false">
+										<button type="button" class="button button-sm button-outline" @click="adding = !adding" :aria-expanded="adding" data-testid="agent-builder-add-connector">
+											<i class="ti ti-plus"></i>{{ __('Add a connector') }}
+										</button>
+										<div class="w-80 max-w-[calc(100vw-2rem)] menu" :data-open="adding ? '' : null">
+											<template x-for="item in addable()" :key="item.toolkit">
+												<button type="button" class="menu-item" @click="addConnector(item.toolkit)">
+													<x-avatar class="avatar-xs contain shrink-0" :src="item.logo" icon="plug-connected"></x-avatar>
+													<span class="min-w-0 truncate grow text-start" x-text="item.label"></span>
+													<span class="text-xs text-content-dimmed shrink-0" x-show="!item.connected">{{ __('to connect') }}</span>
+												</button>
+											</template>
+										</div>
+									</div>
+								</div>
+
+								<template x-if="!draft.connectors.length">
+									<p class="text-sm text-content-dimmed">{{ __('No connector: it works inside Portia only.') }}</p>
+								</template>
+								<div class="flex flex-col gap-2" x-show="draft.connectors.length">
+									<template x-for="toolkit in draft.connectors" :key="toolkit">
+										<div class="flex flex-col gap-4 box" data-testid="agent-builder-connector">
+											<div class="flex gap-4 items-center">
+												<x-avatar class="avatar-sm contain" :src="connector(toolkit).logo" icon="plug-connected"></x-avatar>
+												<div class="min-w-0 grow">
+													<h3 x-text="connector(toolkit).label"></h3>
+													<p class="text-sm text-content-dimmed" x-text="connectorSummary(toolkit)"></p>
+												</div>
+												<button type="button" class="button button-xs button-outline" @click="toggleConnectorOpen(toolkit)" :aria-expanded="!!connectorOpen[toolkit]">{{ __('Choose its actions') }}</button>
+												<button type="button" class="button button-xs button-outline" @click="removeConnector(toolkit)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', connector(toolkit).label)"><i class="ti ti-x"></i></button>
+											</div>
+											<template x-if="connectorOpen[toolkit]">
+												<div class="flex flex-col gap-3">
+													<div class="w-full h-16 loading" x-show="!connectorActions[toolkit]"></div>
+													<div class="flex flex-wrap gap-2 items-center" x-show="connectorActions[toolkit]?.length">
+														<input type="search" class="input input-sm grow" placeholder="{{ __('Search an action') }}" aria-label="{{ __('Search an action') }}" x-model="connectorQuery[toolkit]">
+														<div class="tabs tabs-sm">
+															<button type="button" @click="setConnectorActions(toolkit, 'all')">{{ p__('actions', 'All') }}</button>
+															<button type="button" @click="setConnectorActions(toolkit, 'reads')">{{ __('Reads only') }}</button>
+															<button type="button" @click="setConnectorActions(toolkit, 'none')">{{ p__('actions', 'None') }}</button>
+														</div>
+													</div>
+													<div class="grid overflow-y-auto gap-3 max-h-72 scrollbar">
+														<template x-for="action in shownConnectorActions(toolkit)" :key="action.slug">
+															<label class="flex gap-2 items-start cursor-pointer">
+																<input type="checkbox" class="sr-only peer" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
+																{{ check }}
+																<span class="grid min-w-0">
+																	<span class="font-normal line-clamp-2" x-text="actionTitle(action, toolkit)"></span>
+																	<span class="text-xs font-normal text-content-dimmed line-clamp-1"><span x-text="action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}'"></span> · <span class="font-mono" x-text="action.slug"></span></span>
+																</span>
+															</label>
+														</template>
+													</div>
+												</div>
+											</template>
+										</div>
+									</template>
+								</div>
+
+								<div class="{{ row }}">
+									<div>
+										<div class="label">{{ __('MCP connections') }}</div>
+										<p class="text-sm text-content-dimmed">{{ __('The custom servers the workspace or the person connected.') }}</p>
+									</div>
+									<label class="inline-flex gap-2 items-center cursor-pointer shrink-0">
+										<input type="checkbox" class="hidden peer" x-model="draft.mcp" aria-label="{{ __('MCP connections') }}">
+										<span class="{{ toggle }}"></span>
+									</label>
+								</div>
+							</section>
+
+							{# Access in Portia #}
+							<section class="flex flex-col gap-2 box" data-density="comfortable">
+								<div class="mb-2">
+									<h2>{{ __('Access in Portia') }}</h2>
+									<p class="text-sm text-content-dimmed">{{ __('It can do in Portia everything the person who launches it can. Choose, part by part, what it may only read, change with your approval, or not see at all.') }}</p>
+								</div>
+								{% for domain in [
+									{key: 'folders', label: __('Folders and tasks')},
+									{key: 'library', label: __('Library')},
+									{key: 'documents', label: __('Workspace documents')},
+									{key: 'media', label: __('Media')},
+									{key: 'pages', label: __('Pages')},
+								] %}
+									<div class="{{ row }}">
+										<div class="min-w-0 label grow">{{ domain.label }}</div>
+										{% include 'snippets/permission-choice.twig' with {value: "accessPermission('" ~ domain.key ~ "')", set: "setAccessPermission('" ~ domain.key ~ "', '%s')", read: true, label: domain.label} %}
+									</div>
+								{% endfor %}
+							</section>
+						</div>
+					</template>
+
+					{# Budget and autonomy #}
+					<section class="flex flex-col gap-2 box" data-density="comfortable">
+						<div class="mb-2">
+							<h2>{{ __('Budget and autonomy') }}</h2>
+							<p class="text-sm text-content-dimmed">{{ __('Your limits, within your workspace’s credits.') }}</p>
+						</div>
+						<template x-if="own">
+							<div class="pb-4">
+								<label for="agent-run-budget">{{ __('Credits per run') }}</label>
+								<input id="agent-run-budget" type="number" min="1" step="1" class="mt-2 input" placeholder="2000" x-model="draft.run_budget">
+								<ul class="mt-2 info"><li>{{ __('What one run may spend, waits and wake-ups included. Past it, it does not resume on its own. Empty: 2,000.') }}</li></ul>
+							</div>
+						</template>
+						<div class="{{ row }}">
+							<div>
+								<div class="label">{{ __('May work alone') }}</div>
+								<p class="text-sm text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</p>
+							</div>
+							<label class="inline-flex gap-2 items-center cursor-pointer shrink-0">
+								<input type="checkbox" class="hidden peer" x-model="draft.automation" aria-label="{{ __('May work alone') }}">
+								<span class="{{ toggle }}"></span>
+							</label>
+						</div>
+						<template x-if="draft.automation">
+							<div class="pb-4">
+								<label for="agent-alone-budget">{{ __('Budget per run alone') }}</label>
+								<input id="agent-alone-budget" type="number" min="1" step="1" class="mt-2 input" required x-model="draft.max_credits">
+								<ul class="mt-2 info"><li>{{ __('No run without anyone goes beyond it.') }}</li></ul>
+							</div>
+						</template>
+						<template x-if="draft.id">
+							<div class="{{ row }}">
+								<div>
+									<div class="label">{{ __('Active') }}</div>
+									<p class="text-sm text-content-dimmed">{{ __('Paused, nobody is offered it and its routines wait.') }}</p>
+								</div>
+								<label class="inline-flex gap-2 items-center cursor-pointer shrink-0">
+									<input type="checkbox" class="hidden peer" x-model="draft.status" aria-label="{{ __('Active') }}">
+									<span class="{{ toggle }}"></span>
+								</label>
+							</div>
+						</template>
+					</section>
+				</div>
+
+				<div class="flex flex-col gap-2">
+					<button type="submit" class="w-full button" :processing="saving" data-testid="agent-builder-save">
+						{% include "/snippets/spinner.twig" %}
+						<span x-text="draft.id ? '{{ p__('button', 'Save changes')|e('js') }}' : '{{ p__('button', 'Make the Agent')|e('js') }}'"></span>
+					</button>
+					<a href="/app/workspace#agents" class="w-full button button-outline">{{ p__('button', 'Cancel') }}</a>
+				</div>
+			</form>
+			</x-form>
+		</div>
+	</template>
+</div>
+{% endblock %}

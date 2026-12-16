@@ -18,7 +18,7 @@ use Preset\Domain\ValueObjects\Status;
 use Preset\Domain\ValueObjects\Type;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -57,7 +57,7 @@ class PresetAccessControl
             default => null,
         };
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             if ($capability !== null && $this->access !== null) {
                 $this->access->isGranted($capability, $user, $preset);
             }

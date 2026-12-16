@@ -10,82 +10,92 @@
 	that runs more than one chat on a page (the Chat and its floating panel).
 #}
 	<modal-element {% if modal_name is defined %}:name="{{ modal_name }}"{% else %}name="models"{% endif %}>
-		<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
-			<div class="flex justify-between items-center">
-				<h2 class="text-xl">{{ p__('heading', 'Models') }}</h2>
+		<div @submit.prevent="modal.close()" class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]">
+			<div class="flex justify-between items-center px-5 py-4 border-b border-line-dimmed shrink-0">
+				<h2 class="text-base font-medium">{{ p__('heading', 'Models') }}</h2>
 
 				{% include "/snippets/modal-close.twig" %}
 			</div>
 
-			<div class="flex flex-col gap-2">
-				<input type="text" class="mt-2 input" placeholder="{{ __('Search models') }}" x-model="query">
+			<div class="px-5 pt-3.5 pb-2 shrink-0">
+				<div class="relative">
+					<i class="absolute start-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+					<input type="search" class="w-full h-9 ps-9 pe-3 text-sm rounded-xl bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" placeholder="{{ __('Search models') }}" x-model="query">
+				</div>
+			</div>
 
-				<div class="scroll-area">
-					<div class="grid grid-cols-2 gap-1">
-						<template x-for="m in adapters" :key="m.key + '-' + m.model.key">
-							<template x-if="searchAdapter(query, m)">
-								<div class="relative flex group" :class="m.model.granted ? null : 'opacity-50 hover:opacity-100'">
-									<button type="button" @click="chooseAdapter(m)" class="box w-full flex flex-col text-start gap-4">
-										<div class="flex items-center gap-2">
-											<x-avatar :mask="m.model.icon || m.model.provider?.icon || m.icon" :icon="!m.model.icon && !m.model.provider?.icon && !m.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
+			<div class="px-3 pb-4 min-h-0 overflow-y-auto overscroll-contain scrollbar max-h-[24rem]">
+				<div class="flex flex-col gap-0.5">
+					<template x-for="m in adapters" :key="m.key + '-' + m.model.key">
+						<template x-if="searchAdapter(query, m)">
+							<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="[m.model.granted ? null : 'opacity-50 hover:opacity-100', (typeof adapter !== 'undefined' && adapter?.model?.key === m.model.key) ? 'bg-intermediate/70' : null]">
+								<button type="button" @click="chooseAdapter(m)" class="flex gap-3 items-center py-2.5 ps-2.5 pe-2 w-full min-w-0 text-start cursor-pointer">
+									<x-avatar :mask="m.model.icon || m.model.provider?.icon || m.icon" :icon="!m.model.icon && !m.model.provider?.icon && !m.icon ? 'cpu' : null" class="contain avatar-sm avatar-outline shrink-0"></x-avatar>
 
-											<div class="flex flex-col">
-												<h3 class="text-sm line-clamp-1" x-text="m.model.name" :title="m.model.name"></h3>
-												<div class="text-xs text-content-dimmed line-clamp-1" x-text="m.model.provider?.name || m.name"></div>
-											</div>
-										</div>
+									<span class="flex flex-col min-w-0 grow gap-0.5">
+										<span class="flex items-center gap-1.5 min-w-0">
+											<span class="text-sm font-medium truncate" x-text="m.model.name" :title="m.model.name"></span>
+											<span class="text-xs text-content-dimmed shrink-0" x-text="m.model.provider?.name || m.name"></span>
+										</span>
 
 										<template x-if="m.model.description">
-											<p x-text="m.model.description" class="text-xs text-content-dimmed line-clamp-3"></p>
+											<span x-text="m.model.description" class="text-xs text-content-dimmed truncate"></span>
+										</template>
+									</span>
+
+									<span class="flex items-center gap-1.5 shrink-0 text-content-dimmed">
+										<template x-if="m.model.modalities?.input?.includes('image')">
+											<i class="text-sm opacity-65 group-hover:opacity-100 ti ti-photo hover:text-content" x-tooltip.raw="{{ __('Can analyze images') }}"></i>
 										</template>
 
-										<div class="flex items-center gap-1 mt-auto">
-											<template x-if="m.model.modalities?.input?.includes('image')">
-												<i class="ti ti-photo text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Can analyze images') }}"></i>
-											</template>
+										<template x-if="m.model.capabilities?.function_calling">
+											<i @click.stop="modal.open('supercharged')" class="text-sm opacity-65 group-hover:opacity-100 ti ti-bolt hover:text-content" x-tooltip.raw="{{ __('Supercharged') }}"></i>
+										</template>
 
-											<template x-if="m.model.capabilities?.function_calling">
-												<i @click.stop="modal.open('supercharged')" class="ti ti-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Supercharged') }}"></i>
-											</template>
+										<template x-if="m.model.capabilities?.reasoning">
+											<i class="text-sm opacity-65 group-hover:opacity-100 ti ti-brain hover:text-content" x-tooltip.raw="{{ __('Reasoning enabled') }}"></i>
+										</template>
 
-											<template x-if="m.model.capabilities?.reasoning">
-												<i class="ti ti-brain text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Reasoning enabled') }}"></i>
-											</template>
+										<template x-if="m.model.attributes?.preview">
+											<i class="text-sm opacity-65 group-hover:opacity-100 ti ti-test-pipe hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
+										</template>
 
-											<template x-if="m.model.attributes?.preview">
-												<i class="ti ti-test-pipe text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Experimental') }}"></i>
-											</template>
-
-											<template x-if="m.model.attributes?.turbo">
-												<i class="ti ti-progress-bolt text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Optimized for speed') }}"></i>
-											</template>
-										</div>
+										<template x-if="m.model.attributes?.turbo">
+											<i class="text-sm opacity-65 group-hover:opacity-100 ti ti-progress-bolt hover:text-content" x-tooltip.raw="{{ __('Optimized for speed') }}"></i>
+										</template>
 
 										<template x-if="!m.model.granted">
-											<span class="flex items-center w-full gap-1">
-												<i class="ti ti-diamond"></i>
-												<span class="text-xs">{{ __('Upgrade plan') }}</span>
-											</span>
+											<i class="text-sm ti ti-lock" x-tooltip.raw="{{ __('Upgrade plan') }}"></i>
 										</template>
+
+										<template x-if="m.model.granted && typeof adapter !== 'undefined' && adapter?.model?.key === m.model.key">
+											<i class="text-base ti ti-check text-content"></i>
+										</template>
+									</span>
+								</button>
+
+								<template x-if="m.model.granted && !m.pinned">
+									<button type="button" class="flex justify-center items-center size-7 me-1 rounded-lg opacity-0 group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 cursor-pointer" x-tooltip.raw="{{ __('Pin') }}" aria-label="{{ __('Pin') }}" @click="togglePin(m, 'model')">
+										<i class="text-sm ti ti-pin"></i>
 									</button>
+								</template>
 
-									<template x-if="m.model.granted && !m.pinned">
-										<button type="button" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Pin') }}" @click="togglePin(m, 'model')"></button>
-									</template>
+								<template x-if="m.model.granted && m.pinned">
+									<button type="button" class="flex justify-center items-center size-7 me-1 rounded-lg text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 cursor-pointer" x-tooltip.raw="{{ __('Unpin') }}" aria-label="{{ __('Unpin') }}" @click="togglePin(m, 'model')">
+										<i class="text-sm ti ti-pinned-filled"></i>
+									</button>
+								</template>
 
-									<template x-if="m.model.granted && m.pinned">
-										<button type="button" class="ti ti-pinned-filled text-base text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Unpin') }}" @click="togglePin(m, 'model')"></button>
-									</template>
+								<a :href="`app/models/?model=${m.model.key}`" target="_blank" class="hidden sm:flex justify-center items-center size-7 me-1 rounded-lg opacity-0 group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 transition-opacity" x-tooltip.raw="{{ __('View model details') }}" aria-label="{{ __('View model details') }}">
+									<i class="text-sm ti ti-arrow-up-right"></i>
+								</a>
 
-									<template x-if="!m.model.granted">
-										<a href="app/billing" class="full"></a>
-									</template>
-
-									<a :href="`app/models/?model=${m.model.key}`" target="_blank" class="ti ti-arrow-up-right absolute bottom-4 text-content-dimmed hover:text-content right-4 transition-all invisible group-hover:visible translate-y-2 -translate-x-2 group-hover:translate-y-0 group-hover:translate-x-0 group-hover:delay-1000" x-tooltip.raw="{{ __('View model details') }}"></a>
-								</div>
-							</template>
+								<template x-if="!m.model.granted">
+									<a href="app/billing" class="full"></a>
+								</template>
+							</div>
 						</template>
-					</div>
+					</template>
 				</div>
 			</div>
 		</div>

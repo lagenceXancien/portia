@@ -11,6 +11,7 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Transcription;
 use Ai\Infrastructure\Services\AudioPreparation;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\ElevenLabs\TranscriptionService as ElevenLabsTranscription;
 use Ai\Infrastructure\Services\OpenAi\TranscriptionService as OpenAiTranscription;
 use Billing\Domain\Services\CreditReservationService;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -47,6 +48,16 @@ class AudioTranscriptionService
     /** La limite du Chat, pour un audio comme pour une pièce jointe. */
     public const MAX_BYTES = 25 * 1024 * 1024;
 
+    /**
+     * OpenAI stops whisper-1 and gpt-4o-transcribe-diarize on 26/02/2027 (10/11). Each use takes the
+     * first model the admin has switched on: the new one once enabled, the old one until then.
+     */
+    public const MEETING_MODELS = [ElevenLabsTranscription::SCRIBE, OpenAiTranscription::DIARIZE];
+    /** Words with their times, for subtitles. */
+    public const WORD_MODELS = [ElevenLabsTranscription::SCRIBE, 'whisper-1'];
+    /** Text only: dictation. gpt-transcribe gives neither speakers nor times (refused, 10/11). */
+    public const TEXT_MODELS = [OpenAiTranscription::TEXT, 'whisper-1'];
+
     public function __construct(
         private AiServiceFactoryInterface $factory,
         private StreamFactoryInterface $streamFactory,
@@ -58,7 +69,14 @@ class AudioTranscriptionService
         #[Inject('option.billing.charge_for_dictation')]
         private bool $chargeForDictation = true,
         private ?AudioPreparation $preparation = null,
+        private ?ModelGate $models = null,
     ) {
+    }
+
+    /** The model a use of transcription runs today (one of the lists above). */
+    public function modelFor(array $keys): Model
+    {
+        return $this->models?->firstUsable(...$keys) ?? new Model(end($keys));
     }
 
     /**
@@ -76,7 +94,7 @@ class AudioTranscriptionService
         $stored = $this->transcribe(
             $recording,
             $workspace,
-            new Model('whisper-1'),
+            $this->modelFor(self::TEXT_MODELS),
             'dictation',
             'chat/audio',
             $runId,
@@ -113,8 +131,11 @@ class AudioTranscriptionService
         bool $charge = true,
         bool $meeting = false,
     ): StoredTranscription {
-        // A meeting may exceed the provider's 25 MB when ffmpeg can prepare it (t05, 28/09).
-        $long = $meeting && $this->preparation?->available() === true;
+        // A meeting may exceed the provider's 25 MB when ffmpeg can prepare it (t05, 28/09), or when the
+        // provider hears a whole meeting at once (Scribe: 3 GB, 10 h per file).
+        $whole = $model->value === ElevenLabsTranscription::SCRIBE;
+        $prepared = $this->preparation?->available() === true;
+        $long = $meeting && ($prepared || $whole);
         $upload ??= $this->uploadPolicy?->validate($file, $long ? UploadKind::MEETING : UploadKind::AUDIO);
         if ($upload === null) {
             $size = $file->getSize();
@@ -146,7 +167,7 @@ class AudioTranscriptionService
         };
 
         // The real length when ffmpeg can read it: what is reserved is what will be billed.
-        $seconds = $long ? $this->preparation->duration($contents, $ext) : null;
+        $seconds = $long && $prepared ? $this->preparation->duration($contents, $ext) : null;
         $reservation = $this->reserve($workspace, $model, $operation, $correlationId, $seconds);
 
         try {
@@ -155,7 +176,7 @@ class AudioTranscriptionService
                 $model
             );
 
-            $parts = $long && self::needsParts($seconds, $contents)
+            $parts = $long && !$whole && self::needsParts($seconds, $contents)
                 ? $this->preparation->parts($contents, $ext)
                 : [['bytes' => $contents, 'offset' => 0.0,
                     'filename' => $upload?->filename ?? (string) $file->getClientFilename(),

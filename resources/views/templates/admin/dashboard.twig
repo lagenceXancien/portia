@@ -1,7 +1,12 @@
 {% extends "/layouts/main.twig" %}
 
 {% set active_menu = '/admin' %}
-{% set xdata = 'dashboard' %}
+{# The script asks only for the data of the cards shown (admin roles, lot 2). #}
+{% set xdata = 'dashboard(' ~ {
+  analytics: admin_can('admin.analytics.view'),
+  users: admin_can('admin.users.view'),
+  orders: admin_can('admin.orders.view')
+}|json_encode ~ ')' %}
 {% block title p__('title', 'Dashboard')|title %}
 
 {% block template %}
@@ -22,13 +27,22 @@
     </p>
   </div>
 
+  {# Admin roles (lot 2): only the cards of the modules the role sees. #}
   <div class="flex flex-col gap-2">
-    {% include "sections/admin/dashboard/get-started.twig" %}
-    {% include "sections/admin/dashboard/stats.twig" %}
-    {% include "sections/admin/dashboard/countries.twig" %}
-    {% include "sections/admin/dashboard/users.twig" %}
-    {% include "sections/admin/dashboard/subscriptions.twig" %}
-    {% include "sections/admin/dashboard/orders.twig" %}
+    {% if admin_can('admin.settings.manage') %}
+      {% include "sections/admin/dashboard/get-started.twig" %}
+    {% endif %}
+    {% if admin_can('admin.analytics.view') %}
+      {% include "sections/admin/dashboard/stats.twig" %}
+      {% include "sections/admin/dashboard/countries.twig" %}
+    {% endif %}
+    {% if admin_can('admin.users.view') %}
+      {% include "sections/admin/dashboard/users.twig" %}
+    {% endif %}
+    {% if admin_can('admin.orders.view') %}
+      {% include "sections/admin/dashboard/subscriptions.twig" %}
+      {% include "sections/admin/dashboard/orders.twig" %}
+    {% endif %}
   </div>
 </div>
 {% endblock %}

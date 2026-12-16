@@ -74,9 +74,20 @@
 			<li>
 				<button type="button" class="menu-item" @click="const target = menu; closeMenu(); openWorkFolderLinkModal(target)">
 					<i class="ti ti-folder-plus"></i>
-					{{ p__('button', 'Link to a folder') }}
+					{{ p__('button', 'File in a project') }}
 				</button>
 			</li>
+
+			{% if ax_brain.active|default(false) %}
+			<template x-if="menu.output_file">
+				<li>
+					<button type="button" class="menu-item" @click="const target = menu; closeMenu(); fileIntoSharePoint(target)">
+						<i class="ti ti-brand-office"></i>
+						{{ p__('button', 'File into SharePoint') }}
+					</button>
+				</li>
+			</template>
+			{% endif %}
 
 			<li>
 				<button type="button" class="menu-item" @click="share(menu)">
@@ -110,6 +121,6 @@
 	processing: 'isRemoving',
 	cancel_action: 'modal.close(); pendingDelete = null',
 	message: __('Are you sure you want to delete :title?'),
-	details: __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
+	details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
 	title: 'pendingDelete.params?.prompt || pendingDelete.title || `' ~ __('Untitled resource') ~ '`'
 } %}

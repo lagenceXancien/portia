@@ -19,12 +19,19 @@ class TranscriptionService implements TranscriptionServiceInterface
     /** Tells the speakers apart; Réunions uses it (t05, 28/09), same price as whisper-1. */
     public const DIARIZE = 'gpt-4o-transcribe-diarize';
 
+    /**
+     * OpenAI's replacement for whisper-1 (both stop on 26/02/2027): text only, `json` or `text`;
+     * `diarized_json` and `verbose_json` are refused (10/11). 0.0045 $/min, 30 min heard in 41 s.
+     */
+    public const TEXT = 'gpt-transcribe';
+
     /** A meeting part's wait: about half its length in listening, 20 minutes took 581 s (27/10). */
     private const PART_TIMEOUT = 900;
 
     private array $models = [
         'whisper-1',
         self::DIARIZE,
+        self::TEXT,
     ];
 
     public function __construct(
@@ -97,10 +104,25 @@ class TranscriptionService implements TranscriptionServiceInterface
         $fileHeaders = $mimeType !== '' ? ['Content-Type' => $mimeType] : [];
         $file = ['resource' => $file, 'filename' => $filename, 'headers' => $fileHeaders];
 
-        return ['file' => $file, 'model' => $model->value] + ($model->value === self::DIARIZE
+        return ['file' => $file, 'model' => $model->value] + match ($model->value) {
             // Speaker labels (A, B…); beyond 30 s the API needs a chunking strategy.
-            ? ['response_format' => 'diarized_json', 'chunking_strategy' => 'auto'] + self::voices($params)
-            : ['response_format' => 'verbose_json'] + self::hints($params));
+            self::DIARIZE => ['response_format' => 'diarized_json', 'chunking_strategy' => 'auto'] + self::voices($params),
+            self::TEXT => ['response_format' => 'json'] + self::textHints($params),
+            default => ['response_format' => 'verbose_json'] + self::hints($params),
+        };
+    }
+
+    /** gpt-transcribe takes language hints and keywords, not a prompt (10/11). */
+    private static function textHints(array $params): array
+    {
+        $language = is_string($params['language'] ?? null) ? strtolower(trim($params['language'])) : '';
+        $keywords = array_values(array_filter(array_map(
+            fn ($word): string => trim((string) $word),
+            is_array($params['keyterms'] ?? null) ? $params['keyterms'] : [],
+        ), fn (string $word): bool => $word !== ''));
+
+        return (preg_match('/^[a-z]{2}$/', $language) ? ['languages[]' => [$language]] : [])
+            + ($keywords !== [] ? ['keywords[]' => array_slice($keywords, 0, 100)] : []);
     }
 
     /** Voices heard in an earlier part of the same meeting (up to 4), so its labels carry on. */
@@ -139,7 +161,8 @@ class TranscriptionService implements TranscriptionServiceInterface
 
         $transcription = new Transcription(
             $data->text,
-            $data->language ?? null,
+            // gpt-transcribe lists the languages heard.
+            $data->language ?? ($data->languages[0]->code ?? null),
             $duration,
             $segments,
             array_map(fn ($word): array => ['word' => trim((string) $word->word), 'start' => (float) $word->start, 'end' => (float) $word->end], $data->words ?? []),

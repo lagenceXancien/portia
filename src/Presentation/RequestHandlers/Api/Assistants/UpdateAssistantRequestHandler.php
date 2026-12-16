@@ -26,7 +26,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Ai\Domain\ValueObjects\Visibility as AssistantVisibility;
 use Presentation\Services\AssistantAvatarService;
@@ -188,7 +188,7 @@ class UpdateAssistantRequestHandler extends AssistantApi implements
     {
         if (
             $visibility === AssistantVisibility::PUBLIC->value
-            && $user->getRole() !== Role::ADMIN
+            && !$user->canAdmin(AdminPermission::ASSISTANTS_MANAGE)
         ) {
             throw new ValidationException(
                 'Only an administrator can publish an assistant to the community.',

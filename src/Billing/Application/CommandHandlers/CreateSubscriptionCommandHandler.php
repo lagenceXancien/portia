@@ -41,7 +41,7 @@ class CreateSubscriptionCommandHandler
 
         $sub = new SubscriptionEntity(
             $ws,
-            $plan->getSnapshot(),
+            self::fitting($plan, $ws)->getSnapshot(),
             $cmd->trialPeriodDays
         );
 
@@ -53,5 +53,15 @@ class CreateSubscriptionCommandHandler
         }
 
         return $sub;
+    }
+
+    /** 12/11: a plan says which workspace it is for. */
+    private static function fitting(\Billing\Domain\Entities\PlanEntity $plan, \Workspace\Domain\Entities\WorkspaceEntity $ws): \Billing\Domain\Entities\PlanEntity
+    {
+        if (!$plan->getConfig()->fits($ws)) {
+            throw new \Billing\Domain\Exceptions\PlanNotForWorkspaceException();
+        }
+
+        return $plan;
     }
 }

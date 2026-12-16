@@ -14,7 +14,7 @@ import { toast } from '../base/toast';
  * untouched.
  *
  * Hosts talk to it exclusively through window events, never through the Alpine
- * scope chain: most module pages carry their component on <body>, but veille,
+ * scope chain: most module pages carry their component on <body>, but routines,
  * coach and work-folder declare theirs on an inner div. Events are the one
  * channel that works the same everywhere.
  */
@@ -32,6 +32,20 @@ const DEFAULT_HEIGHT = 560;
 
 /** Distance from the viewport edge when no geometry has been stored yet. */
 const EDGE_GAP = 24;
+
+/**
+ * An answer as a form field takes it: the model's « ### », « ** » and « * » would be sent to the image model as
+ * they are (recette 13/12).
+ * ponytail: the usual marks only (titles, bold, italics, bullets); a table or a link stays as written.
+ */
+export function plainForForm(content) {
+    return String(content || '')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/(\*\*|__)(.+?)\1/g, '$2')
+        .replace(/^\s*[*-]\s+/gm, '- ')
+        .replace(/\*(\S(?:[^*\n]*\S)?)\*/g, '$1')
+        .trim();
+}
 
 export function readGeometry(storage = window.localStorage) {
     try {
@@ -141,6 +155,14 @@ export function brainstormView() {
         /** Conversation this side discussion branches from, when there is one. */
         contextId: null,
 
+        /**
+         * 12/11: a host that works beside the chat (the process editor) docks the panel to the right
+         * edge, keeps it open after « use this », and names that button itself.
+         */
+        dock: false,
+        stay: false,
+        applyText: '',
+
         /** Selected passage waiting for the chat component to mount. */
         seed: null,
 
@@ -171,9 +193,11 @@ export function brainstormView() {
                 this.open(event.detail || {});
             });
 
+            window.addEventListener('brainstorm-dismiss', () => this.close());
+
             window.addEventListener('resize', () => {
                 if (this.isOpen) {
-                    this.applyGeometry(this.geometry());
+                    this.dock ? this.dockGeometry() : this.applyGeometry(this.geometry());
                 }
             });
 
@@ -230,8 +254,17 @@ export function brainstormView() {
             const contextChanged = context !== this.contextId;
             this.contextId = context;
 
-            // Reopening after a resize should not leave the panel off-screen.
-            this.applyGeometry(this.geometry());
+            const wasDocked = this.dock;
+            this.dock = Boolean(detail.dock);
+            this.stay = Boolean(detail.stay);
+            this.applyText = detail.applyText || '';
+
+            if (this.dock) {
+                this.dockGeometry();
+            } else {
+                // Reopening after a resize should not leave the panel off-screen.
+                this.applyGeometry(wasDocked ? readGeometry() || defaultGeometry(this.viewport()) : this.geometry());
+            }
 
             // The selected passage is what the side discussion is about, so it
             // rides along as the composer's quote rather than being pasted into
@@ -282,6 +315,24 @@ export function brainstormView() {
 
         close() {
             this.isOpen = false;
+            document.documentElement.style.removeProperty('--brainstorm-dock');
+            // A host that made room for the docked panel takes it back.
+            window.dispatchEvent(new CustomEvent('brainstorm-closed'));
+        },
+
+        /**
+         * Docked: the full height of the host's own area (`data-brainstorm-dock`), against the right
+         * edge. The host makes room by reading `--brainstorm-dock`, so nothing of it is covered.
+         */
+        dockGeometry() {
+            const viewport = this.viewport();
+            const top = Math.max(0, document.querySelector('[data-brainstorm-dock]')?.getBoundingClientRect().top || 0);
+
+            this.width = Math.min(DEFAULT_WIDTH, Math.max(MIN_WIDTH, viewport.width - MIN_VISIBLE));
+            this.height = viewport.height - top;
+            this.left = viewport.width - this.width;
+            this.top = top;
+            document.documentElement.style.setProperty('--brainstorm-dock', `${this.width}px`);
         },
 
         toggle() {
@@ -399,7 +450,7 @@ export function brainstormView() {
         },
 
         startDrag(event) {
-            if (event.button !== undefined && event.button !== 0) {
+            if (this.dock || (event.button !== undefined && event.button !== 0)) {
                 return;
             }
 
@@ -460,7 +511,7 @@ export function brainstormView() {
          * subscribe just as well as an Alpine one.
          */
         apply(content) {
-            const text = (content || '').trim();
+            const text = plainForForm(content);
 
             if (!text) {
                 return;
@@ -469,6 +520,11 @@ export function brainstormView() {
             window.dispatchEvent(new CustomEvent('brainstorm-apply', {
                 detail: { target: this.target, module: this.module, content: text },
             }));
+
+            // A host that stays open says itself what it did with the answer.
+            if (this.stay) {
+                return;
+            }
 
             toast.success(this.labels.applied || '');
             this.close();

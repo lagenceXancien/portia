@@ -38,7 +38,8 @@ list("workspaces")
 
 	{# Filters #}
 	{% 
-  include "/snippets/filters.twig" with { 
+  include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search a workspace'),
     total: __('Total :count workspaces'),
     sort: [
       {

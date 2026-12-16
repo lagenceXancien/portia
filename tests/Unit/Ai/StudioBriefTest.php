@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Ai\Application\Commands\GenerateVideoCommand;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\{Content, Model};
 use Ai\Infrastructure\Services\StudioBrief;
@@ -29,6 +30,25 @@ final class StudioBriefTest extends TestCase
 
         self::assertNull(StudioBrief::fromArray(['kind' => 'music', 'model' => 'x']));
         self::assertNull(StudioBrief::fromArray(['kind' => 'image']));
+    }
+
+    /** R-A1 : le brief vient du navigateur ; il ne désigne jamais un fichier stocké par sa clé. */
+    public function testTheBriefNeverCarriesAServerOnlySourceKeyOntoTheCommand(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $brief = StudioBrief::fromArray(['kind' => 'video', 'model' => 'fal-ai/kling', 'params' => [
+            'duration' => '5',
+            'source_video_target' => 'media:video',
+            'source_video_object_key' => 'ws-b/u/x.mp4',
+            'source_video_url' => 'https://cdn.test/ws-b/u/x.mp4',
+            'source_audio_object_key' => 'ws-b/u/x.mp3',
+            'source_image_content_type' => 'image/png',
+        ]]);
+
+        $cmd = new GenerateVideoCommand($workspace, $user, 'fal-ai/kling');
+        $brief->apply($cmd);
+
+        self::assertSame(['duration' => '5', 'source_video_target' => 'media:video'], $cmd->params);
     }
 
     public function testTheToolFindsTheBriefOfThePersonsLastMessageForItsKind(): void

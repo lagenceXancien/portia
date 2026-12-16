@@ -62,12 +62,16 @@ class CreateMemoryRequestHandler extends MemoriesApi implements RequestHandlerIn
 
         $this->validator->validateRequest($request, [
             'content' => 'required|string|max:' . self::MAX_LENGTH,
+            'kind' => 'sometimes|string|in:preference,fact,project_state,reference',
         ]);
 
         $payload = (object) $request->getParsedBody();
         $content = trim((string) ($payload->content ?? ''));
+        $kind = property_exists($payload, 'kind')
+            ? \Ai\Domain\ValueObjects\MemoryKind::fromInput($payload->kind)
+            : null;
 
-        $result = $this->memories->save($user, $workspace, $content);
+        $result = $this->memories->save($user, $workspace, $content, [], $kind);
 
         return $this->responder->respond($result);
     }

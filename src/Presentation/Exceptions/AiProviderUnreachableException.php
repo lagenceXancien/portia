@@ -24,7 +24,7 @@ final class AiProviderUnreachableException extends HttpException
     public function __construct(?Throwable $previous = null)
     {
         parent::__construct(
-            message: 'The AI provider could not be reached. Please try again.',
+            message: __('The AI provider could not be reached. Please try again.'),
             statusCode: StatusCode::SERVICE_UNAVAILABLE,
             previous: $previous,
             errorCode: 'ai_provider_unreachable',

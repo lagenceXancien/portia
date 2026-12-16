@@ -354,7 +354,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
         [$source, , , $imports, $provenance] = $this->fixture();
         $binding = $source->getBinding();
         $other = new SharePointBindingEntity(
-            new WorkFolderEntity($source->getWorkspace(), WorkFolderType::CLIENT, 'Other source'),
+            new WorkFolderEntity($source->getWorkspace(), WorkFolderType::PROJECT, 'Other source'),
             $binding->getSite(), $binding->getDrive(), 'root', '/',
         );
         $provenance->method('findEquivalent')->willReturn($this->record($source));
@@ -949,7 +949,7 @@ final class SharePointWorkflowReliabilityTest extends TestCase
         $site = new SharePointSiteConnectionEntity($workspace, $tenant, 'tenant.sharepoint.com,site,web', 'https://tenant.sharepoint.com/sites/team', $urls);
         $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
         $drive = new SharePointDriveSelectionEntity($site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls, 'root');
-        $binding = new SharePointBindingEntity(new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Documents'), $site, $drive, 'root', '/');
+        $binding = new SharePointBindingEntity(new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Documents'), $site, $drive, 'root', '/');
         $source = new SharePointSourceScopeEntity($binding, 'Documents');
 
         $browser = $this->createMock(SharePointBrowserInterface::class);

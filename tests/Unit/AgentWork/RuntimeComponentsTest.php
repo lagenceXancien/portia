@@ -8,7 +8,7 @@ use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class RuntimeComponentsTest extends TestCase
 {
@@ -17,7 +17,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = new RuntimeComponents(new MissionStore($db));
         $definition = ['integrity' => 'sha256:fixture', 'attachment' => ['type' => 'inline', 'name' => 'analyse',
             'description' => 'Analyse un document.', 'source' => ['type' => 'base64', 'media_type' => 'application/zip', 'data' => base64_encode('zip-fixture')]]];
@@ -39,7 +39,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = new RuntimeComponents(new MissionStore($db));
 
         // Une liste que le fournisseur refuserait ferait échouer la demande à sa
@@ -68,7 +68,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = new RuntimeComponents(new MissionStore($db));
         $definition = ['type' => 'openai_hosted', 'network' => ['access' => 'restricted',
             'allowed_domains' => ['pypi.org', 'files.pythonhosted.org']]];
@@ -84,7 +84,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $this->expectExceptionMessage('runtime_component_secret_forbidden');
         (new RuntimeComponents(new MissionStore($db)))->change($admin, ['kind' => 'plugin', 'name' => 'Unsafe', 'version' => '1',
             'definition' => ['integrity' => 'sha256:x', 'api_key' => 'must-not-be-stored']], 'unsafe-component');
@@ -96,7 +96,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = new RuntimeComponents(new MissionStore($db));
         $publish = fn (array $row, string $key) => $service->change($admin, ['action' => 'publish', 'component_id' => $row['id'], 'revision' => $row['revision'], 'reviewed' => true, 'evidence' => 'doc officielle'], $key);
 
@@ -126,7 +126,7 @@ final class RuntimeComponentsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = \Tests\Support\Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = new RuntimeComponents(new MissionStore($db));
         $environment = $service->change($admin, ['kind' => 'environment', 'name' => 'Hosted', 'version' => '1',
             'definition' => ['type' => 'openai_hosted', 'network' => ['access' => 'disabled']]], 'env');

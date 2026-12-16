@@ -15,7 +15,8 @@
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-path="/smtp">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-path="/smtp">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
 				<h2 class="md:col-span-2">SMTP connection details</h2>
 
@@ -57,11 +58,13 @@
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

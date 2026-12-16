@@ -90,3 +90,8 @@ function walkTemplateContents(root, callback) {
         walkTemplateContents(template.content, callback);
     });
 }
+
+/** The components a piece of fetched markup names in its x-data (the floating chat, 23/11). */
+export function componentNamesInMarkup(html) {
+    return new Set([...String(html).matchAll(/x-data="\s*([A-Za-z_$][\w$]*)/g)].map((match) => match[1]));
+}

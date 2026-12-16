@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure;
 
+use Ai\Application\Services\Context\CompactionSnapshotProviderInterface;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Repositories\ArtifactRepositoryInterface;
+use Ai\Domain\Repositories\ConversationCompactionRepositoryInterface;
+use Ai\Domain\Repositories\ConversationSummaryRepositoryInterface;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Repositories\WebIngestionJobRepositoryInterface;
 use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Infrastructure\Embedding\FileVectorStore;
 use Ai\Infrastructure\Repositories\DoctrineOrm\ArtifactRepository;
+use Ai\Infrastructure\Repositories\DoctrineOrm\ConversationCompactionRepository;
+use Ai\Infrastructure\Repositories\DoctrineOrm\ConversationSummaryRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\LibraryItemRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebIngestionJobRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebMonitorRepository;
@@ -127,6 +132,21 @@ class AiModuleBootstrapper implements BootstrapperInterface
         );
 
         $this->app->set(
+            ConversationCompactionRepositoryInterface::class,
+            ConversationCompactionRepository::class
+        );
+
+        $this->app->set(
+            CompactionSnapshotProviderInterface::class,
+            ConversationCompactionRepository::class
+        );
+
+        $this->app->set(
+            ConversationSummaryRepositoryInterface::class,
+            ConversationSummaryRepository::class
+        );
+
+        $this->app->set(
             AiServiceFactoryInterface::class,
             $this->factory
         );
@@ -161,6 +181,7 @@ class AiModuleBootstrapper implements BootstrapperInterface
             ->register(OpenAi\EmbeddingService::class)
             ->register(ElevenLabs\SpeechService::class)
             ->register(ElevenLabs\VoiceIsolatorService::class)
+            ->register(ElevenLabs\TranscriptionService::class)
             ->register(Speechify\SpeechService::class)
             ->register(Speechify\VoiceCloningService::class)
             ->register(Google\SpeechService::class)
@@ -392,10 +413,9 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 $link,
                 p__('nav', 'Chat'),
-                'include:snippets/icons/chat.twig'
+                // The same icon everywhere (Yves, 23/11): a line icon, no blue gradient tile.
+                'message-dots'
             );
-            $item->from = '#00A6FB';
-            $item->to = '#006ABF';
             $item->description = p__('nav', 'Ask your business questions, analyze your information and get actionable answers.');
             $item->tags = [
                 p__('nav', 'AI assistant'),
@@ -404,6 +424,7 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $nav->item('app.apps', $item);
         }
 
+        // Apps are line icons on a neutral tile, the same everywhere (Yves, 23/11: no gradients, out of the DNA).
         // Chat as well as the Writer: a preset is answered in a wizard that
         // starts a chat, so with Chat off the entry would lead to a page that
         // turns the user away.
@@ -416,10 +437,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/presets',
                 p__('nav', 'PromptKit'),
-                'include:snippets/icons/writer.twig'
+                'template'
             );
-            $item->from = '#FCBF49';
-            $item->to = '#F77F00';
             $item->description = p__('nav', 'Create reusable prompt templates to produce well-scoped content.');
             $item->tags = [
                 p__('nav', 'Prompt templates'),
@@ -435,10 +454,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/imagine',
                 p__('nav', 'Image'),
-                'include:snippets/icons/imagine.twig'
+                'photo-spark'
             );
-            $item->from = '#E6C0FE';
-            $item->to = '#984CF8';
             $item->description = p__('nav', 'Create, edit, enhance and vectorize your visuals with AI.');
             $item->tags = [
                 p__('nav', 'Visual creation'),
@@ -454,10 +471,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/video',
                 p__('nav', 'Video'),
-                'include:snippets/icons/video.twig'
+                'movie'
             );
-            $item->from = '#FF188F';
-            $item->to = '#F38383';
             $item->description = p__('nav', 'Create, edit, enhance and sync your videos with AI.');
             $item->tags = [
                 p__('nav', 'Video creation'),
@@ -473,10 +488,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/visual-studio',
                 p__('nav', 'Canva'),
-                'include:snippets/icons/visual-studio.twig'
+                'palette'
             );
-            $item->from = '#00A6FB';
-            $item->to = '#30C862';
             $item->description = p__('nav', 'Build image, video and audio workflows with visual blocks.');
             $item->tags = [
                 p__('nav', 'Visual workflow'),
@@ -493,10 +506,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/transcriber',
                 p__('nav', 'Meetings'),
-                'include:snippets/icons/transcriber.twig'
+                'microphone'
             );
-            $item->from = '#30C862';
-            $item->to = '#00A6FB';
             $item->description = p__('nav', 'Record, transcribe and turn your meetings into notes, action items and summaries.');
             $item->tags = [
                 p__('nav', 'Audio to text'),
@@ -512,10 +523,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/voiceover',
                 p__('nav', 'Voiceover'),
-                'include:snippets/icons/voiceover.twig'
+                'wave-sine'
             );
-            $item->from = '#BCE143';
-            $item->to = '#30C862';
             $item->description = p__('nav', 'Convert your texts into lifelike speech');
             $item->tags = [
                 p__('nav', 'Text to speech'),
@@ -531,10 +540,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/voice-isolator',
                 p__('nav', 'Voice isolator'),
-                'include:snippets/icons/voice-isolator.twig'
+                'ear'
             );
-            $item->from = '#6283FB';
-            $item->to = '#C883F3';
             $item->description = p__('nav', 'Clean up a voice and separate it from background noise.');
             $item->tags = [
                 p__('nav', 'Audio cleanup'),
@@ -550,10 +557,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/classifier',
                 p__('nav', 'Classifier'),
-                'include:snippets/icons/classifier.twig'
+                'tags'
             );
-            $item->from = '#E562FB';
-            $item->to = '#F8C06D';
             $item->description = p__('nav', 'Classify content as potentially harmful across several categories');
             $item->tags = [
                 p__('nav', 'Moderation'),
@@ -569,10 +574,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 '/app/composer',
                 p__('nav', 'Music'),
-                'include:snippets/icons/composer.twig'
+                'music'
             );
-            $item->from = '#600989';
-            $item->to = '#CF83F3';
             $item->description = p__('nav', 'Create music, ambiences and sound effects for your projects.');
             $item->tags = [
                 p__('nav', 'Audio creation'),

@@ -139,6 +139,8 @@ Règle fondamentale : **un UUID n'est pas une autorisation**. Toute requête sur
 
 Cette règle s'applique aussi aux recherches, exports, embeddings, commentaires publics, fichiers et jobs de fournisseurs.
 
+Les fichiers sources d'une génération se désignent par leur id de Bibliothèque (`source_image_id`, `source_video_id`, `source_audio_id`, avec leur `*_target`). Les clés qui en dérivent (`source_*_object_key`, `source_*_url`, `source_*_filename`, `source_*_content_type`) sont réservées au serveur : seul `resolveSource*` les écrit, après le contrôle de l'id. `SourceParamPolicy` les écarte sans erreur quand elles viennent d'un client (`ImagesApi`, `VideoApi`), d'un préréglage, d'un brief du Studio ou de l'Agent.
+
 ### Tests d'autorisation minimaux
 
 Pour toute nouvelle ressource tenant-scoped, tester :

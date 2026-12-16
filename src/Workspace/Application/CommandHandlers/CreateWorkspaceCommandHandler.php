@@ -7,6 +7,7 @@ namespace Workspace\Application\CommandHandlers;
 use Easy\Container\Attributes\Inject;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Workspace\Application\Commands\CreateWorkspaceCommand;
+use Workspace\Application\SharedWorkspaceAllowance;
 use User\Domain\Exceptions\OwnedWorkspaceCapException;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Events\WorkspaceCreatedEvent;
@@ -27,20 +28,8 @@ class CreateWorkspaceCommandHandler
     {
         $user = $cmd->user;
 
-        $cap = $user->getWorkspaceCap()->value;
-
-        if ($cap === 0) {
-            $cap = $this->workspaceCap;
-
-            if (is_string($cap) && $cap == '') {
-                $cap = null;
-            }
-        }
-
-        if (
-            $cap !== null
-            && iterator_count($user->getOwnedWorkspaces()) >= $cap
-        ) {
+        // 12/11: the plan of the person's personal workspace says how many shared ones they create.
+        if (SharedWorkspaceAllowance::left($user, $this->workspaceCap) === 0) {
             throw new OwnedWorkspaceCapException();
         }
 

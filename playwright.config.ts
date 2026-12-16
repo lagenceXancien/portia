@@ -38,16 +38,20 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /workspace-positions\.spec\.ts/,
       /teams\.spec\.ts/,
       /task-assignee\.spec\.ts/,
-      /alert-recipients\.spec\.ts/,
-      /team-tracking\.spec\.ts/,
       /processes\.spec\.ts/,
-      /watch-every-change\.spec\.ts/,
-      /alert-positions\.spec\.ts/,
       /monthly-routines\.spec\.ts/,
       /routine-triggers\.spec\.ts/,
+      /admin-roles\.spec\.ts/,
+      /ax-brain-settings\.spec\.ts/,
+      /microsoft-switches\.spec\.ts/,
       /editor-authenticated\.spec\.ts/,
       /agent-assistant-chat\.spec\.ts/,
       /mobile-authenticated\.spec\.ts/,
+      /agent-gestures\.spec\.ts/,
+      /video-reference-tags\.spec\.ts/,
+      /generation-notice\.spec\.ts/,
+      /prompt-tools-undo\.spec\.ts/,
+      /video-sound-on-leave\.spec\.ts/,
     ],
     use: { ...devices['Desktop Chrome'] },
   },
@@ -70,8 +74,8 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions)\.spec\.ts/,
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members|studio-mcp|companion|generation-notice|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full|studio-settings-pane|admin-roles|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft|meeting-transcription-job|video-reference-tags|studio-video-edit)\.spec\.ts/
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|admin-roles|companion|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft).spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],
@@ -109,6 +113,8 @@ export default defineConfig({
     baseURL: process.env.AVATAWORK_E2E_BASE_URL
       ?? 'http://avatawork.localhost',
     trace: 'retain-on-failure',
+    // A browser already on the computer (msedge, chrome) instead of Playwright's own download.
+    ...(process.env.AVATAWORK_E2E_CHANNEL ? { channel: process.env.AVATAWORK_E2E_CHANNEL } : {}),
   },
   projects,
 });

@@ -53,10 +53,14 @@ return [
     'app:ops:alert' => Commands\AlertOperatorsCommand::class,
     // Off-site copy of the backups (US-080, C2-07, C2-08): scripts/backup/lib.sh calls it.
     'app:backup:vault' => Commands\BackupVaultCommand::class,
+    // Object storage (US-071, US-074): bucket check and file migration.
+    'app:storage:check' => Commands\CheckObjectStorageCommand::class,
+    'app:storage:migrate' => Commands\MigrateObjectStorageCommand::class,
     'app:access:audit' => Commands\AuditAccessCommand::class,
     'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
     'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,
     'app:access:reconcile-links' => Commands\ReconcileAccessLinksCommand::class,
+    'app:import:conversations' => Commands\ImportConversationsCommand::class,
     'app:import:seeds' => Commands\ImportSeedsCommand::class,
     // Kept: the installer and existing deployment scripts call this name.
     'app:import:presets' => Commands\ImportSeedsCommand::class,
@@ -83,7 +87,5 @@ return [
     'app:security:verify-audit-log' => Commands\VerifySecurityAuditCommand::class,
     'app:update' => Commands\UpdateCommand::class,
     'app:work-folder:index-context' => Commands\IndexWorkFolderContextCommand::class,
-    'app:watch:refresh-excerpts' => Commands\RefreshWatchExcerptsCommand::class,
-    'app:watch:schedule' => Commands\ScheduleWatchesCommand::class,
     'app:generate-key' => Commands\GenerateKeyCommand::class,
 ];

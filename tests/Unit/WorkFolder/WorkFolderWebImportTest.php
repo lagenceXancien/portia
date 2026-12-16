@@ -583,9 +583,10 @@ final class WorkFolderWebImportTest extends TestCase
         );
 
         // 2 credits per provider unit, the same rate the chat's web tools use.
+        $units = new InMemoryWebImportDataUnitRepository();
         $service = $this->service(
             $provider,
-            new InMemoryWebImportDataUnitRepository(),
+            $units,
             new InMemoryWorkFolderLinkRepository(),
             calc: new CostCalculator($this->createMock(ModelRegistry::class), ['web_research' => 2]),
         );
@@ -596,6 +597,9 @@ final class WorkFolderWebImportTest extends TestCase
         // never charged: the operator paid Firecrawl for every customer.
         self::assertSame(8.0, (float) $results[0]['read_credits_charged']);
         self::assertSame(92.0, (float) $workspace->getCreditCount()->value);
+        // The page keeps what it cost, so its project counts it (« Projets », 19/11).
+        $source = $units->ofId(new \Shared\Domain\ValueObjects\Id($results[0]['source_id']));
+        self::assertSame(8.0, (float) $source->getCost()->value);
     }
 
     public function testAChargedBatchStopsBeforeTheNextProviderCallWhenReservationFails(): void

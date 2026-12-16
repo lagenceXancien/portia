@@ -42,7 +42,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 
 | Paquet | Version | Écosystème | Périmètre | Licence | Examen |
 | --- | --- | --- | --- | --- | --- |
-| avatawork/ax-brain | 0.1.15 | composer | production | proprietary | paquet interne du dépôt (packages/) |
+| avatawork/ax-brain | 0.1.16 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/composer | 1.2.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/default | 2.1.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/loops | 1.0.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
@@ -73,14 +73,14 @@ multi-licences, licences de données, paquets internes, licence absente.
 | Paquet | Version | Licence | Source |
 | --- | --- | --- | --- |
 | @ryangjchandler/alpine-tooltip | 2.0.1 | MIT | LICENSE.md of the package |
-| @tabler/icons-webfont | 3.49.0 | MIT | LICENSE of the package |
+| @tabler/icons-webfont | 3.53.0 | MIT | LICENSE of the package |
 
 ## Paquets PHP (Composer)
 
 | Paquet | Version | Périmètre | Licence |
 | --- | --- | --- | --- |
 | adbario/php-dot-notation | 3.3.0 | production | MIT |
-| avatawork/ax-brain | 0.1.15 | production | proprietary |
+| avatawork/ax-brain | 0.1.16 | production | proprietary |
 | avatawork/composer | 1.2.0 | production | proprietary |
 | avatawork/default | 2.1.0 | production | proprietary |
 | avatawork/loops | 1.0.0 | production | proprietary |
@@ -94,21 +94,21 @@ multi-licences, licences de données, paquets internes, licence absente.
 | composer/composer | 2.10.3 | production | MIT |
 | composer/metadata-minifier | 1.0.1 | production | MIT |
 | composer/pcre | 3.3.2 | production | MIT |
-| composer/semver | 3.5.1 | production | MIT |
+| composer/semver | 3.6.0 | production | MIT |
 | composer/spdx-licenses | 1.6.0 | production | MIT |
 | composer/xdebug-handler | 3.0.5 | production | MIT |
 | dflydev/dot-access-data | v3.0.3 | production | MIT |
 | doctrine/collections | 2.3.0 | production | MIT |
 | doctrine/dbal | 4.2.3 | production | MIT |
-| doctrine/deprecations | 1.1.5 | production | MIT |
+| doctrine/deprecations | 1.2.0 | production | MIT |
 | doctrine/event-manager | 2.0.1 | production | MIT |
 | doctrine/inflector | 2.0.10 | production | MIT |
 | doctrine/instantiator | 2.0.0 | production | MIT |
-| doctrine/lexer | 3.0.1 | production | MIT |
+| doctrine/lexer | 3.0.3 | production | MIT |
 | doctrine/migrations | 3.9.0 | production | MIT |
 | doctrine/orm | 3.3.3 | production | MIT |
 | doctrine/persistence | 4.0.0 | production | MIT |
-| egulias/email-validator | 4.0.4 | production | MIT |
+| egulias/email-validator | 4.0.5 | production | MIT |
 | firebase/php-jwt | v7.1.0 | production | BSD-3-Clause |
 | gettext/gettext | v5.7.3 | production | MIT |
 | gettext/languages | 2.12.1 | production | MIT |
@@ -124,7 +124,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | google/longrunning | 0.4.7 | production | Apache-2.0 |
 | google/protobuf | v4.33.6 | production | BSD-3-Clause |
 | graham-campbell/result-type | v1.1.3 | production | MIT |
-| grpc/grpc | 1.82.0 | production | Apache-2.0 |
+| grpc/grpc | 1.85.4 | production | Apache-2.0 |
 | guzzlehttp/guzzle | 7.15.2 | production | MIT |
 | guzzlehttp/promises | 2.5.1 | production | MIT |
 | guzzlehttp/psr7 | 2.13.0 | production | MIT |
@@ -162,7 +162,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | nette/php-generator | v4.1.8 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nette/schema | v1.3.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nette/utils | v4.1.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
-| nikic/php-parser | v5.4.0 | production | BSD-3-Clause |
+| nikic/php-parser | v5.9.0 | production | BSD-3-Clause |
 | pdepend/pdepend | 2.16.2 | développement | BSD-3-Clause |
 | phar-io/manifest | 2.0.4 | développement | BSD-3-Clause |
 | phar-io/version | 3.2.1 | développement | BSD-3-Clause |
@@ -236,51 +236,51 @@ multi-licences, licences de données, paquets internes, licence absente.
 | symfony/cache | v7.4.14 | production | MIT |
 | symfony/cache-contracts | v3.7.1 | production | MIT |
 | symfony/clock | v7.4.8 | production | MIT |
-| symfony/config | v7.2.6 | développement | MIT |
+| symfony/config | v7.4.23 | développement | MIT |
 | symfony/console | v7.4.14 | production | MIT |
 | symfony/dependency-injection | v7.2.6 | développement | MIT |
-| symfony/deprecation-contracts | v3.7.1 | production | MIT |
-| symfony/event-dispatcher | v7.2.0 | production | MIT |
-| symfony/event-dispatcher-contracts | v3.7.1 | production | MIT |
-| symfony/filesystem | v7.4.18 | production | MIT |
+| symfony/deprecation-contracts | v3.8.1 | production | MIT |
+| symfony/event-dispatcher | v7.4.17 | production | MIT |
+| symfony/event-dispatcher-contracts | v3.8.1 | production | MIT |
+| symfony/filesystem | v7.4.23 | production | MIT |
 | symfony/finder | v7.4.20 | production | MIT |
-| symfony/http-client | v7.4.14 | production | MIT |
-| symfony/http-client-contracts | v3.7.1 | production | MIT |
+| symfony/http-client | v7.4.25 | production | MIT |
+| symfony/http-client-contracts | v3.8.1 | production | MIT |
 | symfony/intl | v7.2.6 | production | MIT |
-| symfony/mailer | v7.4.14 | production | MIT |
-| symfony/mime | v7.4.22 | production | MIT |
+| symfony/mailer | v7.4.24 | production | MIT |
+| symfony/mime | v7.4.24 | production | MIT |
 | symfony/polyfill-ctype | v1.37.0 | production | MIT |
 | symfony/polyfill-intl-grapheme | v1.38.1 | production | MIT |
-| symfony/polyfill-intl-idn | v1.38.1 | production | MIT |
-| symfony/polyfill-intl-normalizer | v1.38.0 | production | MIT |
-| symfony/polyfill-mbstring | v1.43.0 | production | MIT |
+| symfony/polyfill-intl-idn | v1.43.0 | production | MIT |
+| symfony/polyfill-intl-normalizer | v1.43.0 | production | MIT |
+| symfony/polyfill-mbstring | v1.43.3 | production | MIT |
 | symfony/polyfill-php73 | v1.37.0 | production | MIT |
 | symfony/polyfill-php80 | v1.43.0 | production | MIT |
 | symfony/polyfill-php81 | v1.38.1 | production | MIT |
-| symfony/polyfill-php83 | v1.38.2 | production | MIT |
+| symfony/polyfill-php83 | v1.43.0 | production | MIT |
 | symfony/polyfill-php84 | v1.43.0 | production | MIT |
-| symfony/process | v7.4.19 | production | MIT |
-| symfony/service-contracts | v3.7.1 | production | MIT |
+| symfony/process | v7.4.22 | production | MIT |
+| symfony/service-contracts | v3.8.1 | production | MIT |
 | symfony/stopwatch | v7.2.4 | production | MIT |
 | symfony/string | v7.4.13 | production | MIT |
 | symfony/translation | v7.4.14 | production | MIT |
 | symfony/translation-contracts | v3.7.1 | production | MIT |
 | symfony/var-dumper | v6.4.21 | développement | MIT |
 | symfony/var-exporter | v7.2.6 | production | MIT |
-| symfony/yaml | v7.4.21 | production | MIT |
+| symfony/yaml | v7.4.23 | production | MIT |
 | temporal/sdk | v2.17.1 | production | MIT |
 | theseer/tokenizer | 1.2.3 | développement | BSD-3-Clause |
 | twig/intl-extra | v3.26.0 | production | MIT |
-| twig/markdown-extra | v3.28.0 | production | MIT |
-| twig/twig | v3.28.0 | production | BSD-3-Clause |
+| twig/markdown-extra | v3.31.1 | production | MIT |
+| twig/twig | v3.31.1 | production | BSD-3-Clause |
 | vlucas/phpdotenv | v5.6.2 | production | BSD-3-Clause |
 
 ## Paquets JavaScript (npm)
 
 | Paquet | Version | Périmètre | Licence |
 | --- | --- | --- | --- |
-| @alpinejs/mask | 3.15.12 | production | MIT |
-| @alpinejs/sort | 3.15.12 | production | MIT |
+| @alpinejs/mask | 3.17.5 | production | MIT |
+| @alpinejs/sort | 3.17.5 | production | MIT |
 | @asamuzakjp/css-color | 5.1.11 | développement | MIT |
 | @asamuzakjp/dom-selector | 7.1.1 | développement | MIT |
 | @asamuzakjp/generational-cache | 1.0.1 | développement | MIT |
@@ -394,8 +394,8 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @svgdotjs/svg.js | 3.2.5 | production | MIT |
 | @svgdotjs/svg.resize.js | 2.0.5 | production | MIT |
 | @svgdotjs/svg.select.js | 4.0.3 | production | MIT |
-| @tabler/icons | 3.49.0 | production | MIT |
-| @tabler/icons-webfont | 3.49.0 | production | MIT |
+| @tabler/icons | 3.53.0 | production | MIT |
+| @tabler/icons-webfont | 3.53.0 | production | MIT |
 | @tailwindcss/forms | 0.5.11 | développement | MIT |
 | @tailwindcss/node | 4.3.2 | développement | MIT |
 | @tailwindcss/oxide | 4.3.2 | développement | MIT |
@@ -413,33 +413,33 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @tailwindcss/oxide-win32-x64-msvc | 4.3.2 | développement | MIT |
 | @tailwindcss/typography | 0.5.20 | développement | MIT |
 | @tailwindcss/vite | 4.3.2 | développement | MIT |
-| @tiptap/core | 3.31.4 | production | MIT |
-| @tiptap/extension-blockquote | 3.31.4 | production | MIT |
-| @tiptap/extension-bold | 3.31.4 | production | MIT |
-| @tiptap/extension-bullet-list | 3.31.4 | production | MIT |
-| @tiptap/extension-code | 3.31.4 | production | MIT |
-| @tiptap/extension-code-block | 3.31.4 | production | MIT |
-| @tiptap/extension-document | 3.31.4 | production | MIT |
-| @tiptap/extension-dropcursor | 3.31.4 | production | MIT |
-| @tiptap/extension-gapcursor | 3.31.4 | production | MIT |
-| @tiptap/extension-hard-break | 3.31.4 | production | MIT |
-| @tiptap/extension-heading | 3.31.4 | production | MIT |
-| @tiptap/extension-highlight | 3.31.4 | production | MIT |
-| @tiptap/extension-horizontal-rule | 3.31.4 | production | MIT |
-| @tiptap/extension-italic | 3.31.4 | production | MIT |
-| @tiptap/extension-link | 3.31.4 | production | MIT |
-| @tiptap/extension-list | 3.31.4 | production | MIT |
-| @tiptap/extension-list-item | 3.31.4 | production | MIT |
-| @tiptap/extension-list-keymap | 3.31.4 | production | MIT |
-| @tiptap/extension-ordered-list | 3.31.4 | production | MIT |
-| @tiptap/extension-paragraph | 3.31.4 | production | MIT |
-| @tiptap/extension-strike | 3.31.4 | production | MIT |
-| @tiptap/extension-table | 3.31.4 | production | MIT |
-| @tiptap/extension-text | 3.31.4 | production | MIT |
-| @tiptap/extension-underline | 3.31.4 | production | MIT |
-| @tiptap/extensions | 3.31.4 | production | MIT |
-| @tiptap/pm | 3.31.4 | production | MIT |
-| @tiptap/starter-kit | 3.31.4 | production | MIT |
+| @tiptap/core | 3.35.1 | production | MIT |
+| @tiptap/extension-blockquote | 3.35.1 | production | MIT |
+| @tiptap/extension-bold | 3.35.1 | production | MIT |
+| @tiptap/extension-bullet-list | 3.35.1 | production | MIT |
+| @tiptap/extension-code | 3.35.1 | production | MIT |
+| @tiptap/extension-code-block | 3.35.1 | production | MIT |
+| @tiptap/extension-document | 3.35.1 | production | MIT |
+| @tiptap/extension-dropcursor | 3.35.1 | production | MIT |
+| @tiptap/extension-gapcursor | 3.35.1 | production | MIT |
+| @tiptap/extension-hard-break | 3.35.1 | production | MIT |
+| @tiptap/extension-heading | 3.35.1 | production | MIT |
+| @tiptap/extension-highlight | 3.35.1 | production | MIT |
+| @tiptap/extension-horizontal-rule | 3.35.1 | production | MIT |
+| @tiptap/extension-italic | 3.35.1 | production | MIT |
+| @tiptap/extension-link | 3.35.1 | production | MIT |
+| @tiptap/extension-list | 3.35.1 | production | MIT |
+| @tiptap/extension-list-item | 3.35.1 | production | MIT |
+| @tiptap/extension-list-keymap | 3.35.1 | production | MIT |
+| @tiptap/extension-ordered-list | 3.35.1 | production | MIT |
+| @tiptap/extension-paragraph | 3.35.1 | production | MIT |
+| @tiptap/extension-strike | 3.35.1 | production | MIT |
+| @tiptap/extension-table | 3.35.1 | production | MIT |
+| @tiptap/extension-text | 3.35.1 | production | MIT |
+| @tiptap/extension-underline | 3.35.1 | production | MIT |
+| @tiptap/extensions | 3.35.1 | production | MIT |
+| @tiptap/pm | 3.35.1 | production | MIT |
+| @tiptap/starter-kit | 3.35.1 | production | MIT |
 | @tybys/wasm-util | 0.10.2 | développement | MIT |
 | @types/babel__core | 7.20.5 | développement | MIT |
 | @types/babel__generator | 7.27.0 | développement | MIT |
@@ -463,12 +463,12 @@ multi-licences, licences de données, paquets internes, licence absente.
 | @vitest/snapshot | 4.1.12 | développement | MIT |
 | @vitest/spy | 4.1.12 | développement | MIT |
 | @vitest/utils | 4.1.12 | développement | MIT |
-| @vue/reactivity | 3.1.5 | production | MIT |
-| @vue/shared | 3.1.5 | production | MIT |
+| @vue/reactivity | 3.5.46 | production | MIT |
+| @vue/shared | 3.5.46 | production | MIT |
 | @xyflow/react | 12.11.2 | production | MIT |
 | @xyflow/system | 0.0.79 | production | MIT |
 | @yr/monotone-cubic-spline | 1.0.3 | production | MIT |
-| alpinejs | 3.15.12 | production | MIT |
+| alpinejs | 3.17.5 | production | MIT |
 | apexcharts | 4.7.0 | production | MIT |
 | argparse | 2.0.1 | production | Python-2.0 |
 | assertion-error | 2.0.1 | développement | MIT |
@@ -515,7 +515,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | fsevents | 2.3.3 | développement | MIT |
 | gensync | 1.0.0-beta.2 | développement | MIT |
 | graceful-fs | 4.2.11 | développement | ISC |
-| highlight.js | 11.11.1 | production | BSD-3-Clause |
+| highlight.js | 11.12.0 | production | BSD-3-Clause |
 | html-encoding-sniffer | 6.0.0 | développement | MIT |
 | is-potential-custom-element-name | 1.0.1 | développement | MIT |
 | jiti | 2.7.0 | développement | MIT |
@@ -526,7 +526,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | jwt-decode | 4.0.0 | production | MIT |
 | katex | 0.18.11 | production | MIT |
 | lexical | 0.50.0 | production | MIT |
-| libphonenumber-js | 1.13.8 | production | MIT |
+| libphonenumber-js | 1.13.17 | production | MIT |
 | lightningcss | 1.32.0 | développement | MPL-2.0 |
 | lightningcss-android-arm64 | 1.32.0 | développement | MPL-2.0 |
 | lightningcss-darwin-arm64 | 1.32.0 | développement | MPL-2.0 |
@@ -539,7 +539,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | lightningcss-linux-x64-musl | 1.32.0 | développement | MPL-2.0 |
 | lightningcss-win32-arm64-msvc | 1.32.0 | développement | MPL-2.0 |
 | lightningcss-win32-x64-msvc | 1.32.0 | développement | MPL-2.0 |
-| linkifyjs | 4.3.3 | production | MIT |
+| linkifyjs | 4.4.0 | production | MIT |
 | loose-envify | 1.4.0 | production | MIT |
 | lru-cache | 11.5.3 | développement | BlueOak-1.0.0 |
 | lru-cache | 5.1.1 | développement | ISC |
@@ -594,7 +594,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | symbol-tree | 3.2.4 | développement | MIT |
 | tailwindcss | 4.3.2 | développement | MIT |
 | tapable | 2.3.3 | développement | MIT |
-| thinking-orbs | 0.3.1 | production | MIT |
+| thinking-orbs | 0.3.2 | production | MIT |
 | tinybench | 2.9.0 | développement | MIT |
 | tinyexec | 1.3.1 | développement | MIT |
 | tinyglobby | 0.2.17 | développement | MIT |

@@ -40,6 +40,8 @@ class WorkFolderTaskResource implements JsonSerializable
             'id' => $task->getId(),
             'folder_id' => $task->getFolder()->getId(),
             'folder_name' => $task->getFolder()->getName(),
+            // The client above the project, for « Client › Project » in « My tasks » (09/11).
+            'folder_parent_name' => $task->getFolder()->getParent()?->getName(),
             'document_id' => $documentIsReadable ? $document->getId() : null,
             'document_href' => $documentIsReadable
                 ? '/app/editor/' . (string) $document->getId()
@@ -59,6 +61,8 @@ class WorkFolderTaskResource implements JsonSerializable
             'updated_at' => new DateTimeResource($task->getUpdatedAt()),
             'user' => $task->getUser() ? new UserResource($task->getUser()) : null,
             'assignee' => $task->getAssignee() ? new UserResource($task->getAssignee()) : null,
+            // Everyone who has it, the assignee first (several people on a task, 24/11).
+            'assignees' => array_map(static fn ($person) => new UserResource($person), $task->getAssignees()),
         ];
     }
 

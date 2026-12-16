@@ -44,7 +44,7 @@ final class WorkspaceMemberDepartureServiceTest extends TestCase
             $member = new UserEntity(new Email('departure-member@example.test'), new FirstName('Member'), new LastName('Test'));
             $workspace = $owner->getCurrentWorkspace();
             $workspace->addUser($member);
-            $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Transferred folder', $member);
+            $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Transferred folder', $member);
             foreach ([$owner, $member, $folder] as $entity) { $em->persist($entity); }
             $em->flush();
 

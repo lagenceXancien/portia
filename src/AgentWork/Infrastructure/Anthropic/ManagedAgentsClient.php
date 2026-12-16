@@ -87,10 +87,23 @@ final class ManagedAgentsClient
         $response = $this->http->request($method, 'https://api.anthropic.com/v1' . $path, $options);
         $status = $response->getStatusCode();
         if ($status < 200 || $status >= 300) {
-            // An empty account answers 400 « Your credit balance is too low » (28/09): read only to recognise it.
-            try { $credit = in_array($status, [400, 402], true) && stripos(mb_substr($response->getContent(false), 0, 4096), 'credit balance') !== false; }
-            catch (\Throwable) { $credit = false; }
+            // An empty account answers 400 « Your credit balance is too low » (28/09): read only to recognise it,
+            // and log the sanitized provider error summary server-side for operator diagnostics.
+            $rawBody = '';
+            try { $rawBody = mb_substr($response->getContent(false), 0, 4096); } catch (\Throwable) {}
+            $credit = in_array($status, [400, 402], true) && stripos($rawBody, 'credit balance') !== false;
             $response->cancel();
+            if ($rawBody !== '') {
+                $decoded = json_decode($rawBody, true);
+                $errType = is_array($decoded) ? (string) ($decoded['error']['type'] ?? '') : '';
+                $errMsg = is_array($decoded) ? (string) ($decoded['error']['message'] ?? '') : '';
+                $reqId = is_array($decoded) ? (string) ($decoded['request_id'] ?? '') : '';
+                $summary = trim(($errType !== '' ? $errType . ': ' : '') . $errMsg);
+                if ($summary !== '') {
+                    error_log(sprintf('[anthropic_managed_agents] HTTP %d %s %s%s (%s)', $status, $method, $path,
+                        $reqId !== '' ? ' req=' . $reqId : '', mb_substr(preg_replace('/\s+/', ' ', $summary) ?? $summary, 0, 400)));
+                }
+            }
             if ($credit) {
                 $this->alerts?->exhausted('anthropic', 'Your credit balance is too low to access the Anthropic API.');
                 throw new MissionException('usage_limit_exceeded', 402);

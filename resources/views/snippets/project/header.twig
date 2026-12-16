@@ -1,0 +1,38 @@
+{# Claude-inspired project header: clean editorial serif title + compact actions + subtle metadata line.
+   The breadcrumb (« Projets / … ») and inline « … » menu now sit once in the top bar (head.twig), eliminating
+   triple title repetition. #}
+<div class="flex flex-col gap-4 min-w-0" data-testid="project-header">
+	<div class="flex flex-wrap sm:flex-nowrap gap-3 justify-between items-start min-w-0">
+		<div class="flex flex-col flex-1 gap-1 min-w-0">
+			<h1 class="heading-editorial text-[1.75rem] leading-[1.2] tracking-[-0.015em] text-content break-words" x-text="projectName()">{{ folder.name }}</h1>
+
+			<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="project-meta">
+				<span class="inline-flex gap-1 items-center lg:hidden" x-show="accessText()">
+					<i class="ti text-[13px]" :class="accessIcon()" aria-hidden="true"></i>
+					<span x-text="accessText()"></span>
+				</span>
+				<span class="lg:hidden text-content-dimmed/50" aria-hidden="true" x-show="accessText() && ((!loading.links && !inSubfolder()) || projectCredits || folder.updated_at || folder.created_at)">·</span>
+				<span x-show="!loading.links && !inSubfolder()" x-text="creationsText()"></span>
+				<span class="text-content-dimmed/50" aria-hidden="true" x-show="!loading.links && !inSubfolder() && (projectCredits || folder.updated_at || folder.created_at)">·</span>
+				<button type="button" class="hover:text-content hover:underline underline-offset-2 transition-colors cursor-pointer" x-show="projectCredits" @click="openConsumption()" x-text="creditsText()"></button>
+				<span class="hidden sm:inline text-content-dimmed/50" aria-hidden="true" x-show="projectCredits && (folder.updated_at || folder.created_at)">·</span>
+				<span class="hidden sm:inline" x-show="folder.updated_at || folder.created_at" x-text="changedLabel(changedAt())"></span>
+			</p>
+
+			{% include "/snippets/project/active-work.twig" %}
+		</div>
+
+		<div class="flex gap-1.5 items-center shrink-0">
+			{% if project_create %}
+				{% include "/snippets/project/create-menu.twig" %}
+			{% else %}
+				<button type="button" class="button button-sm button-outline" @click="shareProject()" data-testid="project-share">
+					<i class="ti ti-user-plus" aria-hidden="true"></i>
+					<span class="hidden sm:inline">{{ p__('button', 'Share') }}</span>
+				</button>
+			{% endif %}
+		</div>
+	</div>
+
+	{% include "/snippets/project/tabs.twig" %}
+</div>

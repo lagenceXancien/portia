@@ -54,7 +54,8 @@ list("affiliates")
 		</section>
 
 		{# Filters #}
-		{% include "/snippets/filters.twig" with { 
+		{% include "/snippets/filters.twig" with {
+			search_placeholder: p__('placeholder', 'Search an account'),
 			total: __('Total :count accounts'),
 			sort: [
 				{

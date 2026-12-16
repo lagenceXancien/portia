@@ -17,7 +17,7 @@ use Presentation\RequestHandlers\Api\Api;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Path('/editor/documents')]
@@ -46,7 +46,7 @@ abstract class EditorApi extends Api
         /** @var WorkspaceEntity $workspace */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         if (
-            $user->getRole() !== Role::ADMIN
+            !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
             && !$item->getWorkspace()->getId()->equals($workspace->getId())
         ) {
             throw new NotFoundException(param: 'id');

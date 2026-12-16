@@ -54,4 +54,54 @@ final class ComposioCatalogTest extends TestCase
         $this->expectException(ComposioRequestException::class);
         (new ComposioCatalog(new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'test'), $cache))->actions('outlook');
     }
+
+    /** 14/11: what Composio writes for its screens leaves; schema keywords go, a parameter named « title » stays. */
+    public function testTheModelReadsTheSchemaWithoutItsScreenFields(): void
+    {
+        $schema = ['type' => 'object', 'title' => 'Request', 'properties' => [
+            'title' => ['type' => 'string', 'title' => 'Title', 'description' => 'The page title.', 'human_parameter_name' => 'Title', 'human_parameter_description' => 'Name it.'],
+            'to' => ['type' => 'array', 'items' => ['type' => 'object', 'title' => 'Recipient', 'properties' => ['email' => ['type' => 'string', 'title' => 'Email']]]],
+            'when' => ['anyOf' => [['type' => 'string', 'title' => 'Date'], ['type' => 'null']], 'examples' => ['2026-11-14']],
+        ], 'required' => ['title']];
+
+        self::assertSame(['type' => 'object', 'properties' => [
+            'title' => ['type' => 'string', 'description' => 'The page title.'],
+            'to' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['email' => ['type' => 'string']]]],
+            'when' => ['anyOf' => [['type' => 'string'], ['type' => 'null']], 'examples' => ['2026-11-14']],
+        ], 'required' => ['title']], ComposioCatalog::forModel($schema));
+    }
+    /** Verrou 7 (08/12): a file field also takes the id of a document of Portia. */
+    public function testAFileFieldTakesAPortiaDocument(): void
+    {
+        $field = ['type' => 'object', 'file_uploadable' => true, 'properties' => ['s3key' => ['type' => 'string']]];
+        $model = ComposioCatalog::forModel(['type' => 'object', 'properties' => ['attachment' => $field]]);
+
+        self::assertSame([ComposioCatalog::PORTIA_FILE], $model['properties']['attachment']['anyOf'][0]['required']);
+        self::assertSame($field, $model['properties']['attachment']['anyOf'][1]);
+    }
+
+    /** Verrou 7 (08/12): the file is asked an address, sent there, and named by the key Composio gave. */
+    public function testUploadSendsTheBytesWhereComposioSays(): void
+    {
+        $seen = [];
+        $transport = $this->createMock(ClientInterface::class);
+        $transport->expects(self::exactly(2))->method('sendRequest')->willReturnCallback(
+            static function (RequestInterface $request) use (&$seen): Response {
+                $seen[] = [$request->getMethod(), (string) $request->getUri(), $request->getHeaderLine('Content-Type'), (string) $request->getBody()];
+                $response = new Response();
+                if ($request->getMethod() === 'POST') {
+                    $response->getBody()->write('{"key":"k/1.pdf","new_presigned_url":"https://bucket.test/put","metadata":{"storage_backend":"s3"}}');
+                    $response->getBody()->rewind();
+                }
+                return $response;
+            },
+        );
+        $file = (new ComposioCatalog(new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'test')))
+            ->upload('outlook', 'OUTLOOK_CREATE_DRAFT', 'devis.pdf', 'application/pdf', '%PDF-1');
+
+        self::assertSame(['name' => 'devis.pdf', 'mimetype' => 'application/pdf', 's3key' => 'k/1.pdf'], $file);
+        self::assertStringContainsString('/files/upload/request', $seen[0][1]);
+        self::assertSame(md5('%PDF-1'), json_decode($seen[0][3], true)['md5']);
+        self::assertSame(['PUT', 'https://bucket.test/put', 'application/pdf', '%PDF-1'], $seen[1]);
+    }
 }

@@ -224,15 +224,99 @@ Vite fournit les assets avec HMR :
 npm run dev
 ```
 
-Définir si nécessaire :
+### Rechargement à chaud avec Docker
+
+`docker-compose.dev.yml` est réservé au poste de développement : il n'est
+jamais chargé automatiquement, la recette (`scripts/first-start.sh`) et la
+production continuent donc d'utiliser l'image construite. Il :
+
+- copie le code dans le conteneur `app` à chaque enregistrement
+  (`docker compose watch`) au lieu de monter `C:\` : sous Docker Desktop
+  pour Windows, un montage passe par 9p et une page prenait plusieurs
+  minutes ;
+- vide `var/cache` après chaque synchronisation : la première requête
+  reconstruit routes, métadonnées Doctrine et listeners (~3 s), les
+  suivantes sont rapides ;
+- configure OPcache pour relire les fichiers PHP modifiés ;
+- passe en `ENVIRONMENT=dev` (Twig recompile les templates modifiés) avec
+  `CACHE=true` ;
+- reprend `DEBUG` depuis `.env` (forcé à `false` par le fichier de base).
+  `DEBUG=true` désactive le cache des routes, soit ~2 s par page, et une
+  variable Twig non définie lève une erreur ;
+- active `HMR=1` : les assets sont servis par Vite sur
+  `http://127.0.0.1:5173` (modifiable via `ASSETS_SERVER`).
+
+Les raccourcis sont dans le `Makefile` (`make help`) :
+
+| Commande | Rôle |
+| --- | --- |
+| `make dev` | construit, démarre, puis synchronise les modifications (laisser tourner) |
+| `make vite` | serveur Vite (HMR), dans un second terminal |
+| `make dev-up` | construit et démarre la pile en arrière-plan |
+| `make dev-watch` | synchronise les modifications vers le conteneur déjà démarré |
+| `make dev-down` | arrête la pile (les volumes de données sont conservés) |
+| `make dev-restart` | redémarre l'application (vide `var/cache`) |
+| `make dev-rebuild` | reconstruit l'image : dépendances, `Dockerfile`, `docker/`, fichiers publics d'un thème |
+| `make dev-logs` | sortie du conteneur (nginx, php-fpm) |
+| `make dev-app-logs` | journaux de l'application, erreurs comprises |
+| `make dev-shell` | shell dans le conteneur `app` |
+| `make dev-ps` | état de la pile |
+| `make assets` | `npm run build` sur l'hôte |
+
+Sous Windows, `make` s'installe par exemple avec
+`winget install GnuWin32.Make`. Sans `make` :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.dev.yml watch --no-up
+```
+
+Ce qui est pris en compte, et comment :
+
+- les modifications ne sont copiées que pendant que `watch` tourne ;
+  `initial_sync` rattrape celles faites entre-temps au redémarrage du watch ;
+- un changement de `composer.json`, `composer.lock`, `package-lock.json`,
+  `Dockerfile` ou `docker/` reconstruit l'image automatiquement ;
+- les thèmes et plugins s'exécutent depuis la copie que Composer fait de
+  `packages/*/*` dans `extra/extensions/*/*` : modifier les sources dans
+  `packages/`, elles sont copiées directement sur cette copie. Leurs
+  fichiers publics (`public/e/`) ne sont copiés qu'à la construction :
+  `make dev-rebuild` ;
+- `public/` n'est pas synchronisé : avec `DEV_HMR=0`, les bundles servis
+  sont ceux de l'image, une modification front demande `make dev-rebuild`.
+
+#### Journaux et erreurs
+
+L'application n'écrit pas sur la sortie du conteneur : `make dev-logs`
+n'affiche que nginx et php-fpm. Ses journaux sont dans `var/log/` du
+conteneur (volume `avatawork_var`) : `app-AAAA-MM-JJ.log`, et les erreurs
+uniquement dans `error-AAAA-MM-JJ.log`. `make dev-app-logs` affiche les
+dernières lignes puis suit les nouvelles. Les fichiers suivis sont choisis
+au lancement : relancer la commande après minuit, ou si aucun journal du
+jour n'existait encore.
+
+La « Référence » affichée sur la page d'erreur est l'identifiant de
+corrélation de la requête ; la ligne correspondante se retrouve avec :
+
+```bash
+make dev-shell
+grep <référence> var/log/*.log
+```
+
+#### Sans Docker
+
+Avec PHP lancé directement sur l'hôte, ces valeurs se règlent dans `.env` :
 
 ```dotenv
 ENVIRONMENT=dev
 DEBUG=true
 CACHE=false
 HMR=1
-ASSETS_SERVER=http://localhost:5173
+ASSETS_SERVER=http://127.0.0.1:5173
 ```
+
+Dans Docker, `ENVIRONMENT`, `CACHE` et `HMR` (via `DEV_HMR`) sont imposés
+par `docker-compose.dev.yml` ; seul `DEBUG` est repris de `.env`.
 
 `DEBUG=true` est réservé à une machine locale isolée. Il est interdit par les gardes de production.
 

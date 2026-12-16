@@ -1,77 +1,52 @@
 {% if placeholder is defined %}
-	<div class="flex flex-col items-center gap-4 box min-h-40">
-		<div class="flex flex-col items-center gap-2">
-			<div class="avatar avatar-lg loading"></div>
-
-			<div class="flex flex-col items-center w-full">
-				<div class="h-5 my-0.5 loading w-20"></div>
-				<div class="h-4 my-0.5 loading w-32"></div>
+	<div class="flex flex-col gap-2.5 p-4 aw-card min-h-36">
+		<div class="flex items-center gap-3">
+			<div class="avatar loading"></div>
+			<div class="flex flex-col flex-1 gap-1">
+				<div class="h-4 loading w-24 rounded"></div>
+				<div class="h-3 loading w-36 rounded"></div>
 			</div>
 		</div>
-
-		<div class="flex flex-col items-center w-full">
-			<div class="my-0.5 w-full h-4 loading"></div>
-			<div class="my-0.5 w-2/3 h-4 loading"></div>
-		</div>
+		<div class="h-3 loading w-full rounded mt-1"></div>
 	</div>
 {% else %}
 	<div class="group relative flex" x-data>
-		<a :href="assistant.granted ? `app/chat/${assistant.id}` : `app/billing`" class="flex relative flex-col gap-4 min-h-40 items-center text-center box w-full justify-center" :class="!assistant.granted ? 'opacity-50 group-hover:opacity-100' : ''">
-			<div class="flex flex-col items-center gap-2">
-				<div class="relative">
-					<x-avatar icon="box" :src="assistant.avatar" :title="assistant.name" class="avatar-lg"></x-avatar>
-				</div>
-
-				<div class="flex flex-col items-center gap-1">
-					<div class="flex flex-col items-center">
-						<h3 class="line-clamp-1" x-text="assistant.name" :title="assistant.name"></h3>
-						<template x-if="assistant.expertise">
-							<div class="text-sm text-content-dimmed line-clamp-1" x-text="assistant.expertise"></div>
-						</template>
-					</div>
-
-					<template x-if="assistant.author && assistant.author.id == $store.user.id">
-						<div class="text-xs text-content-dimmed">{{ __('By you') }}</div>
-					</template>
-
-					<template x-if="assistant.author && assistant.author.id !== $store.user.id">
-						<div class="text-xs text-content-dimmed">
-							{% set by %}
-							<span x-text="assistant.author.name"></span>
-							{% endset %}
-
-							{{ __('By :owner')|replace({':owner': by})|raw }}
-						</div>
+		<a :href="assistant.granted ? `app/chat/${assistant.id}` : `app/billing`" class="aw-card gap-3 p-4 w-full min-h-36 text-start hover:no-underline" :class="!assistant.granted ? 'opacity-50 group-hover:opacity-100' : ''">
+			<div class="flex items-center gap-3 min-w-0 pe-10">
+				<x-avatar icon="sparkles" :src="assistant.avatar" :title="assistant.name" class="size-10 shrink-0"></x-avatar>
+				<div class="min-w-0">
+					<h3 class="text-sm leading-5 font-semibold truncate" x-text="assistant.name"></h3>
+					<template x-if="assistant.category">
+						<span class="text-xs text-content-dimmed truncate block" x-text="assistant.category.title"></span>
 					</template>
 				</div>
 			</div>
 
-			<template x-if="assistant.description">
-				<p class="text-sm text-content-dimmed line-clamp-3" x-text="assistant.description"></p>
-			</template>
-
-			<template x-if="assistant.category">
-				<span class="px-2 py-1 text-xs bg-transparent rounded-lg border border-line text-content" x-text="assistant.category.title"></span>
-			</template>
+			<p class="text-xs leading-[18px] text-content-dimmed line-clamp-2" x-show="assistant.description || assistant.expertise" x-text="assistant.description || assistant.expertise"></p>
 
 			<template x-if="$store.workspace.subscription?.plan.config.assistants != null && !$store.workspace.subscription?.plan.config.assistants.includes(assistant.id)">
-				<span class="flex items-center justify-center w-full gap-1">
+				<span class="flex gap-1 items-center text-xs text-content-dimmed">
 					<i class="ti ti-diamond"></i>
-					<span class="text-xs">{{ __('Upgrade plan') }}</span>
+					{{ __('Upgrade plan') }}
 				</span>
 			</template>
+
+			<div class="flex justify-between items-center pt-1 mt-auto text-xs text-content-dimmed">
+				<span class="truncate" x-text="!assistant.author ? 'Portia' : (assistant.author.id == $store.user.id ? `{{ __('By you')|e('js') }}` : `{{ __('By :owner')|e('js') }}`.replace(':owner', assistant.author.name))"></span>
+				<i class="ti ti-arrow-right opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true"></i>
+			</div>
 		</a>
 
 		<template x-if="assistant.granted && !assistant.pinned">
-			<button type="button" aria-label="{{ __('Pin') }}" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 left-7" x-tooltip.raw="{{ __('Pin') }}" @click.stop="togglePin(assistant)"></button>
+			<button type="button" aria-label="{{ __('Pin') }}" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-5 right-12" x-tooltip.raw="{{ __('Pin') }}" @click.stop="togglePin(assistant)"></button>
 		</template>
 
 		<template x-if="assistant.granted && assistant.pinned">
-			<button type="button" aria-label="{{ __('Unpin') }}" class="ti ti-pin text-base text-content-dimmed hover:text-content absolute top-7 left-7" x-tooltip.raw="{{ __('Unpin') }}" @click.stop="togglePin(assistant)"></button>
+			<button type="button" aria-label="{{ __('Unpin') }}" class="ti ti-pin text-base text-content-dimmed hover:text-content absolute top-5 right-12" x-tooltip.raw="{{ __('Unpin') }}" @click.stop="togglePin(assistant)"></button>
 		</template>
 
 		<template x-if="assistant.access?.capabilities?.share || assistant.access?.capabilities?.trash || (assistant.author && assistant.author.id == $store.user.id)">
-			<div class="absolute top-7 right-7 opacity-0 group-hover:opacity-100" @click.outside="$refs.context.removeAttribute('data-open')">
+			<div class="absolute top-4 right-4 opacity-0 group-hover:opacity-100" @click.outside="$refs.context.removeAttribute('data-open')">
 
 				{% include "snippets/context-menu-trigger.twig" with {
 					menu_ref: 'context',

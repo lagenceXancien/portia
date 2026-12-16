@@ -34,6 +34,7 @@ class CompositionsApi extends AiServicesApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -48,6 +49,8 @@ class CompositionsApi extends AiServicesApi implements
         $this->features?->assert($ws, 'composer');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
 
         $payload = $request->getParsedBody();
 
@@ -84,6 +87,7 @@ class CompositionsApi extends AiServicesApi implements
 
         $data = [];
         foreach ($compositions as $composition) {
+            $this->filing?->file($folder, $composition, $user);
             $data[] = new CompositionResource($composition);
         }
 
@@ -119,7 +123,7 @@ class CompositionsApi extends AiServicesApi implements
         $params = [];
 
         foreach (get_object_vars($payload) as $key => $value) {
-            if ($key === 'model') {
+            if ($key === 'model' || $key === 'work_folder_id') {
                 continue;
             }
 

@@ -458,6 +458,27 @@ final class ToolCollectionRuntimeTest extends TestCase
         self::assertNotContains(MeetingTranscript::LOOKUP_KEY, $documentDisabled);
     }
 
+    public function testAStudioBrainstormAnswersInTextNotInAFile(): void
+    {
+        [$message] = $this->messageWithPlan([
+            'chat' => ['is_enabled' => true],
+            'tools' => ['canvas' => true],
+        ]);
+        $collection = $this->toolCollection([
+            \Ai\Infrastructure\Services\Tools\CanvasCreate::LOOKUP_KEY => new RuntimeFakeTool('canvas'),
+        ]);
+
+        $inChat = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+        $message->getConversation()->addMeta('brainstorm_module', 'video');
+        $inStudio = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+        $message->getConversation()->addMeta('brainstorm_module', 'chat');
+        $inSideChat = array_keys(iterator_to_array($collection->getToolsForMessage($message)));
+
+        self::assertContains('canvas_create', $inChat);
+        self::assertNotContains('canvas_create', $inStudio);
+        self::assertContains('canvas_create', $inSideChat);
+    }
+
     public function testKnowledgeBaseRequiresAssistantContext(): void
     {
         [$message, $workspace] = $this->messageWithPlan([

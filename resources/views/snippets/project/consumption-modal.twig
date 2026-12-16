@@ -1,0 +1,106 @@
+{# « Crédits utilisés » (lot 6 of « Projets », 18/11, mockup): what the AI made in a project, its folders and
+   conversations included — by kind, by person (for its owner and the workspace's), by month — and the file of every
+   entry. The report is consumption.js's, the workspace page's; the window opens from the total in the header. #}
+<div x-data="{ target: null }" @project-consumption-open.window="const detail = $event.detail; target = null; $nextTick(() => { target = detail; modal.open('project-consumption') })">
+	<modal-element name="project-consumption">
+		<template x-for="project in (target ? [target] : [])" :key="project.id">
+			<div class="flex flex-col gap-6 modal" x-data="consumptionReport(`/work-folders/${project.id}/consumption`, 'all')" data-testid="project-consumption">
+				<div class="flex gap-4 justify-between items-start">
+					<div class="min-w-0">
+						<h2 class="text-xl">{{ p__('heading', 'Credits used') }}</h2>
+						<p class="mt-1 text-sm text-content-dimmed" x-text="`{{ __(':name · everything the AI made in it, folders and conversations included')|e('js') }}`.replace(':name', project.name)"></p>
+					</div>
+					{% include "snippets/modal-close.twig" %}
+				</div>
+
+				{# The total, and the period as the mockup's three choices. #}
+				<div class="flex flex-wrap gap-3 justify-between items-end">
+					<div class="flex gap-2 items-baseline">
+						<span class="text-4xl font-bold tracking-tight tabular-nums" x-text="report ? credits(report.total) : '…'"></span>
+						<span class="text-content-dimmed">{{ __('credits') }}</span>
+					</div>
+					<div class="tabs tabs-sm" role="tablist" aria-label="{{ p__('label', 'Period') }}">
+						{% for key, label in {days30: p__('tab', '30 days'), month: p__('tab', 'This month'), all: p__('tab', 'Since the start')} %}
+							<button type="button" role="tab" :aria-selected="period === '{{ key }}'" :class="{ 'active': period === '{{ key }}' }" @click="choose('{{ key }}')">{{ label }}</button>
+						{% endfor %}
+					</div>
+				</div>
+
+				<template x-if="failed">
+					<p class="text-sm text-content-dimmed">{{ __('The consumption could not be read. Try again in a moment.') }}</p>
+				</template>
+				<template x-if="loading && !report">
+					<div class="h-24 loading" aria-hidden="true"></div>
+				</template>
+				<template x-if="report && !failed && report.total === 0">
+					<p class="text-sm text-content-dimmed">{{ __('Nothing was spent over this period.') }}</p>
+				</template>
+
+				<template x-if="report && !failed && report.total > 0">
+					<div class="flex flex-col gap-6" :class="loading && 'opacity-60'">
+						{# By kind: one bar in shades, then each kind with its credits and share. #}
+						<section class="flex flex-col gap-2.5">
+							<h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'By kind of creation') }}</h3>
+							<div class="flex overflow-hidden gap-0.5 h-2.5 rounded-full" role="img" :aria-label="groups().map((group) => `${group.label} ${credits(group.credits)}`).join(', ')">
+								<template x-for="group in groups()" :key="group.id">
+									<span :class="group.shade" :style="`width: ${Math.max(group.percent, 2)}%`"></span>
+								</template>
+							</div>
+							<ul class="flex flex-col">
+								<template x-for="group in groups()" :key="group.id">
+									<li class="grid grid-cols-[0.625rem_minmax(0,1fr)_auto_2.75rem] gap-2.5 items-center py-1 text-sm">
+										<span class="rounded-sm size-2.5" :class="group.shade"></span>
+										<span class="truncate" x-text="group.label"></span>
+										<span class="font-semibold tabular-nums text-end" x-text="credits(group.credits)"></span>
+										<span class="text-xs tabular-nums text-end text-content-dimmed" x-text="`${group.percent} %`"></span>
+									</li>
+								</template>
+							</ul>
+							<p class="text-xs text-content-dimmed" x-show="report.trashed > 0" x-text="'{{ __('including :credits credits from items in the trash')|e('js') }}'.replace(':credits', credits(report.trashed))"></p>
+						</section>
+
+						<div class="grid grid-cols-1 gap-6 pt-4 border-t sm:grid-cols-2 sm:gap-7 border-line-dimmed">
+							{# By person: for the project's owner and the workspace's (decision 4). #}
+							<template x-if="report.by_member">
+								<section class="flex flex-col gap-1">
+									<h3 class="mb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'By person') }}</h3>
+									<template x-for="row in report.by_member" :key="row.id || 'none'">
+										<div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-center py-1 text-sm">
+											<span class="flex flex-col gap-1.5 min-w-0">
+												<span class="flex gap-2 items-center min-w-0"><x-avatar class="size-6" :title="row.name || '?'"></x-avatar><span class="truncate" x-text="row.name || '{{ __('Former member')|e('js') }}'"></span></span>
+												<span class="h-1 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content/50" :style="`width: ${share(row.credits, report.by_member)}%`"></span></span>
+											</span>
+											<span class="font-semibold tabular-nums" x-text="credits(row.credits)"></span>
+										</div>
+									</template>
+								</section>
+							</template>
+
+							<section class="flex flex-col gap-1">
+								<h3 class="mb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'By month') }}</h3>
+								<template x-for="row in (report.by_month || [])" :key="row.month">
+									<div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5 items-center py-1 text-sm">
+										<span class="flex flex-col gap-1.5 min-w-0">
+											<span class="truncate" x-text="month(row.month)"></span>
+											<span class="h-1 rounded-full bg-line-dimmed"><span class="block h-full rounded-full bg-content/50" :style="`width: ${share(row.credits, report.by_month)}%`"></span></span>
+										</span>
+										<span class="font-semibold tabular-nums" x-text="credits(row.credits)"></span>
+									</div>
+								</template>
+							</section>
+						</div>
+					</div>
+				</template>
+
+				<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
+					<a class="button button-sm button-ghost" :href="csvHref()" download x-show="report && report.total > 0">
+						<i class="ti ti-download"></i>
+						{{ p__('button', 'Download the detail') }}
+					</a>
+					<span x-show="!(report && report.total > 0)"></span>
+					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'Close') }}</button>
+				</div>
+			</div>
+		</template>
+	</modal-element>
+</div>

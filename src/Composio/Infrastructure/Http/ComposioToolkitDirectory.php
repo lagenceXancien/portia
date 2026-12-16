@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Composio\Infrastructure\Http;
 
+use Composio\Application\ComposioAuthConfigRequiredException;
+use Composio\Application\ComposioRequestException;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
@@ -170,6 +172,99 @@ final class ComposioToolkitDirectory
             throw new \RuntimeException('Composio created no auth configuration.');
         }
         return $id;
+    }
+
+    /**
+     * Resolves an enabled Composio auth configuration for a toolkit on demand,
+     * creating Composio's managed configuration when none exists yet.
+     *
+     * Lets every user connect any Composio toolkit immediately without an
+     * administrator activating toolkits or creating auth configs one by one.
+     *
+     * @throws ComposioAuthConfigRequiredException when Composio cannot manage auth for this toolkit
+     * @throws ComposioRequestException on network, credential, rate-limit or 5xx errors
+     */
+    public function resolveAuthConfig(string $slug): string
+    {
+        $slug = strtolower(trim($slug));
+        $key = 'composio.auth_config.' . preg_replace('/[^a-z0-9_]/', '_', $slug);
+
+        try {
+            $cached = $this->cache?->get($key);
+        } catch (Throwable) {
+            $cached = null;
+        }
+
+        if (is_string($cached) && trim($cached) !== '') {
+            return trim($cached);
+        }
+
+        $existing = $this->firstEnabledAuthConfig($slug);
+        if ($existing !== null) {
+            $this->rememberAuthConfig($key, $existing);
+
+            return $existing;
+        }
+
+        try {
+            $created = $this->createManagedAuthConfig($slug);
+        } catch (Throwable $exception) {
+            if (
+                $exception instanceof ComposioRequestException
+                && (
+                    $exception->statusCode === null
+                    || $exception->statusCode >= 500
+                    || $exception->statusCode === 401
+                    || $exception->statusCode === 429
+                    || $exception->isPlatformCredentialFailure()
+                )
+            ) {
+                throw $exception;
+            }
+
+            // A concurrent first connection may have just created the managed
+            // auth config between our lookup and our POST.
+            try {
+                $raced = $this->firstEnabledAuthConfig($slug);
+            } catch (Throwable) {
+                $raced = null;
+            }
+
+            if ($raced !== null) {
+                $this->rememberAuthConfig($key, $raced);
+
+                return $raced;
+            }
+
+            throw new ComposioAuthConfigRequiredException(
+                sprintf('Composio toolkit "%s" requires a manual auth configuration.', $slug),
+                previous: $exception,
+            );
+        }
+
+        $this->rememberAuthConfig($key, $created);
+
+        return $created;
+    }
+
+    private function firstEnabledAuthConfig(string $slug): ?string
+    {
+        foreach ($this->authConfigs($slug) as $config) {
+            if ($config['enabled'] && trim($config['id']) !== '') {
+                return trim($config['id']);
+            }
+        }
+
+        return null;
+    }
+
+    private function rememberAuthConfig(string $key, string $id): void
+    {
+        try {
+            $this->cache?->set($key, $id, self::CACHE_TTL);
+        } catch (Throwable) {
+            // A cache write failure costs an extra lookup, never a connection.
+        }
     }
 
     /** Only Composio's own logo host ends up in an <img src>. */

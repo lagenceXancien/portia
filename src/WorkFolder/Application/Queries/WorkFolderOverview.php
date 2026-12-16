@@ -16,7 +16,6 @@ final readonly class WorkFolderOverview
         public OverviewCollection $children,
         public OverviewCollection $childOpenTasks,
         public OverviewCollection $siblings,
-        public OverviewCollection $contacts,
         public OverviewCollection $tasks,
         public OverviewCollection $visualStudioProjects,
         public array $childOpenTaskCounts,

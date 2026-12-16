@@ -97,7 +97,6 @@
         "unit-test": "@php vendor/bin/phpunit",
         "qa:uploads": "@php scripts/audit-upload-references.php",
         "qa:sqlite": "@php scripts/verify-fresh-sqlite.php",
-        "qa:watch-quota-upgrade": "@php scripts/verify-watch-quota-upgrade.php --driver=sqlite",
         "code-coverage": "@php vendor/bin/phpunit --coverage-html coverage",
         "analyse": [
             "@phpstan",

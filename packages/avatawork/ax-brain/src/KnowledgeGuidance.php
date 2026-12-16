@@ -133,20 +133,21 @@ final readonly class KnowledgeGuidance implements DynamicToolProviderInterface, 
         // The buttons as the person sees them, in their language, where they
         // really are: the bar above the message box and the Sources page.
         $label = static fn (string $text): string => function_exists('__') ? __($text) : $text;
+        $sources = function_exists('p__') ? p__('nav', 'Sources') : 'Sources';
         $step = match ($status['reason']) {
             'MICROSOFT_LINK_REQUIRED' => 'link their own Microsoft work account with the button « '
                 . $label('Link my Microsoft account') . ' » shown just above the message box, or on '
-                . 'the Sources page (/app/sources)',
+                . 'the « ' . $sources . ' » page',
             'MICROSOFT_RECONNECT_REQUIRED' => 'renew their Microsoft connection with the button « '
                 . $label('Renew my Microsoft connection') . ' » shown just above the message box, or '
-                . 'on the Sources page (/app/sources)',
+                . 'on the « ' . $sources . ' » page',
             'KNOWLEDGE_SOURCE_ACCESS_REQUIRED' => 'ask the workspace owner to check the selected '
                 . 'sources and their SharePoint rights',
             'KNOWLEDGE_PREPARING', 'SHAREPOINT_ACCESS_CHECK_IN_PROGRESS' => 'wait: the documents '
                 . 'or their access rights are still being prepared',
             'MICROSOFT_WORKSPACE_CONNECTION_REQUIRED', 'KNOWLEDGE_SOURCE_REQUIRED',
             'WORKSPACE_KNOWLEDGE_DISABLED' => 'ask the workspace owner to finish setting up the '
-                . 'knowledge from the Sources page (/app/sources)',
+                . 'knowledge from the « ' . $sources . ' » page',
             default => 'ask the workspace owner or the Avatawork administration: nothing on their '
                 . 'side can enable it',
         };
@@ -155,7 +156,11 @@ final readonly class KnowledgeGuidance implements DynamicToolProviderInterface, 
             . 'for this person right now (' . $status['reason'] . '), so you have no tool for them. '
             . 'If they ask about workspace documents or SharePoint, say so plainly and tell them to '
             . $step . '. Call it the workspace\'s knowledge, never by an internal name. Never send '
-            . 'them to « Outils connectés » (/app/account/connections) for this: that screen only '
-            . 'connects mailbox-type accounts and gives no access to SharePoint knowledge.';
+            . 'them to « Outils connectés » for this: that screen only '
+            . 'connects mailbox-type accounts and gives no access to SharePoint knowledge. '
+            // Recette 12/12: asked about a project's documents, the Chat answered with this
+            // and wrote « (/app/sources) » to the person.
+            . 'This is about the workspace\'s shared knowledge only, not about the documents of a project. '
+            . 'Name a page or a button by its label, never by its address.';
     }
 }

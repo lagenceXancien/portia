@@ -96,10 +96,13 @@ it('routes a message explicitly to the queue while an Agent works', async () => 
     instance.$nextTick = callback => callback();
     instance.composerRoute = 'queue';
     instance.prompt = 'Ajoute une section témoignages';
+    // Typing switches the unified composer button from Stop to Send.
+    expect(instance.composerShowsStop).toBe(false);
     await instance.submit();
     expect(instance.queue.map(item => item.text)).toEqual(['Ajoute une section témoignages']);
     expect(instance.prompt).toBe('');
-    expect(instance.composerShowsStop).toBe(false);
+    // With empty input while the Agent runs, the unified composer Stop button is shown.
+    expect(instance.composerShowsStop).toBe(true);
 
     instance.submit = vi.fn();
     instance.flushQueue();
@@ -304,20 +307,51 @@ it('returns a rejected late precision to the chat once, and pauses uncertain sen
     expect(instance.submit).toHaveBeenCalledOnce();
 });
 
-it('follows a starting Agent in the work pane once per job, on a wide screen, unless following is off', () => {
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
+it('never force-opens the work pane when an Agent starts; opens it only on explicit click', () => {
+    globalThis.window = { matchMedia: () => ({ matches: true }), sidebar: { open: vi.fn() } };
     const instance = chatWith([]);
     instance.openPanel = vi.fn();
     instance.fetchDeliverables = vi.fn();
     instance.following = true;
-    const event = { conversationId: 'c1', missionId: 'm1', running: true, artifacts: 0 };
+    const event = { conversationId: 'c1', missionId: 'm1', running: true, status: 'running', artifacts: 0 };
     instance.followAgentThread(event);
     instance.followAgentThread(event);
-    expect(instance.openPanel.mock.calls).toEqual([['follow']]);
+    expect(instance.openPanel).not.toHaveBeenCalled();
 
-    instance.following = false;
-    instance.followAgentThread({ ...event, missionId: 'm2' });
-    expect(instance.openPanel).toHaveBeenCalledTimes(1);
+    instance.focusAgentThread({ missionId: 'm1' }, { name: 'Analyste marché' });
+    expect(instance.openPanel).toHaveBeenCalledWith('work');
+    expect(instance.isAgentFocused).toBe(true);
+
+    instance.clearAgentFocus();
+    expect(instance.isAgentFocused).toBe(false);
+    delete globalThis.window;
+});
+
+it('focuses a launched process in the existing right pane via focusProcessRun or @Process mention and clears cleanly', () => {
+    globalThis.window = { matchMedia: () => ({ matches: true }), sidebar: { open: vi.fn() } };
+    const instance = chatWith([]);
+    instance.openPanel = vi.fn();
+    instance.focusAgentThread({ missionId: 'm1' }, { name: 'Analyste marché' });
+    expect(instance.isAgentFocused).toBe(true);
+
+    const message = {
+        parts: [{
+            name: 'workflow',
+            result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'f-1', name: 'Nouveau prospect' } }),
+        }],
+    };
+    const fakeEvent = {
+        preventDefault: vi.fn(),
+        target: { closest: () => ({ getAttribute: () => '#open:process' }) },
+    };
+    instance.openMention(fakeEvent, message);
+
+    expect(instance.isAgentFocused).toBe(false);
+    expect(instance.focusedProcess).toEqual({ runId: 'run-44', folderId: 'f-1', name: 'Nouveau prospect' });
+    expect(instance.openPanel).toHaveBeenCalledWith('work');
+
+    instance.clearAgentFocus();
+    expect(instance.focusedProcess).toBeNull();
     delete globalThis.window;
 });
 

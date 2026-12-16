@@ -7,7 +7,7 @@ namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -80,7 +80,7 @@ final class RoutineTemplates
 
     private static function admin(UserEntity $user): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('admin_required', 403); }
+        if (!$user->canAdmin(AdminPermission::AGENTS_MANAGE)) { throw new MissionException('admin_required', 403); }
     }
 
     /** @return array<string,mixed> */

@@ -19,10 +19,12 @@ use Shared\Domain\ValueObjects\CountryCode;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\Ip;
 use Traversable;
+use User\Domain\Exceptions\AdminRoleRequiredException;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\InvalidTokenException;
 use User\Domain\Exceptions\ContactEmailUnavailableException;
 use User\Domain\ValueObjects\AccountOrigin;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\ValueObjects\ApiKey;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\EmailVerificationToken;
@@ -61,6 +63,14 @@ class UserEntity
 
     #[ORM\Column(type: Types::SMALLINT, enumType: Role::class, name: 'role')]
     private Role $role;
+
+    /**
+     * The back-office role of an administrator; null for a member. ADMIN and
+     * this column go together (custom admin roles, lot 1, 22/10).
+     */
+    #[ORM\ManyToOne(targetEntity: AdminRoleEntity::class)]
+    #[ORM\JoinColumn(name: 'admin_role_id', nullable: true, onDelete: 'RESTRICT')]
+    private ?AdminRoleEntity $adminRole = null;
 
     /** The email of the user entity */
     #[ORM\Embedded(class: Email::class, columnPrefix: false)]
@@ -259,10 +269,40 @@ class UserEntity
         return $this->role === Role::ADMIN;
     }
 
+    /**
+     * ADMIN means « opens the back-office »; it needs a role saying what for.
+     *
+     * @throws AdminRoleRequiredException when ADMIN is set without a role
+     */
     public function setRole(Role $role): self
     {
+        if ($role === Role::ADMIN && $this->adminRole === null) {
+            throw new AdminRoleRequiredException();
+        }
+        if ($role === Role::USER) {
+            $this->adminRole = null;
+        }
         $this->role = $role;
         return $this;
+    }
+
+    public function getAdminRole(): ?AdminRoleEntity
+    {
+        return $this->adminRole;
+    }
+
+    /** Gives (or, with null, takes back) the back-office; the ADMIN flag follows. */
+    public function setAdminRole(?AdminRoleEntity $adminRole): self
+    {
+        $this->adminRole = $adminRole;
+        $this->role = $adminRole === null ? Role::USER : Role::ADMIN;
+        return $this;
+    }
+
+    /** The one question the back-office asks: does this account hold this right? */
+    public function canAdmin(AdminPermission $permission): bool
+    {
+        return $this->isAdmin() && $this->adminRole?->allows($permission) === true;
     }
 
     public function getEmail(): ?Email

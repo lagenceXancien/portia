@@ -3,6 +3,7 @@
 import { toolTemplates } from './templates.js';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { pins } from '../base/pin';
@@ -10,7 +11,9 @@ import { __ } from '../base/translate';
 import { onBrainstormApply } from './brainstorm';
 import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
+import { studioModelPickerBindings } from './model-picker';
 import { studioBatchBindings } from './studio-batch';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import {
     activeModelConfig as workflowActiveModelConfig,
     adapterDisplayName as workflowAdapterDisplayName,
@@ -31,7 +34,10 @@ export function composerView() {
     // `embedded` (t24): the box inside another page (the edit editor), which takes no hand-over.
     Alpine.data('composer', (model, services = [], composition = null, { embedded = false } = {}) => ({
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
+        // Its creations' menu offers « Ranger dans un projet », like Image and Video (it called a window missing here).
+        ...libraryWorkFolderLinkBindings(),
 
         // Avatawork: the tab strip and the Créations feed. Music has no
         // templates, so the members below keep saying "no template".
@@ -47,13 +53,8 @@ export function composerView() {
         adapters: [],
         adapter: null,
         query: '',
-        workflow: 'audio.music',
-        workflowTabs: [
-            // Getters: the label is translated when shown, once the catalogue has loaded.
-            { key: 'audio.music', get label() { return __('Music'); }, icon: 'ti-music' },
-            { key: 'audio.sound-effect', get label() { return __('Sound effects'); }, icon: 'ti-wave-sine' },
-            { key: 'all', get label() { return __('All'); }, icon: 'ti-layout-grid' },
-        ],
+        workflow: 'all',
+        workflowTabs: [],
 
         isProcessing: false,
         isDeleting: false,
@@ -93,7 +94,7 @@ export function composerView() {
                 });
             });
 
-            this.workflow = this.defaultWorkflow();
+            this.workflow = 'all';
             this.applyModel(this.findModel());
 
             this.initTemplates({ itemType: 'compositions', embedded });
@@ -139,7 +140,7 @@ export function composerView() {
 
             for (const key of candidates) {
                 const adapter = key ? this.findAdapter(key) : null;
-                if (adapter && this.adapterMatchesWorkflow(adapter)) {
+                if (adapter) {
                     return adapter.model.key;
                 }
             }
@@ -194,9 +195,9 @@ export function composerView() {
                 .some(value => typeof value === 'string' && value.toLowerCase().includes(query));
         },
 
-        // ---- Tools: music or sound effects, which narrows the models.
+        // ---- Models: no category filtering; every audio model is selectable directly.
 
-        adapterMatchesWorkflow(adapter = this.adapter, workflow = this.workflow) {
+        adapterMatchesWorkflow(adapter = this.adapter, workflow = 'all') {
             if (!adapter) {
                 return false;
             }
@@ -211,7 +212,11 @@ export function composerView() {
                 || (Array.isArray(declared) && declared.length ? declared : ['audio.music']).includes(workflow);
         },
 
-        workflowAdapters(workflow = this.workflow) {
+        workflowAdapters(workflow = 'all') {
+            if (!workflow || workflow === 'all') {
+                return visibleWorkflowAdapters(this.adapters, 'all', 'audio');
+            }
+
             const visible = visibleWorkflowAdapters(this.adapters, workflow, 'audio')
                 .filter(adapter => this.adapterMatchesWorkflow(adapter, workflow));
 
@@ -219,7 +224,7 @@ export function composerView() {
         },
 
         workflowCount(workflow) {
-            if (workflow === 'all') {
+            if (!workflow || workflow === 'all') {
                 return this.adapters.length;
             }
 
@@ -230,18 +235,22 @@ export function composerView() {
         },
 
         visibleWorkflowTabs() {
-            return this.workflowTabs.filter(tab => tab.key === 'all' || this.workflowCount(tab.key) > 0);
+            return [];
         },
 
         defaultWorkflow() {
-            return this.workflowTabs.find(tab => tab.key !== 'all' && this.workflowCount(tab.key) > 0)?.key || 'all';
+            return 'all';
         },
 
         selectWorkflow(workflow) {
-            this.workflow = workflow || 'all';
+            this.workflow = 'all';
 
-            if (!this.adapterMatchesWorkflow(this.adapter)) {
-                this.applyModel(this.workflowAdapters()[0]?.model?.key);
+            if (workflow && workflow !== 'all' && !this.adapterMatchesWorkflow(this.adapter, workflow)) {
+                const matching = this.workflowAdapters(workflow);
+                const next = matching.find(adapter => adapter.model?.granted) || matching[0];
+                if (next) {
+                    this.applyModel(next.model.key);
+                }
             } else {
                 this.refreshQuickParams();
             }
@@ -254,13 +263,21 @@ export function composerView() {
         },
 
         adapterDisplayName(adapter = this.adapter) {
-            return workflowAdapterDisplayName(adapter, this.workflow, this.workflowTabs, 'audio');
+            return workflowAdapterDisplayName(adapter, 'all', [], 'audio');
+        },
+
+        isSoundEffectModel(adapter = this.adapter) {
+            const declared = adapter?.model?.config?.product?.workflows;
+
+            return Array.isArray(declared)
+                && declared.includes('audio.sound-effect')
+                && !declared.includes('audio.music');
         },
 
         // ---- Composer
 
         promptPlaceholder() {
-            if (this.workflow === 'audio.sound-effect') {
+            if (this.isSoundEffectModel()) {
                 return __('Describe the sound, action or atmosphere to create...');
             }
 
@@ -296,8 +313,7 @@ export function composerView() {
 
         submitHint() {
             if (this.canSubmit() || this.isProcessing) return '';
-            // The tool's own words (r18): it said « the music » on Sound effects too.
-            return this.workflow === 'audio.sound-effect' ? __('Describe the sound effect to create') : __('Describe the music to compose');
+            return this.isSoundEffectModel() ? __('Describe the sound effect to create') : __('Describe the music to compose');
         },
 
         enter(e) {
@@ -315,7 +331,7 @@ export function composerView() {
             this.isProcessing = true;
             this.preview = null;
 
-            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key };
+            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key, ...studioProjectField(Alpine.store('studioProject')) };
             const configured = this.configuredParamKeys();
 
             if (configured.has('instrumental')) {

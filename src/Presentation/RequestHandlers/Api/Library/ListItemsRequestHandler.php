@@ -122,6 +122,9 @@ class ListItemsRequestHandler extends LibraryApi implements
         // The pages of a folder (e19), whose page lists them.
         if (property_exists($params, 'work_folder') && preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', (string) $params->work_folder)) {
             $cmd->workFolderId = strtolower((string) $params->work_folder);
+        } elseif (($params->work_folder ?? null) === 'none') {
+            // What is filed in no project, to file it from a project (lot 7 of « Projets »), as the count reads it.
+            $cmd->withoutWorkFolder = true;
         }
 
         if (property_exists($params, 'montages') && filter_var($params->montages, FILTER_VALIDATE_BOOL)) {

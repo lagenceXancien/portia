@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Repositories\DoctrineOrm;
 
-use Doctrine\DBAL\ParameterType;
 use Ai\Domain\Entities\WebMonitorEntity;
 use Ai\Domain\Exceptions\WebMonitorNotFoundException;
 use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
@@ -15,7 +14,6 @@ use Iterator;
 use Override;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Repositories\DoctrineOrm\AbstractRepository;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 final class WebMonitorRepository extends AbstractRepository implements WebMonitorRepositoryInterface
 {
@@ -52,15 +50,6 @@ final class WebMonitorRepository extends AbstractRepository implements WebMonito
         }
 
         throw new WebMonitorNotFoundException($id);
-    }
-
-    #[Override]
-    public function filterByFolder(WorkFolderEntity $folder): static
-    {
-        return $this->filter(static function ($qb) use ($folder) {
-            $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), ParameterType::BINARY);
-        });
     }
 
     #[Override]

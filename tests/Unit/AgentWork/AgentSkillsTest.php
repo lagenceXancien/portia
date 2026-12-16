@@ -15,7 +15,7 @@ use Shared\Infrastructure\FileSystem\PrivateStorage;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 /** Une compétence déposée une fois, publiée chez Claude et chez OpenAI (décision du 27/09). */
 final class AgentSkillsTest extends TestCase
@@ -34,7 +34,7 @@ final class AgentSkillsTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $this->store = new MissionStore($db);
         [$this->user] = Fixtures::userAndWorkspace();
-        $this->user->setRole(Role::ADMIN);
+        $this->user->setAdminRole(AdminRoleEntity::superAdministrator());
         $this->root = sys_get_temp_dir() . '/skills-' . bin2hex(random_bytes(4));
         $this->storage = new PrivateStorage(new LocalFilesystemAdapter($this->root));
     }

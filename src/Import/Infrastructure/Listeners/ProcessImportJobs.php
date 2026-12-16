@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Import\Infrastructure\Listeners;
 
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ExternalId;
 use Ai\Domain\ValueObjects\Meta;
@@ -32,6 +33,9 @@ class ProcessImportJobs
 {
     private const BATCH_SIZE = 100; // Number of conversations per batch
     private const MAX_JOBS_PER_RUN = 10; // Max jobs to process per cron run
+
+    /** External ids persisted in this batch but not flushed yet: the database cannot see them. */
+    private array $persistedThisRun = [];
 
     public function __construct(
         private ImportJobRepositoryInterface $jobRepo,
@@ -99,6 +103,7 @@ class ProcessImportJobs
             $adapter->prepare($job);
             $offset = $job->getProcessedCount();
             $processedThisRun = 0;
+            $this->persistedThisRun = [];
 
             foreach ($adapter->parse($job, $offset, self::BATCH_SIZE) as $conversation) {
                 if ($conversation instanceof ConversationEntity) {
@@ -181,7 +186,13 @@ class ProcessImportJobs
 
         $externalId = $job->getSource()->value . ':' . $originalId;
 
-        // Check for duplicate by external ID
+        // Check for duplicate by external ID: in this batch, then in the
+        // database. Only "not found" means new; any other error stops the job
+        // instead of importing a second copy.
+        if (isset($this->persistedThisRun[$externalId])) {
+            $this->recordSkippedConversation($job, 'duplicate');
+            return;
+        }
         try {
             $this->libraryRepo
                 ->filterByWorkspace($job->getWorkspace())
@@ -189,7 +200,7 @@ class ProcessImportJobs
             // If we get here, it already exists
             $this->recordSkippedConversation($job, 'duplicate');
             return;
-        } catch (Throwable) {
+        } catch (LibraryItemNotFoundException) {
             // No existing conversation found, proceed with import
         }
 
@@ -208,6 +219,7 @@ class ProcessImportJobs
 
         // Persist the conversation (messages are already added via cascade)
         $this->em->persist($conversation);
+        $this->persistedThisRun[$externalId] = true;
 
         $job->incrementProcessedCount();
     }

@@ -38,13 +38,13 @@ jobs:
       BYOK_KEK_CURRENT_VERSION: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
@@ -55,7 +55,7 @@ jobs:
           fail-fast: "true"
 
       - name: Set up Node.js for audit scripts
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
 
@@ -136,12 +136,6 @@ jobs:
           set -o pipefail
           composer qa:sqlite 2>&1 | tee var/reports/sqlite-installation.txt
 
-      - name: Verify a SQLite upgrade through Watch quota migration
-        shell: bash
-        run: |
-          set -o pipefail
-          composer qa:watch-quota-upgrade 2>&1 | tee var/reports/sqlite-upgrade.txt
-
       - name: Record PHP build metadata
         if: ${{ !cancelled() }}
         shell: bash
@@ -157,7 +151,7 @@ jobs:
 
       - name: Upload PHP evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: php-evidence-${{ github.sha }}
           path: var/reports/
@@ -170,20 +164,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
           cache: npm
           cache-dependency-path: package-lock.json
 
       - name: Set up PHP for asset contract tests
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
@@ -235,7 +229,7 @@ jobs:
 
       - name: Upload frontend evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-evidence-${{ github.sha }}
           path: var/reports/
@@ -248,13 +242,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
@@ -265,7 +259,7 @@ jobs:
           fail-fast: "true"
 
       - name: Set up Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
           cache: npm
@@ -289,7 +283,7 @@ jobs:
 
       - name: Upload release E2E evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-authenticated-e2e-${{ github.sha }}
           path: |
@@ -331,13 +325,13 @@ jobs:
       BYOK_KEK_CURRENT_VERSION: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
@@ -364,24 +358,13 @@ jobs:
 
       - name: Upload MySQL evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mysql-evidence-${{ github.sha }}
           path: var/reports/
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Create isolated upgrade database
-        run: >-
-          php -r
-          '$pdo = new PDO("mysql:host=127.0.0.1;port=3306", "root", "root");
-          $pdo->exec("CREATE DATABASE avatawork_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
-
-      - name: Verify MySQL upgrade through Watch quota migration
-        env:
-          DB_NAME: avatawork_upgrade_test
-          AVATAWORK_MIGRATION_TEST: "1"
-        run: php scripts/verify-watch-quota-upgrade.php --driver=mysql
 
   dependency-audit:
     name: Locked dependency and SBOM audit
@@ -389,13 +372,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           coverage: none
@@ -404,7 +387,7 @@ jobs:
           fail-fast: "true"
 
       - name: Set up Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
 
@@ -453,7 +436,7 @@ jobs:
 
       - name: Upload dependency audit evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-audit-${{ github.sha }}
           path: var/reports/
@@ -469,7 +452,7 @@ jobs:
       GITLEAKS_LINUX_X64_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -512,7 +495,7 @@ jobs:
 
       - name: Upload secret scan evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: secret-scan-${{ github.sha }}
           path: var/reports/
@@ -534,13 +517,13 @@ jobs:
       BYOK_KEK_CURRENT_VERSION: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up PHP with the PCOV coverage driver
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.2"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
@@ -551,7 +534,7 @@ jobs:
           fail-fast: "true"
 
       - name: Set up Node.js for the coverage gate
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
 
@@ -592,10 +575,117 @@ jobs:
 
       - name: Upload coverage evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: php-coverage-${{ github.sha }}
           path: var/reports/coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  object-storage-integration:
+    name: Object storage integration tests (S3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      CACHE: "false"
+      DB_DRIVER: sqlite
+      SQLITE_PATH: ":memory:"
+      JWT_TOKEN: ci-only-token-not-for-production-0123456789
+      BYOK_KEK_KEYRING: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      BYOK_KEK_CURRENT_VERSION: "1"
+      STORAGE_DRIVER: s3
+      S3_BUCKET: avatawork-ci
+      S3_REGION: us-east-1
+      S3_ENDPOINT: http://127.0.0.1:8333
+      S3_ACCESS_KEY_ID: ci-only-access-key
+      S3_SECRET_ACCESS_KEY: ci-only-secret-access-key
+      S3_USE_PATH_STYLE_ENDPOINT: "true"
+      S3_SERVER_SIDE_ENCRYPTION: AES256
+      # Same image and digest as docker-compose.override.yml (checked by
+      # npm run qa:supply-chain). Started with "docker run": a service
+      # container cannot receive the command the storage needs.
+      STORAGE_IMAGE: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.2"
+          extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
+          ini-values: variables_order=EGPCS
+          coverage: none
+          tools: composer:2.10.3
+        env:
+          fail-fast: "true"
+
+      - name: Resolve Composer cache directory
+        id: composer-cache
+        shell: bash
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.2-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.2-composer-
+
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Prepare evidence directory
+        run: mkdir -p var/reports
+
+      - name: Start the S3-compatible storage
+        # Credentials and an encryption key are mandatory, as in the
+        # acceptance environment: the storage is neither open nor in clear.
+        shell: bash
+        run: |
+          docker run --detach --name storage --publish 127.0.0.1:8333:8333 \
+            --env AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" \
+            --env AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
+            --env WEED_S3_SSE_KEK="$(openssl rand -hex 32)" \
+            "$STORAGE_IMAGE" server -s3 -dir=/data -ip.bind=0.0.0.0
+          for attempt in $(seq 1 30); do
+            if php bin/console app:storage:check --create-bucket > var/reports/storage-check.txt 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          cat var/reports/storage-check.txt
+          grep --quiet "OK *anonymous read" var/reports/storage-check.txt
+          grep --quiet "OK *encryption at rest" var/reports/storage-check.txt
+
+      - name: Run the object storage integration suite
+        run: >-
+          php vendor/bin/phpunit
+          --configuration phpunit.s3.xml
+          --log-junit var/reports/phpunit-s3.xml
+
+      - name: Record storage metadata
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          {
+            echo "sha=$GITHUB_SHA"
+            echo "storage_image=$STORAGE_IMAGE"
+          } > var/reports/storage-metadata.txt
+          docker logs storage > var/reports/storage-server.log 2>&1 || true
+
+      - name: Upload object storage evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: object-storage-evidence-${{ github.sha }}
+          path: var/reports/
           if-no-files-found: warn
           retention-days: 14
 
@@ -605,15 +695,16 @@ jobs:
     timeout-minutes: 30
     env:
       TRIVY_VERSION: v0.74.0
+      IMAGE_REF: avatawork-ci:${{ github.sha }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.0
           cache: npm
@@ -676,6 +767,39 @@ jobs:
           trivyignores: .trivyignore.yaml
           exit-code: "1"
 
+      - name: Build the production Docker image
+        run: docker build --build-arg BUILD_SHA="$GITHUB_SHA" --tag "$IMAGE_REF" .
+
+      - name: Scan the Docker image - evidence report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-image.json
+          exit-code: "0"
+
+      - name: Scan the Docker image - blocking gate
+        # Unfixed OS advisories (no patched Debian package yet) cannot be
+        # acted upon and are excluded here; they stay visible in the JSON
+        # evidence report above. Everything fixable must be fixed or listed
+        # in .trivyignore.yaml with a justification and an expiry date.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
       - name: Record scan metadata
         if: ${{ !cancelled() }}
         shell: bash
@@ -686,12 +810,13 @@ jobs:
             echo "ref=$GITHUB_REF"
             echo "event=$GITHUB_EVENT_NAME"
             echo "trivy=$TRIVY_VERSION"
+            echo "image=$IMAGE_REF"
             echo "exceptions_file=.trivyignore.yaml"
           } > var/reports/trivy-scan-metadata.txt
 
       - name: Upload vulnerability scan evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vulnerability-scan-${{ github.sha }}
           path: var/reports/
@@ -703,10 +828,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SEMGREP_IMAGE: semgrep/semgrep:1.172.0@sha256:65dcd4408adda7c183a6b4550cb1e9b19f7f627a6fbb7e0559bd466bedc44d7b
+      SEMGREP_IMAGE: semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -750,7 +875,7 @@ jobs:
 
       - name: Upload SAST evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sast-semgrep-${{ github.sha }}
           path: var/reports/
@@ -774,7 +899,7 @@ jobs:
       ADMIN_EMAIL: ci-admin@example.test
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -898,7 +1023,7 @@ jobs:
 
       - name: Upload Docker stack evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docker-stack-${{ github.sha }}
           path: var/reports/

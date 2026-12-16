@@ -2,7 +2,7 @@
    inside a connectorView component. #}
 <modal-element name="connector-headers">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="saveHeaders">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="saveHeaders">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Request headers') }}</h2>
 
@@ -22,12 +22,12 @@
 				</template>
 			</div>
 
-			<div class="flex gap-4 justify-end">
-				<button type="button" class="button button-outline" @click="modal.close()">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>
 
-				<button type="submit" class="button button-accent" :processing="isConnecting || isSavingHeaders">
+				<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isConnecting || isSavingHeaders">
 					{% include "/snippets/spinner.twig" %}
 					<span x-text="connection && connection.state == 'ready' ? `{{ p__('button', 'Save changes') }}` : `{{ p__('button', 'Connect') }}`"></span>
 				</button>

@@ -123,7 +123,7 @@ final class SharePointWriteStateTest extends TestCase
         $site = new SharePointSiteConnectionEntity($workspace, $connection, 'site-id', 'https://tenant.sharepoint.com/sites/team', $urls);
         $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
         $drive = new SharePointDriveSelectionEntity($site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls, 'root-id');
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $actor);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $actor);
         return [new SharePointBindingEntity($folder, $site, $drive, 'root-id', '/'), $actor];
     }
 }

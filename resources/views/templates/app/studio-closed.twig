@@ -1,0 +1,27 @@
+{% extends "/layouts/main.twig" %}
+{# Vague 3 (22/11, mockup « Studios · V2 »): a studio the platform has not opened says so, instead of sending the
+   person to the Chat without a word. Never an administration link for a member. `studio` is image, video, music or voice. #}
+{% set studios = {
+	image: { name: p__('heading', 'Image studio'), icon: 'photo', purpose: __('It creates and edits images from what you describe.') },
+	video: { name: p__('heading', 'Video studio'), icon: 'movie', purpose: __('It makes short videos from a text or your images.') },
+	music: { name: p__('heading', 'Music studio'), icon: 'music', purpose: __('It composes music and sound effects.') },
+	voice: { name: p__('heading', 'Voice studio'), icon: 'microphone', purpose: __('It has a text read aloud by a voice.') },
+} %}
+{% set shown = studios[studio]|default(studios.image) %}
+
+{% block title shown.name|title %}
+
+{% block template %}
+	<div class="flex flex-col gap-2 items-center my-auto py-16 mx-auto max-w-md text-center" data-testid="studio-closed">
+		<span class="grid place-items-center mb-2 rounded-[14px] size-12 bg-intermediate text-content-dimmed"><i class="text-2xl ti ti-{{ shown.icon }}"></i></span>
+		<h1 class="text-[18px] leading-6 font-semibold">{{ __(':studio is not open on your workspace yet')|replace({':studio': shown.name}) }}</h1>
+		<p class="text-[13px] leading-[19px] text-content-dimmed">{{ shown.purpose }} {{ __('The owner of the workspace can open it with their plan.') }}</p>
+		<div class="flex flex-wrap gap-2 justify-center mt-4">
+			{# The page's context gives the owner as `owner_id` (as the navigation's upgrade link reads it). #}
+			{% if workspace is defined and workspace and user is defined and user and workspace.owner_id == user.id %}
+				<a href="app/billing" class="button button-sm button-outline">{{ p__('button', 'See the plans') }}</a>
+			{% endif %}
+			<a href="app/chat" class="button button-sm"><i class="ti ti-message-dots"></i>{{ p__('button', 'Ask the Chat') }}</a>
+		</div>
+	</div>
+{% endblock %}

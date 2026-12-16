@@ -9,7 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class RetentionPoliciesTest extends TestCase
 {
@@ -18,7 +18,7 @@ final class RetentionPoliciesTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]); $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db); $profile = new RuntimeProfile(['retention' => ['platform' => ['accounting' => ['minimum_days' => 2]]]], $store);
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         return [$store, $profile, new MissionRetentionPolicies($store, $profile), $admin];
     }
     public function testPublicationIsImmutableIdempotentAndRejectsAStaleReview(): void

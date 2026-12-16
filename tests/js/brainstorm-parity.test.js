@@ -16,7 +16,7 @@ function read(relative) {
  * pieces back in place.
  */
 describe('panel/chat parity', () => {
-    const widget = read('resources/views/snippets/chat/floating-widget.twig');
+    const widget = read('resources/views/snippets/chat/floating-panel.twig');
     const chat = read('resources/views/templates/app/chat.twig');
 
     it('renders the selection bar', () => {

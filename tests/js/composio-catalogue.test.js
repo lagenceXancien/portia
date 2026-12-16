@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('alpinejs', () => ({ default: { data: () => {} } }));
-vi.mock('../../resources/assets/js/app/api', () => ({ default: {} }));
+let registered = null;
+const apiGet = vi.fn();
+
+vi.mock('alpinejs', () => ({ default: { data: (name, factory) => { registered = { name, factory }; } } }));
+vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: apiGet } }));
 vi.mock('../../resources/assets/js/base/toast', () => ({ toast: {} }));
 vi.mock('../../resources/assets/js/base/translate', () => ({ __: (s) => s, p__: (c, s) => s }));
 
-const { connectorLists, shelvesOf } = await import('../../resources/assets/js/app/composio-catalogue.js');
+const { connectorLists, shelvesOf, composioCatalogueView, MIN_SEARCH } = await import('../../resources/assets/js/app/composio-catalogue.js');
 
 const apps = [
     { slug: 'gmail', label: 'Gmail', connected: true, category: 'Mail' },
@@ -43,5 +46,44 @@ describe('the browse shelves', () => {
 
         expect(shelves.map(s => s.label)).toEqual(['Email', 'Files and storage', 'Notes', 'Others']);
         expect(shelves[0].items.map(e => e.app.slug)).toEqual(['gmail', 'outlook']);
+    });
+});
+
+describe('open-all remote catalogue', () => {
+    it('loads shelves and live searches via /account/composio/catalogue when openAll is active', async () => {
+        apiGet.mockReset();
+        composioCatalogueView();
+        expect(registered?.name).toBe('composioCatalogue');
+
+        const vm = registered.factory(apps, {}, { openAll: true });
+        expect(vm.openAll).toBe(true);
+        expect(vm.isConnected('gmail')).toBe(true);
+        expect(vm.isConnected('notion')).toBe(false);
+        expect(MIN_SEARCH).toBe(3);
+
+        apiGet.mockResolvedValueOnce({
+            data: {
+                items: [{ slug: 'hubspot', label: 'HubSpot', connected: false, writes: true }],
+                next_cursor: 'c2',
+                total: 40,
+            },
+        });
+        await vm.loadShelf(vm.remoteShelves[0]);
+        expect(apiGet).toHaveBeenCalledWith('/account/composio/catalogue?q=&category=', { errorHandler: false });
+        expect(vm.remoteShelves[0].items.map(item => item.slug)).toEqual(['hubspot']);
+        expect(vm.hasMoreRemote(vm.remoteShelves[0])).toBe(true);
+
+        apiGet.mockResolvedValueOnce({
+            data: {
+                items: [{ slug: 'linear', label: 'Linear', connected: false, writes: true }],
+                next_cursor: null,
+                total: 1,
+            },
+        });
+        vm.q = 'lin';
+        await vm.searchRemote();
+        expect(apiGet).toHaveBeenLastCalledWith('/account/composio/catalogue?q=lin', { errorHandler: false });
+        expect(vm.remoteResults.map(item => item.slug)).toEqual(['linear']);
+        expect(vm.remoteTotal).toBe(1);
     });
 });

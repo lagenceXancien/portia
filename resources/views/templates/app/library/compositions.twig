@@ -32,10 +32,12 @@ list("library/compositions",
 		</div>
 	</div>
 
+	{% include "snippets/library/trash-tabs.twig" with {path: 'app/library/compositions', label: __('Music tracks')} %}
+
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('No music yet.'), reset: __('No music matches your search.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), action: { href: 'app/composer' }, message: __('No music yet.'), reset: __('No music matches your search.') } %}
 		</div>
 
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
@@ -67,7 +69,7 @@ list("library/compositions",
 				<li class="box p-3 hover:border-line" x-data>
 					<div class="flex flex-col gap-3 md:grid md:grid-cols-12 md:items-center">
 						<div class="flex gap-3 items-center md:col-span-4 min-w-0">
-							<a :href="`app/composer/${r.id}`" class="relative flex justify-center items-center size-12 rounded-xl bg-intermediate text-intermediate-content overflow-hidden shrink-0">
+							<a {% if not trash|default(false) %}:href="`app/composer/${r.id}`"{% endif %} class="relative flex justify-center items-center size-12 rounded-xl bg-intermediate text-intermediate-content overflow-hidden shrink-0">
 								<template x-if="r.cover_image">
 									<img :src="r.cover_image.url" :alt="r.title || ''" class="absolute inset-0 w-full h-full object-cover">
 								</template>
@@ -75,7 +77,7 @@ list("library/compositions",
 							</a>
 
 							<div class="min-w-0">
-								<a :href="`app/composer/${r.id}`" class="font-semibold line-clamp-1 hover:underline" x-text="r.title || `{{ __('Untitled track') }}`"></a>
+								<a {% if not trash|default(false) %}:href="`app/composer/${r.id}`"{% endif %} class="font-semibold line-clamp-1 hover:underline" x-text="r.title || `{{ __('Untitled track') }}`"></a>
 
 								<div class="flex flex-wrap gap-x-2 gap-y-1 items-center mt-1 text-xs text-content-dimmed">
 									<x-time :datetime="r.created_at" data-type="date"></x-time>
@@ -131,10 +133,11 @@ list("library/compositions",
 			</template>
 
 			<template x-if="hasMore">
-				<li class="group-data-[state=initial]/list:hidden flex justify-center" :class="isLoading ? 'animate-pulse' : null">
-					<button type="button" @click="retrieveResources()" class="font-semibold hover:underline text-sm disabled:pointer-events-none disabled:opacity-50" :disabled="isLoading">
-						{{ p__('button', 'Load more') }}
-					</button>
+				<li class="group-data-[state=initial]/list:hidden flex justify-center" >
+				<button type="button" class="px-4 rounded-full button button-sm button-outline" :processing="isLoading" :disabled="isLoading" @click="retrieveResources()">
+					{% include "/snippets/spinner.twig" %}
+					<i class="ti ti-chevron-down" aria-hidden="true"></i>{{ p__('button', 'Load more') }}
+				</button>
 				</li>
 			</template>
 		</ul>
@@ -147,6 +150,8 @@ list("library/compositions",
 		heading: p__('heading', 'Delete track'),
 		message: __('Are you sure you want to delete this track?'),
 		title: 'currentResource.title',
-		details: __('All related content and files will be permanently deleted. This can’t be undone.')
+		details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('All related content and files will be permanently deleted. This can’t be undone.')
 	} %}
+
+	{% include "snippets/library/purge-modal.twig" with {message: __('Are you sure you want to delete this track?'), title: 'currentResource.title'} %}
 {% endblock %}

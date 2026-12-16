@@ -6,6 +6,7 @@ namespace Presentation\Resources\Api;
 
 use Billing\Application\Services\CreditConsumption;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -28,10 +29,11 @@ final class ConsumptionResource
         return $entry;
     }
 
-    /** Who may see what each member spent: the workspace's owner and the platform's admins. */
+    /** Who may see what each member spent: the workspace's owner and the admins who open the users' content. */
     public static function seesMembers(WorkspaceEntity $workspace, UserEntity $user): bool
     {
-        return $workspace->getOwner()->getId()->equals($user->getId()) || $user->isAdmin();
+        return $workspace->getOwner()->getId()->equals($user->getId())
+            || $user->canAdmin(AdminPermission::CONTENT_BYPASS);
     }
 
     /**
@@ -85,6 +87,8 @@ final class ConsumptionResource
             'by_kind' => array_map(fn ($kind, $credits) => ['kind' => $kind, 'credits' => $round($credits)], array_keys($summary['by_kind']), $summary['by_kind']),
             'by_member' => $members ? array_map(fn ($id, $credits) => ['id' => $id ?: null, 'name' => $people[$id] ?? null, 'credits' => $round($credits)],
                 array_keys($summary['by_member']), $summary['by_member']) : null,
+            'by_month' => array_map(fn ($month, $credits) => ['month' => (string) $month, 'credits' => $round($credits)],
+                array_keys($summary['by_month']), $summary['by_month']),
             'top' => array_map(function (array $e) use ($viewer, $round, $members, $people): array {
                 $shown = self::readable($e, $viewer);
                 $private = $shown['title'] === '' && $e['title'] !== '';

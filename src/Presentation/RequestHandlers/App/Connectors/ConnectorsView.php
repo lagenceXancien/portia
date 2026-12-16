@@ -67,11 +67,13 @@ class ConnectorsView extends AppView implements
         $data = [
             'mcp_enabled' => (bool) $this->isEnabled,
             'composio_granted' => $composioGranted,
+            'composio_open_all' => $this->composio->isOpenAll(),
             'composio_connections' => $composioGranted ? $this->composio->overview($user, $ws) : [],
             // The return of a Composio authorization (ComposioCallbackRequestHandler).
             'composio_status' => match (true) {
                 isset($query['connected']) => 'connected',
                 ($query['error'] ?? null) === 'refused' => 'refused',
+                ($query['error'] ?? null) === 'setup_required' => 'setup_required',
                 isset($query['error']) => 'unavailable',
                 default => null,
             },

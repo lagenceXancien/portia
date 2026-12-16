@@ -16,7 +16,7 @@ use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\{MockHttpClient, Response\MockResponse};
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 final class MissionProfilePublicationTest extends TestCase
 {
@@ -26,7 +26,7 @@ final class MissionProfilePublicationTest extends TestCase
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $em = $this->createMock(EntityManagerInterface::class);
         $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
         $access = new MissionAccess($em, new AccessDecisionService($this->createMock(ResourceAccessGrantRepositoryInterface::class), new AccessResourceDescriptorFactory()),
@@ -55,7 +55,7 @@ final class MissionProfilePublicationTest extends TestCase
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $em = $this->createMock(EntityManagerInterface::class);
         $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
         $access = new MissionAccess($em, new AccessDecisionService($this->createMock(ResourceAccessGrantRepositoryInterface::class), new AccessResourceDescriptorFactory()),
@@ -98,7 +98,7 @@ final class MissionProfilePublicationTest extends TestCase
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $em = $this->createMock(EntityManagerInterface::class);
         $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
         $access = new MissionAccess($em, new AccessDecisionService($this->createMock(ResourceAccessGrantRepositoryInterface::class), new AccessResourceDescriptorFactory()),
@@ -124,7 +124,7 @@ final class MissionProfilePublicationTest extends TestCase
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
-        [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $em = $this->createMock(EntityManagerInterface::class);
         $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
         $access = new MissionAccess($em, new AccessDecisionService($this->createMock(ResourceAccessGrantRepositoryInterface::class), new AccessResourceDescriptorFactory()),

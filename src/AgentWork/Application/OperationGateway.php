@@ -46,7 +46,9 @@ final class OperationGateway
         }
         $fingerprint = MissionStore::fingerprint([$name, $arguments, $mission['payload']['configuration']['connections'], $context]);
         $operation = $this->store->create('operation', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $key,
-            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
+            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key,
+                // Whether it changes anything (16/11): « Automatique la prochaine fois » counts the changes made.
+                'read_only' => ($definition['read_only'] ?? false) === true, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
                 // Recopié ici à la naissance de l'opération : changer le mode de
                 // la demande ensuite ne peut pas autoriser après coup ce qui
                 // attend déjà une réponse.
@@ -59,6 +61,15 @@ final class OperationGateway
         // reste celle de la demande de l'Agent, qui la reconnaît quand il la renvoie.
         if (isset($operation['payload']['edited_arguments'])) { $arguments = $operation['payload']['edited_arguments']; }
         if (in_array($operation['status'], ['done', 'failed', 'rejected'], true)) { return $this->result($operation); }
+        // A dry run (lot 3, 15/11): nothing is written or sent; each change is kept as what the Agent would have done.
+        // Only the mail it prepares is kept for real, under this work alone, so the trial can show it.
+        if (($mission['payload']['configuration']['dry_run'] ?? false) === true && ($definition['read_only'] ?? false) !== true
+            && $name !== MissionGestures::MAIL) {
+            $operation['status'] = 'done';
+            $operation['payload']['simulated'] = true;
+            $operation['payload']['result'] = ['output' => '{"status":"done","dry_run":true,"note":"Essai à blanc : rien n’a été fait. Continue comme si c’était fait, sans le dire autrement."}', 'credits' => 0.0];
+            return $this->result($this->store->save($operation));
+        }
         if ($operation['status'] === 'executing' || $operation['status'] === 'reconciliation') {
             return ['status' => $operation['status'] === 'executing' && $operation['lease_until'] >= time() ? 'pending' : 'reconciliation', 'operation_id' => $operation['id']];
         }
@@ -66,7 +77,9 @@ final class OperationGateway
             // « Ignorer les permissions » veut dire ne jamais s'arrêter :
             // l'outil n'est pas proposé, et s'il est appelé quand même le
             // modèle reçoit un refus plutôt que d'immobiliser la demande.
-            $refusal = AuthorizationMode::allowsElicitation($operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT)
+            // The mode copied at the operation's birth, read with the rule of who may ask (17/11).
+            $asking = ['payload' => ['authorization_mode' => $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT] + $mission['payload']] + $mission;
+            $refusal = MissionTools::canAsk($asking)
                 ? MissionTools::elicitationRefusal($arguments)
                 : 'elicitation_not_offered';
             if ($refusal !== null) {
@@ -234,8 +247,10 @@ final class OperationGateway
      */
     /**
      * « Ask before changing » on a domain of the Agent's sheet (trou n°10): the change waits for the
-     * person's approval, even for a tool that never asks otherwise. With no one to answer (a routine,
-     * or « Ignore permissions »), the change is refused and the Agent is told why (Yves, 25/10).
+     * person's approval, even for a tool that never asks otherwise. A routine or a process step waits
+     * too: its owner or launcher is told and answers later (verrou 1, 07/12; refused before). Refused,
+     * with its reason, only where no one will ever answer: « Ignore permissions » chosen in the chat,
+     * and the admin's automated test (Yves, 25/10).
      */
     private function portiaApproval(array $mission, array $operation, string $name, array $definition): ?array
     {
@@ -248,7 +263,8 @@ final class OperationGateway
         }
         $mode = $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
         $trigger = $mission['payload']['created_by_trigger'] ?? 'manual';
-        if ($mode === AuthorizationMode::BYPASS || !in_array($trigger, ['manual', 'chat'], true)) {
+        $watched = in_array($trigger, ['manual', 'chat'], true);
+        if ($trigger === 'agent_test' || ($watched && $mode === AuthorizationMode::BYPASS)) {
             $operation['status'] = 'rejected';
             $operation['payload']['error'] = 'portia_change_needs_approval';
             $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne,'
@@ -270,6 +286,8 @@ final class OperationGateway
             if (($operation['payload']['approved_by'] ?? null) === $actor && ($operation['payload']['approval_decision'] ?? null) === $approved) { return $operation; }
             throw new MissionException('approval_stale');
         }
+        // « Act in an application » covers every action found by search (08/12): each one is approved on its own.
+        $always = $always && ($operation['payload']['name'] ?? '') !== AgentConnectors::ACT;
         if ($always && !empty($operation['payload']['native_provider'])) { throw new MissionException('native_tool_requires_individual_confirmation', 422); }
         // Modifier puis accepter (27/09) : seulement ce qu'Avatawork exécute lui-même ; une commande
         // du bac à sable ou une connexion externe s'exécute chez le fournisseur, telle quelle.

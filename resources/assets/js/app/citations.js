@@ -190,7 +190,7 @@ function host(url) {
 
 /**
  * The outlet, not its address: "lemonde", not "www.lemonde.fr".
- * Mirrors citationLabel() in veille.js, which shapes the same chip.
+ * Mirrors citationLabel() in routines.js, which shapes the same chip.
  */
 export function citationLabel(url) {
     return host(url)

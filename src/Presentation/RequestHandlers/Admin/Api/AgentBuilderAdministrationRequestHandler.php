@@ -115,7 +115,8 @@ final class AgentBuilderAdministrationRequestHandler extends AdminApi implements
                 'activation' => ['enabled' => $this->runtime->get('enabled', false) === true, 'stage' => $this->runtime->get('stage'),
                     'workspace_ids' => array_values((array) $this->runtime->get('workspace_ids', [])),
                     'stopped_workspace_ids' => array_values((array) $this->runtime->get('stopped_workspace_ids', [])),
-                    'workspace_labels' => $this->workspaceLabels($spaces)]], headers: ['Cache-Control' => 'private, no-store']);
+                    'workspace_labels' => $this->workspaceLabels($spaces)],
+                'client_base' => (object) ((array) $this->runtime->get('client_base', []))], headers: ['Cache-Control' => 'private, no-store']);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }
 

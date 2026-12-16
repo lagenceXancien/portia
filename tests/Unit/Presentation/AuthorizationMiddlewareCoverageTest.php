@@ -20,6 +20,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use SplFileInfo;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -228,7 +229,8 @@ final class AuthorizationMiddlewareCoverageTest extends TestCase
     private function user(Role $role, Status $status): UserEntity
     {
         $user = new UserEntity(new Email('account@example.test'), new FirstName('Some'), new LastName('Account'));
-        $user->setRole($role);
+        // An administrator holds a role (lot 1 of the admin roles): the system one here.
+        $user->setAdminRole($role === Role::ADMIN ? AdminRoleEntity::superAdministrator() : null);
         $user->setStatus($status);
 
         return $user;

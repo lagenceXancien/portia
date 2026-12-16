@@ -11,11 +11,11 @@ use Presentation\Exceptions\UnauthorizedException;
 use Presentation\Middlewares\AuthorizationMiddleware;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 
 /** 24/09 : un membre qui ouvrait une page d'admin était déconnecté (cookie effacé par le 401). */
 final class AuthorizationMiddlewareTest extends TestCase
@@ -37,7 +37,7 @@ final class AuthorizationMiddlewareTest extends TestCase
     public function testAnAdminStillReachesTheAdmin(): void
     {
         $admin = new UserEntity(new Email('admin@example.test'), new FirstName('Alice'), new LastName('Admin'));
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
 
         self::assertSame(204, (new AuthorizationMiddleware())->process($this->request('/admin/agents', $admin), $this->handler())->getStatusCode());
     }

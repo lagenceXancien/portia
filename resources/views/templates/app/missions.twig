@@ -22,7 +22,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {ref: 'selected', insights: '/snippets/details/missions.twig'} %}
+	{% include "/snippets/details.twig" with { type: __('Mission'), type_icon: 'ti-target',ref: 'selected', insights: '/snippets/details/missions.twig'} %}
 {% endblock %}
 
 {% block template %}
@@ -84,6 +84,7 @@
 								<div class="line-clamp-1" x-text="trigger.payload.label || trigger.payload.mission.prompt"></div>
 								<div class="mt-1 text-xs text-content-dimmed truncate" x-text="[trigger.payload.agent, trigger.payload.mission?.credit_cap && (Math.floor(trigger.payload.mission.credit_cap) + ' {{ __('credits per run')|e('js') }}'), triggerLabel(trigger)].filter(Boolean).join(' · ')"></div>
 								<div class="mt-1 text-xs text-failure" x-show="trigger.status === 'blocked' && trigger.payload.error" x-text="friendlyError({ code: trigger.payload.error })"></div>
+								<span class="mt-1 badge whitespace-nowrap md:hidden" :class="trigger.status === 'active' ? 'badge-success' : (trigger.status === 'blocked' ? 'badge-alert' : '')" x-text="label(trigger.status)"></span>
 								<div class="mt-1 text-xs text-content-dimmed" x-show="trigger.status === 'catchup_pending'">{{ __('The schedule was interrupted. Resuming will prepare a single run, without piling up the missed ones.') }}</div>
 							</div>
 						</div>
@@ -187,7 +188,7 @@
 							<p class="text-xs break-words" x-show="operation.context?.destination" x-text="operation.context?.destination"></p>
 							<dl class="flex flex-col gap-2" x-show="!operationTechnical(operation)"><template x-for="field in operationFields(operation)" :key="field.id"><div><dt class="text-xs text-content-dimmed" x-text="field.key"></dt><dd class="text-sm whitespace-pre-wrap break-words" x-text="field.value"></dd></div></template></dl>
 							<details class="text-sm text-content-dimmed" x-show="operationTechnical(operation)"><summary class="cursor-pointer hover:text-content">{{ __('See the details') }}</summary><pre class="overflow-auto p-2 mt-2 max-h-64 font-mono text-xs whitespace-pre-wrap break-all rounded-lg bg-line-dimmed" x-text="operationFields(operation).map(field => field.value).join(String.fromCharCode(10, 10))"></pre></details>
-							<div class="flex gap-2"><button type="button" class="button button-sm" :disabled="busy" @click="decide(operation, true)">{{ __('Allow') }}</button><button type="button" class="button button-sm button-outline" :disabled="busy" @click="decide(operation, false)">{{ __('Decline') }}</button></div>
+							<div class="flex gap-2"><button type="button" class="button button-sm button-outline" :disabled="busy" @click="decide(operation, false)">{{ p__('button', 'Refuse') }}</button><button type="button" class="button button-sm" :disabled="busy" @click="decide(operation, true)">{{ p__('button', 'Allow') }}</button></div>
 						</div>
 					</template>
 

@@ -39,7 +39,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {ref: 'program', insights: '/snippets/details/coach.twig'} %}
+	{% include "/snippets/details.twig" with { type: p__('heading', 'Program'), type_icon: 'ti-school',ref: 'program', insights: '/snippets/details/coach.twig'} %}
 {% endblock %}
 
 {# Programmes: V5's Recents section, rendered in the sidebar where Recents

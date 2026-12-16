@@ -1,0 +1,66 @@
+{# Empty project or folder state (the inline Chat composer now lives permanently at the top of all.twig):
+   keeps a quiet, airy onboarding strip (when unfinished) and a clean drag-and-drop file area. Inside x-if: one root. #}
+<div class="flex flex-col gap-5" data-testid="project-empty">
+	{# Discreet onboarding steps for owners until completed. #}
+	{% if can_share %}
+	<template x-if="!inSubfolder() && !startSteps().every(Boolean)">
+		<aside class="flex flex-wrap gap-x-4 gap-y-2 items-center px-3.5 py-2.5 rounded-xl border border-line-dimmed/80 bg-main" aria-label="{{ p__('heading', 'To get started') }}" data-testid="project-start-bar">
+			<span class="flex gap-2 items-center text-xs font-medium text-content">
+				<i class="text-sm ti ti-flag-3 text-content-dimmed" aria-hidden="true"></i>{{ p__('heading', 'To get started') }}
+				<span class="font-normal text-content-dimmed" x-text="`{{ __(':done of :total')|e('js') }}`.replace(':done', startSteps().filter(Boolean).length).replace(':total', 3)"></span>
+			</span>
+
+			<span class="flex flex-wrap gap-1 items-center">
+				<button type="button" class="flex gap-1.5 items-center px-2 h-7 text-xs rounded-lg hover:bg-intermediate transition-colors cursor-pointer" :class="folder.summary ? 'text-content-dimmed line-through' : 'text-content'" @click="openProjectTab('know'); $nextTick(() => editSummary())">
+					<i class="text-sm ti" :class="folder.summary ? 'ti-circle-check-filled text-content-dimmed' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>{{ __('Tell the AI what it is about') }}
+				</button>
+				<button type="button" class="flex gap-1.5 items-center px-2 h-7 text-xs rounded-lg hover:bg-intermediate transition-colors cursor-pointer" :class="hasStyle() ? 'text-content-dimmed line-through' : 'text-content'" @click="openStyle()">
+					<i class="text-sm ti" :class="hasStyle() ? 'ti-circle-check-filled text-content-dimmed' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>{{ __('Add your logo and your colours') }}
+				</button>
+				<button type="button" class="flex gap-1.5 items-center px-2 h-7 text-xs rounded-lg hover:bg-intermediate transition-colors cursor-pointer" :class="startSteps()[2] ? 'text-content-dimmed line-through' : 'text-content'" @click="shareProject()">
+					<i class="text-sm ti" :class="startSteps()[2] ? 'ti-circle-check-filled text-content-dimmed' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>{{ __('Invite someone') }}
+				</button>
+			</span>
+		</aside>
+	</template>
+	{% endif %}
+
+	{% if not can_create %}
+		<div class="py-10 text-center">
+			<h2 class="text-sm font-medium text-content">{{ __('Nothing here yet') }}</h2>
+			<p class="mt-1 text-xs text-content-dimmed">{{ __('What is added here will show up here.') }}</p>
+		</div>
+	{% else %}
+		{% if chat_services|default([]) is empty %}
+			<div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+				{% for tool in project_create %}
+					<a :href="`{{ tool.href }}${folder.id}`" class="flex flex-col gap-2 items-center p-3 text-xs font-medium sm:w-24 rounded-xl border border-line-dimmed/80 bg-main hover:border-line hover:bg-intermediate/40 hover:no-underline transition-colors">
+						<span class="flex justify-center items-center rounded-lg size-8 bg-intermediate text-content-dimmed"><i class="text-base ti ti-{{ tool.icon }}"></i></span>
+						{{ tool.short|default(tool.label) }}
+					</a>
+				{% endfor %}
+			</div>
+		{% endif %}
+
+		{# Calm drag-and-drop area for files. #}
+		<section class="flex flex-col items-center px-6 py-10 text-center rounded-2xl border border-dashed border-line-dimmed transition-colors"
+			:class="dropping ? 'border-content bg-intermediate/50' : ''"
+			@dragover.prevent="dropping = true" @dragleave.self="dropping = false" @drop.prevent="dropping = false; importFiles($event.dataTransfer.files)">
+			<span class="flex justify-center items-center mb-3 rounded-xl size-10 bg-intermediate/80 text-content-dimmed" aria-hidden="true">
+				<i class="text-xl ti ti-folder-open"></i>
+			</span>
+			<h2 class="text-sm font-medium text-content" x-text="inSubfolder() ? `{{ __('Create right in this folder')|e('js') }}` : `{{ __('Your creations will show up here')|e('js') }}`"></h2>
+			<p class="mt-1 max-w-[44ch] text-xs leading-relaxed text-content-dimmed">{{ __('Describe what you want above: Portia files it in this project.') }}</p>
+
+			<p class="mt-3 text-xs text-content-dimmed">
+				<template x-if="!importing">
+					<span>{{ __('or drop files here') }} · <label class="cursor-pointer font-medium text-content hover:underline underline-offset-2">{{ p__('button', 'Add a file') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''" data-testid="project-import-input"></label></span>
+				</template>
+				<template x-if="importing">
+					<span class="inline-flex gap-1.5 items-center"><i class="ti ti-loader-2 animate-spin"></i>{{ __('Adding…') }}</span>
+				</template>
+			</p>
+			<p class="mt-2 text-xs text-failure" x-show="importFailure" x-text="importFailure"></p>
+		</section>
+	{% endif %}
+</div>

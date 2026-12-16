@@ -9,6 +9,7 @@ use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\ValueObjects\Role;
 
 /**
@@ -59,6 +60,12 @@ final class ProviderAlerts
         $this->set($provider, ['status' => 'ok', 'detail' => '']);
     }
 
+    /** The provider served a paid request again: an account its refusal called empty is back, the bar goes (13/12). */
+    public function answered(string $provider): void
+    {
+        if (($this->all()[$provider]['status'] ?? 'ok') === 'exhausted') { $this->recharged($provider); }
+    }
+
     /** @return array<string,array<string,mixed>> */
     public function all(): array
     {
@@ -96,8 +103,9 @@ final class ProviderAlerts
                 'balance' => isset($state['balance']) ? $state['balance'] . ' ' . (($state['unit'] ?? '') !== '' ? __((string) $state['unit']) : '') : null,
                 'detail' => $state['detail'] ?? '', 'url' => $this->urls->forPath('/admin/settings/provider-balances')];
             foreach ($this->users->filterByRole(Role::ADMIN) as $admin) {
-                $address = $admin->getEmail()?->value;
-                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data); }
+                // Only the admins whose role receives the alerts (admin roles, lot 4).
+                $address = $admin->canAdmin(AdminPermission::ALERTS_RECEIVE) ? $admin->getEmail()?->value : null;
+                if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data + ['locale' => $admin->getLanguage()->value]); }
             }
         } catch (\Throwable $error) {
             // Warning the admins must never break the generation that noticed the problem.

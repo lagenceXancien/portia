@@ -1,0 +1,123 @@
+{# Searchable, filterable right drawer inside existing V5 #sidebar (data-pane="project-runs")
+   for browsing all active processes & Agents on this Project — exact visual mirror of snippets/projects/runs-pane.twig. #}
+<div class="hidden min-h-0 flex-col group-data-[key=project-runs]/sidebar:flex grow px-4 gap-3"
+	data-pane="project-runs" data-testid="project-runs-pane" x-data="folderProcesses(folder.id)">
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<div class="flex gap-2 items-center min-w-0">
+			<h2 class="truncate">{{ __('Processes under way') }}</h2>
+			<span class="px-1.5 rounded-md text-[11px] font-bold leading-[18px] bg-intermediate text-content tabular-nums shrink-0"
+				x-show="activeWorkTotal() > 0" x-text="activeWorkTotal()" x-cloak></span>
+		</div>
+		<button type="button"
+			class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content cursor-pointer"
+			aria-label="{{ p__('label', 'Close') }}"
+			@click="closeRunsPane()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<label class="flex relative items-center shrink-0">
+		<i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+		<input type="search" class="input input-sm ps-9 pe-8 [&::-webkit-search-cancel-button]:appearance-none"
+			placeholder="{{ __('Search...')|e('html_attr') }}"
+			aria-label="{{ __('Search...')|e('html_attr') }}"
+			x-model="q" @keydown.escape="q = ''"
+			data-testid="project-runs-search">
+		<button type="button"
+			class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content cursor-pointer"
+			x-show="q" x-cloak @click="q = ''" aria-label="{{ p__('button', 'Reset') }}">
+			<i class="text-[13px] ti ti-x"></i>
+		</button>
+	</label>
+
+	<div class="tabs tabs-sm shrink-0 [&>button]:flex-1" role="tablist">
+		<button type="button" role="tab" :aria-selected="(filter === 'all').toString()" :class="filter === 'all' ? 'active' : ''"
+			@click="filter = 'all'" data-testid="project-runs-filter-all">
+			<span>{{ __('All') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="activeWorkTotal() > 0" x-text="activeWorkTotal()" x-cloak></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="(filter === 'blocked').toString()" :class="filter === 'blocked' ? 'active' : ''"
+			@click="filter = 'blocked'" data-testid="project-runs-filter-blocked">
+			<span>{{ p__('filter', 'Blocked') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="blockedRunsCount() > 0" x-text="blockedRunsCount()" x-cloak></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="(filter === 'waiting').toString()" :class="filter === 'waiting' ? 'active' : ''"
+			@click="filter = 'waiting'" data-testid="project-runs-filter-waiting">
+			<span>{{ __('Your turn') }}</span>
+			<span class="ms-1 text-[11px] tabular-nums opacity-70" x-show="waitingRunsCount() > 0" x-text="waitingRunsCount()" x-cloak></span>
+		</button>
+	</div>
+
+	<div class="flex flex-col gap-0.5 min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4 pb-4">
+		<template x-if="loading && activeWorkTotal() === 0">
+			<div class="flex flex-col gap-2 py-1" aria-hidden="true">
+				<div class="h-12 rounded-xl loading"></div>
+				<div class="h-12 rounded-xl loading"></div>
+			</div>
+		</template>
+
+		<template x-for="entry in filteredCurrentRuns().map((run) => ({ run, state: progress(run), mine: runWaitsForMe(run) }))" :key="entry.run.id">
+			<a class="flex gap-3 items-center px-2.5 py-2 text-sm rounded-xl transition-colors hover:bg-intermediate hover:no-underline min-w-0"
+				:href="chatHref(entry.run)" data-testid="folder-overview-run">
+				<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+					<i class="ti ti-route text-xs"></i>
+				</span>
+				<span class="flex flex-col min-w-0 grow">
+					<span class="font-medium truncate" :title="entry.run.name" x-text="entry.run.name"></span>
+					<span class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed">
+						<span class="truncate" :title="bannerStepLine(entry.run)" x-text="bannerStepLine(entry.run)"></span>
+						<span class="inline-flex gap-1 items-center shrink-0 font-medium text-failure" x-show="entry.run.status === 'blocked'" x-cloak>
+							<span class="rounded-full size-1.5 bg-failure" aria-hidden="true"></span>
+							<span>{{ p__('process', 'Stopped') }}</span>
+						</span>
+						<span class="inline-flex gap-1 items-center shrink-0" x-show="entry.run.status !== 'blocked' && entry.mine" x-cloak>
+							<span class="rounded-full size-1.5 bg-accent" aria-hidden="true"></span>
+							<span>{{ p__('process', 'waits for you') }}</span>
+						</span>
+					</span>
+				</span>
+				<span class="flex gap-2 items-center shrink-0" x-show="entry.state.total > 0">
+					<span class="hidden overflow-hidden w-12 h-1 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+						<span class="block h-full rounded-full transition-all duration-300"
+							:class="entry.run.status === 'blocked' ? 'bg-failure' : 'bg-content/75'"
+							:style="'width: ' + entry.state.percent + '%'"></span>
+					</span>
+					<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-7"
+						x-text="entry.state.done + '/' + entry.state.total"></span>
+				</span>
+			</a>
+		</template>
+
+		<template x-for="line in filteredAgents()" :key="line.mission_id">
+			<a class="flex gap-3 items-center px-2.5 py-2 text-sm rounded-xl transition-colors hover:bg-intermediate hover:no-underline min-w-0"
+				:href="agentHref(line)" data-testid="project-agent-line">
+				<span class="grid place-items-center size-6 rounded-full shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+					<i class="ti ti-sparkles text-xs"></i>
+				</span>
+				<span class="flex flex-col min-w-0 grow">
+					<span class="font-medium truncate" :title="line.agent" x-text="line.agent"></span>
+					<span class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed">
+						<span class="truncate"
+							x-text="(line.waiting ? `{{ __('The Agent :name waits for an answer on this project')|e('js') }}` : `{{ __('The Agent :name works on this project')|e('js') }}`).replace(':name', line.agent)"></span>
+						<span class="inline-flex gap-1 items-center shrink-0" x-show="line.waiting" x-cloak>
+							<span class="rounded-full size-1.5 bg-accent" aria-hidden="true"></span>
+							<span>{{ p__('process', 'waits for you') }}</span>
+						</span>
+					</span>
+				</span>
+				<span class="flex gap-2 items-center shrink-0" x-show="line.total > 0">
+					<span class="hidden overflow-hidden w-12 h-1 rounded-full sm:block bg-line-dimmed" aria-hidden="true">
+						<span class="block h-full rounded-full transition-all duration-300 bg-content/75"
+							:style="'width: ' + Math.min(100, Math.round(((line.done || 0) / line.total) * 100)) + '%'"></span>
+					</span>
+					<span class="text-xs tabular-nums text-end shrink-0 text-content-dimmed min-w-7"
+						x-text="line.done + '/' + line.total"></span>
+				</span>
+			</a>
+		</template>
+
+		<template x-if="!loading && filteredCurrentRuns().length === 0 && filteredAgents().length === 0">
+			<p class="py-8 text-sm text-center text-content-dimmed" data-testid="project-runs-empty">{{ __('No process matches your search.') }}</p>
+		</template>
+	</div>
+</div>

@@ -16,11 +16,11 @@ final class MissionFolderBriefTest extends TestCase
     public function testAnAgentIsToldTheFolderNameTypeAndSummaryNotOnlyItsId(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Boulangerie Diallo', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Boulangerie Diallo', $owner);
         $folder->setSummary(str_repeat('Trois boutiques à Dakar. ', 100));
         $brief = (new ReflectionMethod(MissionService::class, 'folderBrief'))->invoke(null, $folder);
 
-        self::assertStringContainsString('« Boulangerie Diallo » (client, id ' . $folder->getId(), $brief);
+        self::assertStringContainsString('« Boulangerie Diallo » (project, id ' . $folder->getId(), $brief);
         self::assertStringContainsString('Résumé : Trois boutiques à Dakar.', $brief);
         self::assertStringContainsString("n'est pas un répertoire", $brief);
         self::assertStringNotContainsString('Site web', $brief);
@@ -31,7 +31,7 @@ final class MissionFolderBriefTest extends TestCase
     public function testAnAgentClosedToFoldersIsToldNothingOfTheFolder(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Boulangerie Diallo', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Boulangerie Diallo', $owner);
         $folder->setSummary('Trois boutiques à Dakar.');
         $brief = new ReflectionMethod(MissionService::class, 'briefFor');
 

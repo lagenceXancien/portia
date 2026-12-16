@@ -6,9 +6,9 @@ namespace Voice\Domain\Services;
 
 use Ai\Domain\ValueObjects\Visibility;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Voice\Domain\Entities\VoiceEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use User\Domain\ValueObjects\Role;
 
 final class VoiceUsagePolicy
 {
@@ -17,7 +17,7 @@ final class VoiceUsagePolicy
         VoiceEntity $voice,
         ?WorkspaceEntity $targetWorkspace = null,
     ): bool {
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             return true;
         }
 

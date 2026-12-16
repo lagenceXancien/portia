@@ -1,0 +1,36 @@
+{# A step not reached yet, changed for this run only (08/11): a step added before it, or an on-demand step asked for.
+   Moved from the project's Processes panel to the Chat's workflow card (lot 11.4 of « Projets »). Inside a run
+   component (process-runs.js) with `run` and `item`; `pad`: the inset of each block. #}
+{% set pad = pad|default('') %}
+{# A step added before one not reached yet, on this folder only (08/11). #}
+<template x-if="run.status === 'active' && !item.step && item.node.type !== 'start'">
+	<div class="{{ pad }}">
+		<template x-if="!(adding && adding.run === run.id && adding.node === item.node.id)">
+			<button type="button" class="text-xs text-content-dimmed hover:text-content" @click="startAdding(run, item.node.id)">
+				<i class="ti ti-plus"></i> {{ __('Add a step before') }}
+			</button>
+		</template>
+		<template x-if="adding && adding.run === run.id && adding.node === item.node.id">
+			<div class="flex flex-wrap items-center gap-2">
+				<input type="text" class="input grow" maxlength="120" placeholder="{{ __('What must be done') }}" x-model="adding.label" @keydown.enter.prevent="addStep(run)">
+				<select class="input w-auto" x-model="adding.who">
+					<option value="me">{{ __('Me') }}</option>
+					<option value="launcher">{{ __('Whoever launched') }}</option>
+				</select>
+				{# Named on screen (09/11): the bare « 0 » read as nothing. #}
+				<label class="flex items-center gap-2 text-sm text-content-dimmed">
+					{{ p__('label', 'Due date') }}
+					<input type="number" class="input w-20" min="0" max="365" x-model="adding.due_days" title="{{ __('Due in (days, 0 = no date)') }}">
+					{{ __('days') }}
+				</label>
+				<button type="button" class="button button-sm" :disabled="busy || !adding.label.trim()" @click="addStep(run)">{{ p__('button', 'Add') }}</button>
+				<button type="button" class="button button-sm button-outline" @click="adding = null">{{ p__('button', 'Cancel') }}</button>
+			</div>
+		</template>
+	</div>
+</template>
+<template x-if="run.status === 'active' && item.node.config?.on_demand && !item.step">
+	<div class="{{ pad }}">
+		<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, item.asked ? 'unask' : 'ask')" x-text="item.asked ? '{{ p__('button', 'No longer needed') }}' : '{{ p__('button', 'Ask for this step') }}'"></button>
+	</div>
+</template>

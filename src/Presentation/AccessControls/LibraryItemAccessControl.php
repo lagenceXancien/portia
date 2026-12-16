@@ -19,7 +19,7 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 class LibraryItemAccessControl
 {
@@ -63,7 +63,7 @@ class LibraryItemAccessControl
             return $author;
         }
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             if ($capability !== null && $this->access !== null) {
                 $this->access->isGranted($capability, $user, $item);
             }

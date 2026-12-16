@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import helper from '../redirect';
+import { recentProjects } from './palette.js';
 
 export function dashboardView() {
     Alpine.data('quickAccess', () => ({
@@ -16,10 +17,7 @@ export function dashboardView() {
         },
 
         bindKeyboardShortcuts() {
-            // The combination, and whether the user still wants it, come from
-            // the shortcut registry — this only says what to focus. It used to
-            // test `e.metaKey` alone, so it never fired outside macOS.
-            window.shortcuts.bind('search', () => this.$refs.input.focus());
+            // ⌘K opens the palette on every page, the home's included (lot 7 of « Projets »).
 
             // Escape stays a plain listener: it is shared with the modal and
             // preview controllers and deliberately sits outside the registry,
@@ -73,11 +71,11 @@ export function dashboardView() {
                 });
         },
 
-        // Avatawork: the "Dossiers de travail" section
-        // (sections/dashboard/work-folders.twig).
+        // « Projets récents » (sections/dashboard/work-folders.twig, lot 7 of « Projets »): the projects one worked
+        // on last, « Personnel » apart.
         getRecentFolders() {
-            api.get('/work-folders', { limit: 6, sort: 'created_at:desc' }, { errorHandler: false })
-                .then(response => this.recentFolders = response.data.data || [])
+            api.get('/work-folders', { root: 1, type: 'project', limit: 8, sort: 'recent:desc' }, { errorHandler: false })
+                .then(response => this.recentFolders = recentProjects(response.data.data, this.$store.user?.id).slice(0, 6))
                 .catch(() => this.recentFolders = [])
                 .finally(() => this.recentFoldersLoading = false);
         }

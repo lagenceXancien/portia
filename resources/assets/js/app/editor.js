@@ -6,6 +6,7 @@ import '../../css/code.css';
 import Alpine from 'alpinejs';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import api from './api';
+import { fileInProject } from './studio-project.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { BlockEditor } from './block-editor';
@@ -800,6 +801,9 @@ export function editorView() {
         taskDraft: null,
         taskAssignees: [],
         taskMenu: null,
+        taskPlaces: [],
+        taskProjectQuery: '',
+        taskProjectOpen: {},
         isCreatingTask: false,
         workFolders: [],
         isLoadingWorkFolders: false,
@@ -863,7 +867,6 @@ export function editorView() {
         activityComparing: false,
         folderPages: [],
         folderPagesLoading: false,
-        presenting: false,
         // A render being annotated (e26): its card, and the numbered points with their remarks.
         annotation: null,
         // The Routines that keep this page up to date (e18).
@@ -1456,18 +1459,28 @@ export function editorView() {
 
             try {
                 // « New document » on a folder's page creates the page in that folder (e19).
-                const folder = new URLSearchParams(window.location.search).get('folder');
-                const response = await api.post('/editor/documents', {
-                    title: null,
-                    content: '',
-                    editor_value: blankEditorData(),
-                    ...(folder ? { work_folder_id: folder } : {}),
-                });
+                const address = new URLSearchParams(window.location.search);
+                const folder = address.get('folder');
+                const body = { title: null, content: '', editor_value: blankEditorData() };
+                // Opened from « Créer » with « Avec le style du projet » (lot 8 of « Projets »).
+                const style = address.get('project_style') === '1' ? { project_style: true } : {};
+                let response;
+                try {
+                    response = folder
+                        ? await api.post('/editor/documents', { ...body, ...style, work_folder_id: folder }, { errorHandler: false })
+                        : await api.post('/editor/documents', body);
+                } catch (error) {
+                    // A folder its reader may only see (18/11): no blank page, the text is kept in their creations.
+                    if (!folder || error?.response?.status !== 403) throw error;
+                    response = await api.post('/editor/documents', body);
+                    toast.show(__('You cannot create in this folder: this text is kept in your creations.'), 'ti ti-lock');
+                }
                 this.document = response.data;
                 this.updateCharacterCount(this.document.content || '');
                 const url = new URL(window.location.href);
                 url.pathname = `/app/editor/${this.document.id}`;
                 url.searchParams.delete('folder');
+                url.searchParams.delete('project_style');
                 window.history.replaceState({}, '', url);
                 this.preparePersistence();
             } finally {
@@ -2247,12 +2260,15 @@ export function editorView() {
             }
         },
 
-        /** The client folder's instructions and kit, as the AI reads them with this page (e13). */
+        /** The project's style as the AI reads it with this page (e13): only in a page made with it (lot 8 of « Projets »). */
         async loadFolderInstructions() {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !this.document?.project_style) return;
 
-            const folder = await api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            const read = (id) => api.get(`/work-folders/${id}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            let folder = await read(folderId);
+            // A folder works under its project's style.
+            if (folder?.root_project?.id && folder.root_project.id !== folder.id) folder = await read(folder.root_project.id);
             const kit = folder?.client_profile?.brand_kit || {};
             const lines = [
                 kit.instructions,
@@ -2263,16 +2279,12 @@ export function editorView() {
             this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
         },
 
-        /** What is made from the page joins the document's folder, as the Studio's « Link to a folder ». */
+        /** What is made from the page is filed in the document's folder, as a Studio files its own (« Projets »). */
         fileInDocumentFolder(item) {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !item?.id) return;
 
-            api.post(`/work-folders/${folderId}/links`, {
-                type: 'library_item',
-                resource_id: item.id,
-                title: String(item.title || item.params?.prompt || '').slice(0, 120) || undefined,
-            }, { errorHandler: false }).catch(() => {});
+            fileInProject(item.id, folderId).catch(() => {});
         },
 
         /**
@@ -2514,6 +2526,8 @@ export function editorView() {
             this.taskDraft = { excerpt: text, title: '', due_at: '', priority: 'normal', folder_id: '', assignee_id: '', wanted: null };
             this.taskAssignees = [];
             this.taskMenu = null;
+            this.taskProjectQuery = '';
+            this.fetchTaskPlaces();
             window.modal.open('editor-task-modal');
             this.suggestTaskTitle(this.taskDraft, text);
             if (this.workFolders.length || this.isLoadingWorkFolders) return;
@@ -3890,37 +3904,6 @@ export function editorView() {
             }
         },
 
-        /**
-         * « Present to the client » (e25): the page, saved, becomes a presentation
-         * of its folder, and the client's view opens in a new tab — opened on the
-         * click, or the browser would take it for a pop-up.
-         */
-        async presentDocument(mode = 'new') {
-            if (!this.document?.id || this.presenting) return;
-
-            const tab = window.open('', '_blank');
-            this.presenting = true;
-            try {
-                if (this.saveState === 'dirty') {
-                    clearTimeout(this.saveTimer);
-                    await this.save();
-                }
-                const response = await api.post(`/editor/documents/${this.document.id}/present`, { mode });
-                window.modal.close();
-                toast.success(mode === 'append' && !response.data.appended
-                    ? __('This folder had no presentation yet: a new one was made with this page.')
-                    : __('The presentation is ready: here is what the client will see.'));
-                // No new tab (blocked): the preview takes this one, the page is saved.
-                if (tab) tab.location.href = response.data.preview_url;
-                else window.location.href = response.data.preview_url;
-            } catch {
-                tab?.close();
-                toast.error(__('Could not make the presentation.'));
-            } finally {
-                this.presenting = false;
-            }
-        },
-
         /** The Routines that write in this page (e18): theirs, set on the Routines page. */
         async loadPageRoutines() {
             if (!this.document?.id) return;
@@ -3947,7 +3930,7 @@ export function editorView() {
             this.routineStarting = routine.id;
             try {
                 await api.post(`/missions/triggers/${routine.id}/run`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-clock-play');
+                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-repeat');
             } catch {
                 toast.error(__('Could not run the Routine.'));
             } finally {
@@ -4001,11 +3984,16 @@ export function editorView() {
             applyStudioAnnotations(island, notes, kind);
         },
 
+        /** The page's finished media blocks, in the page's order: what « Edit the film » can use. */
+        filmBlocks() {
+            return (this.editor?.saveSync().blocks || [])
+                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && ['video', 'audio', 'image'].includes(block.data.asset_type) && block.data.preview_url);
+        },
+
         /** « Edit the film » (e24): the page's finished media, in the page's order, all ticked. */
         openMountFilm() {
             const kinds = { video: __('Video'), audio: __('Sound'), image: __('Image') };
-            this.filmMedia = (this.editor?.saveSync().blocks || [])
-                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && kinds[block.data.asset_type] && block.data.preview_url)
+            this.filmMedia = this.filmBlocks()
                 .map(block => ({
                     id: block.data.library_item_id,
                     title: block.data.title || kinds[block.data.asset_type],
@@ -4798,7 +4786,7 @@ export function editorView() {
             }
 
             return {
-                icon: { agent: 'ti-sparkles', routine: 'ti-clock-play' }[author.kind] || null,
+                icon: { agent: 'ti-sparkles', routine: 'ti-repeat' }[author.kind] || null,
                 text: initials(author.name),
                 label: this.blockAuthorLabel(id),
             };
@@ -4923,6 +4911,8 @@ export function editorView() {
             const anchor = document.createElement('a');
             const name = String(this.document.title || 'document')
                 .trim()
+                // An Agent's title often ends in « .md » already: no « devis.md.md » (essai 15/12).
+                .replace(/\.(md|markdown|txt)$/i, '')
                 .replace(/[^\p{L}\p{N}._-]+/gu, '-')
                 .replace(/-+/g, '-')
                 .replace(/^[-._]+|[-._]+$/g, '') || 'document';
@@ -4933,6 +4923,27 @@ export function editorView() {
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 250);
+        },
+
+        /** The page as a file to send: Word or PDF, built from its saved text (essai 15/12). */
+        async downloadAs(format) {
+            if (!this.document?.id) return;
+            await this.save();
+            try {
+                const response = await api.get(`/editor/documents/${this.document.id}/export/${format}`, {});
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+                const url = URL.createObjectURL(await response.blob());
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = encoded ? decodeURIComponent(encoded) : `document.${format}`;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 250);
+            } catch {
+                toast.error(__('The file could not be prepared. Try again.'));
+            }
         },
     }));
 }

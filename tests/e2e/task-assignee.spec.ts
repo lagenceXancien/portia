@@ -15,7 +15,7 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await page.goto('/app/work-folders');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const stamp = Date.now();
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client tâches ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client tâches ${stamp}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Refonte du site ${stamp}`, type: 'project', parent_id: client.id });
 
   // The member does not see the folder yet: they cannot be chosen.
@@ -29,28 +29,23 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   people = await (await page.request.get(`/api/work-folders/${project.id}/tasks/assignees`)).json();
   expect(people.data.map((p: { id: string }) => p.id)).toContain(member.id);
 
-  // A new task is yours by default; the owner gives it to the member.
-  await page.goto(`/app/work-folders/${project.id}`);
-  await page.getByRole('button', { name: /Tâche$/ }).click();
-  const composer = page.locator('.box', { has: page.getByPlaceholder('Relancer Yves demain p1') });
-  const assignee = composer.getByLabel('Responsable');
-  await expect(assignee).not.toHaveValue('');
-  await composer.getByPlaceholder('Relancer Yves demain p1').fill('Maquette de la page d’accueil');
-  await assignee.selectOption({ label: 'member Validation' }, { force: true });
-  await page.screenshot({ path: 'test-results/task-assignee/1-choix-du-responsable.png' });
+  // « À faire » (lot 3 of « Projets », 18/11): one line adds the task, its card on the right gives it to the member.
+  await page.goto(`/app/work-folders/${project.id}?tab=todo`);
   const created = page.waitForResponse((r) => r.url().endsWith(`/api/work-folders/${project.id}/tasks`) && r.request().method() === 'POST');
-  await composer.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await page.getByTestId('project-task-add').fill('Maquette de la page d’accueil');
+  await page.getByTestId('project-task-add').press('Enter');
   const task = await (await created).json();
-  expect(task.assignee.id).toBe(member.id);
-
-  const row = page.locator('li', { hasText: 'Maquette de la page d’accueil' });
-  await expect(row.getByText('member Validation')).toBeVisible();
-  await page.screenshot({ path: 'test-results/task-assignee/2-tache-confiee.png' });
-
-  // « Mes tâches » in the folder: not the owner's.
-  await page.getByRole('button', { name: 'Mes tâches', exact: true }).click();
-  await expect(row).toHaveCount(0);
-  await expect(page.getByText('Aucune tâche ouverte ne vous est confiée dans ce dossier.')).toBeVisible();
+  const row = page.getByTestId('project-task').filter({ hasText: 'Maquette de la page d’accueil' });
+  await row.getByText('Maquette de la page d’accueil').click();
+  const pane = page.getByTestId('task-pane');
+  const field = pane.locator('div.relative', { hasText: 'Responsable' }).first();
+  await field.getByRole('button').first().click();
+  const given = page.waitForResponse((r) => r.url().endsWith(`/api/work-folder-tasks/${task.id}`) && r.request().method() === 'PATCH');
+  await field.getByRole('menuitemcheckbox', { name: /member Validation/ }).click();
+  expect((await (await given).json()).assignees.map((p: { id: string }) => p.id)).toContain(member.id);
+  await page.screenshot({ path: 'test-results/task-assignee/1-tache-confiee.png' });
+  await page.keyboard.press('Escape');
+  await expect(row).toContainText('member Validation');
 
   // Given back to the owner, with a date: it shows in their « Mes tâches » page, folder named.
   const me = await (await page.request.get('/api/account')).json();
@@ -68,7 +63,7 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await page.goto('/app/tasks');
   await expect(page.getByRole('heading', { name: 'Mes tâches' })).toBeVisible();
   const line = page.locator('li', { hasText: 'Maquette de la page d’accueil' });
-  await expect(line.getByText(`Refonte du site ${stamp}`)).toBeVisible();
+  await expect(line).toContainText(`Refonte du site ${stamp}`);
   await page.screenshot({ path: 'test-results/task-assignee/3-page-mes-taches.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/task-assignee/4-telephone.png' });

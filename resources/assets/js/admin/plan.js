@@ -42,12 +42,6 @@ export function planView() {
                     max_active: 10,
                     max_runs_per_day: 50
                 },
-                watch: {
-                    is_enabled: false,
-                    active_watch_cap: 10000,
-                    monthly_provider_credit_cap: null,
-                    max_sources_per_run: 100
-                },
                 memory: {
                     max_memories_per_user: 200,
                     auto_save_enabled: false
@@ -56,6 +50,12 @@ export function planView() {
                 classifier: {},
                 composer: {},
                 models: null,
+                // Agents the owner of a shared workspace may make (11/11): none until the plan says so.
+                owned_agents: 0,
+                // Shared workspaces the owner of a personal workspace may create (12/11): no limit until set.
+                shared_workspaces: null,
+                // Which workspace the plan is for (12/11): '' both, 'personal', 'shared'.
+                workspace_kind: '',
                 tools: {},
                 connectors: {
                     catalogue: null,
@@ -164,15 +164,6 @@ export function planView() {
                 `model.config.coach.monthly_cost_cap`,
                 (value) => {
                     this.model.config.coach.monthly_cost_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
-                }
-            );
-
-            // An empty Veille provider cap means unlimited, exactly like the
-            // Coach budget cap above.
-            this.$watch(
-                `model.config.watch.monthly_provider_credit_cap`,
-                (value) => {
-                    this.model.config.watch.monthly_provider_credit_cap = value < 0 || value === null || value.toString().trim() === "" ? null : value;
                 }
             );
         },

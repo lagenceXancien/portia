@@ -19,7 +19,7 @@ use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 trait ResolvesAccessResource
@@ -51,7 +51,7 @@ trait ResolvesAccessResource
 
         $requestWorkspace = $request->getAttribute(WorkspaceEntity::class);
         if (
-            $user->getRole() !== PlatformRole::ADMIN
+            !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
             && $descriptor->workspace !== null
             && (!$requestWorkspace instanceof WorkspaceEntity
                 || !$requestWorkspace->getId()->equals($descriptor->workspace->getId()))

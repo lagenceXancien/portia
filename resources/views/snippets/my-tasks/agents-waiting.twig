@@ -1,0 +1,20 @@
+{#
+	« My tasks », A.1.2 (22/11): the Chat's Agents waiting for me, at the top of « To do »,
+	laid out like the decisions a process waits for. Each one opens its conversation,
+	where the Agent's card asks. Logic in js/app/agents-waiting.js.
+#}
+{# Also on the Chat's home (Chat V2, 23/11: `in_home`), where there is no « My tasks » view to follow. #}
+<div x-data="agentsWaiting" x-show="{{ in_home|default(false) ? 'true' : "view === 'todo'" }} && agents.length > 0" x-cloak>
+	<section class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="my-tasks-agents">
+		<div class="flex flex-wrap gap-x-2 gap-y-1 items-center px-1 text-sm">
+			<i class="text-base ti ti-robot text-content-dimmed"></i>
+			<span class="font-semibold">{{ p__('task-group', 'Agents waiting for you') }}</span>
+			<span class="text-content-dimmed" x-text="agents.length"></span>
+		</div>
+		<ul class="flex flex-col gap-1 text-sm">
+			<template x-for="agent in agents" :key="agent.id">
+				{% include "/snippets/my-tasks/agent-row.twig" with { href: 'href(agent)', why: 'why(agent)' } %}
+			</template>
+		</ul>
+	</section>
+</div>

@@ -104,7 +104,7 @@ final class SharePointWritePolicyTest extends TestCase
         $site = new SharePointSiteConnectionEntity($workspace, $connection, 'site-id', 'https://tenant.sharepoint.com/sites/team', $urls);
         $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
         $drive = new SharePointDriveSelectionEntity($site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls, 'root-id');
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $actor);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $actor);
         $binding = new SharePointBindingEntity($folder, $site, $drive, 'root-id', '/');
         $clientId = $mode === GraphAccessMode::DELEGATED ? $connection->getDelegatedClientId() : $connection->getServiceClientId();
         self::assertNotNull($clientId);

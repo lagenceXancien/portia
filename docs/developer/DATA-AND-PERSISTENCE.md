@@ -84,7 +84,7 @@ Une source de connaissance, un fichier physique et un contenu généré sont tro
 ### WorkFolder
 
 - `WorkFolder` : dossier projet.
-- contacts, blocs de contexte, items, liens, tâches et travaux rattachés.
+- blocs de contexte, items, liens, tâches et travaux rattachés.
 
 Le dossier agrège des objets provenant de plusieurs modules. Les relations affichées par l'UI ne remplacent pas l'autorisation dans chaque module d'origine.
 

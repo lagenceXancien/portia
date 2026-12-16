@@ -33,14 +33,13 @@ Le catalogue de la plateforme en déclare 65 ; l'administrateur choisit ceux qui
   - Kling 3.0 Turbo Pro / Turbo Standard : 3 à 15 s ; 16:9, 9:16, 1:1 ; image de départ ; marqués rapides.
   - Kling O1 Pro / O1 Standard : image de départ obligatoire (et de fin) ; 5 ou 10 s ; 16:9, 9:16, 1:1 ; « Garder l'audio ». Ils servent aussi en Référence (jusqu'à 7 images) et en Modifier (vidéo source).
   - Kling 2.6 Pro, 2.5 Pro (rapide, départ et fin), 2.1 Master, 2 Master, 1.6 Pro (départ et fin), 1.6 : 5 ou 10 s (1.6 : 5 à 10 s) ; 1:1, 16:9, 9:16 ; invite négative.
-  - Veo 3.1 (Google) : 8 s ; 16:9 ou 9:16 ; son ; jusqu'à 10 images, avec un réglage « Auto / Référence » pour leur rôle. Veo 3.1 (Fast) : 8 s, son, 10 images. Veo 3.1 (Lite) : 4, 6 ou 8 s ; 720p ou 1080p ; départ et fin ; invite négative.
+  - Veo 3.1 (Google) : 8 s ; 16:9 ou 9:16 ; son ; jusqu'à 10 images, avec un réglage « Auto / Référence » pour leur rôle. Veo 3.1 (Fast) : 8 s, son, 10 images. Pika 2.2 a été retiré (sa page fal.ai n'existe plus) ; Veo 3.1 (Lite) reste actif chez fal.ai (vérifié le 26/11/2026).
   - Gemini Omni Flash 1.1 (Google) : 3 à 10 s ; 16:9 ou 9:16 ; 360p à 4K ; 10 images de référence.
   - Grok Video 1.5, Grok Video 1.5 Lite (xAI) : 1 à 15 s ; sept formats ; 480p à 1080p ; image de départ. Grok Video : idem, 480p ou 720p.
   - FLUX 3 (Black Forest Labs) : Auto ou 5 à 20 s ; huit formats dont 2:1 ; 720p ou 1080p ; son ; image de départ.
   - Hailuo H3 Max / Hailuo H3 (MiniMax) : 5 à 15 s ; six formats ; 480P, 768P, 1080P (H3 Max) ou jusqu'à 2K et 4K (H3) ; départ et fin.
   - Ray 3.2 (Luma) : 5 ou 10 s ; six formats ; 540p à 1080p ; « Boucle ». Ray 3.2 Image : 5 s, départ (obligatoire) et fin, « Boucle ».
   - Marey (Moonvalley) : 5 ou 10 s ; tailles en pixels (1920x1080, 1152x1152…) ; invite négative. Marey Image : image de départ obligatoire.
-  - Pika 2.2 : 5 ou 10 s ; sept formats ; 720p ou 1080p ; image de départ.
   - Wan 3.0 Prime / Wan 3.0 (Alibaba) : 2 à 30 s ; « adaptive » et cinq formats ; 480p à 1080p ; son ; départ et fin. Wan 2.2, Wan 2.1 Pro, Wan 2.1 (images par seconde 5 à 24, nombre d'images 81 à 100).
   - Anciens modèles sans réglage : Minimax, Minimax Director, Minimax Live ; Hunyuan Video (16:9 ou 9:16).
 - **Référence** — Pourquoi : garder un personnage, un produit ou un style d'un plan à l'autre. Comment : outil « Référence » ; les images ajoutées deviennent des références (Seedance 2.0 / Fast : 9 ; Kling O1 : 7 ; Kling O3 : 4 ; Veo 3.1 : 10). Certains modèles se pilotent dans l'invite avec @image1, @element1 (le texte d'aide l'indique : « Utilisez @image1 pour citer les images ajoutées »).
@@ -56,7 +55,7 @@ Le catalogue de la plateforme en déclare 65 ; l'administrateur choisit ceux qui
 ### Régler la vidéo
 - **Puces de réglage** — Pourquoi : avoir les trois réglages clés sous la main. Comment : sous le champ, jusqu'à trois puces (résolution, format, durée) ; chaque menu commence par « Automatique » (valeur par défaut du modèle). Visibles à partir de 1 024 px de large, et pas quand un modèle de départ est appliqué.
 - **Fenêtre « Options »** — Pourquoi : accéder à tous les réglages du modèle. Comment : engrenage (infobulle « Afficher les options liées au modèle ») ; réglages regroupés (Sortie, Qualité, Audio, Créativité, Reproductibilité…) ; « Confirmer » ferme ; un point rouge sur l'engrenage signale des réglages modifiés ou le Cinéma actif ; « Réinitialiser » remet les valeurs d'origine et retire aussi les images. Seule voie de réglage sur téléphone.
-- **Invite négative** — Pourquoi : dire au modèle ce qu'il doit éviter (flou, texte parasite). Comment : champ « Tapez l'invite négative ici » dans Options, pour les modèles qui l'acceptent (Kling, Seedance 1.0 Pro, Veo 3.1 Lite, Marey, Pika, Wan).
+- **Invite négative** — Pourquoi : dire au modèle ce qu'il doit éviter (flou, texte parasite). Comment : champ « Tapez l'invite négative ici » dans Options, pour les modèles qui l'acceptent (Kling, Seedance 1.0 Pro, Marey, Wan).
 - **Graine** — Pourquoi : tenter de retrouver un résultat proche. Comment : champ numérique dans Options (« Utilisez la même graine pour reproduire un résultat. »), sur les modèles qui en ont une.
 
 ### Écrire et mettre en forme

@@ -43,6 +43,7 @@ use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Tests\Support\Fixtures;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -64,7 +65,7 @@ final class GenerateMessageCommandHandlerTest extends TestCase
             new FirstName('Generation'),
             new LastName('Admin'),
         );
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $conversation = Fixtures::conversation($workspace, $owner);
         $factory = $this->createMock(AiServiceFactoryInterface::class);
         $factory->expects(self::never())->method('create');
@@ -905,7 +906,8 @@ SQL);
                 self::assertStringContainsString('[D1]', implode('', $events));
             }
             if (!$interrupted) {
-                self::assertSame('Workspace knowledge', $conversation->getTitle()->value);
+                // Titled with the person's own words, never by the unapproved titling model (15/11).
+                self::assertSame('Read the synthetic fixture', $conversation->getTitle()->value);
             }
         } finally {
             if ($previous === null) { unset($_ENV['INTERNAL_KNOWLEDGE_MODELS']); }
@@ -923,6 +925,16 @@ SQL);
             'legacy interrupted answer' => [true, true, true],
             'legacy valid answer' => [true, false, true],
         ];
+    }
+
+    public function testAConversationTheTitlerMayNotReadIsTitledWithThePersonsOwnWords(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        self::assertNull(GenerateMessageCommandHandler::ownTitle($conversation));
+        Fixtures::userMessage($conversation, $user, "Crée-moi un Agent qui applique cette procédure de relance
+ des devis clients chaque lundi.");
+        self::assertSame('Crée-moi un Agent qui applique cette procédure de relance…', GenerateMessageCommandHandler::ownTitle($conversation));
     }
 
     public function testKnowledgeHistoryCannotBeSentToAnUnapprovedModel(): void

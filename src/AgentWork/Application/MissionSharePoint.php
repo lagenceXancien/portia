@@ -3,11 +3,15 @@ declare(strict_types=1);
 namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use Microsoft\Application\Graph\DelegatedWriteContextFactory;
+use Microsoft\Application\Graph\GraphClientException;
 use Microsoft\Application\Write\SharePointWriteService;
 use Microsoft\Domain\Entities\SharePointBindingEntity;
 use Dataset\Domain\Entities\FileUnitEntity;
 final class MissionSharePoint
 {
+    public const RECONNECT_CODES = [
+        'REAUTH_REQUIRED', 'GRAPH_IDENTITY_UNAVAILABLE', 'GRAPH_SCOPE_INSUFFICIENT', 'CONSENT_REQUIRED',
+    ];
     public function __construct(private MissionAccess $access, private DelegatedWriteContextFactory $contexts, private SharePointWriteService $writes, private MicrosoftDelegations $delegations) {}
     public function execute(array $mission, string $handler, array $arguments, string $operationId): array
     {
@@ -35,6 +39,23 @@ final class MissionSharePoint
         if ($operation->getState() !== \Microsoft\Domain\ValueObjects\SharePointWriteState::SUCCEEDED) { throw new MissionException('sharepoint_operation_requires_reconciliation'); }
         return ['operation_id' => (string) $operation->getId(), 'item_id' => $operation->getResultItemId(), 'url' => $operation->getResultWebUrl()];
     }
+    /**
+     * The creator's Microsoft consent expired or was withdrawn (AX Brain and
+     * SharePoint, lot 6): the Agent or Routine stops and says so, instead of
+     * an uncertain outcome. Null for any other Graph refusal.
+     */
+    public function reconnectRefusal(GraphClientException $error): ?MissionException
+    {
+        if (!in_array($error->publicCode, self::RECONNECT_CODES, true)) {
+            return null;
+        }
+        return new MissionException(
+            'microsoft_reconnect_required',
+            409,
+            'La connexion Microsoft du créateur a expiré : il doit la renouveler dans AX Brain.',
+        );
+    }
+
     public function account(array $mission, array $arguments): array
     {
         [$workspace, $actor] = $this->access->identities($mission);

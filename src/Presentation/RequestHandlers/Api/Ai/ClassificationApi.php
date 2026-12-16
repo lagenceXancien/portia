@@ -27,6 +27,7 @@ class ClassificationApi extends AiServicesApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -40,6 +41,8 @@ class ClassificationApi extends AiServicesApi implements
         $this->features?->assert($ws, 'classifier');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
         $payload = (object) $request->getParsedBody();
 
         $cmd = new GenerateClassificationCommand(
@@ -51,6 +54,7 @@ class ClassificationApi extends AiServicesApi implements
 
         /** @var ClassificationEntity */
         $classification = $this->dispatcher->dispatch($cmd);
+        $this->filing?->file($folder, $classification, $user);
 
         return new JsonResponse(new ClassificationResource(
             $classification

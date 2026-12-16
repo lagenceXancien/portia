@@ -1,9 +1,9 @@
-# OpenAI — images (gpt-image-2, gpt-image-2.5), transcription (gpt-4o-transcribe), modération des demandes, Agents OpenAI
+# OpenAI — images (gpt-image-2, gpt-image-2.5), transcription (gpt-transcribe ; whisper-1 et gpt-4o-transcribe-diarize jusqu'au 26/02/2027), modération des demandes, Agents OpenAI
 
 Vérifié le 19/10/2026. Entité contractante : OpenAI OpCo, LLC (États-Unis) pour un client hors EEE/Suisse — donc pour L'Agence X (Côte d'Ivoire / Sénégal) ; OpenAI Ireland Ltd. pour un client établi dans l'EEE ou en Suisse. Droit applicable / tribunal : droit de Californie et arbitrage obligatoire (NAM, San Francisco) hors EEE/Suisse/RU ; droit irlandais et tribunaux de Dublin pour un client EEE/Suisse/RU (Services Agreement, § 15, 16.3, définitions « Governing Laws » et « Venue », en vigueur au 01/01/2026).
 
 ## Ce que Portia lui envoie
-Les consignes et images de référence des studios image (gpt-image-2 et suivants), les fichiers audio à transcrire (voix des utilisateurs, réunions), les textes soumis à la modération, et pour les Agents OpenAI le contenu des conversations, fichiers et appels d'outils. Ces données peuvent contenir des visages, des voix et des documents de clients.
+Les consignes et images de référence des studios image (gpt-image-2 et suivants), les fichiers audio à transcrire (voix des utilisateurs ; les réunions passent à ElevenLabs Scribe v2 dès que l'administrateur l'active, voir `elevenlabs/` ; la dictée passe à gpt-transcribe, même point d'accès /v1/audio/transcriptions, sans conservation), les textes soumis à la modération, et pour les Agents OpenAI le contenu des conversations, fichiers et appels d'outils. Ces données peuvent contenir des visages, des voix et des documents de clients.
 Sora (sora-2, sora-2-pro) est retiré dans Portia (`RetiredModelPolicy`) ; les clauses Sora ne s'appliquent donc plus.
 
 ## Documents de référence

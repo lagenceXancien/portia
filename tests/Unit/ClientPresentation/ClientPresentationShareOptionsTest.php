@@ -114,7 +114,7 @@ final class ClientPresentationShareOptionsTest extends TestCase
     private function presentationFixture(): array
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Agence X', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Agence X', $user);
         $presentation = new ClientPresentationEntity($workspace, $user, $folder, 'Présentation - Agence X');
         $presentations = (new ShareOptionsClientPresentationRepository())->add($presentation);
 

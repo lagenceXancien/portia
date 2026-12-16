@@ -16,7 +16,7 @@ final class DocumentInstructionsTest extends TestCase
     public function testThePageComesFirstThenTheFoldersInstructionsAndKit(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Dunia', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Dunia', $user);
         $folder->setBrandKit(['instructions' => 'Ne jamais promettre de prix.', 'tagline' => 'Dunia, l’éveil des sens', 'tone' => 'Chaleureux']);
         $document = Fixtures::document($workspace, $user, 'Script');
         $document->setWorkFolder($folder);
@@ -24,6 +24,10 @@ final class DocumentInstructionsTest extends TestCase
             ['id' => 'i', 'type' => 'instructions', 'data' => ['text' => 'Tutoie le lecteur.']],
             ['id' => 'p', 'type' => 'paragraph', 'data' => ['text' => 'Le script.']],
         ]]);
+
+        // The kit is the project's style: followed only in a page made with « Avec le style du projet » (lot 8).
+        self::assertSame('', (new DocumentInstructions())->of($document)['folder']);
+        $document->addMeta('project_style', true);
 
         $instructions = (new DocumentInstructions())->of($document);
         self::assertSame('Tutoie le lecteur.', $instructions['page']);

@@ -35,6 +35,21 @@ critique et stable, avec un mécanisme de repli sûr et une astreinte.
 
 ## Décision
 
-- Option retenue : ☐ 1 ☐ 2
-- Nom et fonction :
-- Date :
+- Option retenue : ☑ 1 ☐ 2 — acceptation documentée : autorités de certification du système et HTTPS strict, sans pinning.
+- Nom et fonction : Yves SIENI, vendeur (Portia / Avatawork).
+- Date : 10/11/2026.
+- Contre-signature de L'AGENCE X (nom, fonction, date) :
+
+### Ce qui rend l'option 1 vérifiable
+
+- Aucun chemin du code ne coupe la vérification des certificats : le test
+  `tests/Unit/Security/TlsVerificationContractTest.php` échoue si un fichier
+  de `src/`, `bootstrap/`, `config/`, `helpers/`, `scripts/` ou
+  `extra/extensions/` désactive la vérification (cURL `VERIFYPEER`/`VERIFYHOST`,
+  option `verify` de Guzzle, `verify_peer` des flux PHP, certificats
+  auto-signés acceptés). Au 10/11/2026, aucun fichier ne le fait.
+- Le magasin d'autorités suit l'image : `ca-certificates` vient de l'image
+  Debian, mise à jour à chaque construction, et l'image est scannée par Trivy
+  en CI (C-058).
+- Preuve de la première exécution planifiée du scan hebdomadaire : à joindre
+  dès que les jobs GitHub Actions du dépôt peuvent de nouveau démarrer.

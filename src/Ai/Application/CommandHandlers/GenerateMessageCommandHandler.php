@@ -154,6 +154,7 @@ class GenerateMessageCommandHandler
         private ?ChatCreationFiler $filer = null,
         private ?\Shared\Infrastructure\Performance\PerformanceRecorder $performance = null,
         private ?\Ai\Application\Services\ContentGuard $content = null,
+        private ?\Ai\Application\Services\Context\ConversationCompactionService $compaction = null,
     ) {
     }
 
@@ -230,16 +231,30 @@ class GenerateMessageCommandHandler
     private function keepAnnouncedHandover(Generator $answer, MessageEntity $message, Model $model): Generator
     {
         $text = '';
-        $called = false;
+        $skip = false;
+        $pendingCallIds = [];
         foreach ($answer as $part) {
             $data = $part instanceof Chunk ? $part->data : $part;
             if ($data instanceof TextDeltaPart) { $text .= $data->delta; }
             elseif ($data instanceof Token && !$data instanceof ReasoningToken) { $text .= $data->value; }
-            if (($data instanceof ToolCallPart || $data instanceof Call) && $data->name === 'call_agent') { $called = true; }
+            if ($data instanceof ToolCallPart || $data instanceof Call) {
+                if (in_array($data->name, ['call_agent', 'workflow', 'ask_questions', 'pick_voice'], true)) {
+                    $skip = true;
+                }
+                if ($data instanceof ToolCallPart) {
+                    $pendingCallIds[$data->id] = true;
+                }
+            } elseif ($data instanceof ToolResultPart) {
+                unset($pendingCallIds[$data->id]);
+            }
             yield $part;
         }
         $cost = $answer->getReturn();
-        $tool = $called ? null : $this->callAgentTool($message, $model);
+        // Never auto-handover when the turn already delegated, touched a workflow, or paused on an interactive tool.
+        if ($skip || $pendingCallIds !== []) {
+            return $cost;
+        }
+        $tool = $this->callAgentTool($message, $model);
         $agentId = $tool !== null && method_exists($tool, 'agents') ? AnnouncedHandover::agentFor($text, $tool->agents()) : null;
         if ($agentId !== null) {
             $this->logger?->warning('The chat announced an Agent without calling it: handed over by the server.', ['agent_id' => $agentId, 'model' => $model->value]);
@@ -452,6 +467,29 @@ class GenerateMessageCommandHandler
         if (!$canEdit) {
             throw new LibraryItemNotFoundException($conversationId);
         }
+    }
+
+    /**
+     * The person's own first words, cut on a word: the title of a conversation the titling model may not read
+     * sends nothing to any model (15/11, every conversation that made an Agent was titled « Workspace knowledge »).
+     */
+    public static function ownTitle(ConversationEntity $conversation): ?string
+    {
+        foreach ($conversation->getMessages() as $message) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', (string) $message->getText()));
+            if ($message->getRole()->value !== 'user' || $text === '') {
+                continue;
+            }
+            if (mb_strlen($text) <= 60) {
+                return $text;
+            }
+            $cut = mb_substr($text, 0, 60);
+            $space = mb_strrpos($cut, ' ');
+
+            return rtrim($space > 20 ? mb_substr($cut, 0, $space) : $cut, ' ,;:.') . '…';
+        }
+
+        return null;
     }
 
     private function conversationUsesKnowledge(ConversationEntity $conversation): bool
@@ -842,6 +880,14 @@ class GenerateMessageCommandHandler
         $conversation->setState(State::PROCESSING);
 
         try {
+            if (
+                $this->compaction !== null
+                && $this->compaction->needsAutoCompaction($conversation, $message, $cmd->model)
+            ) {
+                yield $this->generationPhase('compacting', $entity->getId());
+                $this->compaction->compactIfNeeded($conversation, $message, $cmd->model, $runId);
+            }
+
             yield $this->generationPhase('model', $entity->getId());
             $turn['model_ms'] = $turnMark();
 
@@ -1099,9 +1145,8 @@ class GenerateMessageCommandHandler
 
                 if ($this->conversationUsesKnowledge($conversation)
                     && !($this->knowledgeModels ??= new ApprovedKnowledgeModelPolicy())->allows($titleModel)) {
-                    $conversation->setTitle(new Title(
-                        function_exists('__') ? __('Workspace knowledge') : 'Workspace knowledge'
-                    ));
+                    $conversation->setTitle(new Title(self::ownTitle($conversation)
+                        ?? (function_exists('__') ? __('Workspace knowledge') : 'Workspace knowledge')));
                 } else {
                     $titleReservation = null;
                     try {
@@ -1309,6 +1354,11 @@ class GenerateMessageCommandHandler
             $message->addMeta('library_sources', $cmd->librarySources);
         }
 
+        // « Style du projet » on (lot 8 of « Projets »): the Chat and the Agent read it on this message.
+        if ($cmd->projectStyle) {
+            $message->addMeta('project_style', true);
+        }
+
         if ($cmd->authorizationMode === null && $cmd->agentId === null) {
             return;
         }
@@ -1317,6 +1367,21 @@ class GenerateMessageCommandHandler
             'authorization_mode' => $cmd->authorizationMode,
             'agent_id' => $cmd->agentId,
         ], static fn ($value) => $value !== null));
+    }
+
+    /**
+     * Whether giving the conversation this folder moves it, which waits for a preview and a confirmation. A new
+     * conversation, still empty and in no folder, is not moved: the folder joined with its first message is where
+     * it starts (14/11: the chat failed on its first message with a folder attached).
+     */
+    public static function movesFolder(ConversationEntity $conversation, \WorkFolder\Domain\Entities\WorkFolderEntity $folder): bool
+    {
+        $current = $conversation->getWorkFolder();
+        if ($current === null && $conversation->getLastMessage() === null) {
+            return false;
+        }
+
+        return $current?->getId()->equals($folder->getId()) !== true;
     }
 
     private function attachWorkFolderContext(
@@ -1342,7 +1407,7 @@ class GenerateMessageCommandHandler
             ) {
                 return;
             }
-            if (!$conversation->getWorkFolder()?->getId()->equals($folder->getId())) {
+            if (self::movesFolder($conversation, $folder)) {
                 throw new RuntimeException(
                     'Preview and confirm the conversation move before changing its work folder.',
                 );
@@ -1600,8 +1665,16 @@ class GenerateMessageCommandHandler
         }
 
         $inputCharacters = 0;
+        $snapshots = $inputMessage !== null
+            ? $inputMessage->getConversation()->getCompactionSnapshots()
+            : [];
         $cursor = $inputMessage;
         for ($depth = 0; $cursor !== null && $depth < 100; ++$depth) {
+            $cursorId = (string) $cursor->getId()->getValue();
+            if ($depth > 0 && isset($snapshots[$cursorId])) {
+                $inputCharacters += mb_strlen($snapshots[$cursorId]->summaryText);
+                break;
+            }
             $inputCharacters += mb_strlen($cursor->getContent()->value ?? '');
             $cursor = $cursor->getParent();
         }

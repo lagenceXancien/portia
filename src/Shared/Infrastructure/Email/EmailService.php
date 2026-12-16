@@ -62,6 +62,17 @@ class EmailService
     }
 
     /**
+     * A subject is plain text on one line (11/11): Twig escapes the block for HTML, which showed
+     * « d&#039;un » in the inbox, and a block written on several lines kept its line breaks.
+     */
+    public static function subjectLine(string $rendered): string
+    {
+        $text = html_entity_decode($rendered, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
      * Sends a template while preserving transport failures for durable jobs.
      * Existing request/response callers should keep using sendTemplate().
      * A transport failure is retried, then reported (C2-37).
@@ -111,7 +122,7 @@ class EmailService
                 // Render the template to get both subject and content
                 $wrapper = $this->twig->load($template);
                 $render = static fn (): array => [
-                    trim($wrapper->renderBlock('subject', $data)),
+                    self::subjectLine($wrapper->renderBlock('subject', $data)),
                     $wrapper->render($data),
                 ];
                 [$subject, $content] = $this->locales

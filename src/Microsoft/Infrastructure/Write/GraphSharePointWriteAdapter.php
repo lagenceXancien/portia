@@ -21,6 +21,7 @@ use Microsoft\Application\Write\SharePointUploadSessionVaultInterface;
 use Microsoft\Application\SharePoint\SharePointUrlPolicy;
 use Microsoft\Domain\Entities\SharePointBindingEntity;
 use Microsoft\Domain\Entities\SharePointWriteOperationEntity;
+use Microsoft\Domain\ValueObjects\SharePointWriteConflict;
 use Microsoft\Infrastructure\Graph\GraphUrlPolicy;
 use Microsoft\Infrastructure\Graph\GraphDelayInterface;
 use Microsoft\Infrastructure\Graph\GraphJitterInterface;
@@ -76,13 +77,14 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         SharePointWriteOperationEntity $operation,
         mixed $stream,
         callable $checkpoint,
+        SharePointWriteConflict $onConflict = SharePointWriteConflict::FAIL,
     ): SharePointWriteResult {
         if (!is_resource($stream)) {
             throw new DomainException('SharePoint upload source is unavailable.');
         }
         return $operation->getSourceSize() <= self::SIMPLE_UPLOAD_MAX
-            ? $this->simpleUpload($context, $operation, $stream, $checkpoint)
-            : $this->sessionUpload($context, $operation, $stream, $checkpoint);
+            ? $this->simpleUpload($context, $operation, $stream, $checkpoint, $onConflict)
+            : $this->sessionUpload($context, $operation, $stream, $checkpoint, $onConflict);
     }
 
     public function cancel(SharePointWriteOperationEntity $operation): void
@@ -93,7 +95,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         try {
             $this->uploadSessions->retrieveForUse($operation->getWorkspace()->getId(), $operation)->use(
                 function (string $uploadUrl) use ($operation): void {
-                    $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+                    $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
                     try {
                         $response = $this->http->request('DELETE', $uploadUrl, [
                             'timeout' => 10,
@@ -126,6 +128,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         SharePointWriteOperationEntity $operation,
         mixed $stream,
         callable $checkpoint,
+        SharePointWriteConflict $onConflict,
     ): SharePointWriteResult {
         $checkpoint();
         $this->gate->assertAllowed($context, GraphCapability::WRITE);
@@ -133,16 +136,17 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         if (!is_string($contents) || strlen($contents) !== $operation->getSourceSize()) {
             throw new DomainException('SharePoint upload source size changed.');
         }
+        // Without If-None-Match, Graph keeps the name and makes the content a new version.
+        $headers = ['Content-Type' => $operation->getSourceMime() ?? 'application/octet-stream'];
+        if ($onConflict === SharePointWriteConflict::FAIL) {
+            $headers['If-None-Match'] = '*';
+        }
         try {
             $response = $this->tokens->tokenFor($context)->use(fn(string $token) => $this->http->request(
                 'PUT',
                 $this->contentUrl($operation),
                 [
-                    'headers' => [
-                        'Authorization' => 'Bearer ' . $token,
-                        'Content-Type' => $operation->getSourceMime() ?? 'application/octet-stream',
-                        'If-None-Match' => '*',
-                    ],
+                    'headers' => ['Authorization' => 'Bearer ' . $token] + $headers,
                     'body' => $contents,
                     'timeout' => 10,
                     'max_duration' => 120,
@@ -171,16 +175,17 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         SharePointWriteOperationEntity $operation,
         mixed $stream,
         callable $checkpoint,
+        SharePointWriteConflict $onConflict,
     ): SharePointWriteResult {
         $checkpoint();
         if ($operation->encryptedUploadSession() === null) {
             $body = json_encode(['item' => [
-                '@microsoft.graph.conflictBehavior' => 'fail',
+                '@microsoft.graph.conflictBehavior' => $onConflict->value,
                 'name' => $operation->getTargetName(),
             ]], JSON_THROW_ON_ERROR);
             $session = $this->graph->request($context, GraphCapability::WRITE, new GraphRequest(
                 'POST',
-                '/v1.0/drives/' . rawurlencode($operation->getBinding()->getDrive()->getDriveId())
+                '/v1.0/drives/' . rawurlencode($operation->getDrive()->getDriveId())
                     . '/items/' . rawurlencode($operation->getParentItemId()) . ':/' . rawurlencode($operation->getTargetName())
                     . ':/createUploadSession',
                 $body,
@@ -191,7 +196,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
             if (!is_string($uploadUrl) || !is_string($expiration)) {
                 throw new DomainException('SharePoint upload session is invalid.');
             }
-            $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+            $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
             $this->uploadSessions->store($operation, $uploadUrl, new DateTimeImmutable($expiration));
             $this->em->flush();
         }
@@ -215,7 +220,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         callable $checkpoint,
         string $uploadUrl,
     ): SharePointWriteResult {
-        $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+        $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
         $offset = $this->remoteOffset($uploadUrl, $operation);
         if (!$this->seek($stream, $offset)) {
             throw new DomainException('SharePoint upload source cannot be resumed.');
@@ -349,7 +354,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
     private function contentUrl(SharePointWriteOperationEntity $operation): string
     {
         return $this->urls->resolve(
-            '/v1.0/drives/' . rawurlencode($operation->getBinding()->getDrive()->getDriveId())
+            '/v1.0/drives/' . rawurlencode($operation->getDrive()->getDriveId())
                 . '/items/' . rawurlencode($operation->getParentItemId()) . ':/' . rawurlencode($operation->getTargetName())
                 . ':/content',
         );

@@ -37,8 +37,7 @@ class CustomExtension extends AbstractExtension implements ExtensionInterface
             $this->localeAssetHelper->getScriptUrl(...)
         );
 
-        // Whether the workspace can start Agents: Routines live with the watches,
-        // and the menu must not hide them when only the watch is closed (r06).
+        // Whether the workspace can start Agents, who run the Routines (r06).
         // Resolved when a page asks, not with the extension: the console builds
         // the extension too, and can't build the Agents' profile (13/10).
         $funcs[] = new TwigFunction('agents_enabled', function (mixed $workspaceId): bool {

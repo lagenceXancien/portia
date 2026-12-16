@@ -29,6 +29,8 @@ class UpdateUserCommand
     public bool $removeImage = false;
 
     public ?Role $role = null;
+    /** false when untouched, null for « no back-office », else the back-office role. */
+    public Id|false|null $adminRoleId = false;
     public ?Status $status = null;
     public ?WorkspaceCap $workspaceCap = null;
     public ?array $preferences = null;
@@ -67,6 +69,12 @@ class UpdateUserCommand
     public function setRole(int $role): self
     {
         $this->role = Role::from($role);
+        return $this;
+    }
+
+    public function setAdminRoleId(?string $adminRoleId): self
+    {
+        $this->adminRoleId = $adminRoleId === null ? null : new Id($adminRoleId);
         return $this;
     }
 

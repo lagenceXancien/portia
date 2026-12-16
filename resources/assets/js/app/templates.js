@@ -1,6 +1,10 @@
 'use strict';
 
 import api from './api';
+import { noticeGenerationEnd } from './generation-notice';
+
+/** The studio each kind of creation opens in. */
+const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'composer' };
 
 /**
  * Template, tab and shelf behaviour shared by the Imagine and Video tools,
@@ -51,11 +55,9 @@ export const toolTemplates = {
     creationsLoaded: false,
     creationsKind: null,
     creationsQuery: '',
+    // « Plus tôt dans ce projet » (mockup « Studio », lot 2 of « Projets »): the chosen project's creations first.
+    creationsInProject: true,
     _creationsTimer: null,
-
-    // Avatawork: the workshop mode -- Créations open and the Réglages pane
-    // beside it. Remembered per browser; off, the studio is plain version 5.
-    atelier: false,
 
     /**
      * null | 'templates' | 'community' | 'creations'
@@ -127,6 +129,10 @@ export const toolTemplates = {
 
         this.watchTabScroll();
         this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+        // Another project chosen: the feed shows its creations.
+        this.$watch('$store.studioProject.id', () => {
+            if (this.creationsLoaded || this.creationsLoading) this.resetCreations();
+        });
 
         // ← → page through the creations while one is open (27/10). Not in a
         // page hosting the box: the page's own keys stay its own.
@@ -149,11 +155,9 @@ export const toolTemplates = {
             url.searchParams.delete('tab');
             window.history.replaceState({}, '', url);
             this.selectTab(tab);
-        } else if (this.readAtelier()) {
-            this.atelier = true;
-            this.selectTab('creations');
-            this.$nextTick(() => window.sidebar?.open('settings'));
         }
+        // The workshop mode (`studio.atelier` in localStorage) left with #439:
+        // a browser that still remembers it opens the plain studio.
     },
 
     // -- tabs ---------------------------------------------------------------
@@ -191,11 +195,23 @@ export const toolTemplates = {
     },
 
     selectTab(name) {
+        // The result column is hidden by x-show, not removed: its player would play on.
+        this.pauseCreationPlayback();
         this.activeTab = this.activeTab === name ? null : name;
 
         if (this.activeTab && !this[`${this.activeTab}Loaded`]) {
             this.loadTab(this.activeTab);
         }
+    },
+
+    /**
+     * Pauses the page's own player: hidden or behind the viewer, it would keep
+     * its sound. Looked up in the document, not under `$root`: from a tab
+     * button or a thumbnail `$root` is the nearest component (the head bar,
+     * the sidebar), which does not hold the result.
+     */
+    pauseCreationPlayback() {
+        document.querySelectorAll('[data-creation-player]').forEach(media => media.pause());
     },
 
     closeTab() {
@@ -211,6 +227,20 @@ export const toolTemplates = {
         this.creationsLoading = false;
         this.paging.creations = { cursor: null, more: true };
         this.loadTab('creations');
+    },
+
+    /** The project whose creations the feed lists, when one is chosen and « Plus tôt dans ce projet » is on. */
+    creationsProject() {
+        const id = window.Alpine?.store('studioProject')?.id;
+
+        return this.creationsInProject && id ? id : null;
+    },
+
+    setCreationsInProject(on) {
+        if (this.creationsInProject !== on) {
+            this.creationsInProject = on;
+            this.resetCreations();
+        }
     },
 
     setCreationsKind(kind) {
@@ -251,6 +281,8 @@ export const toolTemplates = {
         if (!item?.output_file?.url) {
             return;
         }
+
+        this.pauseCreationPlayback();
 
         const type = item.object === 'video' ? 'video' : 'image';
         const feed = this.creations.filter(c => c.object === item.object && c.output_file?.url);
@@ -295,7 +327,7 @@ export const toolTemplates = {
     },
 
     stepCreationByKey(event) {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview) {
             return;
         }
 
@@ -305,7 +337,7 @@ export const toolTemplates = {
 
         // Typing, a menu or a modal keeps its arrows.
         // The viewer pages with the same keys: the page behind keeps still.
-        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider], [role=separator]');
         if (typing || document.querySelector('modal-element.open, x-preview.open')) {
             return;
         }
@@ -340,8 +372,13 @@ export const toolTemplates = {
 
     /** Opens a generation of the tool's own kind, as a Recents click does. */
     openCreation(item) {
-        if (this.creationKindOf(item) !== this._itemType) {
-            window.location = `app/imagine/${item.id}`;
+        const kind = this.creationKindOf(item);
+        if (kind !== this._itemType) {
+            // Each kind in its own studio: a video opened in Image was lost.
+            // A kind no studio shows opens in the Library, never in « app/undefined ».
+            window.location = CREATION_STUDIOS[kind]
+                ? `app/${CREATION_STUDIOS[kind]}/${item.id}`
+                : 'app/library';
             return;
         }
 
@@ -470,6 +507,11 @@ export const toolTemplates = {
             Promise.all(pending.map(item => api.get(`/library/${this.creationKindOf(item)}/${item.id}`)
                 .then(response => response.json())
                 .then(fresh => {
+                    // Running before, finished now: the one moment to say so.
+                    if (!this.$itemState.inFlight(fresh.state)) {
+                        noticeGenerationEnd(fresh);
+                    }
+
                     this.upsertCreation(fresh);
                     this.$store.recents?.upsert(fresh);
                 })
@@ -481,42 +523,6 @@ export const toolTemplates = {
     stopFollowingCreations() {
         clearTimeout(this._creationsTimer);
         this._creationsTimer = null;
-    },
-
-    readAtelier() {
-        try {
-            return localStorage.getItem('studio.atelier') === '1';
-        } catch {
-            return false;
-        }
-    },
-
-    /** Créations and Réglages together, or back to plain version 5. */
-    toggleAtelier() {
-        this.atelier = !this.atelier;
-
-        try {
-            localStorage.setItem('studio.atelier', this.atelier ? '1' : '0');
-        } catch {
-            // Private mode: the switch still works for this visit.
-        }
-
-        if (this.atelier) {
-            if (this.activeTab !== 'creations') {
-                this.selectTab('creations');
-            }
-
-            window.sidebar?.open('settings');
-            return;
-        }
-
-        if (this.activeTab === 'creations') {
-            this.closeTab();
-        }
-
-        if (window.sidebar?.isOpen('settings')) {
-            window.sidebar.close();
-        }
     },
 
     // -- loading ------------------------------------------------------------
@@ -535,7 +541,9 @@ export const toolTemplates = {
         if (name === 'creations') {
             const query = this.creationsQuery.trim();
 
-            return [`/library/${this.creationsKind}`, query ? { query } : {}];
+            const project = this.creationsProject();
+
+            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}) }];
         }
 
         return [`/community/${this._itemType}`, {}];
@@ -650,11 +658,8 @@ export const toolTemplates = {
             return;
         }
 
-        // Opening a generation hides the composer behind it (select() drops
-        // `form`). Choosing a template is a request to make something new, so
-        // the composer has to come back with it -- otherwise the template is
-        // selected, the options panel opens over nothing, and there is no way
-        // to act on any of it until New is pressed.
+        // Choosing a template is a request to make something new: leave the
+        // opened generation (and, in Music, bring the composer back).
         if (this.preview) {
             this.actionNew();
         }

@@ -1,0 +1,50 @@
+{# ⌘K on every page (lot 7 of « Projets », 18/11, mockup « Recherche rapide »): a project, a creation, a conversation,
+   or an action at hand — ↑↓ to choose, ↵ to open. palette.js. #}
+{% macro rows(list, label) %}
+	<template x-if="{{ list }}.length > 0">
+		<div>
+			<div class="px-3 pt-2.5 pb-1 text-xs font-semibold text-content-dimmed">{{ label }}</div>
+			<template x-for="row in {{ list }}" :key="row.key">
+				<a :href="row.href" class="flex gap-3 items-center px-3 h-11 text-sm rounded-xl hover:no-underline text-content" role="option"
+					:aria-selected="indexOf(row) === active" :data-active="indexOf(row) === active" :class="indexOf(row) === active ? 'bg-intermediate' : ''"
+					@mousemove="active = indexOf(row)">
+					<span class="flex justify-center items-center rounded-lg size-7 bg-intermediate shrink-0"><i class="ti" :class="`ti-${row.icon}`"></i></span>
+					<span class="flex flex-col min-w-0 grow">
+						<span class="truncate"><template x-for="(part, index) in parts(row)" :key="index"><span :class="part.bold ? 'font-semibold' : ''" x-text="part.text"></span></template></span>
+						<span class="text-xs truncate text-content-dimmed" x-show="row.sub" x-text="row.sub"></span>
+					</span>
+					<span class="hidden gap-1.5 items-center text-xs sm:flex text-content-dimmed shrink-0" x-show="indexOf(row) === active">{{ p__('button', 'Open') }}<kbd>↵</kbd></span>
+					<kbd class="hidden sm:block shrink-0" x-show="row.kbd && indexOf(row) !== active" x-text="row.kbd"></kbd>
+				</a>
+			</template>
+		</div>
+	</template>
+{% endmacro %}
+
+<div x-data="palette()">
+	<modal-element name="palette">
+		<div class="overflow-hidden !px-0 !pb-0 md:!p-0 modal md:!w-[min(40rem,calc(100%_-_3rem))]" role="dialog" aria-label="{{ p__('heading', 'Quick search') }}" data-testid="palette">
+			<label class="flex gap-3 items-center px-4 h-14 border-b border-line-dimmed">
+				<i class="text-lg ti ti-search text-content-dimmed"></i>
+				<input type="text" x-ref="input" x-model="query" @input="typed()" autocomplete="off"
+					class="p-0 text-base bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
+					placeholder="{{ p__('placeholder', 'Search a project, a creation…')|e('html_attr') }}" aria-label="{{ p__('label', 'Search') }}"
+					@keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="go()">
+				<kbd class="hidden sm:block">{{ p__('key', 'Esc') }}</kbd>
+			</label>
+
+			<div class="overflow-y-auto p-2 max-h-[60vh] scrollbar-hairline" role="listbox" aria-label="{{ p__('label', 'Results') }}">
+				{{ _self.rows('projects', p__('heading', 'Projects')) }}
+				{{ _self.rows('creations', p__('heading', 'Creations')) }}
+				{{ _self.rows('actions()', p__('heading', 'Actions')) }}
+				<p class="px-3 py-6 text-sm text-center text-content-dimmed" x-show="!loading && query.trim() !== '' && projects.length === 0 && creations.length === 0">{{ __('Nothing holds these words. Try others.') }}</p>
+			</div>
+
+			<div class="hidden gap-4 items-center px-4 py-2.5 text-xs border-t sm:flex border-line-dimmed text-content-dimmed">
+				<span class="flex gap-1.5 items-center"><kbd>↑</kbd><kbd>↓</kbd>{{ __('to choose') }}</span>
+				<span class="flex gap-1.5 items-center"><kbd>↵</kbd>{{ __('to open') }}</span>
+				<span class="ms-auto">{{ __('Searches your projects, creations and conversations') }}</span>
+			</div>
+		</div>
+	</modal-element>
+</div>

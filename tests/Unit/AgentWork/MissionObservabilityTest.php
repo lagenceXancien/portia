@@ -9,7 +9,7 @@ use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\{MockHttpClient, Response\MockResponse};
-use Watch\Infrastructure\Observability\OtlpHttpWatchTelemetry;
+use AgentWork\Infrastructure\OtlpGauges;
 final class MissionObservabilityTest extends TestCase
 {
     public function testHeartbeatAndAggregateMetricsDoNotContainMissionContent(): void
@@ -41,7 +41,7 @@ final class MissionObservabilityTest extends TestCase
         $previous = $_ENV['AGENT_WORK_OTEL_ENDPOINT'] ?? null;
         $_ENV['AGENT_WORK_OTEL_ENDPOINT'] = 'https://otel.example.test';
         try {
-            $telemetry = new OtlpHttpWatchTelemetry($client, new NullLogger());
+            $telemetry = new OtlpGauges($client, new NullLogger());
             $service = new MissionObservability($db, $store, new RuntimeProfile(['enabled' => true, 'dispatcher_max_staleness_seconds' => 60]), $telemetry);
             self::assertFalse($service->isFresh());
             $values = $service->sample(); self::assertTrue($service->isFresh());
@@ -73,7 +73,7 @@ final class MissionObservabilityTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
         $store->create('mission', 'workspace', 'owner', 'unfollowed', [], status: 'running');
-        $telemetry = new OtlpHttpWatchTelemetry(new MockHttpClient(), new NullLogger());
+        $telemetry = new OtlpGauges(new MockHttpClient(), new NullLogger());
         $profile = new RuntimeProfile(['enabled' => true, 'dispatcher_max_staleness_seconds' => 60,
             'alert_thresholds' => ['sessions_without_run' => 0]]);
         $service = new MissionObservability($db, $store, $profile, $telemetry);

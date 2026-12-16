@@ -29,6 +29,14 @@
             studio            Avatawork: 'image', 'video' or 'music' -- a
                               media studio, which gets the studio menu
                               (head/studio-switcher.twig) before the title.
+            menu_details, menu_new_tab, menu_rename, menu_tail
+                              Avatawork: false when the page's `actions` carry
+                              them in its own sections (one menu per zone).
+            share, menu_button
+                              Avatawork: false when the page draws its own
+                              « Partager » and « … » (a project, lot 3 of
+                              « Projets »). Its « … » opens this menu with the
+                              `open-item-menu` window event ({ anchor }).
 
   The actions come from itemActions(), shared with the Recents row menu.
 #}
@@ -53,10 +61,11 @@
 	x-modelable="item"
 	x-model="{{ ref }}"
 	@keydown.escape.window="closeMenu(); cancelRename()"
-	@keydown.window="menuKeydown($event)">
+	@keydown.window="menuKeydown($event)"
+	@open-item-menu.window="item && toggleMenu(item, { currentTarget: $event.detail.anchor }, 'end')">
 
-	<div class="sticky top-0 z-20 h-head shrink-0 bg-main has-[[data-open]]:z-50">
-		<div class="flex relative gap-2 items-center px-4 h-head">
+	<div class="sticky top-0 z-20 h-head shrink-0 bg-main/90 backdrop-blur-md border-b border-line-dimmed/70 has-[[data-open]]:z-50">
+		<div class="flex relative gap-2 items-center px-4 lg:px-6 h-head">
 			{# With a strip centred over the bar, what sits left of it has to
 			   stop short of it: the strip is absolutely positioned there, so
 			   nothing else reserves its space. Half the widest strip plus a
@@ -80,17 +89,19 @@
 			{% endif %}
 
 			{# Title. Reads as plain text until hovered, becomes a field on
-			   click — the rename is the same commitRename() the sidebar uses. #}
-			<div class="min-w-0 flex-1" data-head-title>
-				{% if not library_item %}
-				<template x-if="{{ shown_item }}">
-					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
+			   click — the rename is the same commitRename() the sidebar uses.
+			   Claude pattern (default everywhere unless `head.inline_menu: false`):
+			   the compact 28x28 "…" button sits right beside the title instead of the far right. #}
+			{% set use_inline_menu = head_config.inline_menu is not defined or head_config.inline_menu is not same as(false) %}
+			<div class="min-w-0 {{ use_inline_menu ? 'flex items-center gap-0.5 max-w-full' : 'flex-1' }}" data-head-title>
+				{# Plain text, too, for an item its reader may not rename. #}
+				<template x-if="{{ library_item ? shown_item ~ ' && !canRename(item)' : shown_item }}">
+					<span class="block max-w-full truncate px-1.5 h-7 leading-7 text-sm font-normal border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
 				</template>
-				{% endif %}
 
-				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming' : 'false' }}">
+				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming && canRename(item)' : 'false' }}">
 					<button type="button"
-						class="max-w-full truncate rounded-lg px-2 py-1 text-start text-sm transition-colors border border-transparent hover:border-line hover:bg-intermediate hover:text-intermediate-content"
+						class="max-w-full truncate rounded-lg px-1.5 h-7 text-start text-sm font-normal transition-colors border border-transparent hover:border-line-dimmed hover:bg-intermediate hover:text-content"
 						:class="item.title ? '' : 'text-content-dimmed'"
 						x-tooltip.raw="{{ __('Rename') }}"
 						@click="startRename(item)"
@@ -107,13 +118,26 @@
 							size="1"
 							x-model="renameValue"
 							x-init="$nextTick(() => { $el.focus(); $el.select() })"
-							class="min-w-24 rounded-lg border border-line bg-transparent px-2 py-1 text-sm outline-hidden focus:border-line focus:ring-0"
+							class="min-w-24 rounded-lg border border-line bg-transparent px-1.5 h-7 text-sm outline-hidden focus:border-line focus:ring-0"
 							aria-label="{{ p__('label', 'Title') }}"
 							@keydown.enter.prevent="commitRename(item)"
 							@keydown.escape.prevent.stop="cancelRename()"
 							@blur="commitRename(item)">
 					</span>
 				</template>
+
+				{% if use_inline_menu %}
+					<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item ~ ' && !isRenaming' : 'false' }}">
+						<button type="button"
+							class="flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
+							:class="menuOpen ? 'bg-intermediate text-content' : ''"
+							aria-label="{{ p__('label', 'Options') }}"
+							x-tooltip.raw="{{ p__('label', 'Options') }}"
+							@click.stop="toggleMenu(item, $event, 'start')">
+							<i class="text-base ti ti-dots"></i>
+						</button>
+					</template>
+				{% endif %}
 			</div>
 			</div>
 
@@ -141,6 +165,20 @@
 					</span>
 				</template>
 
+				{# Claude-style icon-only Share (`28x28`) when head.share_label is enabled;
+				   tucks away into the inline "…" menu when a split side panel is open so the bar stays uncluttered. #}
+				{% if head_config.share_label|default(false) %}
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary && (typeof panelOpen !== \'function\' || !panelOpen())' : 'false' }}">
+						<button type="button"
+							class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate cursor-pointer"
+							aria-label="{{ p__('label', 'Share') }}"
+							x-tooltip.raw="{{ __('Share') }}"
+							@click="share(item)">
+							<i class="text-base ti ti-share-2"></i>
+						</button>
+					</template>
+				{% endif %}
+
 				{% if head_config.buttons|default(null) %}
 					{% include head_config.buttons %}
 				{% endif %}
@@ -153,19 +191,21 @@
 
 				{# A private item cannot be shared — it expires, and is reachable
 				   only from its own session — so Share gives way to Save. #}
-				<template x-if="{{ library_item ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
-					<button type="button"
-						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-						aria-label="{{ p__('label', 'Share') }}"
-						x-tooltip.raw="{{ __('Share') }}"
-						@click="share(item)">
-						<i class="text-xl ti ti-share-2"></i>
-					</button>
-				</template>
+				{% if not head_config.share_label|default(false) %}
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+						<button type="button"
+							class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
+							aria-label="{{ p__('label', 'Share') }}"
+							x-tooltip.raw="{{ __('Share') }}"
+							@click="share(item)">
+							<i class="text-base ti ti-share-2"></i>
+						</button>
+					</template>
+				{% endif %}
 
 				<template x-if="{{ library_item ? shown_item ~ ' && item.is_temporary' : 'false' }}">
 					<button type="button"
-						class="button button-sm h-8 button-outline"
+						class="button button-sm h-7 button-outline"
 						:processing="isSaving"
 						aria-label="{{ p__('label', 'Save') }}"
 						x-tooltip.raw="{{ __('Save · keep it after private mode') }}"
@@ -175,15 +215,17 @@
 					</button>
 				</template>
 
-				<template x-if="{{ shown_item }}">
+				{% if not use_inline_menu %}
+				<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item : 'false' }}">
 					<button type="button"
-						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+						class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 						:class="menuOpen ? 'bg-intermediate text-content' : ''"
 						aria-label="{{ p__('label', 'Options') }}"
 						@click.stop="toggleMenu(item, $event, 'end')">
-						<i class="text-xl ti ti-dots"></i>
+						<i class="text-base ti ti-dots"></i>
 					</button>
 				</template>
+				{% endif %}
 			</div>
 		</div>
 	</div>
@@ -197,6 +239,8 @@
 			@scroll.window="closeMenu()"
 			@resize.window="closeMenu()">
 			<ul class="flex flex-col">
+				{# Avatawork (22/11): `menu_details: false` / `menu_new_tab: false` when the page shows them already. #}
+				{% if head_config.menu_details is not defined or head_config.menu_details is not same as(false) %}
 				<li>
 					<button type="button" class="menu-item" @click="togglePane('details')">
 						<i class="ti ti-info-circle"></i>
@@ -204,17 +248,21 @@
 						<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
 					</button>
 				</li>
+				{% endif %}
 
 				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
 				   document's, and it is not deleted from there. #}
-				{% if library_item and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item" @click="startRename(menu)">
-						<i class="ti ti-pencil"></i>
-						{{ p__('button', 'Rename') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
-					</button>
-				</li>
+				{# `menu_rename: false` when the page's own sections carry it (one menu per zone, 24/11). #}
+				{% if library_item and not embedded|default(false) and (head_config.menu_rename is not defined or head_config.menu_rename is not same as(false)) %}
+				<template x-if="canRename(menu)">
+					<li>
+						<button type="button" class="menu-item" @click="startRename(menu)">
+							<i class="ti ti-pencil"></i>
+							{{ p__('button', 'Rename') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+						</button>
+					</li>
+				</template>
 				{% endif %}
 
 				<template x-if="menu.is_temporary">
@@ -226,52 +274,27 @@
 					</li>
 				</template>
 
+				{% if library_item and head_config.share_label|default(false) and (head_config.share is not defined or head_config.share is not same as(false)) %}
+				<template x-if="!menu.is_temporary && typeof panelOpen === 'function' && panelOpen()">
+					<li>
+						<button type="button" class="menu-item" @click="share(menu)">
+							<i class="ti ti-share-2"></i>
+							{{ p__('label', 'Share') }}
+						</button>
+					</li>
+				</template>
+				{% endif %}
+
 				{% if head_config.actions|default(null) %}
 					{% include head_config.actions %}
 				{% endif %}
 
-				{% if library_item %}
-
-				{# Read state only means something for a finished item, so the
-				   entry is absent while one is generating or after it failed. #}
-				<template x-if="canToggleRead(menu) && $itemState.unread(menu.state)">
-					<li>
-						<button type="button" class="menu-item" @click="markReadFromMenu(menu)">
-							<i class="ti ti-circle-check"></i>
-							{{ p__('button', 'Mark as read') }}
-							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
-						</button>
-					</li>
-				</template>
-
-				<template x-if="canToggleRead(menu) && !$itemState.unread(menu.state)">
-					<li>
-						<button type="button" class="menu-item" @click="markUnread(menu)">
-							<i class="ti ti-circle-dot"></i>
-							{{ p__('button', 'Mark as unread') }}
-							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
-						</button>
-					</li>
-				</template>
-
-				<li>
-					<button type="button" class="menu-item" @click="openInNewTab(menu)">
-						<i class="ti ti-arrow-up-right"></i>
-						{{ p__('button', 'Open in new tab') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
-					</button>
-				</li>
-
-				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
-				{% if head_config.delete_modal and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
-						<i class="ti ti-trash"></i>
-						{{ p__('button', 'Delete') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
-					</button>
-				</li>
-				{% endif %}
+				{# Read state, new tab, delete (head/item-tail.twig); a page with sub-menus carries them itself (menu_tail: false). #}
+				{% if library_item and (head_config.menu_tail is not defined or head_config.menu_tail is not same as(false)) %}
+					{% include "/snippets/head/item-tail.twig" with {
+						with_new_tab: head_config.menu_new_tab is not defined or head_config.menu_new_tab is not same as(false),
+						with_read: head_config.menu_read is not defined or head_config.menu_read is not same as(false)
+					} %}
 				{% endif %}
 			</ul>
 		</div>
@@ -286,7 +309,7 @@
 		processing: 'isRemoving || isDeleting',
 		cancel_action: 'modal.close(); pendingDelete = null',
 		message: __('Are you sure you want to delete :title?'),
-		details: __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
+		details: trash_enabled|default(false) ? __('This goes to the trash, where it can be restored for 30 days.') : __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
 		title: 'pendingDelete.title || `' ~ __('Untitled resource') ~ '`'
 	} %}
 {% endif %}

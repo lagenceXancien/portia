@@ -88,6 +88,11 @@ final class SharePointConnectionService
         if ($candidate === null) {
             throw new DomainException('SharePoint drive does not belong to the selected site.');
         }
+        // Several libraries per site (lot 2): following one twice changes nothing.
+        $known = $this->drives->findForWorkspaceSiteAndDrive($context->workspaceId, $site, $candidate->id);
+        if ($known !== null) {
+            return $known;
+        }
         $unboundedDrive = new SharePointDriveSelectionEntity($site, $candidate->id, $candidate->displayName, $candidate->webUrl, $this->urls);
         $root = $rootId === null
             ? $this->browser->root($context, $unboundedDrive)
@@ -102,6 +107,30 @@ final class SharePointConnectionService
         $this->em->flush();
         $this->audit('microsoft.sharepoint.drive_selected', $operator, (string)$selection->getId(), (string)$site->getWorkspace()->getId());
         return $selection;
+    }
+
+    /**
+     * Stops following a library (lot 2). A library some folder is bound to
+     * stays: removing it would take the folder's documents with it.
+     *
+     * @throws SharePointLibraryInUseException
+     */
+    public function unselectDrive(UserEntity $operator, SharePointDriveSelectionEntity $drive): void
+    {
+        $site = $drive->getSite();
+        foreach ($this->bindings->listForWorkspaceSite($site->getWorkspace()->getId(), $site->getId()) as $binding) {
+            if ($binding->getDrive()->getId()->equals($drive->getId())) {
+                throw new SharePointLibraryInUseException($drive);
+            }
+        }
+        $this->drives->remove($drive);
+        $this->em->flush();
+        $this->audit(
+            'microsoft.sharepoint.drive_unselected',
+            $operator,
+            (string) $drive->getId(),
+            (string) $site->getWorkspace()->getId(),
+        );
     }
     public function bind(
         UserEntity $operator,
