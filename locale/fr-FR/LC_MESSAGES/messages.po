@@ -55359,3 +55359,6 @@ msgstr "Télécharger en Markdown"
 
 msgid "The file could not be prepared. Try again."
 msgstr "Le fichier n’a pas pu être préparé. Réessayez."
+
+msgid "The audio file could not be decoded or its format is not supported."
+msgstr "Le fichier audio n’a pas pu être lu, ou son format n’est pas pris en charge."
