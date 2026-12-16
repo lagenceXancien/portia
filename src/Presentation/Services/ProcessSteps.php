@@ -1564,6 +1564,13 @@ class ProcessSteps
                 $val = $val === 'yes' ? __('Yes') : ($val === 'no' ? __('No') : $val);
             } elseif ($ansType === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $val, $day) === 1) {
                 $val = $day[3] . '/' . $day[2] . '/' . $day[1];
+            } elseif (preg_match('/^(-?)([1-9]\d{4,})(?:\.(\d+))?$/D', $val, $num) === 1) {
+                // Essai 15/12: « Montant HT : 16000000 » read as a code. From 10 000, groups of three (a year, a
+                // code « 012 » or a short number stay as typed), the useless « .0 » dropped.
+                $decimals = rtrim($num[3] ?? '', '0');
+                $val = $num[1] . number_format((float) $num[2], 0, '', "\u{202F}") . ($decimals !== '' ? '.' . $decimals : '');
+            } elseif (preg_match('/^-?\d+\.0+$/D', $val) === 1) {
+                $val = strstr($val, '.', true);
             }
             $facts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
         }
