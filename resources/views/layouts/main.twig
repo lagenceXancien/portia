@@ -21,11 +21,12 @@
 
 		{# The panel button's twin at the very same spot, for when the menu is
 		   folded away (lg and up), level with the head bar (snippets/head.twig
-		   makes room for it); below lg the drawer's scrim. #}
+		   makes room for it); below lg the drawer's scrim, over the sticky composer
+		   and the phone bar (z-40), under the drawer (z-50). #}
 		<div class="hidden lg:group-data-collapsed/html:block fixed top-1.5 start-2.5 z-30">
 			{% include "/snippets/panel-toggle.twig" with { class: 'bg-main' } only %}
 		</div>
-		<div class="fixed inset-0 z-40 bg-scrim/80 opacity-0 pointer-events-none transition-opacity duration-200 ease-out group-data-[mobile-menu=nav]/html:opacity-100 group-data-[mobile-menu=nav]/html:pointer-events-auto lg:hidden" aria-hidden="true" x-data @click="delete window.document.documentElement.dataset.mobileMenu"></div>
+		<div class="fixed inset-0 z-[45] bg-scrim/80 opacity-0 pointer-events-none transition-opacity duration-200 ease-out group-data-[mobile-menu=nav]/html:opacity-100 group-data-[mobile-menu=nav]/html:pointer-events-auto lg:hidden" aria-hidden="true" x-data @click="delete window.document.documentElement.dataset.mobileMenu"></div>
 
 		<div class="sticky top-0 z-30 block lg:hidden bg-main group-data-mobile-menu/html:border-0">
 			<div class="mx-auto w-full max-w-4xl">
