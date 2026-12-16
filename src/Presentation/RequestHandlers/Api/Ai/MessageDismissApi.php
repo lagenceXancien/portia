@@ -61,6 +61,14 @@ class MessageDismissApi extends ConversationApi implements
             $request->getAttribute('mid'),
         );
 
+        // « New conversation » on a linked-conversation card: the choice is the
+        // answer, and nothing more is generated here.
+        $answers = json_decode((string) json_encode($request->getParsedBody()), true)['answers'] ?? null;
+        $answers = is_string($answers) ? json_decode($answers, true) : $answers;
+        if (is_array($answers)) {
+            $cmd->answers = $answers;
+        }
+
         /** @var MessageEntity */
         $message = $this->dispatcher->dispatch($cmd);
 

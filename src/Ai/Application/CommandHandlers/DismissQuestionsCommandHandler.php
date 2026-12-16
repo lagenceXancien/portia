@@ -43,7 +43,7 @@ class DismissQuestionsCommandHandler
         $message = $this->resolver->resolve(
             $conversation,
             $cmd->message,
-            ['answers' => [], 'declined' => true]
+            $cmd->answers ?? ['answers' => [], 'declined' => true]
         );
 
         // The turn is no longer waiting on anyone, so it stops being
