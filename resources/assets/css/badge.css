@@ -1,7 +1,7 @@
 /* Design system V2 (lot 6): 22 px, 7 px corners, no border; a soft tint
    says the state, a small square dot when the badge carries no icon. */
 .badge {
-  @apply px-2 h-[22px] text-[11.5px] leading-none bg-intermediate text-content-dimmed rounded-[7px] flex items-center gap-1.5 font-semibold whitespace-nowrap;
+  @apply px-2 h-[22px] text-[11.5px] leading-none bg-intermediate text-content-dimmed rounded-[7px] flex items-center gap-1.5 font-medium whitespace-nowrap;
 
   button&,
   a& {

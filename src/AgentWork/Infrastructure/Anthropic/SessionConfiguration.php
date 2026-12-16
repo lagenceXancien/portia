@@ -163,6 +163,9 @@ final class SessionConfiguration
                     . " Carte de Portia : les documents écrits (procédures, chartes, comptes rendus, modèles) se cherchent par leur nom avec GET /api/library/documents?query=… puis se lisent avec GET /api/library/documents/{id} ;"
                     . " les dossiers avec GET /api/work-folders?query=… ; leurs tâches et notes sous /api/work-folders/{id}/… ;"
                     . " les Processus (/api/processes) sont des déroulés automatisés, pas des documents."
+                    // Essai 15/12: the reco Agent wrote its own plan while the editor offered the agency's model.
+                    . " Les modèles de documents de l'espace (ceux que l'éditeur propose : brief, compte rendu, et ceux que l'espace a ajoutés) se lisent avec GET /api/editor/documents/templates :"
+                    . " avant un livrable de ce genre, suis la structure et la consigne du modèle le plus proche."
                     // 15/11 bench: Agents learnt this from a refusal, then asked where to file.
                     . " Une équipe n'accepte ni note ni tâche : range-les dans l'un de ses projets, celui qui est le plus proche du sujet ; demande seulement si aucun ne convient."
                     // 15/11 bench: « Kinkeliba Café (essai 15/11) » became « Kinkeliba Café ».

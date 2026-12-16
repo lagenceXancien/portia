@@ -9,7 +9,9 @@ use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Easy\Container\Attributes\Inject;
+use Locale;
 use Override;
+use Symfony\Component\Intl\Languages;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -38,13 +40,14 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
     #[Override]
     public function getDescription(): string
     {
-        return 'Pauses the reply to ask the user one to three multiple-choice
-        clarifying questions, then resumes once they answer. Use it only when
-        the request is genuinely ambiguous and the answer would differ
-        materially depending on how the ambiguity resolves — never to be polite
-        and never when the request is already specific enough to act on. You
-        decide, per question, whether several answers may be picked and whether
-        a free-form answer is offered.';
+        return 'Pauses the reply to ask the user one to five clarifying
+        questions (multiple-choice or open-ended free-text), then resumes once
+        they answer. Use it only when the request is genuinely ambiguous and the
+        answer would differ materially depending on how the ambiguity resolves —
+        never to be polite and never when the request is already specific enough
+        to act on. For open-ended questions (names, emails, dates, budgets,
+        briefs), pass options=[] with allow_other=true instead of inventing a
+        dummy placeholder option.';
     }
 
     #[Override]
@@ -101,8 +104,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                             ],
                             'options' => [
                                 'type' => 'array',
-                                'minItems' => 2,
+                                'minItems' => 0,
                                 'maxItems' => 6,
+                                'description' => 'Concrete choices (2 to 6) for multiple-choice questions, or an empty array [] with allow_other=true for open-ended free-text questions (never invent a dummy option like "Type below").',
                                 'items' => [
                                     'type' => 'object',
                                     'properties' => [
@@ -150,9 +154,16 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         ?MessageEntity $message = null
     ): ?string
     {
+        $language = self::resolveLanguageName($message);
+        $langRule = $language !== null
+            ? "LANGUAGE: Default to {$language} (the user's selected interface language) unless the user clearly writes in another language. Every word you write — including the short intro sentence before calling ask_questions, the preamble, every question, and every option — MUST be in that language (never slip into English when the user's language is {$language})."
+            : "LANGUAGE: Write the intro sentence, preamble, every question, and every option in the language of the conversation.";
+
         return <<<TXT
         CLARIFYING QUESTIONS: You can pause your reply to ask the user
-        multiple-choice questions, and continue once they have answered.
+        clarifying questions, and continue once they have answered.
+
+        {$langRule}
 
         Ask only when the request is genuinely ambiguous and your answer would
         be materially different depending on how the ambiguity resolves. If you
@@ -178,9 +189,11 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         have already asked once in this conversation, strongly prefer
         answering.
 
-        Write a short sentence before the call — say what you are about to do
-        and that you need a detail or two first. Do not list the questions
-        there; the user sees them in their own panel.
+        Write a short, warm sentence in the user's language before the call —
+        say what you are about to do and that you need a detail or two first.
+        Do not list the questions there; the user sees them in their own panel.
+        Never call call_agent in the same turn as ask_questions: either ask the
+        user first, or hand off to the Agent.
 
         For each question:
 
@@ -190,8 +203,12 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
           audience.
         - Set "allow_other" to true unless your options are genuinely
           exhaustive. It gives the user a free-form answer.
-        - Give two to six options. Make them concrete and clearly different from
-          one another. "Yes / No / Maybe" is not a useful question.
+        - For categorical questions, give two to six concrete, clearly different
+          options ("Yes / No / Maybe" is not a useful question). For open-ended
+          questions that expect a specific value (a client name, contact, URL,
+          date, or free-form brief), pass "options": [] and "allow_other": true
+          so the user gets a direct text field — never invent a dummy option
+          telling them to type in "Other".
         - Give an option a "description" whenever a short line adds real
           information — what picking it would mean for the result. A label like
           "Drama" explains itself and can go without; anything a user could
@@ -204,6 +221,21 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         Once the answers arrive, answer the original request directly. Do not
         thank the user for answering and do not recap what they picked.
         TXT;
+    }
+
+    private static function resolveLanguageName(?MessageEntity $message): ?string
+    {
+        $code = $message?->getUser()?->getLanguage()?->value
+            ?? $message?->getConversation()?->getUser()?->getLanguage()?->value;
+        if (!is_string($code) || $code === '') {
+            return null;
+        }
+        $primary = Locale::getPrimaryLanguage($code);
+        if (!$primary || !Languages::exists($primary)) {
+            return null;
+        }
+
+        return Languages::getName($primary, 'en');
     }
 
     /**

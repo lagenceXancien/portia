@@ -91,6 +91,89 @@
   }
 }
 
+/* ---- Claude-like message disposition ----
+   - User turns: right-aligned soft neutral pill bubble (Inter sans-serif), no avatar/name.
+   - Default Chat assistant turns: full-width left-aligned editorial serif prose (Source Serif 4), no avatar/name.
+   - Delegated Agents / named Assistants ([data-named-speaker="1"]): preserve compact avatar + name identity. */
+.message:not([data-named-speaker]) > .avata-message-avatar,
+.message:not([data-named-speaker]) > .avata-message-body > .avata-message-author {
+  display: none;
+}
+
+/* When the parent Chat message hides its avatar gutter, neutralize the legacy -ms-8
+   utility on inline Agent/Process cards so their icons never bleed into the sidebar margin. */
+.message:not([data-named-speaker]) [data-testid='agent-card'],
+.message:not([data-named-speaker]) [data-testid='workflow'] {
+  margin-inline-start: 0 !important;
+}
+
+.message[data-role='user']:not([data-editing]) {
+  justify-content: flex-end;
+}
+
+.message[data-role='user']:not([data-editing]) > .avata-message-body {
+  align-items: flex-end;
+  flex-grow: 0 !important;
+  max-width: min(82%, 40rem);
+}
+
+.message[data-role='user']:not([data-editing]):has(.box.max-w-2xl) > .avata-message-body {
+  width: 100%;
+  max-width: 100%;
+  align-items: stretch;
+}
+
+.message[data-role='user']:not([data-editing]) .content {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: 1.125rem;
+  background-color: var(--color-intermediate);
+  color: var(--color-content);
+}
+
+:root[data-mode='dark'] .message[data-role='user']:not([data-editing]) .content {
+  background-color: var(--surface-2);
+}
+
+.message[data-role='user'] x-markdown > div {
+  font-family: var(--font-family-primary);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.message[data-role='user'] .avata-message-footer {
+  justify-content: flex-end;
+}
+
+.message[data-role='user'][data-editing] > .avata-message-body {
+  width: 100%;
+  max-width: 100%;
+}
+
+.message[data-role='assistant'] x-markdown > div {
+  font-family: var(--font-family-display);
+  font-size: 1rem;
+  line-height: 1.7;
+  letter-spacing: -0.005em;
+
+  & strong,
+  & b {
+    font-weight: 600;
+  }
+
+  & code,
+  & pre,
+  & kbd {
+    font-family: var(--font-family-mono);
+  }
+
+  & table {
+    font-family: var(--font-family-primary);
+    font-size: 0.875rem;
+  }
+}
+
 .message x-markdown[size='sm'] > div {
   @apply text-sm leading-4;
 
@@ -133,4 +216,122 @@ x-markdown .fade-in-word {
 
 .message .content pre {
   overflow-wrap: normal;
+}
+
+/* ---- Claude-like conversation compaction checkpoint ----
+   Centered hairline pill trigger + serene editorial markdown summary card.
+   Uses cool neutral surfaces in Light Mode (zero cream) and Claude Dark surface-2 in Dark Mode. */
+.avata-compaction-panel {
+  background-color: color-mix(in srgb, var(--color-intermediate) 52%, var(--color-main));
+}
+
+:root[data-mode='dark'] .avata-compaction-trigger[aria-expanded='true'] {
+  background-color: var(--surface-2);
+}
+
+:root[data-mode='dark'] .avata-compaction-panel {
+  background-color: color-mix(in srgb, var(--surface-2) 72%, var(--color-main));
+}
+
+.avata-compaction-markdown > div {
+  @apply prose prose-sm max-w-none;
+
+  font-family: var(--font-family-primary);
+  font-size: 0.84375rem;
+  line-height: 1.6;
+  color: var(--color-content-dimmed);
+  overflow-wrap: anywhere;
+
+  --tw-prose-body: var(--color-content-dimmed);
+  --tw-prose-headings: var(--color-content);
+  --tw-prose-lead: var(--color-content-dimmed);
+  --tw-prose-links: var(--color-content);
+  --tw-prose-bold: var(--color-content);
+  --tw-prose-counters: color-mix(in srgb, var(--color-content-dimmed) 60%, transparent);
+  --tw-prose-bullets: color-mix(in srgb, var(--color-content-dimmed) 55%, transparent);
+  --tw-prose-hr: var(--color-line-dimmed);
+  --tw-prose-quotes: var(--color-content-dimmed);
+  --tw-prose-quote-borders: var(--color-line);
+  --tw-prose-code: var(--color-content);
+  --tw-prose-pre-code: var(--color-content);
+  --tw-prose-pre-bg: var(--color-main);
+  --tw-prose-th-borders: var(--color-line-dimmed);
+  --tw-prose-td-borders: var(--color-line-dimmed);
+
+  & > *:first-child {
+    margin-top: 0;
+  }
+
+  & > *:last-child {
+    margin-bottom: 0;
+  }
+
+  & h1,
+  & h2,
+  & h3,
+  & h4 {
+    font-family: var(--font-family-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+    color: var(--color-content);
+    margin-top: 1rem;
+    margin-bottom: 0.3rem;
+  }
+
+  & p {
+    margin-top: 0.35rem;
+    margin-bottom: 0.35rem;
+  }
+
+  & ul,
+  & ol {
+    margin-top: 0.2rem;
+    margin-bottom: 0.25rem;
+    padding-left: 1.15rem;
+  }
+
+  & li {
+    margin-top: 0.2rem;
+    margin-bottom: 0.2rem;
+    padding-left: 0.15rem;
+  }
+
+  & li > p {
+    margin-top: 0.15rem;
+    margin-bottom: 0.15rem;
+  }
+
+  & strong,
+  & b {
+    font-weight: 600;
+    color: var(--color-content);
+  }
+
+  & :not(pre) > code {
+    font-family: var(--font-family-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.08rem 0.35rem;
+    border-radius: 0.375rem;
+    background-color: color-mix(in srgb, var(--color-content) 6%, transparent);
+    color: var(--color-content);
+  }
+
+  & :not(pre) > code::before,
+  & :not(pre) > code::after {
+    content: none;
+  }
+
+  & hr {
+    margin-top: 0.85rem;
+    margin-bottom: 0.85rem;
+    border-color: var(--color-line-dimmed);
+  }
+
+  & pre {
+    @apply whitespace-pre-wrap border border-line-dimmed p-3 rounded-xl text-xs;
+    overflow-wrap: normal;
+  }
 }

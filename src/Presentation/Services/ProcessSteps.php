@@ -763,7 +763,11 @@ class ProcessSteps
         if ($node['type'] === 'approval' && empty($node['config']['action']) && ($mail = $this->preparedMail($run)) !== null) {
             $kind = ['process_mail' => $mail];
         }
+        if ($node['type'] === 'ask') {
+            $kind = ['process_questions' => array_values((array) ($node['config']['questions'] ?? []))];
+        }
         $extra = (isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [])
+            + (isset($kind['process_mail']) ? ['has_mail' => true] : [])
             + ($missing !== [] ? ['missing_access' => $missing] : []);
         // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
         // designation takes the first answer and closes the others.
@@ -1114,6 +1118,307 @@ class ProcessSteps
         return [];
     }
 
+    /**
+     * Reads the written report document & deliverables of a completed Agent mission
+     * (id, title, agent_name, excerpt, colleague summary, deliverables list) so the Agent
+     * can speak directly inside the Chat conversation with its Claude-style Artifact card.
+     *
+     * @return array{
+     *     id: string,
+     *     title: string,
+     *     agent_name: string,
+     *     excerpt: string,
+     *     summary: string,
+     *     deliverables: list<array{id: string, title: string, subtitle: string, href: string}>
+     * }|null
+     */
+    public function missionReport(string $workspaceId, string $missionId, ?UserEntity $reader = null): ?array
+    {
+        if ($workspaceId === '' || $missionId === '') {
+            return null;
+        }
+        $tr = fn (string $key): string => $reader !== null
+            ? $this->localized($reader, static fn (): string => __($key))
+            : __($key);
+
+        $docId = '';
+        $extraDeliverables = [];
+        foreach ($this->store->all('artifact', $workspaceId, $missionId) as $artifact) {
+            $payload = (array) ($artifact['payload'] ?? []);
+            $artifactDocId = (string) ($payload['document_id'] ?? '');
+            if ($artifactDocId === '') {
+                continue;
+            }
+            if (!isset($payload['file_id'])) {
+                $docId = $artifactDocId;
+            } else {
+                $name = trim((string) ($payload['path'] ?? ''));
+                $extraDeliverables[$artifactDocId] = [
+                    'id' => $artifactDocId,
+                    'title' => $name !== '' ? $name : $tr('Document'),
+                    'subtitle' => $tr('Deliverable'),
+                    'href' => '/app/editor/' . $artifactDocId,
+                ];
+            }
+        }
+        if ($docId === '') {
+            return null;
+        }
+        try {
+            $doc = $this->documents->ofId(new Id($docId));
+        } catch (Throwable) {
+            return null;
+        }
+        $agentName = '';
+        try {
+            $mission = $this->store->get($missionId, $workspaceId);
+            $agentName = trim((string) ($mission['payload']['configuration']['agent_label'] ?? ''));
+        } catch (Throwable) {
+        }
+
+        $title = trim((string) ($doc->getTitle()->value ?? ''));
+        $raw = trim((string) ($doc->getContent()->value ?? ''));
+        $plain = self::cleanReportMarkdown($raw);
+        $excerpt = self::truncateAtWord($plain, 520);
+        $summary = self::extractColleagueSummary($raw, $plain);
+
+        $resolvedTitle = $title !== '' ? $title : $tr('Report');
+        $deliverables = [[
+            'id' => $docId,
+            'title' => $resolvedTitle,
+            'subtitle' => $tr('Report'),
+            'href' => '/app/editor/' . $docId,
+        ]];
+        foreach ($extraDeliverables as $extraId => $card) {
+            if ($extraId !== $docId) {
+                $deliverables[] = $card;
+            }
+        }
+
+        return [
+            'id' => $docId,
+            'title' => $resolvedTitle,
+            'agent_name' => $agentName !== '' ? $agentName : $resolvedTitle,
+            'excerpt' => $excerpt,
+            'summary' => $summary,
+            'deliverables' => $deliverables,
+        ];
+    }
+
+    /** Human-friendly name of the Agent running a process step (for WhatsApp speaker identity). */
+    public function agentNameFor(array $node, array $step, string $workspaceId): string
+    {
+        $missionId = (string) ($step['mission_id'] ?? '');
+        if ($workspaceId !== '' && $missionId !== '') {
+            try {
+                $mission = $this->store->get($missionId, $workspaceId);
+                $label = trim((string) ($mission['payload']['configuration']['agent_label'] ?? ''));
+                if ($label !== '') {
+                    return $label;
+                }
+            } catch (Throwable) {
+            }
+        }
+        $configured = trim((string) ($node['config']['agent_label'] ?? $node['config']['agent_name'] ?? ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return trim((string) ($node['label'] ?? '')) ?: __('Agent');
+    }
+
+    private static function cleanReportMarkdown(string $raw): string
+    {
+        $plain = preg_replace('/^#{1,6}\s*/mu', '', $raw) ?? $raw;
+        $plain = preg_replace('/\*\*([^*]+)\*\*/u', '$1', $plain) ?? $plain;
+        $plain = preg_replace('/\n{3,}/u', "\n\n", $plain) ?? $plain;
+
+        return trim($plain);
+    }
+
+    private static function truncateAtWord(string $text, int $limit): string
+    {
+        if (mb_strlen($text) <= $limit) {
+            return $text;
+        }
+        $slice = mb_substr($text, 0, $limit);
+        // Prefer ending cleanly at a sentence boundary or word boundary, never mid-word.
+        if (preg_match('/^(.{120,}[.!?])\s/su', $slice, $m) === 1) {
+            return trim($m[1]);
+        }
+        $clean = preg_replace('/\s+\S*$/u', '', rtrim($slice)) ?? rtrim($slice);
+
+        return rtrim($clean, " \t\n\r,;:·-") . '…';
+    }
+
+    /**
+     * Picks the most useful colleague-style summary from an Agent report:
+     * prefers an explicit verdict/conclusion section (## 5. Avis, 5. Avis, Conclusion,
+     * Synthèse, Verdict, Recommandation) when present, otherwise skips meta-boilerplate intro lines.
+     */
+    private static function extractColleagueSummary(string $raw, string $plain): string
+    {
+        if ($raw === '') {
+            return '';
+        }
+        if (preg_match(
+            '/(?:^|\n)(?:#{1,4}\s*)?(?:\*\*)?(?:\d+\.\s*)?(?:Avis|Conclusion|Synthèse|Recommandation|Verdict|Summary|Recommendation)\b[^\n]*\n+(.*?)(?=\n(?:#{1,4}\s|\d+\.\s)|\z)/isu',
+            $raw,
+            $match,
+        ) === 1) {
+            $section = self::cleanReportMarkdown($match[1]);
+            if ($section !== '') {
+                return self::truncateAtWord($section, 650);
+            }
+        }
+
+        $paragraphs = array_values(array_filter(
+            array_map('trim', preg_split('/\n{2,}/u', $plain) ?: []),
+            static fn (string $p): bool => $p !== '',
+        ));
+        if (count($paragraphs) > 1 && preg_match('/^(?:Voici le compte rendu|Ce compte rendu|Here is the report)/iu', $paragraphs[0]) === 1) {
+            array_shift($paragraphs);
+        }
+        $joined = implode("\n\n", array_slice($paragraphs, 0, 2));
+
+        return self::truncateAtWord($joined, 560);
+    }
+
+    /**
+     * Full details (id, title, excerpt) of the Agent report produced immediately before the current step.
+     *
+     * @return array{id: string, title: string, agent_name: string, excerpt: string, summary: string, deliverables: list<array{id: string, title: string, subtitle: string, href: string}>}|null
+     */
+    public function reportDetailsBefore(array $run, ?UserEntity $reader = null): ?array
+    {
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
+            if (isset($step['task_id']) || isset($step['task_ids'])) {
+                return null;
+            }
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if (($entry['port'] ?? '') !== 'next' || $missionId === '') {
+                continue;
+            }
+
+            return $this->missionReport((string) ($run['workspace_id'] ?? ''), $missionId, $reader);
+        }
+
+        return null;
+    }
+
+    /**
+     * Warm, colleague-style thread handoff message for a human step: explains what is expected
+     * for the project and the unambiguous Definition of Done (what comes next).
+     */
+    public function buildThreadHandoffText(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $reader,
+    ): string {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $filledNode = self::filled($node, $answers);
+        $stepLabel = trim((string) ($filledNode['label'] ?? ''));
+        $explicit = trim((string) ($filledNode['config']['message'] ?? $filledNode['config']['description'] ?? ''));
+        $nextLabel = $this->nextStepLabel($run, (string) ($node['id'] ?? ''));
+
+        return $this->notices->within($reader, static function () use ($explicit, $stepLabel, $folder, $nextLabel): string {
+            if ($explicit !== '') {
+                $body = rtrim($explicit, ". \t\n\r") . '.';
+                if ($nextLabel !== '') {
+                    return __('Next step for :project: **:step**. :expected Once done, mark the task as done to move on to “:next”.', [
+                        ':project' => $folder->getName(),
+                        ':step' => $stepLabel,
+                        ':expected' => $body,
+                        ':next' => $nextLabel,
+                    ]);
+                }
+
+                return __('Next step for :project: **:step**. :expected Once done, mark the task as done to close this step.', [
+                    ':project' => $folder->getName(),
+                    ':step' => $stepLabel,
+                    ':expected' => $body,
+                ]);
+            }
+
+            if ($nextLabel !== '') {
+                return __('Moving on to **:step** for :project — open the task for the details, then mark it done when ready to move on to “:next”.', [
+                    ':step' => $stepLabel,
+                    ':project' => $folder->getName(),
+                    ':next' => $nextLabel,
+                ]);
+            }
+
+            return __('Moving on to **:step** for :project — open the task for the details, then mark it done once completed.', [
+                ':step' => $stepLabel,
+                ':project' => $folder->getName(),
+            ]);
+        });
+    }
+
+    /** Concise WhatsApp timeline line for an automatic silent step (folder creation, check, etc.). */
+    public function autoStepTimelineSummary(array $node, array $step, string $port, UserEntity $reader): ?string
+    {
+        $type = (string) ($node['type'] ?? '');
+        $label = trim((string) ($node['label'] ?? ''));
+        if ($label === '' || !in_array($type, ['folder', 'if', 'check', 'move', 'notify', 'action'], true)) {
+            return null;
+        }
+
+        $line = trim($this->notices->within($reader, static function () use ($type, $label, $step, $port): string {
+            if ($type === 'folder') {
+                $subs = array_values(array_filter((array) ($step['subfolders'] ?? []), 'is_string'));
+                if ($subs !== []) {
+                    return __(':step · :count subfolders created', [
+                        ':step' => $label,
+                        ':count' => count($subs),
+                    ]);
+                }
+
+                return $label;
+            }
+            if (in_array($type, ['if', 'check'], true)) {
+                $cleanLabel = trim((string) preg_replace('/\{([^{}\n]{1,60})\}/u', '$1', $label));
+                $verdict = $port === 'yes' ? p__('process', 'Yes') : ($port === 'no' ? p__('process', 'No') : '');
+
+                return $verdict !== '' ? $cleanLabel . ' · ' . $verdict : $cleanLabel;
+            }
+            if (in_array($type, ['move', 'notify', 'action'], true)) {
+                return $label;
+            }
+
+            return '';
+        }));
+
+        return $line !== '' ? $line : null;
+    }
+
+    public function nextStepLabel(array $run, string $nodeId): string
+    {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $nodes = (array) ($payload['nodes'] ?? []);
+        foreach ((array) ($payload['edges'] ?? []) as $edge) {
+            if (!is_array($edge) || (string) ($edge['from'] ?? '') !== $nodeId) {
+                continue;
+            }
+            $targetRaw = $nodes[(string) ($edge['to'] ?? '')] ?? null;
+            if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                continue;
+            }
+            $target = self::filled($targetRaw, $answers);
+            $label = trim((string) ($target['label'] ?? ''));
+            if ($label !== '') {
+                return $label;
+            }
+        }
+
+        return '';
+    }
+
     /** @param UserEntity|non-empty-list<UserEntity> $assignee */
     private function giveTask(
         array $run,
@@ -1134,8 +1439,18 @@ class ProcessSteps
         // An approved action (08/12) shows what it will send, so that nobody approves it blind.
         if (($node['config']['action'] ?? false) === true && ($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
-        }
-        if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
+        } elseif ($node['type'] === 'task') {
+            $brief = $this->buildTaskBrief($run, $node, $folder, $assigned[0] ?? $launcher);
+            if ($brief !== '') {
+                $task->setDescription($brief);
+                $document->setContent(new Content($brief));
+            }
+        } elseif (in_array($node['type'], ['approval', 'choice', 'client'], true)) {
+            $brief = $this->decisionBrief($run, $node, $folder, $assigned[0] ?? $launcher);
+            if ($brief !== '') {
+                $task->setDescription($brief);
+            }
+        } elseif (($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }
         $task->setAssignees($assigned)->setMetadata([
@@ -1159,6 +1474,167 @@ class ProcessSteps
         $this->notices->fromProcess($task, (string) $run['payload']['name']);
 
         return $task;
+    }
+
+    /**
+     * Builds a concise, unambiguous 3-part brief (Context / What is expected / Done when)
+     * so anyone opening a process task — from Chat or from My tasks — immediately knows
+     * why it exists, what to do, and the exact Definition of Done to trigger the next step.
+     */
+    private function buildTaskBrief(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $reader,
+    ): string {
+        $payload = (array) ($run['payload'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $filledNode = self::filled($node, $answers);
+        $stepLabel = trim((string) ($filledNode['label'] ?? ''));
+        $phase = trim((string) ($filledNode['config']['phase'] ?? ''));
+        $explicit = trim((string) ($filledNode['config']['message'] ?? $filledNode['config']['description'] ?? ''));
+
+        // Immediate next step label for an unambiguous Definition of Done.
+        $nextLabel = '';
+        $nodes = (array) ($payload['nodes'] ?? []);
+        foreach ((array) ($payload['edges'] ?? []) as $edge) {
+            if (!is_array($edge) || (string) ($edge['from'] ?? '') !== (string) ($node['id'] ?? '')) {
+                continue;
+            }
+            $targetRaw = $nodes[(string) ($edge['to'] ?? '')] ?? null;
+            if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                continue;
+            }
+            $target = self::filled($targetRaw, $answers);
+            $nextLabel = trim((string) ($target['label'] ?? ''));
+            if ($nextLabel !== '') {
+                break;
+            }
+        }
+
+        return $this->notices->within($reader, static function () use ($answers, $phase, $explicit, $stepLabel, $folder, $nextLabel): string {
+            $contextParts = [$folder->getName()];
+            if ($phase !== '') {
+                $contextParts[] = $phase;
+            }
+            $contextParts = array_merge($contextParts, array_slice(self::answerFacts($answers, $folder->getName()), 0, 7 - count($contextParts)));
+
+            $lines = [];
+            $lines[] = __('Context') . ' : ' . implode(' · ', $contextParts);
+
+            $safeStep = str_replace(['« ', ' »', '«', '»'], ['“', '”', '“', '”'], $stepLabel);
+            $expected = $explicit !== ''
+                ? $explicit
+                : __('Complete “:step” for :project and note any key decisions or information gathered in the folder.', [
+                    ':step' => $safeStep !== '' ? $safeStep : $folder->getName(),
+                    ':project' => $folder->getName(),
+                ]);
+            $lines[] = __('What is expected') . ' : ' . $expected;
+
+            $cleanNext = trim($nextLabel);
+            $doneWhen = $cleanNext !== ''
+                ? __('Once completed and noted, click “Mark as done” to automatically move on to: :next.', [':next' => $cleanNext])
+                : __('Once completed and noted, click “Mark as done” to close this step of the process.');
+            $lines[] = __('Done when') . ' : ' . $doneWhen;
+
+            return implode("\n\n", $lines);
+        });
+    }
+
+    /**
+     * The run's answers so far, « label : value », in the current locale: what was said at launch and what the
+     * steps gave since (an Agent's amount, a margin…).
+     *
+     * @return list<string>
+     */
+    private static function answerFacts(array $answers, string $folderName): array
+    {
+        $facts = [];
+        foreach ($answers as $ans) {
+            if (!is_array($ans)) {
+                continue;
+            }
+            $val = trim((string) ($ans['value'] ?? ''));
+            $lbl = trim((string) ($ans['label'] ?? ''));
+            $ansType = (string) ($ans['type'] ?? '');
+            if ($val === '' || mb_strtolower($val) === mb_strtolower($folderName)) {
+                continue;
+            }
+            if ($ansType === 'yesno') {
+                $val = $val === 'yes' ? __('Yes') : ($val === 'no' ? __('No') : $val);
+            } elseif ($ansType === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $val, $day) === 1) {
+                $val = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
+            $facts[] = $lbl !== '' ? "{$lbl} : {$val}" : $val;
+        }
+
+        return $facts;
+    }
+
+    /**
+     * What a decision step's person reads before deciding (essai 15/12): its note, then the facts the run has
+     * gathered, the latest first, so an approval is never given blind.
+     */
+    private function decisionBrief(array $run, array $node, WorkFolderEntity $folder, UserEntity $reader): string
+    {
+        $note = trim((string) ($node['config']['message'] ?? ''));
+        $answers = (array) ($run['payload']['answers'] ?? []);
+
+        return $this->notices->within($reader, static function () use ($note, $answers, $folder): string {
+            $facts = array_slice(array_reverse(self::answerFacts($answers, $folder->getName())), 0, 12);
+
+            return trim($note . ($facts === [] ? '' : "\n\n" . __('What the process knows') . " :\n- " . implode("\n- ", $facts)));
+        });
+    }
+
+    /** Translates a handoff line in the reader's language (safe from cron workers too). */
+    public function localized(UserEntity $reader, callable $fn): string
+    {
+        return (string) $this->notices->within($reader, $fn);
+    }
+
+    /**
+     * Saves a note or brief provided in Chat directly into the process's project folder
+     * so a blocked Agent step or awaiting Document step can read it immediately.
+     */
+    public function saveFolderDocumentEntity(
+        WorkFolderEntity $folder,
+        UserEntity $author,
+        string $title,
+        string $content,
+    ): DocumentEntity {
+        $cleanTitle = mb_substr(trim($title) !== '' ? trim($title) : $folder->getName(), 0, 255);
+        $document = new DocumentEntity($folder->getWorkspace(), $author, new Model(null), new Title($cleanTitle));
+        $document->setContent(new Content(trim($content)));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName());
+        $this->documents->add($document);
+        $this->tasks->flush();
+
+        return $document;
+    }
+
+    /**
+     * Saves a note or brief provided in Chat directly into the process's project folder
+     * so a blocked Agent step can read it on retry.
+     *
+     * @return array{id: string, title: string, folder: string}
+     */
+    public function saveFolderDocument(
+        WorkFolderEntity $folder,
+        UserEntity $author,
+        string $title,
+        string $content,
+    ): array {
+        $document = $this->saveFolderDocumentEntity($folder, $author, $title, $content);
+
+        return [
+            'id' => (string) $document->getId(),
+            'title' => (string) $document->getTitle()->value,
+            'folder' => $folder->getName(),
+        ];
     }
 
     /**

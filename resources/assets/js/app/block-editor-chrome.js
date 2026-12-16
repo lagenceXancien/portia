@@ -114,7 +114,8 @@ class FloatingMenu {
             button.appendChild(label);
 
             if (entry.shortcut) {
-                const shortcut = el('span', 'avata-editor-menu-shortcut');
+                const isChevron = entry.shortcut === '›';
+                const shortcut = el('span', isChevron ? 'avata-editor-menu-chevron' : 'avata-editor-menu-shortcut');
                 shortcut.textContent = entry.shortcut;
                 button.appendChild(shortcut);
             }

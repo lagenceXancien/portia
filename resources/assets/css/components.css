@@ -76,35 +76,13 @@ ul.info {
   @apply flex flex-col gap-1 text-xs list-disc list-inside text-content-dimmed px-3 py-1;
 }
 
-.scrollbar {
-  scrollbar-color: transparent transparent;
-
-  &::-webkit-scrollbar-thumb {
-    background-color: transparent;
-    transition: background-color 150ms ease;
-  }
+.scrollbar,
+.scrollbar-hairline {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 
   &:hover {
-    scrollbar-color: var(--color-line) transparent;
-  }
-
-  &:hover::-webkit-scrollbar-thumb {
-    background-color: var(--color-line);
-
-    &:hover {
-      background-color: var(--color-content-dimmed);
-    }
-  }
-}
-
-.scrollbar-hairline {
-  &::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    border-width: 2.5px;
+    scrollbar-color: var(--scrollbar-thumb-hover) transparent;
   }
 }
 
@@ -126,7 +104,7 @@ ul.info {
 
   & :is(button, a) {
     @apply flex gap-1.5 items-center justify-center h-7 px-3 rounded-[7px]
-      text-[13px] font-medium text-content-dimmed whitespace-nowrap text-center
+      text-[13px] font-normal text-content-dimmed whitespace-nowrap text-center
       bg-transparent border-0 cursor-pointer transition-colors;
 
     & i {
@@ -142,7 +120,7 @@ ul.info {
     }
 
     &.active {
-      @apply bg-main text-content font-semibold;
+      @apply bg-main text-content font-medium;
       box-shadow: 0 0 0 1px var(--color-line-dimmed), 0 1px 2px rgba(16, 24, 40, 0.03);
     }
   }
@@ -160,7 +138,7 @@ ul.info {
   @apply flex items-center gap-5 border-b border-line-dimmed shrink-0;
 
   & :is(button, a) {
-    @apply relative flex gap-1.5 items-center h-10 px-px text-sm font-medium text-content-dimmed
+    @apply relative flex gap-1.5 items-center h-10 px-px text-sm font-normal text-content-dimmed
       whitespace-nowrap bg-transparent border-0 cursor-pointer transition-colors;
 
     & i {
@@ -176,7 +154,7 @@ ul.info {
     }
 
     &.active {
-      @apply text-content font-semibold;
+      @apply text-content font-medium;
 
       &::after {
         content: '';
@@ -187,7 +165,7 @@ ul.info {
 
   /* A count next to a tab: a small grey pill, lime on the active tab. */
   & .tab-count {
-    @apply px-1.5 py-0.5 text-[11px] font-semibold leading-none rounded-full bg-intermediate text-content-dimmed;
+    @apply px-1.5 py-0.5 text-[11px] font-medium leading-none rounded-full bg-intermediate text-content-dimmed;
   }
 
   & button.active .tab-count {
@@ -420,9 +398,9 @@ ul.info {
 /* Design system V2, chantier 2: the entries of the side bar. A line icon in
    the secondary colour; the active entry on white, its icon in the text
    colour, a soft shadow under it. */
-/* Yves, 23/11 (after ElevenLabs): the icon in the text colour, as heavy as its semibold label. */
+/* Harmonized with Claude & Recents: calm secondary line icon at rest, crisp ink on hover/active. */
 .nav-item .nav-item-icon {
-  @apply text-[18px] text-content;
+  @apply text-[17px] text-intermediate-content-dimmed transition-colors;
 }
 
 .nav-item.is-active {
@@ -432,4 +410,35 @@ ul.info {
 .nav-item.is-active .nav-item-icon,
 .nav-item:hover .nav-item-icon {
   @apply text-content;
+}
+
+/* Unified Claude /artifacts–inspired card primitive & functional variants (Projects, Artifacts, Processes/SOPs, Assistants, Library) */
+.aw-card {
+  @apply relative flex flex-col rounded-2xl border border-line-dimmed bg-main text-content transition-colors duration-150;
+
+  &:hover {
+    @apply border-line;
+  }
+}
+
+.aw-card-cover {
+  @apply relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-intermediate flex flex-col items-center justify-center gap-2 p-5 text-center;
+  background-image:
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--color-content) 6%, transparent) 1px, transparent 1px),
+    radial-gradient(circle at 78% 74%, color-mix(in srgb, var(--color-content) 6%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.aw-card-icon-tile {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-line-dimmed bg-main text-content;
+}
+
+.aw-card-editorial-title {
+  font-family: var(--font-family-display);
+  font-weight: 500;
+  @apply text-[0.9375rem] leading-snug text-content line-clamp-2 max-w-[88%];
+}
+
+.aw-card-pill {
+  @apply inline-flex items-center gap-1 rounded-full border border-line-dimmed bg-main/90 px-2 py-0.5 text-[11px] font-medium text-content-dimmed backdrop-blur-xs;
 }

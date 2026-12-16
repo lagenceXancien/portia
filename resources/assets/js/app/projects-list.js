@@ -39,6 +39,9 @@ export const projectsList = () => ({
   trash: false,
   sort: 'recent',
   query: '',
+  searchOpen: false,
+  activeTab: 'all',
+  selectedTeamId: '',
   loading: true,
   mine: [],
   shared: [],
@@ -122,9 +125,154 @@ export const projectsList = () => ({
     } finally {
       this.loading = false;
     }
-    // A team's former page leads here (lot 10 of « Projets »): its section, once drawn.
+    // A team's former page leads here (lot 10 of « Projets »): select its tab directly.
     const hash = typeof window === 'undefined' ? '' : window.location.hash;
-    if (hash.startsWith('#team-')) this.$nextTick?.(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    if (hash.startsWith('#team-')) {
+      const targetId = hash.slice('#team-'.length);
+      if (this.teams.some((team) => String(team.id) === targetId)) {
+        this.selectTeamTab(targetId);
+        return;
+      }
+    }
+    this.reconcileActiveTab();
+  },
+
+  /** Direct tabs when there are up to 4 teams; a single « Teams » tab with a selector beyond that. */
+  useDirectTeamTabs() {
+    return this.teams.length > 0 && this.teams.length <= 4;
+  },
+
+  hasTabsBeyondMine() {
+    return this.shared.length > 0 || this.teams.length > 0;
+  },
+
+  reconcileActiveTab() {
+    if (!this.hasTabsBeyondMine()) {
+      this.activeTab = 'mine';
+      return;
+    }
+    if (this.activeTab === 'shared' && this.shared.length === 0) {
+      this.activeTab = 'all';
+      return;
+    }
+    if (this.activeTab.startsWith('team:')) {
+      const id = this.activeTab.slice('team:'.length);
+      if (!this.teams.some((team) => String(team.id) === id)) {
+        this.activeTab = 'all';
+      } else if (!this.useDirectTeamTabs()) {
+        this.selectedTeamId = id;
+        this.activeTab = 'teams';
+      }
+      return;
+    }
+    if (this.activeTab === 'teams') {
+      if (this.teams.length === 0) {
+        this.activeTab = 'all';
+      } else if (this.useDirectTeamTabs()) {
+        this.activeTab = `team:${this.selectedTeamId || this.teams[0].id}`;
+      } else if (!this.teams.some((team) => String(team.id) === String(this.selectedTeamId))) {
+        this.selectedTeamId = String(this.teams[0].id);
+      }
+    }
+  },
+
+  setTab(tab) {
+    this.activeTab = tab;
+    if (tab === 'teams' && this.teams.length > 0 && !this.teams.some((team) => String(team.id) === String(this.selectedTeamId))) {
+      this.selectedTeamId = String(this.teams[0].id);
+    }
+  },
+
+  selectTeamTab(teamId) {
+    const id = String(teamId || '');
+    if (!id) return;
+    if (this.useDirectTeamTabs()) {
+      this.activeTab = `team:${id}`;
+    } else {
+      this.selectedTeamId = id;
+      this.activeTab = 'teams';
+    }
+  },
+
+  activeTeam() {
+    if (this.activeTab.startsWith('team:')) {
+      const id = this.activeTab.slice('team:'.length);
+      return this.teams.find((team) => String(team.id) === id) || null;
+    }
+    if (this.activeTab === 'teams') {
+      return this.teams.find((team) => String(team.id) === String(this.selectedTeamId)) || this.teams[0] || null;
+    }
+    return null;
+  },
+
+  activeTeamId() {
+    return this.activeTeam()?.id || '';
+  },
+
+  openSearch() {
+    this.searchOpen = true;
+    this.$nextTick?.(() => this.$refs?.query?.focus());
+  },
+
+  closeSearch() {
+    this.query = '';
+    this.searchOpen = false;
+  },
+
+  /** All accessible projects (mine, shared, teams) merged and sorted for the unified Claude-like « All » tab. */
+  allShown() {
+    const byId = new Map();
+    const push = (project) => {
+      if (project?.id && !byId.has(project.id)) byId.set(project.id, project);
+    };
+    this.mine.forEach(push);
+    this.shared.forEach(push);
+    this.teams.forEach((team) => {
+      (this.teamProjects[team.id] || []).forEach((project) => {
+        const withTeam = project?.parent?.type === 'team' && project.parent?.name
+          ? project
+          : { ...project, parent: { id: team.id, name: team.name, type: 'team' } };
+        push(withTeam);
+      });
+    });
+    const list = [...byId.values()].filter((project) => this.matches(project));
+    if (this.sort === 'name') {
+      return list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
+    }
+    return list.sort((a, b) => Number(b.updated_at || b.created_at || 0) - Number(a.updated_at || a.created_at || 0));
+  },
+
+  /** Projects shown in the currently selected tab. */
+  currentProjects() {
+    if (this.activeTab === 'mine') return this.mineShown();
+    if (this.activeTab === 'shared') return this.sharedShown();
+    const team = this.activeTeam();
+    if (team) return this.teamShown(team);
+    return this.allShown();
+  },
+
+  /** Concise creation count for compact Claude-like project cards. */
+  cardCountText(project) {
+    const count = this.card(project).count;
+    if (count === null || count === undefined || count === 0) return '';
+    return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);
+  },
+
+  /** First real image cover for compact card icon tile, or null to show a clean folder icon. */
+  cardThumbnail(project) {
+    const hit = (this.card(project).cover || []).find((tile) => Boolean(tile?.image));
+    return hit ? hit.image : null;
+  },
+
+  /** Discreet scope badge label (team name or « Shared »), omitted when already inside that team's tab. */
+  cardScopeBadge(project) {
+    if (project?.parent?.type === 'team') {
+      if (this.activeTeam() && String(this.activeTeam().id) === String(project.parent.id)) return '';
+      return project.parent.name || __('The team');
+    }
+    if (this.sharedBy(project)) return __('Shared');
+    if (project?.access?.scope === 'WORKSPACE' || project?.access?.scope === 'RESTRICTED') return __('Shared');
+    return '';
   },
 
   changeSort(sort) {
@@ -337,6 +485,7 @@ export const projectsList = () => ({
         window.modal.close('new-team');
         this.teams = [...this.teams, response.data].sort((a, b) => String(a.name).localeCompare(String(b.name)));
         this.teamProjects = { ...this.teamProjects, [response.data.id]: [] };
+        this.selectTeamTab(response.data.id);
         toast.success(__('Team created.'));
         this.manageTeam(response.data);
       })

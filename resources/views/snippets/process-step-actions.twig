@@ -4,9 +4,19 @@
    `pad`: the inset of each block. #}
 {% set pad = pad|default('') %}
 <template x-if="canChoose(run, item)">
-	<div class="flex flex-wrap gap-2 items-center {{ pad }}">
+	<div class="flex flex-col gap-0.5 {{ pad }}" data-testid="process-step-choices">
 		<template x-for="(option, index) in item.node.config.options" :key="index">
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="choose(run, item.node.id, index)" x-text="option"></button>
+			<button type="button"
+				class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+				:class="index === 0 ? 'text-content' : 'text-content-dimmed hover:text-content'"
+				:disabled="busy"
+				@click="choose(run, item.node.id, index)"
+				data-testid="process-choice-followup">
+				<i class="ti ti-corner-down-right text-base shrink-0 transition-colors"
+					:class="index === 0 ? 'text-accent' : 'text-content-super-dimmed group-hover:text-accent'"
+					aria-hidden="true"></i>
+				<span x-text="option"></span>
+			</button>
 		</template>
 	</div>
 </template>
@@ -102,16 +112,60 @@
 		</template>
 	</div>
 </template>
-{# A stopped step (verrou 6, 08/12): tried again, reassigned, or passed so the process goes on. #}
+{# A stopped step (verrou 6, 08/12): calm colleague prompt when the Agent asks for missing info,
+   followed by Claude-style follow-up rows (↳) instead of a row of heavy bordered buttons. #}
 <template x-if="run.status === 'blocked' && item.step?.status === 'blocked'">
-	<div class="flex flex-col gap-2 {{ pad }}">
-		<p class="text-xs text-failure" x-show="item.step?.reason_detail" x-text="reason(item.step.reason, item.step)"></p>
-		<div class="flex flex-wrap gap-2 items-center">
-			<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
-			<template x-if="canReassign(run, item) && !(item.step?.missing_access || []).length">
-				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="startReassign(run, item.node.id)" data-testid="process-step-reassign-toggle"><i class="ti ti-user-share"></i>{{ p__('button', 'Reassign') }}</button>
+	<div class="flex flex-col gap-2.5 {{ pad }}" data-testid="process-step-blocked">
+		<template x-if="item.step?.reason_detail && isInfoRequest(item.step)">
+			<p class="p-3 rounded-xl bg-intermediate/60 text-sm leading-relaxed text-content" data-testid="process-step-info-request" x-text="blockedNotice(item.step)"></p>
+		</template>
+		<template x-if="item.step?.reason_detail && !isInfoRequest(item.step)">
+			<p class="text-xs text-failure" x-text="reason(item.step.reason, item.step)"></p>
+		</template>
+		<div class="flex flex-col gap-0.5 pt-0.5" data-testid="process-step-followups">
+			<template x-if="isInfoRequest(item.step) && typeof $data.submit === 'function'">
+				<button type="button"
+					class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+					:disabled="busy"
+					@click="replyToBlockedStep(run, item)"
+					data-testid="process-step-reply-chat">
+					<i class="ti ti-corner-down-right text-base text-accent shrink-0" aria-hidden="true"></i>
+					<span>{{ p__('button', 'Reply here') }}</span>
+				</button>
 			</template>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'pass')">{{ p__('button', 'Skip this step') }}</button>
+			<button type="button"
+				class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content-dimmed hover:text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+				:disabled="busy"
+				@click="adapt(run, item.node.id, 'retry')"
+				data-testid="process-step-retry">
+				<i class="ti ti-corner-down-right text-base shrink-0 transition-colors" :class="isInfoRequest(item.step) && typeof $data.submit === 'function' ? 'text-content-super-dimmed group-hover:text-accent' : 'text-accent'" aria-hidden="true"></i>
+				<span>{{ p__('button', 'Try again') }}</span>
+			</button>
+			<template x-if="isInfoRequest(item.step) && run.folder_id">
+				<a class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content-dimmed hover:text-content text-start hover:bg-intermediate/70 transition-colors"
+					:href="`/app/work-folders/${run.folder_id}`"
+					data-testid="process-step-open-folder">
+					<i class="ti ti-corner-down-right text-base text-content-super-dimmed group-hover:text-accent shrink-0 transition-colors" aria-hidden="true"></i>
+					<span>{{ __('Open folder') }}</span>
+				</a>
+			</template>
+			<template x-if="canReassign(run, item) && !(item.step?.missing_access || []).length">
+				<button type="button"
+					class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content-dimmed hover:text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+					:disabled="busy"
+					@click="startReassign(run, item.node.id)"
+					data-testid="process-step-reassign-toggle">
+					<i class="ti ti-corner-down-right text-base text-content-super-dimmed group-hover:text-accent shrink-0 transition-colors" aria-hidden="true"></i>
+					<span>{{ p__('button', 'Reassign') }}</span>
+				</button>
+			</template>
+			<button type="button"
+				class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content-dimmed hover:text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+				:disabled="busy"
+				@click="adapt(run, item.node.id, 'pass')">
+				<i class="ti ti-corner-down-right text-base text-content-super-dimmed group-hover:text-accent shrink-0 transition-colors" aria-hidden="true"></i>
+				<span>{{ p__('button', 'Skip this step') }}</span>
+			</button>
 		</div>
 		<template x-if="!(item.step?.missing_access || []).length && reassigning === `${run.id}:${item.node.id}`">
 			<div class="flex flex-wrap gap-2 items-center">

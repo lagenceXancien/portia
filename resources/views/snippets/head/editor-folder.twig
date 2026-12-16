@@ -3,13 +3,12 @@
 <template x-if="item?.work_folder?.id">
 	<div class="flex relative gap-1 items-center min-w-0 shrink" @click.outside="$refs.folderPages.removeAttribute('data-open')" @keydown.escape.window="$refs.folderPages.removeAttribute('data-open')">
 		<button type="button"
-			class="flex gap-1 items-center px-2 py-1 max-w-48 text-sm rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-intermediate-content"
+			class="flex gap-1.5 items-center px-1.5 h-7 max-w-48 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 			@click="$refs.folderPages.toggleAttribute('data-open') && loadFolderPages()"
 			x-tooltip.raw="{{ __('Pages of the folder') }}">
-			<i class="text-base ti ti-folder shrink-0"></i>
 			<span class="truncate" x-text="item.work_folder.name || {{ __('Folder')|json_encode|e('html_attr') }}"></span>
 		</button>
-		<i class="ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+		<span class="text-content-dimmed/45 select-none shrink-0" aria-hidden="true">/</span>
 
 		<div class="menu menu-bl w-[min(20rem,calc(100vw-2rem))] whitespace-normal" x-ref="folderPages">
 			<ul class="overflow-y-auto max-h-80">

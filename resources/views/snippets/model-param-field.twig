@@ -13,18 +13,29 @@
 #}
 <div class="flex flex-col gap-2" x-data="{ meta: paramMeta(f), options: paramOptions(f) }">
 	<template x-if="meta.control !== 'toggle' || options.length > 0">
-		<label>
-			<i class="text-xl ti" :class="meta.icon"></i>
+		<label class="text-xs font-medium text-content-dimmed gap-1.5">
+			<i class="text-sm ti" :class="meta.icon"></i>
 			<span x-text="meta.label"></span>
-			<span class="text-xs font-normal text-content-dimmed" x-show="isFormatField(f)">{{ __('One or more formats') }}</span>
+			<span class="font-normal opacity-80" x-show="isFormatField(f)">· {{ __('One or more formats') }}</span>
 		</label>
 	</template>
 
-	{# Choices: V5's option buttons. #}
-	<template x-if="meta.control !== 'voice' && options.length > 0">
-		<div class="flex flex-wrap gap-1 items-center">
+	{# Short single-choice lists (<= 5 options): calm Claude segmented control tray. #}
+	<template x-if="meta.control !== 'voice' && options.length > 0 && options.length <= 5 && !isFormatField(f)">
+		<div class="tabs flex-wrap w-fit">
 			<template x-for="option in options" :key="option.value">
-				<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg" @click="toggleEnumParam(f, option.value)" :class="isParamOptionActive(f, option.value) ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+				<button type="button" @click="toggleEnumParam(f, option.value)" :class="{ 'active': isParamOptionActive(f, option.value) }">
+					<span x-text="option.label"></span>
+				</button>
+			</template>
+		</div>
+	</template>
+
+	{# Larger or multi-select lists (e.g. aspect ratio formats): compact borderless soft pills. #}
+	<template x-if="meta.control !== 'voice' && options.length > 0 && (options.length > 5 || isFormatField(f))">
+		<div class="flex flex-wrap gap-1.5 items-center">
+			<template x-for="option in options" :key="option.value">
+				<button type="button" class="inline-flex gap-1.5 items-center px-2.5 h-7 text-xs font-medium rounded-lg transition-colors cursor-pointer" @click="toggleEnumParam(f, option.value)" :class="isParamOptionActive(f, option.value) ? 'bg-button text-button-content' : 'bg-intermediate/65 text-content-dimmed hover:bg-intermediate hover:text-content'">
 					<span x-text="option.label"></span>
 				</button>
 			</template>
@@ -33,14 +44,14 @@
 
 	{# On/off: the settings switch. #}
 	<template x-if="meta.control === 'toggle' && options.length === 0">
-		<label class="flex gap-4 justify-between items-center cursor-pointer">
-			<span class="flex gap-2 items-center font-semibold">
-				<i class="text-xl ti" :class="meta.icon"></i>
+		<label class="flex gap-4 justify-between items-center py-0.5 cursor-pointer">
+			<span class="flex gap-2 items-center text-sm font-medium">
+				<i class="text-base ti text-content-dimmed" :class="meta.icon"></i>
 				<span x-text="meta.label"></span>
 			</span>
 
 			<input type="checkbox" class="hidden peer" :checked="params[f.key] === true || params[f.key] === 'true' || params[f.key] === 1 || params[f.key] === '1'" @change="toggleBooleanParam(f)">
-			<span class="block relative w-10 h-6 rounded-3xl transition-all shrink-0 bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+			<span class="block relative w-9 h-5 rounded-full transition-all shrink-0 bg-line peer-checked:bg-success after:h-4 after:w-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 		</label>
 	</template>
 

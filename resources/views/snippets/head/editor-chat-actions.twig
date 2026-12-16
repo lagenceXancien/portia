@@ -1,5 +1,5 @@
-{# Pinning the editor's side conversation, from its head bar "…" menu: the
-   same toggle the conversations library offers on each row. #}
+{# Session actions inside the document side chat's inline "…" menu (Claude pattern:
+   Pin, Share session, Open in Chat — keeping the bar itself calm and unambiguous). #}
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); toggleConversationPin(item)">
 		<i class="ti ti-pin"></i>
@@ -7,3 +7,19 @@
 		<span x-show="item.is_pinned">{{ __('Unpin') }}</span>
 	</button>
 </li>
+<template x-if="!menu.is_temporary">
+	<li>
+		<button type="button" class="menu-item" @click="share(menu)">
+			<i class="ti ti-share-2"></i>
+			{{ p__('button', 'Share') }}
+		</button>
+	</li>
+</template>
+<template x-if="menu.id">
+	<li>
+		<a :href="`app/chat/${menu.id}`" class="menu-item" @click="closeMenu()">
+			<i class="ti ti-arrow-up-right"></i>
+			{{ p__('button', 'Open in Chat') }}
+		</a>
+	</li>
+</template>

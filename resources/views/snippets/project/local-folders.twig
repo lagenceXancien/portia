@@ -4,20 +4,24 @@
    Logic in js/app/project-local-folders.js; the folder is picked with the computer's explorer, which sends
    `companion-folder-picked`. #}
 <div x-data="projectLocalFolders(folder.id)" x-show="folders.length > 0" x-cloak data-testid="project-local-folders">
-	<ul class="flex overflow-x-auto gap-2 no-scrollbar md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4">
+	<ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 		<template x-for="local in folders" :key="local.id">
-			<li class="relative shrink-0 md:shrink group">
-				<button type="button" class="flex gap-2 items-center px-3 w-full h-9 text-sm text-start rounded-xl md:gap-3 md:h-11 box hover:border-line"
+			<li class="relative group">
+				<button type="button" class="flex gap-3.5 items-center px-3.5 py-3 w-full min-h-[4.25rem] text-start rounded-xl border border-line-dimmed/85 bg-intermediate/35 transition-colors hover:bg-intermediate/75 hover:border-line cursor-pointer pe-10"
 					:class="local.available ? '' : 'opacity-60 cursor-default hover:border-line-dimmed'"
 					@click="open(local)" data-testid="project-local-folder"
 					x-tooltip="local.available ? `${local.device_name} · ${local.path}` : (local.online ? `{{ __('This folder is no longer authorized on :computer.')|e('js') }}` : `{{ __('Turn on :computer to open it.')|e('js') }}`).replace(':computer', local.device_name)">
-					<span class="relative shrink-0">
-						<i class="text-base md:text-lg ti ti-folder text-content-dimmed"></i>
-						<i class="absolute -right-1.5 -bottom-1 text-[11px] rounded-sm ti ti-device-laptop bg-main"></i>
+					<span class="flex relative justify-center items-center size-9 rounded-lg bg-main border border-line-dimmed/70 text-content-dimmed group-hover:text-content transition-colors shrink-0">
+						<i class="text-lg ti ti-folder"></i>
+						<i class="absolute -right-1 -bottom-1 text-[11px] rounded-sm ti ti-device-laptop bg-main"></i>
 					</span>
-					<span class="font-semibold truncate max-w-40 md:max-w-none md:grow" x-text="local.label"></span>
-					{# The computer's name is in the tooltip: on the chip it left the folder's name two letters (24/11). #}
-					<span class="rounded-full size-1.5 shrink-0" :class="local.online ? 'bg-accent' : 'bg-line'" aria-hidden="true"></span>
+					<span class="flex flex-col gap-0.5 min-w-0 grow">
+						<span class="text-[14px] font-medium truncate text-content leading-snug" x-text="local.label"></span>
+						<span class="flex items-center gap-1.5 text-xs text-content-dimmed truncate">
+							<span class="rounded-full size-1.5 shrink-0" :class="local.online ? 'bg-accent' : 'bg-line'" aria-hidden="true"></span>
+							<span class="truncate" x-text="local.device_name"></span>
+						</span>
+					</span>
 				</button>
 				<button type="button" class="hidden absolute top-1/2 -translate-y-1/2 end-1.5 size-7 rounded-lg items-center justify-center text-content-dimmed hover:bg-intermediate hover:text-content group-hover:flex"
 					@click.stop="detach(local)" aria-label="{{ __('Remove from the project') }}" x-tooltip.raw="{{ __('Remove from the project (it stays authorized on the computer)') }}">

@@ -15,9 +15,10 @@
 	rename_fn: 'renameFolder',
 	delete_modal: 'work-folder-trash-modal',
 	own_delete_modal: false,
+	before: '/snippets/head/work-folder-path.twig',
 	actions: '/snippets/head/work-folder.twig',
 	share: false,
-	menu_button: false,
+	menu_button: true,
 	uuid: false,
 	menu_details: false,
 	menu_new_tab: false,
@@ -57,9 +58,9 @@
 
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
 
-{# The project's page is as wide as its mockup, and draws « Partager » and « … » in its own header (lot 3 of
-   « Projets »). #}
-{% set main_content_max_width = 'max-w-5xl' %}
+{# Claude-inspired 2-column project workspace: generous fluid padding (bypassing Tailwind .container squeeze) + 1152px max width. #}
+{% set main_container_class = 'w-full px-4 sm:px-6 lg:px-10' %}
+{% set main_content_max_width = 'max-w-[72rem]' %}
 
 {% block title folder.name %}
 
@@ -80,29 +81,35 @@
 {% block template %}
 		{# What ⌘K offers to make here (snippets/palette.twig). #}
 		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, palette: tool.palette, icon: tool.icon, hotkey: tool.hotkey, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
-		{% include "/snippets/project/header.twig" %}
 
+		<div class="flex flex-col lg:flex-row lg:items-start lg:gap-12 min-w-0 pb-20 sm:pb-8">
+			{# Primary column: title, inline composer, tabs, creations & recent conversations. #}
+			<div class="flex flex-col flex-1 gap-5 min-w-0">
+				{% include "/snippets/project/header.twig" %}
 
-	{# Until the overview lands: the rows' skeleton, as in the library. #}
-	<div class="flex flex-col gap-1" data-work-folder-skeleton x-show="loading.tasks && loading.items" aria-hidden="true">
-		{% for i in range(1, 4) %}
-			<div class="flex gap-3 items-center p-3 box">
-				<div class="avatar loading"></div>
-				<div>
-					<div class="my-0.5 w-40 h-5 loading"></div>
-					<div class="my-0.5 w-56 h-4 loading"></div>
+				{# Until the overview lands: quiet skeleton rows. #}
+				<div class="flex flex-col gap-2" data-work-folder-skeleton x-show="loading.tasks && loading.items" aria-hidden="true">
+					{% for i in range(1, 4) %}
+						<div class="flex gap-3 items-center p-3 rounded-xl border border-line-dimmed/70">
+							<div class="avatar loading"></div>
+							<div>
+								<div class="my-0.5 w-40 h-5 loading"></div>
+								<div class="my-0.5 w-56 h-4 loading"></div>
+							</div>
+						</div>
+					{% endfor %}
+				</div>
+
+				<div class="flex flex-col min-w-0 gap-5" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
+					{% include "/snippets/project/all.twig" %}
+					{% include "/snippets/project/todo.twig" %}
+					{% include "/snippets/project/know.twig" %}
 				</div>
 			</div>
-		{% endfor %}
-	</div>
 
-	{# A project's tabs sit 20 px under its header, as in the mockup. #}
-	<div class="flex flex-col min-w-0 gap-5 md:-mt-3 pb-20 sm:pb-0" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
-		{% include "/snippets/project/all.twig" %}
-		{% include "/snippets/project/todo.twig" %}
-		{% include "/snippets/project/know.twig" %}
-
-	</div>
+			{# Sticky right context rail (Claude project knowledge grammar): Instructions, Contexte, Mémoire, Style, À faire, Visibilité. #}
+			{% include "/snippets/project/context-rail.twig" %}
+		</div>
 
 		<modal-element name="work-folder-profile">
 			<x-form>

@@ -1,28 +1,27 @@
-{# A chat about this folder (14/11): its Agents work in it, the folder already joined. It goes back to the folder's
-   latest conversation, where its Agent left off; a new one when there is none (each click opened a new one). #}
+{# Claude top-bar grammar: one labeled ghost action (« Discuss ») + pure 28x28 icon panel toggle (« Details »). #}
 <template x-if="item && item.access?.capabilities?.create_child !== false">
 	<a
 		:href="`/app/chat?work_folder_id=${item.id}`"
 		@click.prevent="api.get('/library/conversations', { limit: 1, work_folder: item.id })
 			.then((response) => { const last = (response.data?.data || [])[0]; window.location.href = last ? `/app/chat/${last.id}` : $el.href; })
 			.catch(() => { window.location.href = $el.href; })"
-		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
+		class="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[13px] font-normal text-content-dimmed hover:text-content transition-colors hover:bg-intermediate"
 		data-testid="folder-chat-button">
-		<i class="ti ti-message-dots text-lg"></i>
+		<i class="ti ti-message-dots text-base" aria-hidden="true"></i>
 		<span class="hidden sm:inline">{{ p__('button', 'Discuss') }}</span>
 	</a>
 </template>
 
-{# The folder's profile, one click away (11/11): it was hidden among a dozen entries of « … ». #}
 <template x-if="item">
 	<button
 		type="button"
-		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
+		class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 		:class="isPaneOpen('details') ? 'bg-intermediate text-content' : ''"
 		data-testid="folder-details-button"
 		:aria-pressed="isPaneOpen('details')"
+		aria-label="{{ p__('button', 'Details') }}"
+		x-tooltip.raw="{{ p__('button', 'Details') }}"
 		@click="togglePane('details')">
-		<i class="ti ti-layout-sidebar-right text-lg"></i>
-		<span class="hidden sm:inline">{{ p__('button', 'Details') }}</span>
+		<i class="ti ti-layout-sidebar-right text-base" aria-hidden="true"></i>
 	</button>
 </template>

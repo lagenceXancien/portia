@@ -58,6 +58,9 @@
 	buttons: '/snippets/head/chat.twig',
 	actions: '/snippets/head/chat-actions.twig',
 	before: '/snippets/head/chat-project.twig',
+	share_label: true,
+	menu_new_tab: false,
+	menu_read: false,
 } %}
 {% set xdata %}
 chat(
@@ -120,8 +123,8 @@ chat(
 	{% endif %}
 
 	{# Avatawork's work pane (deliverables, sources, automations), beside
-	   Details and Canvas; the head bar's "…" menu toggles it. #}
-	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
+	   Details and Canvas; `data-resizable` opts into #sidebar-resizer (300–560 px). #}
+	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work" data-resizable>
 		{% include "snippets/chat/side-panel.twig" %}
 	</div>
 
@@ -152,16 +155,16 @@ chat(
 
 					<div class="flex flex-col gap-2 items-center">
 						<template x-if="assistant">
-							<div class="flex flex-col gap-1 items-center">
-								<h1 x-text="assistant.name"></h1>
-								<p class="text-lg font-light" x-text="assistant.description"></p>
+							<div class="flex flex-col gap-1.5 items-center">
+								<h1 class="heading-editorial" x-text="assistant.name"></h1>
+								<p class="text-sm text-content-dimmed max-w-md" x-text="assistant.description"></p>
 							</div>
 						</template>
 
 						<template x-if="!assistant">
-							<div class="flex flex-col gap-1 items-center">
-								<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
-								<p class="text-lg font-light text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
+							<div class="flex flex-col gap-1.5 items-center">
+								<h1 class="heading-editorial">{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
+								<p class="text-sm text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
 							</div>
 						</template>
 
@@ -244,7 +247,7 @@ chat(
 						</div>
 					</template>
 
-					<div class="flex flex-col gap-6 md:gap-10 mt-6"
+					<div class="flex flex-col gap-3 md:gap-4 mt-4 pb-10"
 						@connector-view:message.window="sendFromInterface($event.detail)">
 						<template x-for="node in tree" :key="node.children[node.index]?.id">
 							{# Le dernier échange réserve une hauteur d'écran pendant la
@@ -259,7 +262,7 @@ chat(
 								{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
 								<template x-if="node.children.length > 1">
-									<div data-branch-nav class="flex gap-1 items-center ps-8 mt-2 text-xs text-content-dimmed">
+									<div data-branch-nav class="flex gap-1 items-center mt-1.5 text-xs text-content-dimmed" :class="node.children[node.index]?.role === 'user' ? 'justify-end' : ''">
 										<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
 											<i class="text-xs ti ti-chevron-left rtl:rotate-180 block"></i>
 										</button>
@@ -277,18 +280,34 @@ chat(
 								</template>
 
 								<template x-if="compactionForMessage(node.children[node.index]?.id)">
-									<div class="mt-4 border-t border-b border-line-dimmed py-2.5 text-xs text-content-dimmed" data-testid="compaction-checkpoint">
-										<button type="button"
-											class="flex w-full items-center gap-2 text-start hover:text-content"
-											@click="toggleCompactionExpanded(compactionForMessage(node.children[node.index]?.id).id)">
-											<i class="ti ti-arrows-minimize text-sm"></i>
-											<span class="font-medium" x-text="`{{ __('Conversation compacted · :count earlier messages summarized') }}`.replace(':count', compactionForMessage(node.children[node.index]?.id).compacted_message_count)"></span>
-											<i class="ti ms-auto text-sm" :class="expandedCompactions[compactionForMessage(node.children[node.index]?.id).id] ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
-										</button>
-										<div class="mt-2 whitespace-pre-line rounded-xl border border-line-dimmed bg-line-super-dimmed/40 p-3 text-content"
-											x-show="expandedCompactions[compactionForMessage(node.children[node.index]?.id).id]"
-											x-cloak
-											x-text="compactionForMessage(node.children[node.index]?.id).summary"></div>
+									<div class="mt-5 mb-2 flex flex-col gap-3" data-testid="compaction-checkpoint">
+										<div class="flex items-center gap-3">
+											<span class="h-px flex-1 bg-line-dimmed/80" aria-hidden="true"></span>
+											<button type="button"
+												class="avata-compaction-trigger inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer select-none"
+												:class="expandedCompactions[compactionForMessage(node.children[node.index]?.id)?.id] ? 'border-line bg-intermediate/80 text-content' : 'border-line-dimmed/80 bg-main text-content-dimmed hover:border-line hover:bg-intermediate/55 hover:text-content'"
+												:aria-expanded="Boolean(expandedCompactions[compactionForMessage(node.children[node.index]?.id)?.id])"
+												@click="toggleCompactionExpanded(compactionForMessage(node.children[node.index]?.id)?.id)">
+												<i class="ti ti-arrows-minimize text-[13px] opacity-75"></i>
+												<span x-text="`{{ __('Conversation compacted · :count earlier messages summarized') }}`.replace(':count', compactionForMessage(node.children[node.index]?.id)?.compacted_message_count ?? '')"></span>
+												<i class="ti ti-chevron-down text-xs opacity-70 transition-transform duration-150"
+													:class="expandedCompactions[compactionForMessage(node.children[node.index]?.id)?.id] && 'rotate-180'"></i>
+											</button>
+											<span class="h-px flex-1 bg-line-dimmed/80" aria-hidden="true"></span>
+										</div>
+
+										<div class="avata-compaction-panel rounded-2xl border border-line-dimmed/80 px-5 py-4 max-h-[32rem] overflow-y-auto scrollbar-hairline"
+											x-show="expandedCompactions[compactionForMessage(node.children[node.index]?.id)?.id]"
+											x-transition:enter="transition ease-out duration-150"
+											x-transition:enter-start="opacity-0 -translate-y-1"
+											x-transition:enter-end="opacity-100 translate-y-0"
+											x-transition:leave="transition ease-in duration-100"
+											x-transition:leave-start="opacity-100 translate-y-0"
+											x-transition:leave-end="opacity-0 -translate-y-1"
+											x-cloak>
+											<x-markdown class="avata-compaction-markdown block"
+												x-effect="const s = compactionForMessage(node.children[node.index]?.id)?.summary || ''; if (typeof $el.setContent === 'function') { $el.setContent(s); } else { $el.setAttribute('content', s); }"></x-markdown>
+										</div>
 									</div>
 								</template>
 							</div>
@@ -298,7 +317,7 @@ chat(
 						   (tab closed mid-stream, request failed): offer the start
 						   the page would have made on arrival. #}
 						<template x-if="canResumePreset">
-							<div class="flex ps-8">
+							<div class="flex">
 								<button type="button" class="button button-sm" @click="generateFrom(getLastMessage().id)">
 									{{ p__('button', 'Generate') }}
 								</button>
@@ -345,7 +364,7 @@ chat(
 	   the first message sends it back to the bottom. A phone keeps it at the bottom, under the thumb.
 	   Raised by the shrinking space after it (08/12): a fixed 30vh margin made a short screen, a banner or a card
 	   overflow, and the whole page scrolled, the box with it. #}
-	<div class="sticky bottom-0 z-40 mt-auto">
+	<div class="sticky bottom-0 z-40 has-[modal-element.open]:z-50 mt-auto">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		{# Opaque under the box (08/12): the thread no longer shows between the box, the project line and the footer. #}
@@ -360,7 +379,7 @@ chat(
 						<span class="min-w-0 truncate">
 							<span x-text="$store.canvas.comments.length"></span>
 							<span x-text="$store.canvas.comments.length === 1 ? {{ __('comment on')|json_encode|e('html_attr') }} : {{ __('comments on')|json_encode|e('html_attr') }}"></span>
-							<span class="font-bold" x-text="$store.canvas.commentTitle"></span>
+							<span class="font-semibold" x-text="$store.canvas.commentTitle"></span>
 						</span>
 
 						<div class="flex gap-1 items-center ms-auto shrink-0">
@@ -405,43 +424,60 @@ chat(
 				</div>
 			</template>
 
-			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true} %}
-
-			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
-			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
-				<p class="mt-2 text-xs text-center text-content-dimmed" data-testid="chat-project-line" x-text="`{{ __('Everything this conversation makes is filed in « :name ».')|e('js') }}`.replace(':name', workFolder.name)"></p>
+			{# Fixed Process Progression Strip docked flush above the composer bar (outside the conversation). #}
+			<template x-if="!pendingQuestions && bottomWorkflowParts.length > 0">
+				<div class="flex flex-col" data-testid="workflow-bottom-dock">
+					<template x-for="docked in bottomWorkflowParts" :key="docked.key">
+						<div x-data="{ get group() { return { part: docked.part }; } }">
+							{% include "/snippets/chat/workflow-card.twig" with { docked: true } %}
+						</div>
+					</template>
+				</div>
 			</template>
 
-			{# Empty Chat: max 3 discrete process chips + « All processes… » opening the ⌘K-style search modal (UX PR 5). #}
-			<div class="flex flex-wrap gap-1.5 justify-center items-center mt-3"
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
+
+			{# Empty Chat: Claude-style 3-column editorial mini-cards aligned to composer width + calm header row (UX PR 5). #}
+			<div class="mt-6 flex flex-col gap-2.5"
 				x-show="!conversation && !assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"
 				x-cloak
 				data-testid="chat-process-chips">
-				<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
+				<div class="flex items-center justify-between px-1">
+					<span class="text-xs font-medium text-content-dimmed">{{ p__('nav', 'Processes') }}</span>
 					<button type="button"
-						class="inline-flex gap-1.5 items-center px-3 h-8 max-w-64 text-xs font-medium rounded-full border transition-colors cursor-pointer bg-main border-line-dimmed text-content-dimmed hover:text-content hover:border-line hover:bg-intermediate"
-						:disabled="isProcessing"
-						@click="launchProcessInChat(proc)"
-						data-testid="chat-process-chip">
-						<i class="text-sm ti ti-route shrink-0" aria-hidden="true"></i>
-						<span class="truncate" x-tooltip="proc.name" x-text="proc.name"></span>
+						class="inline-flex items-center gap-0.5 text-xs font-normal text-content-dimmed hover:text-content transition-colors cursor-pointer"
+						x-show="launchableProcessesTotal > 3" x-cloak
+						@click="openProcessLauncher()"
+						data-testid="chat-process-all">
+						<span>{{ __('View all') }}</span>
+						<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
 					</button>
-				</template>
-				<button type="button"
-					class="inline-flex gap-1 items-center px-2.5 h-8 text-xs font-medium rounded-full transition-colors cursor-pointer text-content-dimmed hover:text-content hover:bg-intermediate"
-					x-show="launchableProcessesTotal > 3" x-cloak
-					@click="openProcessLauncher()"
-					data-testid="chat-process-all">
-					<span>{{ __('All processes…') }}</span>
-					<i class="text-xs ti ti-search" aria-hidden="true"></i>
-				</button>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+					<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
+						<button type="button"
+							class="group/proc flex flex-col justify-between gap-2.5 p-3.5 text-start rounded-2xl border border-line-dimmed/85 bg-main hover:border-line hover:bg-intermediate/40 transition-colors cursor-pointer min-w-0 disabled:opacity-50"
+							:disabled="isProcessing"
+							@click="launchProcessInChat(proc)"
+							data-testid="chat-process-chip">
+							<div class="flex items-center justify-between gap-2 w-full">
+								<span class="grid place-items-center size-7 rounded-lg bg-intermediate/80 text-content-dimmed group-hover/proc:text-content transition-colors shrink-0">
+									<i class="text-sm ti ti-route" aria-hidden="true"></i>
+								</span>
+								<i class="text-sm ti ti-arrow-up-right text-content-dimmed opacity-0 group-hover/proc:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
+							</div>
+							<div class="flex flex-col gap-0.5 min-w-0">
+								<span class="text-[13px] font-medium text-content leading-snug line-clamp-2" x-text="proc.name"></span>
+								<span class="text-xs text-content-dimmed truncate"
+									x-text="proc.description || (proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
+							</div>
+						</button>
+					</template>
+				</div>
 			</div>
 
 			{% include "/snippets/library/work-folder-link-modal.twig" %}
-
-			<p class="py-2.5 text-[11px] text-center text-content-super-dimmed bg-main">
-				{{ __('AI can make mistakes. Check important information.') }}
-			</p>
 		</div>
 	</div>
 	<div class="hidden min-h-0 md:block grow basis-0 max-h-[30vh]" x-show="!conversation" aria-hidden="true"></div>

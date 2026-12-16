@@ -346,22 +346,53 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
   });
 
   describe('WhatsApp-style & zero-new-component template contracts', () => {
-    it('renders workflow-card.twig as a peer WhatsApp participant without 44-step inline wall, 44-dash bar, or floating Stop', () => {
+    it('renders workflow-card.twig as a pure read-only progress strip without inline interactions, 44-step wall, 44-dash bar, or floating Stop', () => {
       const tpl = readTemplate('snippets/chat/workflow-card.twig');
 
-      // Peer WhatsApp participant geometry aligned flush with Chat & Agents.
+      // Peer WhatsApp participant geometry aligned flush with Chat & Agents — strictly progress only.
       expect(tpl).toContain('-ms-8');
       expect(tpl).toContain('data-testid="workflow-card"');
-      expect(tpl).toContain('data-testid="workflow-step-yours"');
+      expect(tpl).toContain('data-testid="workflow-unified-card"');
       expect(tpl).toContain('focusProcessRun(');
       expect(tpl).toContain('progress(run).percent');
-      // Removed noise: no 44-dash segments, no full inline <ol> step wall, no floating Stop in Chat feed,
-      // and soft borderless progress zone instead of double stacked bordered boxes.
+      // Pure progression: zero inline step actions/forms, zero 44-dash segments, zero full inline <ol> wall, zero floating Stop.
+      expect(tpl).not.toContain('process-step-actions.twig');
+      expect(tpl).not.toContain('workflow-step-yours');
+      expect(tpl).not.toContain('workflow-compact-toggle');
       expect(tpl).not.toContain('w-5 h-1');
       expect(tpl).not.toContain('workflow-card-stop');
       expect(tpl).not.toContain('workflow-card-menu');
       expect(tpl).not.toContain('<ol ');
       expect(tpl).not.toContain('border border-line-dimmed bg-main');
+    });
+
+    it('keeps downstream phases visible when a decision loops back to an earlier step while active', () => {
+      const loopedRun = {
+        status: 'active',
+        nodes: [
+          { id: 's', type: 'start' },
+          { id: 'ask', type: 'task', label: 'Poser les questions', config: { phase: '1. Qualifier' } },
+          { id: 'decide', type: 'choice', label: 'Poursuit-on ?', config: { phase: '1. Qualifier', options: ['Lead qualifié', 'À clarifier'] } },
+          { id: 'prop', type: 'task', label: 'Rédiger proposition', config: { phase: '2. Recommandation' } },
+          { id: 'e', type: 'end' },
+        ],
+        edges: [
+          { from: 's', to: 'ask', port: 'next' },
+          { from: 'ask', to: 'decide', port: 'next' },
+          { from: 'decide', to: 'ask', port: 'choice:1' },
+          { from: 'decide', to: 'prop', port: 'choice:0' },
+          { from: 'prop', to: 'e', port: 'next' },
+        ],
+        steps: {
+          ask: { status: 'active' },
+          decide: { status: 'done', port: 'choice:1' },
+        },
+      };
+
+      const reachable = processRuns.reachableNodeIds(loopedRun);
+      expect(reachable.has('ask')).toBe(true);
+      expect(reachable.has('decide')).toBe(true);
+      expect(reachable.has('prop')).toBe(true);
     });
 
     it('renders dedicated null-safe Process view inside the existing right side pane with collapsible phases and off-path toggle', () => {

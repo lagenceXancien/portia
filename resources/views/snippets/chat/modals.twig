@@ -12,58 +12,54 @@
 {% include "/snippets/models-modal.twig" with { modal_name: "modalName('models')" } %}
 
 <modal-element :name="modalName('chat-options')">
-	<form @submit.prevent="applyOptions" class="flex flex-col gap-6 modal">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
+	<form @submit.prevent="applyOptions" class="flex flex-col gap-0 p-0 modal md:w-[min(30rem,calc(100%_-_3rem))]">
+		<div class="flex justify-between items-center px-5 py-4 border-b border-line-dimmed">
+			<h2 class="text-base font-medium">{{ p__('heading', 'Options') }}</h2>
 
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
-		<div>
-			<label>{{ p__('label', 'Model & assistant') }}</label>
+		<div class="flex flex-col gap-2 px-5 py-5">
+			<label class="text-xs font-medium text-content-dimmed">{{ p__('label', 'Model & assistant') }}</label>
 
-			<button type="button" class="flex relative gap-2 items-center mt-1 w-full text-start box hover:border-line group" @click="openAssistantList()">
-				<div class="relative shrink-0"><x-avatar class="mt-0.5" :icon="options?.assistant ? 'box' : 'sparkles'" :src="options?.assistant ? options.assistant.avatar : {{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+			<button type="button" class="flex relative gap-3 items-center px-3 py-2.5 w-full rounded-xl bg-intermediate/60 hover:bg-intermediate transition-colors text-start cursor-pointer group" @click="openAssistantList()">
+				<div class="relative shrink-0"><x-avatar class="avatar-sm" :icon="options?.assistant ? 'box' : 'sparkles'" :src="options?.assistant ? options.assistant.avatar : {{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 				</div>
 
-				<div class="grow">
-					<div class="flex gap-2 items-start">
-						<h3 x-text="options?.assistant ? options.assistant.name : {{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}" class="line-clamp-1"></h3>
-					</div>
+				<div class="min-w-0 grow">
+					<h3 x-text="options?.assistant ? options.assistant.name : {{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}" class="text-sm font-medium truncate"></h3>
 
 					<template x-if="options?.assistant && options.assistant.expertise">
-						<div class="text-sm text-content-dimmed" x-text="options.assistant.expertise"></div>
+						<div class="text-xs text-content-dimmed truncate" x-text="options.assistant.expertise"></div>
 					</template>
 
 					<template x-if="!options?.assistant">
-						<div class="text-sm text-content-dimmed">
+						<div class="text-xs text-content-dimmed truncate">
 							{{ __('Universal AI bot') }}
 						</div>
 					</template>
 				</div>
 
-				<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
+				<i class="text-base ti ti-selector text-content-dimmed shrink-0"></i>
 			</button>
 
-			<button type="button" class="flex relative gap-2 items-center mt-1 w-full text-start box hover:border-line group" @click="modal.open(modalName('models'))">
-				<x-avatar :mask="options?.adapter?.model.icon || options?.adapter?.model.provider?.icon || options?.adapter?.icon" :icon="!options?.adapter?.model.icon && !options?.adapter?.model.provider?.icon && !options?.adapter?.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
+			<button type="button" class="flex relative gap-3 items-center px-3 py-2.5 w-full rounded-xl bg-intermediate/60 hover:bg-intermediate transition-colors text-start cursor-pointer group" @click="modal.open(modalName('models'))">
+				<x-avatar :mask="options?.adapter?.model.icon || options?.adapter?.model.provider?.icon || options?.adapter?.icon" :icon="!options?.adapter?.model.icon && !options?.adapter?.model.provider?.icon && !options?.adapter?.icon ? 'cpu' : null" class="contain avatar-sm avatar-outline shrink-0"></x-avatar>
 
-				<div class="grow">
-					<div class="flex gap-2 items-start">
-						<h3 x-text="options?.adapter ? options.adapter.model.name : `{{ __('Choose model') }}`" class="line-clamp-1"></h3>
-					</div>
+				<div class="min-w-0 grow">
+					<h3 x-text="options?.adapter ? options.adapter.model.name : `{{ __('Choose model') }}`" class="text-sm font-medium truncate"></h3>
 
 					<template x-if="options?.adapter">
-						<div class="text-sm text-content-dimmed" x-text="options.adapter.model.provider?.name || options.adapter.name"></div>
+						<div class="text-xs text-content-dimmed truncate" x-text="options.adapter.model.provider?.name || options.adapter.name"></div>
 					</template>
 				</div>
 
-				<i class="mt-1 text-2xl ti ti-selector text-content-dimmed"></i>
+				<i class="text-base ti ti-selector text-content-dimmed shrink-0"></i>
 			</button>
 		</div>
 
-		<div>
-			<button type="submit" class="w-full button" :disabled="hasActiveGeneration">
+		<div class="flex justify-end px-5 py-3.5 border-t border-line-dimmed">
+			<button type="submit" class="button button-sm px-4" :disabled="hasActiveGeneration">
 				{{ p__('button', 'Confirm') }}
 			</button>
 		</div>
@@ -71,137 +67,235 @@
 </modal-element>
 
 <modal-element :name="modalName('assistant-list-modal')">
-	<div class="flex flex-col gap-6 modal">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl">{{ p__('heading', 'Assistants') }}</h2>
+	<div class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]">
+		<div class="flex justify-between items-center px-5 py-4 border-b border-line-dimmed shrink-0">
+			<h2 class="text-base font-medium">{{ p__('heading', 'Assistants') }}</h2>
 
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
-		<div class="flex flex-col gap-2">
-			<input type="text" class="mt-2 input" placeholder="{{ __('Search assistants') }}" x-model="query">
+		<div class="px-5 pt-3.5 pb-2 shrink-0">
+			<div class="relative">
+				<i class="absolute start-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+				<input type="search" class="w-full h-9 ps-9 pe-3 text-sm rounded-xl bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" placeholder="{{ __('Search assistants') }}" x-model="query">
+			</div>
+		</div>
 
-			<div class="scroll-area">
-				<div class="grid grid-cols-2 gap-1">
-					<div class="relative flex group">
-						<button type="button" @click="chooseAssistant(null)" class="box w-full flex flex-col items-center text-center gap-4">
-							<div class="flex flex-col items-center gap-2">
-								<x-avatar icon="box" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}" :title="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></x-avatar>
+		<div class="px-3 pb-4 min-h-0 overflow-y-auto overscroll-contain scrollbar max-h-[24rem]">
+			<div class="flex flex-col gap-0.5">
+				<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="!assistant ? 'bg-intermediate/70' : null">
+					<button type="button" @click="chooseAssistant(null)" class="flex gap-3 items-center py-2.5 px-2.5 w-full min-w-0 text-start cursor-pointer">
+						<x-avatar class="avatar-sm shrink-0" icon="box" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}" :title="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></x-avatar>
 
-								<div class="flex flex-col items-center">
-									<h3 class="text-sm line-clamp-1" x-text="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></h3>
-									<div class="text-xs text-content-dimmed line-clamp-1">{{ __('Universal AI bot') }}</div>
-								</div>
-							</div>
-						</button>
-					</div>
+						<span class="flex flex-col min-w-0 grow gap-0.5">
+							<span class="text-sm font-medium truncate" x-text="{{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></span>
+							<span class="text-xs text-content-dimmed truncate">{{ __('Universal AI bot') }}</span>
+						</span>
 
-					<template x-for="a in assistants" :key="a.id">
-						<template x-if="search(query, a, 'assistant')">
-							<div class="relative flex group" :class="a.granted ? null : 'opacity-50 hover:opacity-100'">
-								<button type="button" @click="chooseAssistant(a)" class="box w-full flex flex-col text-center items-center gap-4">
-									<div class="flex flex-col items-center gap-2">
-										<div class="relative"><x-avatar icon="box" :src="a.avatar" :title="a.name"></x-avatar>
-										</div>
-
-										<div class="flex flex-col">
-											<h3 class="text-sm line-clamp-1" x-text="a.name" :title="a.name"></h3>
-											<template x-if="a.expertise">
-												<div class="text-xs text-content-dimmed line-clamp-1" x-text="a.expertise"></div>
-											</template>
-										</div>
-									</div>
-
-									<template x-if="a.description">
-										<p x-text="a.description" class="text-xs text-content-dimmed line-clamp-3"></p>
-									</template>
-
-									<template x-if="!a.granted">
-										<span class="flex items-center justify-center w-full gap-1">
-											<i class="ti ti-diamond"></i>
-											<span class="text-xs">{{ __('Upgrade plan') }}</span>
-										</span>
-									</template>
-								</button>
-
-								<template x-if="a.granted && !a.pinned">
-									<button type="button" class="ti ti-pin text-base opacity-0 group-hover:opacity-100 text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Pin') }}" @click="togglePin(a, 'assistant')"></button>
-								</template>
-
-								<template x-if="a.granted && a.pinned">
-									<button type="button" class="ti ti-pinned-filled text-base text-content-dimmed hover:text-content absolute top-7 right-4" x-tooltip.raw="{{ __('Unpin') }}" @click="togglePin(a, 'assistant')"></button>
-								</template>
-
-								<template x-if="!a.granted">
-									<a href="app/billing" class="full"></a>
-								</template>
-							</div>
-						</template>
-					</template>
+						<i class="text-base ti ti-check text-content shrink-0" x-show="!assistant" aria-hidden="true"></i>
+					</button>
 				</div>
+
+				<template x-for="a in assistants" :key="a.id">
+					<template x-if="search(query, a, 'assistant')">
+						<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="[a.granted ? null : 'opacity-50 hover:opacity-100', assistant?.id === a.id ? 'bg-intermediate/70' : null]">
+							<button type="button" @click="chooseAssistant(a)" class="flex gap-3 items-center py-2.5 ps-2.5 pe-2 w-full min-w-0 text-start cursor-pointer">
+								<x-avatar class="avatar-sm shrink-0" icon="box" :src="a.avatar" :title="a.name"></x-avatar>
+
+								<span class="flex flex-col min-w-0 grow gap-0.5">
+									<span class="flex items-center gap-1.5 min-w-0">
+										<span class="text-sm font-medium truncate" x-text="a.name" :title="a.name"></span>
+										<template x-if="a.expertise && a.expertise.trim().toLowerCase() !== (a.name || '').trim().toLowerCase()">
+											<span class="text-xs text-content-dimmed truncate" x-text="'· ' + a.expertise"></span>
+										</template>
+									</span>
+
+									<template x-if="a.description && a.description.trim().toLowerCase() !== (a.name || '').trim().toLowerCase() && a.description.trim().toLowerCase() !== (a.expertise || '').trim().toLowerCase()">
+										<span x-text="a.description" class="text-xs text-content-dimmed truncate"></span>
+									</template>
+								</span>
+
+								<span class="flex items-center gap-1.5 shrink-0">
+									<template x-if="!a.granted">
+										<i class="text-sm ti ti-lock text-content-dimmed" x-tooltip.raw="{{ __('Upgrade plan') }}"></i>
+									</template>
+									<template x-if="a.granted && assistant?.id === a.id">
+										<i class="text-base ti ti-check text-content"></i>
+									</template>
+								</span>
+							</button>
+
+							<template x-if="a.granted && !a.pinned">
+								<button type="button" class="flex justify-center items-center size-7 me-1 rounded-lg opacity-0 group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 cursor-pointer" x-tooltip.raw="{{ __('Pin') }}" aria-label="{{ __('Pin') }}" @click="togglePin(a, 'assistant')">
+									<i class="text-sm ti ti-pin"></i>
+								</button>
+							</template>
+
+							<template x-if="a.granted && a.pinned">
+								<button type="button" class="flex justify-center items-center size-7 me-1 rounded-lg text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 cursor-pointer" x-tooltip.raw="{{ __('Unpin') }}" aria-label="{{ __('Unpin') }}" @click="togglePin(a, 'assistant')">
+									<i class="text-sm ti ti-pinned-filled"></i>
+								</button>
+							</template>
+
+							<template x-if="!a.granted">
+								<a href="app/billing" class="full"></a>
+							</template>
+						</div>
+					</template>
+				</template>
 			</div>
 		</div>
 	</div>
 </modal-element>
 
-{# Avatawork: the work folder a conversation reads from. The assistants
-   modal's pattern — search, one-column list of boxes, check on the current. #}
+{# Avatawork: the work folder a conversation reads from. #}
 <modal-element :name="modalName('work-folder-context')">
-	<div class="flex flex-col gap-6 modal">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl">{{ p__('heading', 'Work context') }}</h2>
+	<div class="flex flex-col gap-0 p-0 modal md:w-[min(32rem,calc(100%_-_3rem))]" data-testid="work-folder-context-modal">
+		<div class="flex justify-between items-start gap-3 px-5 py-4 border-b border-line-dimmed shrink-0">
+			<div class="min-w-0">
+				<h2 class="text-base font-medium">{{ p__('heading', 'Work context') }}</h2>
+				<template x-if="pendingProcessLaunch">
+					<p class="mt-0.5 text-xs leading-snug text-content-dimmed line-clamp-2" data-testid="work-folder-pending-process"
+						x-text="({{ __('Choose or create a project to launch « :name »')|json_encode|e('html_attr') }}).replace(':name', pendingProcessLaunch.name || '')"></p>
+				</template>
+			</div>
 
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
-		<div class="flex flex-col gap-2">
-			<input type="search" class="mt-2 input" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="workFolderQuery">
+		<div class="px-5 pt-3.5 pb-2 shrink-0 flex flex-col gap-2">
+			<div class="relative">
+				<i class="absolute start-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none ti ti-search text-content-dimmed" aria-hidden="true"></i>
+				<input type="search" class="w-full h-9 ps-9 pe-3 text-sm rounded-xl bg-intermediate/75 border border-transparent focus:border-line focus:bg-main outline-none transition-colors placeholder:text-content-dimmed" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="workFolderQuery">
+			</div>
 
-			<div class="scroll-area">
-				<div class="flex flex-col gap-1">
-					<button type="button" class="box flex items-center gap-3 text-start hover:border-line" @click="clearWorkFolder()">
-						<x-avatar icon="folder-off"></x-avatar>
+			<div role="tablist" data-testid="work-folder-tabs"
+				x-show="!workFolderQuery.trim() && (workFolderCountByTab('subfolders') > 0 || workFolderCountByTab('teams') > 0)"
+				class="flex items-center gap-1 border-b border-line-dimmed -mx-5 px-5 pt-0.5">
+				<button type="button" role="tab" data-testid="work-folder-tab-projects"
+					:aria-selected="(workFolderTab === 'projects').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'projects' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'projects'">
+					<span>{{ p__('button', 'Projects') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-show="workFolderCountByTab('projects') > 0" x-text="workFolderCountByTab('projects')"></span>
+				</button>
+
+				<button type="button" role="tab" data-testid="work-folder-tab-subfolders"
+					x-show="workFolderCountByTab('subfolders') > 0"
+					:aria-selected="(workFolderTab === 'subfolders').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'subfolders' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'subfolders'; workFolderCreateOpen = false">
+					<span>{{ p__('button', 'Subfolders') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-text="workFolderCountByTab('subfolders')"></span>
+				</button>
+
+				<button type="button" role="tab" data-testid="work-folder-tab-teams"
+					x-show="workFolderCountByTab('teams') > 0"
+					:aria-selected="(workFolderTab === 'teams').toString()"
+					class="relative px-2.5 pb-2 pt-1 text-xs transition-colors cursor-pointer"
+					:class="workFolderTab === 'teams' ? 'font-medium text-content after:absolute after:inset-x-1 after:bottom-0 after:h-[2px] after:rounded-full after:bg-content' : 'font-normal text-content-dimmed hover:text-content'"
+					@click="workFolderTab = 'teams'; workFolderCreateOpen = false">
+					<span>{{ p__('folder-type', 'Teams') }}</span>
+					<span class="ms-1 text-[11px] text-content-super-dimmed" x-text="workFolderCountByTab('teams')"></span>
+				</button>
+			</div>
+
+			<template x-if="(workFolderTab === 'projects' || workFolderQuery.trim()) && !workFolderCreateOpen">
+				<button type="button"
+					data-testid="work-folder-quick-create-toggle"
+					class="flex gap-2.5 items-center py-2 px-2.5 w-full rounded-xl text-start text-sm font-medium text-content hover:bg-intermediate/80 transition-colors cursor-pointer"
+					@click="toggleWorkFolderQuickCreate()">
+					<span class="flex justify-center items-center rounded-lg size-7 shrink-0 bg-intermediate text-content-dimmed">
+						<i class="text-sm ti ti-plus" aria-hidden="true"></i>
+					</span>
+					<span>{{ p__('button', 'New project') }}</span>
+				</button>
+			</template>
+
+			<template x-if="workFolderCreateOpen">
+				<div class="flex flex-col gap-1.5" data-testid="work-folder-quick-create-form">
+					<div class="flex items-center gap-2">
+						<input type="text"
+							x-ref="workFolderQuickCreateInput"
+							x-model="workFolderCreateName"
+							placeholder="{{ __('Project name') }}"
+							class="grow min-w-0 h-9 px-3 text-sm rounded-xl bg-main border border-line focus:border-content/40 outline-none transition-colors placeholder:text-content-dimmed"
+							@keydown.enter.prevent="createAndChooseWorkFolder()"
+							@keydown.escape.prevent.stop="workFolderCreateOpen = false; workFolderCreateError = ''">
+						<button type="button"
+							data-testid="work-folder-quick-create-submit"
+							class="h-9 px-3.5 rounded-xl text-xs font-medium bg-content text-main hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0 cursor-pointer"
+							:disabled="!workFolderCreateName.trim() || workFolderCreating"
+							@click="createAndChooseWorkFolder()">
+							<span x-show="!workFolderCreating">{{ p__('button', 'Create') }}</span>
+							<i x-show="workFolderCreating" class="ti ti-loader-2 animate-spin text-sm" aria-hidden="true"></i>
+						</button>
+						<button type="button"
+							class="flex justify-center items-center size-9 rounded-xl text-content-dimmed hover:text-content hover:bg-intermediate shrink-0 cursor-pointer"
+							aria-label="{{ p__('button', 'Cancel') }}"
+							@click="workFolderCreateOpen = false; workFolderCreateError = ''">
+							<i class="ti ti-x text-sm" aria-hidden="true"></i>
+						</button>
+					</div>
+					<p class="text-xs text-failure px-1" x-show="workFolderCreateError" x-text="workFolderCreateError"></p>
+				</div>
+			</template>
+		</div>
+
+		<div class="px-3 pb-4 min-h-0 overflow-y-auto overscroll-contain scrollbar max-h-[24rem]">
+			<div class="flex flex-col gap-0.5">
+				<template x-if="!pendingProcessLaunch">
+					<button type="button" class="flex gap-3 items-center py-2.5 px-2.5 w-full rounded-xl text-start transition-colors hover:bg-intermediate/80 cursor-pointer" :class="!selectedWorkFolderId ? 'bg-intermediate/70' : null" @click="clearWorkFolder()">
+						<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
+							<i class="text-base ti ti-folder-off"></i>
+						</span>
 
 						<div class="min-w-0 grow">
-							<h3 class="text-sm">{{ __('No folder') }}</h3>
-							<div class="text-xs text-content-dimmed">{{ __('Use the conversation without folder context.') }}</div>
+							<h3 class="text-sm font-medium">{{ __('No folder') }}</h3>
+							<div class="text-xs text-content-dimmed truncate">{{ __('Use the conversation without folder context.') }}</div>
 						</div>
 
 						<template x-if="!selectedWorkFolderId">
-							<i class="text-xl ti ti-check text-success"></i>
+							<i class="text-base ti ti-check text-content shrink-0"></i>
 						</template>
 					</button>
+				</template>
 
-					<template x-if="workFoldersLoading && workFolders.length === 0">
-						<div class="flex flex-col gap-1">
-							<div class="h-[4.625rem] rounded-2xl loading"></div>
-							<div class="h-[4.625rem] rounded-2xl loading"></div>
-						</div>
-					</template>
+				<template x-if="workFoldersLoading && workFolders.length === 0">
+					<div class="flex flex-col gap-1.5 px-1 py-1">
+						<div class="h-12 rounded-xl loading"></div>
+						<div class="h-12 rounded-xl loading"></div>
+					</div>
+				</template>
 
-					<template x-if="!workFoldersLoading && workFolders.length === 0">
-						<p class="py-6 text-sm text-center text-content-dimmed">{{ __('No folders found.') }}</p>
-					</template>
+				<template x-if="!workFoldersLoading && filteredWorkFolders().length === 0">
+					<p class="py-6 text-sm text-center text-content-dimmed">{{ __('No folders found.') }}</p>
+				</template>
 
-					<template x-for="folder in workFolders" :key="folder.id">
-						<div class="relative flex group">
-							<button type="button" class="box w-full flex items-center gap-3 text-start hover:border-line" @click="chooseWorkFolder(folder)">
-								<x-avatar icon="folder"></x-avatar>
+				<template x-for="folder in filteredWorkFolders()" :key="folder.id">
+					<div class="relative flex items-center group rounded-xl transition-colors hover:bg-intermediate/80" :class="selectedWorkFolderId === folder.id ? 'bg-intermediate/70' : null">
+						<button type="button" class="flex gap-3 items-center py-2.5 ps-2.5 pe-2 w-full min-w-0 text-start cursor-pointer" @click="chooseWorkFolder(folder)">
+							<span class="flex justify-center items-center rounded-lg size-8 shrink-0 bg-intermediate text-content-dimmed">
+								<i class="text-base ti ti-folder"></i>
+							</span>
 
-								<div class="min-w-0 grow">
-									<h3 class="text-sm truncate" x-text="folder.name"></h3>
-									<div class="text-xs text-content-dimmed line-clamp-1" x-text="[workFolderContextLabel(folder), workFolderContextDescription(folder)].filter(Boolean).join(' · ')"></div>
-								</div>
+							<div class="min-w-0 grow">
+								<h3 class="text-sm font-medium truncate" x-text="folder.name"></h3>
+								<div class="text-xs text-content-dimmed truncate" x-text="[workFolderContextLabel(folder), workFolderContextDescription(folder)].filter(Boolean).join(' · ')"></div>
+							</div>
 
-								<template x-if="selectedWorkFolderId === folder.id">
-									<i class="text-xl ti ti-check text-success"></i>
-								</template>
-							</button>
+							<template x-if="selectedWorkFolderId === folder.id">
+								<i class="text-base ti ti-check text-content shrink-0"></i>
+							</template>
+						</button>
 
-							<a :href="folder.href || `/app/work-folders/${folder.id}`" class="ti ti-arrow-up-right absolute bottom-4 text-content-dimmed hover:text-content end-4 transition-all invisible group-hover:visible" x-tooltip.raw="{{ __('Open folder') }}"></a>
-						</div>
-					</template>
-				</div>
+						<a :href="folder.href || `/app/work-folders/${folder.id}`" class="flex justify-center items-center size-7 me-1 rounded-lg opacity-0 group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content hover:bg-line-dimmed/60 shrink-0 transition-opacity" x-tooltip.raw="{{ __('Open folder') }}" aria-label="{{ __('Open folder') }}">
+							<i class="text-sm ti ti-arrow-up-right"></i>
+						</a>
+					</div>
+				</template>
 			</div>
 		</div>
 	</div>

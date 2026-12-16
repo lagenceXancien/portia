@@ -103,8 +103,8 @@ export function agentThread() {
       // celle-ci telle quelle et on ajoute le travail à la suite.
       this.embedded = agent.embedded === true;
       if (changed && this.embedded) {
-        this.baseParts = [...(message.parts || [])];
-        this.baseFiles = [...(message.files || [])];
+        this.baseParts = [...(message.parts || [])].filter(part => !part?.agent);
+        this.baseFiles = [...(message.files || [])].filter(file => !file?.agent);
       }
       this.boundMessage = message;
       this.messageId = message.id;
@@ -776,6 +776,7 @@ export function agentThread() {
         // Un suivi raté une fois (réseau, session) n'est pas un travail raté : « La demande n'a pas
         // abouti » restait sous un travail qui tournait très bien (recette 27/09).
         if (this.refreshFailed) { this.error = ''; this.refreshFailed = false; }
+        this.refreshFailures = 0;
         if (Number(snapshot?.server_now) > 0) {
           this.clockOffset = Math.floor(Date.now() / 1000) - Number(snapshot.server_now);
         }
@@ -816,7 +817,9 @@ export function agentThread() {
           return;
         }
 
-        this.error = friendlyError(e);
+        // One missed poll (network, a deploy) is not a failed request (essai 15/12): the red line waits for three in a row.
+        this.refreshFailures = (this.refreshFailures || 0) + 1;
+        if (this.refreshFailures >= 3) this.error = friendlyError(e);
         this.refreshFailed = true;
       } finally {
         if (!this.disposed && (this.isRunning() || Date.now() < (this.watchUntil || 0))) {
