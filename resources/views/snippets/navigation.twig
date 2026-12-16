@@ -34,7 +34,7 @@
 					{# What waits for me, counted on « Mes tâches » where it is settled (A.1.3, 22/11, mockup « Agents au
 					   travail »): the decisions and questions of tasks and processes, and the Chat's Agents waiting for me. #}
 					{% if item.url == '/app/tasks' %}
-						<span class="px-1.5 ms-auto text-xs font-semibold rounded-full bg-accent text-accent-content" x-cloak
+						<span class="px-1.5 ms-auto text-xs font-medium rounded-full bg-accent text-accent-content" x-cloak
 							x-data x-init="$store.waiting && !$store.waiting.loaded && setTimeout(() => $store.waiting.load(), 800)"
 							x-show="$store.waiting?.navCount() > 0" x-text="$store.waiting?.navCount()" data-testid="tasks-waiting-count"></span>
 					{% endif %}
@@ -56,8 +56,8 @@
 {% set active_menu = active_menu ?? null %}
 {# Design system V2 (chantier 2): 34 px rows, 13 px text, a line icon; the
    active entry sits on white with a soft shadow (navigation.css). #}
-{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-sm font-semibold text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
-{% set active = 'bg-main no-underline text-content font-semibold dark:bg-[#040505]' %}
+{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-sm font-normal text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
+{% set active = 'bg-main no-underline text-content font-medium dark:bg-[#040505]' %}
 {% set line_icons = {} %}
 {% set lock = '' %}
 {% set locked_urls = [] %}
@@ -206,9 +206,9 @@
 
 			<div class="group/nav-section" data-nav-section="{{ view_namespace }}.{{ state_key }}" x-data="navSection('{{ view_namespace }}', '{{ state_key }}')" :class="{ 'is-collapsed': !expanded }">
 				{% if section.label %}
-					<h4 class="px-1.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed{{ section.collapsible ? ' flex' : '' }}">
+					<h4 class="px-1.5 pt-3 pb-1 text-xs font-medium text-intermediate-content-dimmed{{ section.collapsible ? ' flex' : '' }}">
 						{% if section.collapsible %}
-							<button type="button" class="tracking-wide uppercase cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
+							<button type="button" class="inline-flex items-center gap-1 font-medium cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
 								<span>{{ p__('nav', section.label) }}</span>
 								<i class="ti ti-chevron-right transition-transform inline-flex rotate-90 group-[.is-collapsed]/nav-section:rotate-0"></i>
 							</button>
@@ -232,11 +232,11 @@
 	{% if nav_mode != 'settings' and view_namespace == 'app' %}
 		{# The projects one worked on last (lot 7 of « Projets »), « Personnel » apart. #}
 		<div x-data="navProjects()" x-show="projects.length > 0" x-cloak data-testid="nav-projects">
-			<h4 class="px-1.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed">{{ p__('nav', 'Recent projects') }}</h4>
+			<h4 class="px-1.5 pt-3 pb-1 text-xs font-medium text-intermediate-content-dimmed">{{ p__('nav', 'Recent projects') }}</h4>
 			<ul class="flex flex-col gap-0.5 overflow-hidden">
 				<template x-for="project in projects" :key="project.id">
 					<li>
-						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content' : ''">
+						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm font-normal rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content font-medium' : ''">
 							<i class="text-lg ti ti-folders text-intermediate-content-dimmed"></i>
 							<span class="truncate" x-text="project.name"></span>
 						</a>

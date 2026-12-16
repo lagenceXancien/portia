@@ -189,8 +189,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             . 'Never write such a document yourself, in the chat or in the person\'s files (Drive, Notion).'
             . "\n" . implode("\n", $lines)
             // 25/09 : le chat parle en chef d'équipe (Atoms) ; la consigne et le suivi s'affichent sous son texte.
-            . "\nAfter calling it, say in one warm, natural first-person sentence what you are handing to the Agent, by its name, "
-            . 'the way a friendly team lead would (for example « Je confie la note à Rapports, il s’en occupe tout de suite. »). The brief you passed is shown to the person under your text: do not repeat it, and do not describe cards or buttons. '
+            . "\nAfter calling it, speak like a warm, concrete colleague in a team group chat (never like a rigid automaton): tell the person naturally what you are handing to the Agent (by its name), concretely what it is about to work on for this specific situation, and what they can expect next (for example whether it will draft, search, or come back to them for validation). Keep it natural and tailored to the context — never repeat robotic boilerplate, and do not describe cards or buttons. "
             // 26/09 : la personne doit sentir qu'elle parle à des humains, pas à un outil de développement.
             . 'Always speak like an attentive colleague in a conversation: never name a tool, an action, an identifier or a technical format, and never report on the mechanics. '
             . 'Never preface or follow a delegation with call_agent by saying you cannot do the task (for example never say you cannot create a project when you are delegating it to an Agent): simply say warmly that you are handing it to the Agent. '

@@ -5,11 +5,12 @@
 {% set light_accent_content_rgb = is_legacy_accent ? '255 255 255' : (option.color_scheme.accent_content.rgb ?? '255 255 255') %}
 <style>
   :root {
-    /* Typography */
+    /* Typography (Claude voice: Source Serif 4 editorial display + Inter optical UI) */
     --font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-family-secondary: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-family-display: 'Source Serif 4', 'Noto Serif', Georgia, serif;
     --font-family-editor: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-family-editor-heading: 'Noto Serif', Georgia, serif;
+    --font-family-editor-heading: 'Source Serif 4', 'Noto Serif', Georgia, serif;
     --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
     /* Surface & single-ink primitives anchored on Avatawork's original cool-neutral palette */
@@ -73,60 +74,71 @@
 
     --color-scrim: rgb(20, 23, 28);
     --color-test: rgb(255, 200, 255);
+
+    color-scheme: light;
+    --scrollbar-thumb: rgba(63, 66, 70, 0.28);
+    --scrollbar-thumb-hover: rgba(63, 66, 70, 0.44);
   }
 
   :root[data-mode="dark"] {
-    /* Avatawork original dark slate palette */
-    --ground: rgb(25, 26, 28);
-    --surface: rgb(38, 40, 43);
-    --surface-2: rgb(44, 46, 49);
-    --label-1: rgb(245, 246, 246);
-    --label-2: rgb(172, 174, 175);
-    --label-3: rgb(144, 145, 148);
-    --label-4: rgba(255, 255, 255, 0.28);
-    --fill-1: rgba(255, 255, 255, 0.04);
-    --fill-1-hover: rgba(255, 255, 255, 0.075);
-    --fill-2: rgba(255, 255, 255, 0.09);
-    --fill-2-hover: rgba(255, 255, 255, 0.13);
-    --fill-3: rgba(255, 255, 255, 0.18);
-    --hairline: rgba(255, 255, 255, 0.07);
-    --stroke: rgb(63, 66, 70);
-    --separator: rgb(96, 98, 101);
+    /* Claude dark mode tokens (#1F1E1D ground, #262624 surface, #30302E elevated, #FAF9F5 ink) */
+    --ground: #1f1e1d;
+    --surface: #262624;
+    --surface-2: #30302e;
+    --label-1: #faf9f5;
+    --label-2: #c2c0b6;
+    --label-3: #9c9a92;
+    --label-4: #6e6c66;
+    --fill-1: rgba(250, 249, 245, 0.05);
+    --fill-1-hover: rgba(250, 249, 245, 0.085);
+    --fill-2: rgba(250, 249, 245, 0.09);
+    --fill-2-hover: rgba(250, 249, 245, 0.135);
+    --fill-3: rgba(250, 249, 245, 0.18);
+    --hairline: rgba(222, 220, 209, 0.10);
+    --stroke: rgba(222, 220, 209, 0.15);
+    --separator: rgba(222, 220, 209, 0.22);
 
     --color-accent: rgb({{ dark_accent_rgb }});
     --color-accent-content: #ffffff;
 
-    --color-main: rgb(38, 40, 43);
+    --color-main: #262624;
 
-    --color-content: rgb(245, 246, 246);
-    --color-content-dimmed: rgb(172, 174, 175);
-    --color-content-super-dimmed: rgb(144, 145, 148);
+    --color-content: #faf9f5;
+    --color-content-dimmed: #c2c0b6;
+    --color-content-super-dimmed: #9c9a92;
 
-    --color-line: rgb(96, 98, 101);
-    --color-line-dimmed: rgb(63, 66, 70);
-    --color-line-super-dimmed: rgb(44, 46, 49);
+    --color-line: rgba(222, 220, 209, 0.22);
+    --color-line-dimmed: rgba(222, 220, 209, 0.14);
+    --color-line-super-dimmed: rgba(250, 249, 245, 0.045);
 
-    --color-field-ring: rgba(255, 255, 255, 0.10);
-    --color-field-ring-focus: rgba(255, 255, 255, 0.18);
+    --color-field-ring: rgba(222, 220, 209, 0.14);
+    --color-field-ring-focus: rgba(222, 220, 209, 0.24);
 
-    --color-intermediate: rgb(25, 26, 28);
-    --color-intermediate-content: rgb(245, 246, 246);
-    --color-intermediate-content-dimmed: rgb(172, 174, 175);
+    --color-intermediate: #1f1e1d;
+    --color-intermediate-content: #faf9f5;
+    --color-intermediate-content-dimmed: #c2c0b6;
 
-    --color-button: rgb(245, 246, 246);
-    --color-button-content: rgb(38, 40, 43);
+    --color-button: #faf9f5;
+    --color-button-content: #1f1e1d;
 
-    --color-button-dimmed: rgb(96, 98, 101);
-    --color-button-dimmed-content: rgb(255, 255, 255);
+    --color-button-dimmed: #30302e;
+    --color-button-dimmed-content: #faf9f5;
 
     --color-button-accent: var(--color-button);
     --color-button-accent-content: var(--color-button-content);
 
+    --shadow-float: 0 0 0 1px rgba(222, 220, 209, 0.14), 0 8px 24px -4px rgba(0, 0, 0, 0.42), 0 2px 6px 0 rgba(0, 0, 0, 0.22);
+    --shadow-window: 0 0 0 1px rgba(222, 220, 209, 0.16), 0 16px 40px -12px rgba(0, 0, 0, 0.52);
+
     --color-info: #38bdf8;
-    --color-success: #86cfa9;
-    --color-failure: #ec8a78;
-    --color-alert: #e0b35a;
+    --color-success: #4ade80;
+    --color-failure: #ef6b6b;
+    --color-alert: #f5b841;
 
     --color-scrim: rgb(0, 0, 0);
+
+    color-scheme: dark;
+    --scrollbar-thumb: rgba(222, 220, 209, 0.38);
+    --scrollbar-thumb-hover: rgba(222, 220, 209, 0.54);
   }
 </style>

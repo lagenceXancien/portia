@@ -176,6 +176,47 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
             expect(actTpl).not.toContain('Resume with a note');
         });
 
+        it('renders Agent approval cards with Claude-like structure, localized labels, collapsible Markdown preview, and hides follow-ups while Agent work is active', async () => {
+            const reqTpl = readTemplate('snippets/chat/message-requests.twig');
+            const followUpsTpl = readTemplate('snippets/chat/follow-ups.twig');
+            const msgTpl = readTemplate('snippets/cards/message.twig');
+
+            expect(reqTpl).toContain('data-testid="agent-approval-card"');
+            expect(reqTpl).toContain('data-testid="approval-field-preview"');
+            expect(reqTpl).toContain('data-testid="approval-field-toggle"');
+            expect(reqTpl).toContain('<x-markdown');
+            expect(reqTpl).toContain('menu menu-tr');
+            expect(followUpsTpl).toContain('hasPendingAgentWork(');
+            expect(msgTpl).toContain('hasPendingAgentWork(');
+
+            const { operationFields } = await import('../../resources/assets/js/app/agent-operations.js');
+            const longDoc = '## 1. Synthèse\n\n- **Prospect :** Atelier Nordique\n- Budget : 45 k€\n\n' + 'Détail de la recommandation stratégique. '.repeat(12);
+            const fields = operationFields({
+                name: 'save_document',
+                arguments: { content: longDoc, title: 'Recommandation et budget Atelier Nordique', work_folder: 'Atelier Nordique' },
+            });
+
+            expect(fields.map(f => f.key)).toEqual(['Title', 'Folder', 'Content']);
+            expect(fields[0]).toMatchObject({ long: false, markdown: false, collapsible: false });
+            expect(fields[1]).toMatchObject({ long: false, markdown: false, collapsible: false });
+            expect(fields[2]).toMatchObject({ long: true, markdown: true, collapsible: true });
+        });
+
+        it('never duplicates projected agent files when an embedded message object is re-attached', () => {
+            const view = threadController();
+            view.refresh = vi.fn();
+            const firstMsg = { id: 'm-1', parts: [{ type: 'text', text: 'OK' }], files: [], agent: { state: 'running', mission_id: 'mis-1', embedded: true } };
+            view.attach(firstMsg, 'conv-1');
+            view.mission = { execution_status: 'succeeded', artifacts: [{ id: 'a1', path: 'doc.md', url: '/files/1', version: 1 }] };
+            view.projectMessage();
+            expect(firstMsg.files).toHaveLength(1);
+
+            const clonedMsg = { ...firstMsg, parts: [...firstMsg.parts], files: [...firstMsg.files] };
+            view.attach(clonedMsg, 'conv-1');
+            view.projectMessage();
+            expect(clonedMsg.files).toHaveLength(1);
+        });
+
         it('opens dedicated plain-language Agent detail in the existing right side pane with null-safe access and zero internal prompt leak', () => {
             const tpl = readTemplate('snippets/chat/side-panel.twig');
 

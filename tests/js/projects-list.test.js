@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }));
@@ -159,5 +161,88 @@ describe('a team project (lot 4 of « Projets »)', () => {
     await state.createProject();
 
     expect(state.preparation).toMatchObject({ state: 'failed', message: 'Not enough credits left to prepare the project.' });
+  });
+});
+
+describe('Claude-like Projects & Teams tabs and compact cards', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    window.Alpine = { store: () => ({ id: 'me' }) };
+    window.history.replaceState({}, '', '/app/work-folders');
+  });
+
+  it('defaults to unified All tab with direct team tabs (<=4 teams), supports #team- hash, and hides scope badge inside the team tab', async () => {
+    mocks.get.mockImplementation((_url, params) => {
+      if (params?.type === 'team') return Promise.resolve(page([{ id: 't1', name: 'BU ENOSIS' }, { id: 't2', name: 'BU Essai' }]));
+      if (params?.parent_id === 't1') return Promise.resolve(page([]));
+      if (params?.parent_id === 't2') return Promise.resolve(page([{ id: 'p-team', name: 'Atelier Nordique', updated_at: 300 }]));
+      return Promise.resolve(page([
+        { id: 'p-mine', name: 'Mon projet', owner: { id: 'me' }, updated_at: 200 },
+        { id: 'p-shared', name: 'Partagé', owner: { id: 'awa', name: 'Awa' }, updated_at: 100 },
+      ]));
+    });
+
+    const state = projectsList();
+    await state.load();
+
+    expect(state.activeTab).toBe('all');
+    expect(state.useDirectTeamTabs()).toBe(true);
+    expect(state.allShown().map((p) => p.id)).toEqual(['p-team', 'p-mine', 'p-shared']);
+    // Team project gets its team name badge in « All », omitted once inside its own team tab.
+    const teamProj = state.allShown()[0];
+    expect(state.cardScopeBadge(teamProj)).toBe('BU Essai');
+    expect(state.cardScopeBadge(state.allShown()[2])).toBe('Shared');
+    expect(state.cardScopeBadge(state.allShown()[1])).toBe('');
+
+    state.setTab('team:t2');
+    expect(state.activeTeam()?.id).toBe('t2');
+    expect(state.activeTeamId()).toBe('t2');
+    expect(state.currentProjects().map((p) => p.id)).toEqual(['p-team']);
+    expect(state.cardScopeBadge(teamProj)).toBe('');
+
+    // Deep-link #team-t1 activates that team's tab directly on load.
+    window.history.replaceState({}, '', '/app/work-folders#team-t1');
+    const deep = projectsList();
+    await deep.load();
+    expect(deep.activeTab).toBe('team:t1');
+    expect(deep.activeTeam()?.name).toBe('BU ENOSIS');
+  });
+
+  it('falls back cleanly to Mine for a solo member and groups into Teams tab when a user has >4 teams', async () => {
+    mocks.get.mockImplementation((_url, params) => {
+      if (params?.type === 'team') return Promise.resolve(page([]));
+      return Promise.resolve(page([{ id: 'p-1', name: 'Solo', owner: { id: 'me' } }]));
+    });
+    const solo = projectsList();
+    await solo.load();
+    expect(solo.hasTabsBeyondMine()).toBe(false);
+    expect(solo.activeTab).toBe('mine');
+
+    const fiveTeams = Array.from({ length: 5 }, (_, i) => ({ id: `t-${i + 1}`, name: `BU ${i + 1}` }));
+    mocks.get.mockImplementation((_url, params) => {
+      if (params?.type === 'team') return Promise.resolve(page(fiveTeams));
+      if (params?.parent_id) return Promise.resolve(page([]));
+      return Promise.resolve(page([{ id: 'p-1', name: 'Solo', owner: { id: 'me' } }]));
+    });
+    const many = projectsList();
+    await many.load();
+    expect(many.useDirectTeamTabs()).toBe(false);
+    many.selectTeamTab('t-3');
+    expect(many.activeTab).toBe('teams');
+    expect(many.activeTeam()?.id).toBe('t-3');
+  });
+
+  it('keeps Claude-like Projects templates concise, permission-gated for simple members, and with discreet Trash', () => {
+    const foldersTpl = readFileSync(resolve(process.cwd(), 'resources/views/templates/app/work-folders.twig'), 'utf8');
+    const cardTpl = readFileSync(resolve(process.cwd(), 'resources/views/snippets/projects/card.twig'), 'utf8');
+
+    expect(foldersTpl).toContain('data-testid="projects-tabs"');
+    expect(foldersTpl).toContain('data-testid="projects-search-toggle"');
+    expect(foldersTpl).toContain('data-testid="projects-sort-toggle"');
+    expect(foldersTpl).toContain('data-testid="projects-trash-link"');
+    expect(foldersTpl).toContain('x-if="canManage"');
+    expect(foldersTpl).toContain('x-if="canTrash"');
+    expect(cardTpl).not.toContain('h-36');
+    expect(cardTpl).toContain('cardScopeBadge(project)');
   });
 });

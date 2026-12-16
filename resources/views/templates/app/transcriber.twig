@@ -446,10 +446,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 
 					<div>
 						<label class="sr-only" for="meeting-task-title">{{ p__('label', 'Title') }}</label>
-						<textarea id="meeting-task-title" rows="1" required maxlength="255" class="block p-0 w-full text-xl font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed" placeholder="{{ p__('label', 'Title') }}" x-model="taskDraft.title" @keydown.enter.prevent="createMeetingTask()"></textarea>
+						<textarea id="meeting-task-title" rows="1" required maxlength="255" class="block px-2 py-1 -mx-2 w-[calc(100%+1rem)] text-xl font-semibold leading-snug text-balance break-words rounded-lg bg-transparent border-0 shadow-none ring-0 outline-hidden resize-none transition-colors [field-sizing:content] hover:bg-intermediate focus:bg-intermediate focus:ring-0 focus:shadow-none placeholder:text-content-super-dimmed" placeholder="{{ p__('label', 'Title') }}" x-model="taskDraft.title" @keydown.enter.prevent="createMeetingTask()"></textarea>
 					</div>
 
-					<blockquote class="text-sm border-s-2 ps-3 line-clamp-3 border-line text-content-dimmed" x-show="taskDraft.excerpt" x-text="taskDraft.excerpt"></blockquote>
+					<blockquote class="text-sm border-s-2 ps-3 line-clamp-3 border-line text-content-dimmed" x-show="taskDraft.excerpt && taskDraft.excerpt.replace(/\s+/g, ' ').trim() !== taskDraft.title.trim()" x-text="taskDraft.excerpt"></blockquote>
 
 					<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
 						{% include "/snippets/meeting-task-project.twig" %}
@@ -506,7 +506,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<template x-for="row in taskDraft.rows" :key="row.action">
 							<li class="flex flex-wrap gap-x-3 gap-y-1 items-center py-1 sm:flex-nowrap">
 								<input type="checkbox" class="checkbox shrink-0" x-model="row.checked" :aria-label="row.title">
-								<input type="text" class="min-w-0 text-sm truncate bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
+								<input type="text" class="p-0 min-w-0 text-sm truncate bg-transparent border-0 outline-hidden grow focus:ring-0 focus:shadow-none" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
 								<div class="relative shrink-0">
 									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-52 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
 										<template x-if="row.assignee_id">

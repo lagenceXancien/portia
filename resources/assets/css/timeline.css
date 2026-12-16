@@ -8,6 +8,14 @@
 @layer components {
   /* The timeline's own scrollbar (02/10): the app's hairline was too thin to catch with a finger or a mouse.
      A rounded pill with air around it, darker under the pointer; a little thicker on a touch screen. */
+  /* Reset standard scrollbar properties on Chromium/WebKit so .tl-scroll keeps its dedicated wide track scrubber. */
+  @supports selector(::-webkit-scrollbar) {
+    .tl-scroll {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+
   /* Firefox only: Chrome drops its ::-webkit-scrollbar styles below once scrollbar-color is set. */
   @supports not selector(::-webkit-scrollbar) {
     .tl-scroll {

@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
+use Ai\Application\Services\Titler;
+use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Parts\{PartCollection, TextPart, ToolPart};
+use Ai\Domain\ValueObjects\Quote;
 use Ai\Domain\ValueObjects\Title;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
+use Locale;
 use Shared\Domain\ValueObjects\Id;
+use Symfony\Component\Intl\Languages;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
@@ -25,6 +31,8 @@ class WorkflowThread
     public function __construct(
         private LibraryItemRepositoryInterface $items,
         private EntityManagerInterface $em,
+        private AiServiceFactoryInterface $aiFactory,
+        private Titler $titler,
     ) {
     }
 
@@ -101,5 +109,337 @@ class WorkflowThread
             ], JSON_UNESCAPED_UNICODE)),
         ]), $request, new CreditCount(0), $model);
         $this->em->flush();
+    }
+
+    /**
+     * Posts a concise, WhatsApp-style colleague handoff or Agent deliverable message into
+     * the process conversation (without a synthetic user bubble). Optional speaker identity
+     * (e.g. `{ name: 'Lecteur de brief', role: 'agent' }`), Claude-style deliverable cards,
+     * and server-verified follow-up actions render directly inside the conversation flow.
+     *
+     * @param list<array<string, mixed>> $followUps
+     * @param list<array{id: string, title: string, subtitle?: string, href?: string}> $deliverables
+     * @param array{name: string, role?: string}|null $speaker
+     */
+    public function note(
+        string $conversationId,
+        string $text,
+        array $followUps = [],
+        array $deliverables = [],
+        ?array $speaker = null,
+    ): void {
+        $clean = trim($text);
+        if ($clean === '' && $deliverables === []) {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $parts = [];
+        if ($clean !== '') {
+            $parts[] = new TextPart($clean);
+        }
+        if ($followUps !== []) {
+            $parts[] = new ToolPart(
+                'followups-' . bin2hex(random_bytes(4)),
+                SuggestFollowUpsTool::KEY,
+                [],
+                'result',
+                SuggestFollowUpsTool::buildPayload($followUps),
+            );
+        }
+        $message = MessageEntity::assistantMessage(
+            $conversation,
+            new PartCollection($parts),
+            $last,
+            new CreditCount(0),
+            $model,
+        );
+        $message->addMeta('process_handoff', true);
+        if ($speaker !== null && trim((string) ($speaker['name'] ?? '')) !== '') {
+            $message->addMeta('speaker', [
+                'name' => trim((string) $speaker['name']),
+                'role' => trim((string) ($speaker['role'] ?? 'agent')) ?: 'agent',
+            ]);
+        }
+        if ($deliverables !== []) {
+            $message->addMeta('deliverables', array_values($deliverables));
+        }
+        $this->em->flush();
+    }
+
+    /**
+     * The card of an Agent a process step just started, in the process conversation (essai 15/12): the same card as
+     * an Agent the chat calls itself, so its live work, its questions and the person's messages stay in the
+     * conversation, and the chat no longer starts a second Agent for the same work.
+     */
+    public function agentCard(string $conversationId, string $missionId, string $agent, string $task): void
+    {
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $message = MessageEntity::assistantMessage($conversation, new PartCollection([
+            new ToolPart('agent-' . $missionId, CallAgentTool::KEY, ['task' => mb_substr(trim($task), 0, 2000)], 'result', (string) json_encode([
+                'status' => 'started', 'mission_id' => $missionId, 'agent' => $agent,
+            ], JSON_UNESCAPED_UNICODE)),
+        ]), $last, new CreditCount(0), $model);
+        $message->addMeta('process_handoff', true);
+        $this->em->flush();
+    }
+
+    /**
+     * Records a user's process validation (task marked done, choice picked, approval/refusal,
+     * delegation, client answer, etc.) as a permanent chronological user reply bubble in the
+     * WhatsApp thread, quoting the exact step/question it answered so nothing is lost 10 years later.
+     */
+    public function userValidation(
+        string $conversationId,
+        UserEntity $user,
+        string $text,
+        ?string $quote = null,
+    ): void {
+        $clean = trim($text);
+        if ($clean === '') {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        $model = $last?->getModel() ?? new Model('workflow');
+        $cleanQuote = $quote !== null ? trim($quote) : '';
+        $message = MessageEntity::userMessage(
+            $conversation,
+            new PartCollection([new TextPart($clean)]),
+            $user,
+            $model,
+            new CreditCount(0),
+            $last,
+            null,
+            $cleanQuote !== '' ? new Quote($cleanQuote) : null,
+        );
+        $message->addMeta('process_user_action', true);
+        $this->em->flush();
+    }
+
+    /** Backwards-compatible alias for recording a choice answer in the conversation. */
+    public function userChoice(string $conversationId, UserEntity $user, string $label, ?string $quote = null): void
+    {
+        $this->userValidation($conversationId, $user, $label, $quote);
+    }
+
+    /**
+     * Posts a whisper-quiet WhatsApp-style chronological system event line (like a completed
+     * automatic step, subfolder creation, skipped step, reassignment, or stopped process)
+     * so the complete audit trail remains crystal clear in the conversation history.
+     */
+    public function timelineEvent(string $conversationId, string $text, string $icon = 'ti-check'): void
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return;
+        }
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return;
+        }
+        $model = $last->getModel() ?? new Model('workflow');
+        $message = MessageEntity::assistantMessage(
+            $conversation,
+            new PartCollection([new TextPart($clean)]),
+            $last,
+            new CreditCount(0),
+            $model,
+        );
+        $message->addMeta('process_handoff', true);
+        $message->addMeta('timeline_event', true);
+        $message->addMeta('timeline_icon', $icon);
+        $this->em->flush();
+    }
+
+    /**
+     * Improvises a natural, human WhatsApp-style colleague handoff message (plus an optional
+     * concrete follow-up action offer for human tasks) using the fast completion model grounded
+     * in the real recent conversation and project context. Never sounds like a canned workflow template.
+     *
+     * @param array<string, mixed> $context
+     * @return array{message: string, helper_label?: string, helper_prompt?: string}|null
+     */
+    public function composeColleagueHandoff(string $conversationId, array $context, UserEntity $reader): ?array
+    {
+        try {
+            $conversation = $this->items->ofId(new Id($conversationId));
+            if (!$conversation instanceof ConversationEntity) {
+                return null;
+            }
+            $transcript = $this->recentTranscript($conversation, 8);
+            $languageName = $this->resolveLanguageName($reader);
+            $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
+            $currentUserName = trim($reader->getFirstName()->value . ' ' . $reader->getLastName()->value);
+
+            $system = <<<PROMPT
+You are {$speaker}, a sharp, warm human teammate inside a live team group chat (like WhatsApp or Slack) working alongside {$currentUserName} on their project.
+Write strictly in {$languageName}.
+
+Voice & style rules (MANDATORY):
+- Speak directly to {$currentUserName}. NEVER address {$currentUserName} by another teammate's name, and NEVER talk about {$currentUserName} in the third person (e.g. if {$currentUserName} was just assigned or designated, say "vous prenez le lead" / "c'est pour vous", NEVER "Super choix pour {$currentUserName}, il...").
+- Speak exactly like a real colleague in everyday work: natural, clear, direct, conversational.
+- Tone: calm and professional, like a senior colleague at work. No exclamation marks, no cheering or praise (never « Super », « Top », « Parfait », « Génial », « C'est super », « Super nouvelle »), no emojis. State facts and what comes next.
+- Register consistency: match the politeness register used by the assistant in recent_conversation. In French, ALWAYS use warm, natural polite « vous » (never slip randomly into « tu » unless the user themselves explicitly writes « tu »).
+- NEVER talk like software, a workflow engine, or a robotic form template.
+- FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
+- NEVER repeat the step title twice.
+- Ground your message in the REAL recent conversation (the client/prospect name, what the user just clicked or said, what was missing or just found in the report).
+- Keep it short and breathable: 2 to 3 crisp natural sentences max. No headings, no bullet lists, no meta-commentary.
+- CRITICAL — NEVER confuse `current_step_to_do_now` with `after_this_step_completes`! Always address `current_step_to_do_now` as what needs to happen RIGHT NOW; only mention `after_this_step_completes` briefly as what follows once this step is done.
+- If event is "human_task": guide even a first-time user effortlessly in 2-3 natural sentences:
+  1) Briefly acknowledge what just happened in context.
+  2) Clearly tell them what was just opened for them (or for `assigned_to` if someone else) and what concretely is expected NOW (`current_step_to_do_now`, respecting `current_step_kind`: task, meeting, document, client reply, approval, designate, share tasks, ask, present).
+  3) State the unambiguous way to wrap it up so the team moves on (e.g. for `task`: just tell you here in the conversation once it is done (the task's button works too); for `meeting`: hold or transcribe the meeting, then tell you here it was held; for `document` with `has_prepared_document: true`: open the prepared document to complete it; for `document` with `has_prepared_document: false`: NO document exists yet — NEVER tell them to "open the document", instead tell them they can draft/file it right here with you or add it into the project folder so the step validates automatically; for `client` / `designate` / `approval` without mail: click the option right below; for `approval` with mail: open the task to review and send; for `share` / `ask` / `present`: open the task to submit).
+- If event is "choice": naturally ask the decision question in context so the clickable options right underneath read effortlessly.
+- If event is "agent_done": share your crisp real takeaway from the report in your own voice (mentioning the full report attached right below), and if a next human step/decision is attached, transition naturally into `current_step_to_do_now`.
+- If event is "blocked": ask calmly like a teammate for the missing info so you can resume right away.
+- If event is "process_done": wrap up warmly in 1-2 sentences noting everything is filed in the project folder.
+
+Return ONLY valid raw JSON (no markdown code fences):
+{"message": "...", "helper_label": "...", "helper_prompt": "..."}
+- "message" (required): the natural teammate message.
+- "helper_label" (optional, ONLY when `offer_helper` is true): a short concrete 4-8 word offer in {$languageName} specifically helping with `current_step_to_do_now` (NEVER about `after_this_step_completes`), e.g. "Structurer la proposition de budget pour Maison Solène".
+- "helper_prompt" (optional, paired with helper_label): the exact user prompt to send in {$languageName} if they click helper_label, strictly about `current_step_to_do_now`.
+PROMPT;
+
+            $payload = [
+                'current_user_name' => $currentUserName,
+                'recent_conversation' => $transcript,
+                'handoff_context' => array_filter($context, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== []),
+            ];
+
+            $candidates = [$this->titler->getModel()];
+            $lastModel = $conversation->getLastMessage()?->getModel();
+            if ($lastModel !== null && $lastModel->value !== '' && $lastModel->value !== 'workflow' && $lastModel->value !== $candidates[0]->value) {
+                $candidates[] = $lastModel;
+            }
+            $response = null;
+            foreach ($candidates as $model) {
+                try {
+                    /** @var TextCompletionServiceInterface $service */
+                    $service = $this->aiFactory->create(TextCompletionServiceInterface::class, $model);
+                    $response = $service->complete(
+                        $model,
+                        $system,
+                        (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        380,
+                    );
+                    if (trim((string) $response->text) !== '') {
+                        break;
+                    }
+                } catch (\Throwable $modelError) {
+                    error_log('colleague handoff model ' . $model->value . ': ' . $modelError->getMessage());
+                }
+            }
+            if ($response === null) {
+                return null;
+            }
+
+            $raw = trim((string) $response->text);
+            if ($raw === '') {
+                return null;
+            }
+            $raw = preg_replace('/^```(?:json)?\s*|\s*```$/u', '', $raw) ?? $raw;
+            $decoded = json_decode(trim($raw), true);
+            if (is_array($decoded) && is_string($decoded['message'] ?? null) && trim($decoded['message']) !== '') {
+                $result = ['message' => trim($decoded['message'])];
+                $hLabel = trim((string) ($decoded['helper_label'] ?? ''));
+                $hPrompt = trim((string) ($decoded['helper_prompt'] ?? ''));
+                if ($hLabel !== '' && $hPrompt !== '') {
+                    $result['helper_label'] = mb_substr($hLabel, 0, 90);
+                    $result['helper_prompt'] = mb_substr($hPrompt, 0, 400);
+                }
+
+                return $result;
+            }
+
+            // Graceful fallback if the model replied with plain prose instead of JSON.
+            $plain = trim($raw, " \t\n\r\"'");
+            if ($plain !== '' && !str_starts_with($plain, '{')) {
+                return ['message' => $plain];
+            }
+        } catch (\Throwable $error) {
+            error_log('colleague handoff compose: ' . $error->getMessage());
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function recentTranscript(ConversationEntity $conversation, int $limit): array
+    {
+        $turns = [];
+        $cur = $conversation->getLastMessage();
+        while ($cur !== null && count($turns) < $limit) {
+            $text = $this->plainTextOf($cur);
+            if ($text !== '') {
+                $role = $cur->getRole()->value;
+                $speakerMeta = $cur->getMeta('speaker');
+                $who = $role === 'user'
+                    ? 'User'
+                    : (is_array($speakerMeta) && !empty($speakerMeta['name']) ? (string) $speakerMeta['name'] : 'Portia');
+                $quote = trim((string) ($cur->getQuote()->value ?? ''));
+                $prefix = $quote !== '' ? "{$who} (replying to \"{$quote}\")" : $who;
+                $turns[] = $prefix . ': ' . (mb_strlen($text) > 420 ? rtrim(mb_substr($text, 0, 417)) . '…' : $text);
+            }
+            $cur = $cur->getParent();
+        }
+
+        return array_reverse($turns);
+    }
+
+    private function plainTextOf(MessageEntity $message): string
+    {
+        $chunks = [];
+        foreach ($message->getParts()->toArray() as $part) {
+            if (($part['type'] ?? null) === 'text') {
+                $t = trim((string) ($part['text'] ?? $part['content'] ?? ''));
+                if ($t !== '') {
+                    $chunks[] = $t;
+                }
+            }
+        }
+        if ($chunks !== []) {
+            return implode("\n", $chunks);
+        }
+
+        return trim((string) ($message->getContent()->value ?? ''));
+    }
+
+    private function resolveLanguageName(UserEntity $reader): string
+    {
+        $raw = trim((string) ($reader->getLanguage()->value ?? ''));
+        if ($raw === '') {
+            return 'French';
+        }
+        $code = Locale::getPrimaryLanguage($raw);
+        if ($code && Languages::exists($code)) {
+            return Languages::getName($code, 'en');
+        }
+
+        return 'French';
     }
 }

@@ -119,6 +119,12 @@ class MessageResource implements JsonSerializable
             // Les réponses des anciens assistants en mode agent gardent leur
             // travail affiché ; aucune nouvelle ne porte cette méta.
             'agent' => self::agentView($res->getMeta('agent')),
+            'speaker' => self::speakerView($res->getMeta('speaker')),
+            'deliverables' => self::deliverablesView($res->getMeta('deliverables')),
+            'process_handoff' => (bool) $res->getMeta('process_handoff'),
+            'process_user_action' => (bool) ($res->getMeta('process_user_action') || $res->getMeta('process_choice_turn')),
+            'timeline_event' => (bool) $res->getMeta('timeline_event'),
+            'timeline_icon' => is_string($res->getMeta('timeline_icon')) ? $res->getMeta('timeline_icon') : null,
             'input_labels' => array_values(array_filter((array) $res->getMeta('agent_input_labels'), 'is_string')),
 
             'parent_id' => $res->getParent()
@@ -170,6 +176,61 @@ class MessageResource implements JsonSerializable
         }
 
         return $data;
+    }
+
+    /** Named Agent/colleague speaker identity for WhatsApp-style process messages in the Chat. */
+    private static function speakerView(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+        $name = trim((string) ($raw['name'] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+
+        return [
+            'name' => $name,
+            'role' => trim((string) ($raw['role'] ?? 'agent')) ?: 'agent',
+        ];
+    }
+
+    /**
+     * Claude-style deliverable cards attached directly to an Agent's message in the thread.
+     *
+     * @return list<array{id: string, title: string, subtitle: string, href: string}>
+     */
+    private static function deliverablesView(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $cards = [];
+        foreach ($raw as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $id = trim((string) ($entry['id'] ?? ''));
+            $title = trim((string) ($entry['title'] ?? ''));
+            if ($id === '' || $title === '') {
+                continue;
+            }
+            $rawSub = trim((string) ($entry['subtitle'] ?? ''));
+            $subtitle = match ($rawSub) {
+                '', 'Report' => __('Report'),
+                'Deliverable' => __('Deliverable'),
+                'Document' => __('Document'),
+                default => $rawSub,
+            };
+            $cards[] = [
+                'id' => $id,
+                'title' => $title,
+                'subtitle' => $subtitle,
+                'href' => trim((string) ($entry['href'] ?? '')) ?: '/app/editor/' . $id,
+            ];
+        }
+
+        return $cards;
     }
 
     /** Ce que le navigateur voit du travail d'un ancien tour agent : jamais les sources ni un montant. */

@@ -12,7 +12,7 @@
 /* Dropdown context menu */
 .menu {
   @apply absolute 
-    z-20 
+    z-30 
     
     end-0 
     mt-1 
@@ -77,7 +77,7 @@
   }
 
   .menu-label {
-    @apply px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-content-super-dimmed select-none;
+    @apply px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-content-super-dimmed select-none;
   }
 
   /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */
@@ -90,6 +90,11 @@
 
     &.text-failure > i:first-child {
       @apply text-failure;
+    }
+
+    /* Hide visual shortcut badges inside menus; keyboard handlers remain active in JS. */
+    & kbd {
+      display: none;
     }
   }
 
@@ -131,4 +136,27 @@
    centred on the button. */
 .menu.create-menu.create-menu-up {
   @apply top-auto bottom-full mt-0 mb-2 start-1/2 -translate-x-1/2 w-[min(380px,calc(100vw-1rem))];
+}
+
+/* Hide visual shortcut chips in the sidebar navigation menu; keyboard handlers remain active. */
+aside > nav kbd,
+aside a[data-shortcut] > kbd {
+  display: none;
+}
+
+/* On narrow mobile screens, anchor composer popovers to the full toolbar width so they never clip off-screen. */
+@media (max-width: 767px) {
+  .avata-composer-popover-anchor {
+    position: static !important;
+  }
+
+  [data-testid$='-model-menu'],
+  [data-testid$='-model-more-menu'],
+  [data-testid$='-effort-menu'],
+  [data-testid$='-plus-menu'],
+  [data-testid$='-plus-submenu'] {
+    inset-inline: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+  }
 }

@@ -16,10 +16,28 @@
 	</button>
 </li>
 
+<template x-if="item.id">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); downloadAs('docx')" data-testid="editor-download-docx">
+			<i class="ti ti-file-type-docx"></i>
+			{{ p__('button', 'Download as Word') }}
+		</button>
+	</li>
+</template>
+
+<template x-if="item.id">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); downloadAs('pdf')" data-testid="editor-download-pdf">
+			<i class="ti ti-file-type-pdf"></i>
+			{{ p__('button', 'Download as PDF') }}
+		</button>
+	</li>
+</template>
+
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); downloadMarkdown()">
-		<i class="ti ti-download"></i>
-		{{ p__('button', 'Download') }}
+		<i class="ti ti-markdown"></i>
+		{{ p__('button', 'Download as Markdown') }}
 	</button>
 </li>
 

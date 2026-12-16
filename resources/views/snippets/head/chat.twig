@@ -1,22 +1,18 @@
-{# Chat V2 (mockup « Chat · V2 », 23/11): « Work » is always in the head bar of a conversation, with in lime the
-   number of things that wait for the person. Before, the panel opened only from the pile of Agents' avatars,
-   which showed only once an Agent had run. The avatars stay inside the button, the one at work with its dot
-   (Atoms' workspace, 25/09). The 5.0 « incognito » button went with 5.1: private mode replaces it. #}
+{# Claude-style pure 28x28 icon toggle for the right Work pane: no competing text pill,
+   subtle 6px halo dot when items await the user, and full label/count in hover tooltip. #}
 <template x-if="item">
-	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors bg-intermediate hover:bg-line-dimmed"
+	<button type="button"
+		class="flex relative size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate cursor-pointer"
+		:class="panelOpen() && 'bg-intermediate text-content'"
 		data-testid="chat-work-button"
 		:aria-expanded="panelOpen() ? 'true' : 'false'"
+		aria-label="{{ __('Work') }}"
+		x-tooltip="$store.waiting?.agents?.length > 0 ? '{{ __('Work')|e('js') }} · ' + $store.waiting.agents.length : '{{ __('Work')|e('js') }}'"
 		@click="panelOpen() ? closePanel() : openPanel('agents')">
-		<i class="text-base ti ti-layout-sidebar-right"></i>
-		<span>{{ __('Work') }}</span>
-		<template x-if="typeof agentStack !== 'undefined' && agentStack.length">
-			<span class="hidden gap-0.5 items-center sm:flex">
-				<template x-for="agent in agentStack" :key="agent.id">
-					<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"></x-avatar>
-				</template>
-			</span>
-		</template>
-		<span class="px-1 rounded-md min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content"
-			x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>
+		<i class="text-base ti ti-layout-sidebar-right" aria-hidden="true"></i>
+		<span class="absolute top-1 end-1 size-1.5 rounded-full bg-accent ring-2 ring-main"
+			x-show="$store.waiting?.agents?.length > 0"
+			x-cloak
+			aria-hidden="true"></span>
 	</button>
 </template>

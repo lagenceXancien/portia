@@ -1,5 +1,5 @@
 // Enforces Avatawork / Portia Claude-like UI primitive rules at CI time:
-// 1. Root scrollbar primitive in resources/assets/css/base.css: arrowless, floating pill caps, corner insets.
+// 1. Root scrollbar primitive in resources/assets/css/base.css: standard CSS `scrollbar-width: thin` + `scrollbar-color` (Claude.ai native thin scrollbar).
 // 2. No inline [&::-webkit-scrollbar*] or [scrollbar-*] Tailwind hacks in Twig/JS.
 // 3. Monospace token in css-variables.twig must resolve to a monospace font family.
 // 4. Unified neutral charcoal primary CTA rule (--color-button-accent bound to --color-button).
@@ -18,24 +18,25 @@ const errors = [];
 
 const baseCss = fs.readFileSync(baseCssPath, 'utf8');
 const requiredBaseCss = [
-    ['*::-webkit-scrollbar-button', 'Root scrollbar primitive must declare *::-webkit-scrollbar-button'],
-    ['display: none', 'Root scrollbar primitive must hide browser arrow buttons (display: none)'],
-    ['background-clip: content-box', 'Root scrollbar thumb must float inside borders via background-clip: content-box'],
-    ['border-radius: 9999px', 'Root scrollbar thumb must use pill caps (border-radius: 9999px)'],
-    ['.rounded-lg::-webkit-scrollbar-track', 'Root scrollbar must inset tracks inside rounded-lg boxes'],
-    ['.rounded-xl::-webkit-scrollbar-track', 'Root scrollbar must inset tracks inside rounded-xl boxes'],
-    ['.rounded-2xl::-webkit-scrollbar-track', 'Root scrollbar must inset tracks inside rounded-2xl boxes'],
+    ['scrollbar-width: thin', 'Root scrollbar primitive must declare standard scrollbar-width: thin'],
+    ['scrollbar-color: var(--scrollbar-thumb) transparent', 'Root scrollbar primitive must declare standard scrollbar-color with --scrollbar-thumb and transparent track'],
 ];
 for (const [needle, message] of requiredBaseCss) {
     if (!baseCss.includes(needle)) {
         errors.push(`resources/assets/css/base.css: ${message}`);
     }
 }
+if (baseCss.includes('@supports (-moz-appearance: none)')) {
+    errors.push('resources/assets/css/base.css: do not gate standard scrollbar-width: thin behind Firefox-only @supports (-moz-appearance: none)');
+}
 if (baseCss.includes('::-webkit-scrollbar-button:single-button')) {
-    errors.push('resources/assets/css/base.css: native arrow scrollbar rule (::-webkit-scrollbar-button:single-button) is forbidden');
+    errors.push('resources/assets/css/base.css: legacy manual SVG arrow scrollbar rule (::-webkit-scrollbar-button:single-button) is forbidden');
 }
 
 const cssVars = fs.readFileSync(cssVarsPath, 'utf8');
+if (!/--scrollbar-thumb:/.test(cssVars)) {
+    errors.push('resources/views/snippets/css-variables.twig: --scrollbar-thumb token must be defined for Light and Dark modes');
+}
 if (!/--font-family-mono:\s*[^;\n]*monospace/.test(cssVars)) {
     errors.push('resources/views/snippets/css-variables.twig: --font-family-mono must resolve to a monospace font stack');
 }

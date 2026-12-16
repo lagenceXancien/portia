@@ -91,6 +91,11 @@ final class MissionObjectNameTest extends TestCase
         $direct = $artifacts->rendered($revisionMission, 'direct', 'rapport-final.md', $markdown);
         self::assertTrue($direct['payload']['editable']);
         self::assertSame($markdown, end($persisted)->getContent()->value);
+        // Capturing the exact same deliverable file from the sandbox in the same mission reuses the existing row.
+        $duplicateCapture = $artifacts->capture($revisionMission, ['id' => 'a_6', 'path' => '/mnt/session/outputs/rapport-final.md', 'size_bytes' => strlen($markdown)]);
+        self::assertSame($direct['id'], $duplicateCapture['id']);
+        $duplicateRender = $artifacts->rendered($revisionMission, 'second-key', 'rapport-final.md', $markdown);
+        self::assertSame($direct['id'], $duplicateRender['id']);
         $legacy = $store->create('artifact', (string) $workspace->getId(), (string) $user->getId(), 'old-report',
             ['path' => 'ancien-rapport.md', 'object_key' => 'missions/old/ancien-rapport.md', 'size_bytes' => strlen($markdown)], $mission['id'], 'done');
         $opened = $artifacts->ensureCanvas($mission, $legacy);

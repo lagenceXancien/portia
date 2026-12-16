@@ -8,103 +8,101 @@
 	name, traits, languages, a sample to hear — and « All voices » opens the full list.
 #}
 {% set voice_enabled = workspace.subscription.plan.config.voiceover.is_enabled|default(false) %}
-{% set chip_class = 'flex gap-1 items-center px-2 h-8 text-sm rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line peer-data-open:text-content peer-data-open:bg-line-dimmed' %}
+{% set chip_class = 'flex gap-1 items-center px-2 h-7 text-xs font-medium rounded-lg transition-colors hover:bg-intermediate hover:text-content peer-data-open:text-content peer-data-open:bg-intermediate' %}
 
 <form @submit.prevent="{{ voice_enabled ? 'voice && submit()' : '' }}">
-	<div class="bg-main relative p-4 rounded-3xl border border-line has-[textarea:focus]:shadow-lg has-[textarea:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs transition-all duration-300">
-		<div class="overflow-y-auto max-h-36 autogrow-textarea text-content grow cursor-text" :data-replicated-value="prompt">
-			<textarea placeholder="{{ __('Write the text to say') }}" autocomplete="off" rows="2" x-model="prompt" x-ref="prompt" class="block p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" required></textarea>
+	<div class="bg-main dark:bg-(--surface-2) relative px-3.5 py-2.5 rounded-[1.375rem] border border-line-dimmed focus-within:border-line has-[textarea:focus]:shadow-lg has-[textarea:focus]:shadow-content/5 flex items-end gap-2 shadow-(--shadow-float) transition-all duration-200">
+		<div class="overflow-y-auto max-h-36 autogrow-textarea text-content grow py-1 cursor-text" :data-replicated-value="prompt">
+			<textarea placeholder="{{ __('Write the text to say') }}" autocomplete="off" rows="1" x-model="prompt" x-ref="prompt" class="block p-0 text-[15px] leading-6 bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed" required></textarea>
 		</div>
 
-		<div class="flex gap-1 items-center max-sm:flex-nowrap flex-wrap">
-			<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())">
-				{% if project|default(false) %}
-					{% include "/snippets/studio-project-chip.twig" %}
-				{% endif %}
+		<div class="flex gap-1.5 items-center shrink-0">
+			{% if voice_enabled %}
+				<template x-if="!voice || $store.workspace.subscription?.plan.config.models === null || $store.workspace.subscription?.plan.config.models[voice.model]">
+					<button type="submit" class="p-0 rounded-full size-8 button" :processing="isProcessing" :disabled="!voice || !prompt">
+						{% include "/snippets/spinner.twig" %}
 
-				{# The voice: the chip, and its short choice above it. #}
-				<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
-					<div class="overflow-y-auto w-80 max-w-[calc(100vw-2rem)] max-h-96 menu menu-tl peer" x-anchored :data-open="open">
-						<div class="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Choose the voice') }}</div>
-
-						<template x-if="!voices">
-							<div class="px-3 py-2"><div class="h-4 loading"></div></div>
+						<template x-if="!isProcessing">
+							<i class="ti ti-arrow-up"></i>
 						</template>
+					</button>
+				</template>
 
-						<ul>
-							<template x-for="v in (voices || []).slice(0, 6)" :key="v.id">
-								<li class="flex gap-2 items-center rounded-xl hover:bg-line-dimmed" :class="voice?.id === v.id ? 'bg-line-dimmed' : ''">
-									<button type="button" class="flex gap-3 items-center px-2 py-1.5 min-w-0 text-start grow" @click="selectVoice(v); open = false">
-										<span class="avatar avatar-sm shrink-0 bg-intermediate text-content-dimmed text-xs font-semibold" x-text="String(v.name || '').slice(0, 2).toUpperCase()"></span>
-										<span class="flex flex-col min-w-0">
-											<span class="text-sm font-medium truncate" x-text="v.name"></span>
-											<span class="text-xs truncate capitalize text-content-dimmed" x-text="[v.traits, v.langs].filter(Boolean).join(' · ')"></span>
-										</span>
-										<i class="ti ti-check ms-auto text-success" x-show="voice?.id === v.id"></i>
-									</button>
+				<template x-if="voice && $store.workspace.subscription?.plan.config.models !== null && !$store.workspace.subscription?.plan.config.models[voice.model]">
+					<a href="app/billing" class="p-0 rounded-full size-8 button button-dimmed" x-tooltip.raw="{{ __('Selected voice is not available in your plan. Either upgrade your plan or select another voice.') }}">
+						<i class="ti ti-lock"></i>
+					</a>
+				</template>
+			{% else %}
+				<a href="app/billing" class="p-0 rounded-full size-8 button button-dimmed" x-tooltip.raw="{{ __('Upgrade your plan') }}">
+					<i class="ti ti-lock"></i>
+				</a>
+			{% endif %}
+		</div>
+	</div>
 
-									<template x-if="v.sample_url">
-										<x-wave class="flex shrink-0 me-1 cursor-pointer group/wave" :src="v.sample_url" lazy>
-											<button type="button" play-pause @click.stop class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:text-content hover:bg-main" aria-label="{{ __('Listen') }}">
-												<i class="ti ti-player-play group-[[state=loading]]/wave:hidden group-[[state=loaded]]/wave:hidden group-[[state=ready]]/wave:hidden group-[[state=playing]]/wave:hidden"></i>
-												<i class="hidden ti ti-loader-2 animate-spin group-[[state=loading]]/wave:block group-[[state=loaded]]/wave:block group-[[state=ready]]/wave:block"></i>
-												<i class="hidden ti ti-player-pause group-[[state=playing]]/wave:block"></i>
-											</button>
-											<div wave class="w-0"></div>
-										</x-wave>
-									</template>
-								</li>
-							</template>
-						</ul>
+	{# Claude-style footer strip beneath the Voice bar: project on left, Voice selector & credits on right. #}
+	<div class="flex gap-2 items-center justify-between pt-2 pb-0.5 px-1">
+		<div class="flex gap-1 items-center min-w-0">
+			{% if project|default(false) %}
+				{% include "/snippets/studio-project-chip.twig" %}
+			{% endif %}
+		</div>
 
-						<button type="button" class="flex gap-1 justify-between items-center px-3 py-2 mt-1 w-full text-sm border-t border-line-dimmed text-content-dimmed hover:text-content" @click="open = false; showList = true; modal.open('voice-list-modal')">
-							<span>{{ __('All voices') }}</span>
-							<i class="ti ti-chevron-right"></i>
-						</button>
-					</div>
+		<div class="flex gap-2 items-center ms-auto shrink-0">
+			<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+				<div class="overflow-y-auto w-72 max-w-[calc(100vw-2rem)] max-h-96 menu menu-tr peer" x-anchored :data-open="open">
+					<template x-if="!voices">
+						<div class="px-3 py-2"><div class="h-4 loading"></div></div>
+					</template>
 
-					<button type="button" class="{{ chip_class }} text-content" @click="open = !open" aria-label="{{ __('Choose the voice') }}">
-						<i class="text-xl ti ti-microphone"></i>
-						<span x-text="voice?.name || '{{ __('Choose a voice')|e('js') }}'"></span>
-						<i class="text-xs ti ti-chevron-down"></i>
+					<ul>
+						<template x-for="v in (voices || []).slice(0, 6)" :key="v.id">
+							<li class="flex gap-1 items-center rounded-lg hover:bg-intermediate" :class="voice?.id === v.id ? 'bg-intermediate' : ''">
+								<button type="button" class="flex gap-2.5 items-center px-2 py-1.5 min-w-0 text-start grow" @click="selectVoice(v); open = false">
+									<span class="avatar avatar-xs shrink-0 bg-line-dimmed text-content-dimmed text-[11px] font-semibold" x-text="String(v.name || '').slice(0, 2).toUpperCase()"></span>
+									<span class="flex flex-col min-w-0">
+										<span class="text-[13px] font-medium truncate" x-text="v.name"></span>
+										<span class="text-xs truncate capitalize text-content-dimmed" x-text="[v.traits, v.langs].filter(Boolean).join(' · ')"></span>
+									</span>
+									<i class="ti ti-check ms-auto text-success" x-show="voice?.id === v.id"></i>
+								</button>
+
+								<template x-if="v.sample_url">
+									<x-wave class="flex shrink-0 me-1 cursor-pointer group/wave" :src="v.sample_url" lazy>
+										<button type="button" play-pause @click.stop class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content hover:bg-main" aria-label="{{ __('Listen') }}">
+											<i class="ti ti-player-play group-[[state=loading]]/wave:hidden group-[[state=loaded]]/wave:hidden group-[[state=ready]]/wave:hidden group-[[state=playing]]/wave:hidden"></i>
+											<i class="hidden ti ti-loader-2 animate-spin group-[[state=loading]]/wave:block group-[[state=loaded]]/wave:block group-[[state=ready]]/wave:block"></i>
+											<i class="hidden ti ti-player-pause group-[[state=playing]]/wave:block"></i>
+										</button>
+										<div wave class="w-0"></div>
+									</x-wave>
+								</template>
+							</li>
+						</template>
+					</ul>
+
+					<hr class="my-1 border-line-dimmed">
+					<button type="button" class="menu-item text-content-dimmed" @click="open = false; showList = true; modal.open('voice-list-modal')">
+						<span>{{ __('All voices') }}</span>
+						<i class="ti ti-chevron-right ms-auto"></i>
 					</button>
 				</div>
 
-				<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>
+				<button type="button" class="{{ chip_class }} text-content/85" @click="open = !open" aria-label="{{ __('Choose the voice') }}">
+					<i class="text-[15px] ti ti-microphone"></i>
+					<span x-text="voice?.name || '{{ __('Choose a voice')|e('js') }}'"></span>
+					<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+				</button>
 			</div>
 
-			<div class="flex gap-2 items-center ms-auto shrink-0">
-				{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-					<template x-if="estimate() > 0">
-						<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" x-tooltip.raw="{{ __('Credits for this text with this voice') }}">
-							<i class="text-base ti ti-coins"></i>
-							<x-credit data-empty-label="—" :data-value="Math.ceil(Number(estimate()))" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
-						</span>
-					</template>
-				{% endif %}
-
-				{% if voice_enabled %}
-					<template x-if="!voice || $store.workspace.subscription?.plan.config.models === null || $store.workspace.subscription?.plan.config.models[voice.model]">
-						<button type="submit" class="p-0 rounded-xl size-8 button" :processing="isProcessing" :disabled="!voice || !prompt">
-							{% include "/snippets/spinner.twig" %}
-
-							<template x-if="!isProcessing">
-								<i class="ti ti-arrow-up"></i>
-							</template>
-						</button>
-					</template>
-
-					<template x-if="voice && $store.workspace.subscription?.plan.config.models !== null && !$store.workspace.subscription?.plan.config.models[voice.model]">
-						<a href="app/billing" class="p-0 rounded-xl size-8 button button-dimmed" x-tooltip.raw="{{ __('Selected voice is not available in your plan. Either upgrade your plan or select another voice.') }}">
-							<i class="ti ti-lock"></i>
-						</a>
-					</template>
-				{% else %}
-					<a href="app/billing" class="p-0 rounded-xl size-8 button button-dimmed" x-tooltip.raw="{{ __('Upgrade your plan') }}">
-						<i class="ti ti-lock"></i>
-					</a>
-				{% endif %}
-			</div>
+			{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+				<template x-if="estimate() > 0">
+					<span class="flex gap-1 items-center text-[11.5px] tabular-nums text-content-dimmed shrink-0" x-tooltip.raw="{{ __('Credits for this text with this voice') }}">
+						<x-credit data-empty-label="—" :data-value="Math.ceil(Number(estimate()))" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
+					</span>
+				</template>
+			{% endif %}
 		</div>
 	</div>
 </form>

@@ -181,7 +181,7 @@ export function linkProcessMentions(text, message) {
 }
 
 export function agentMessageFiles(artifacts = []) {
-    return artifacts.filter(artifact => !artifact.review_required && artifact.url).map(artifact => ({
+    const mapped = artifacts.filter(artifact => !artifact.review_required && artifact.url).map(artifact => ({
         // Une image remise par l'Agent (un storyboard) s'affiche en vignette, comme dans le chat.
         id: artifact.id, object: artifact.kind === 'image' ? 'image_file' : 'file', url: artifact.url,
         missionId: artifact.origin?.id || null,
@@ -209,4 +209,27 @@ export function agentMessageFiles(artifacts = []) {
         // A rendered film plays from its light copy (t24); url stays the original, for download.
         ...(artifact.preview_url ? { previewUrl: artifact.preview_url } : {}),
     }));
+
+    // Deduplicate deliverables representing the same file & version (e.g. a file both deposited
+    // via a tool call and captured from the sandbox output directory), preferring Canvas-ready cards.
+    const unique = [];
+    const seen = new Map();
+    for (const file of mapped) {
+        const key = file.name
+            ? `${file.name.toLowerCase()}::v${file.version || 1}`
+            : `url:${file.url}`;
+        const existingIndex = seen.get(key);
+        if (existingIndex === undefined) {
+            seen.set(key, unique.length);
+            unique.push(file);
+            continue;
+        }
+        const existing = unique[existingIndex];
+        const preferIncoming = Boolean(file.canvasArtifactId) && !existing.canvasArtifactId
+            || (Boolean(file.canvasArtifactId) === Boolean(existing.canvasArtifactId) && Boolean(file.documentId) && !existing.documentId);
+        if (preferIncoming) {
+            unique[existingIndex] = file;
+        }
+    }
+    return unique;
 }

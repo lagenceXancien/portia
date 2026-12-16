@@ -42,7 +42,7 @@ meetingChat,
 			</div>
 		</template>
 
-		<div class="flex flex-col gap-7 pb-3 avata-editor-chat-thread">
+		<div class="flex flex-col gap-3 pb-3 avata-editor-chat-thread">
 			<template x-for="node in tree" :key="node.children[node.index]?.id">
 				<div>
 					{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}

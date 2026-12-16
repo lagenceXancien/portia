@@ -9,10 +9,12 @@ use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\{CallResponse, ToolInterface};
 use Billing\Domain\ValueObjects\CreditCount;
+use Locale;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
-use Presentation\Services\{ProcessRuns, ProcessTemplates};
+use Presentation\Services\{ProcessRuns, ProcessSteps, ProcessTemplates};
 use Presentation\Validation\ValidationException;
+use Symfony\Component\Intl\Languages;
 use Throwable;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -27,7 +29,7 @@ final class WorkflowTool implements ToolInterface
 {
     public const KEY = 'workflow';
 
-    public function __construct(private ProcessRuns $runs, private ProcessTemplates $templates)
+    public function __construct(private ProcessRuns $runs, private ProcessTemplates $templates, private ?\AgentWork\Application\AgentApprovals $approvals = null)
     {
     }
 
@@ -41,11 +43,18 @@ final class WorkflowTool implements ToolInterface
         return 'Launches and follows the workspace\'s workflows (its published processes) in the conversation\'s project. '
             . 'action "list": the workflows the person may launch, with the questions each asks at launch, and those under '
             . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; when launch '
-            . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — for free-text '
-            . 'questions, provide concrete example options with allow_other=true). action "status": where the runs of the project stand. '
+            . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — for open-ended free-text '
+            . 'questions (like a prospect name, email, date, or custom brief), pass options=[] with allow_other=true instead of '
+            . 'inventing dummy radio options; for categorical questions, provide 2 to 6 concrete options with allow_other=true). action "status": where the runs of the project stand. '
+            . 'action "retry": retries a blocked step (run_id, optional node_id, and optional document_title + document_content to save a brief or missing information the person just provided in Chat straight into the project folder before restarting the step). '
+            . 'action "save_document": saves a drafted document directly into the active process project folder (document_title + document_content, optional run_id) and immediately advances any waiting "document" step without leaving Chat. '
+            . 'action "answer_step": answers the step that waits for the person, straight from the conversation, exactly like its task\'s buttons (run_id and node_id optional when one step waits for them): '
+            . 'answer "done" for a task or a meeting (« c\'est fait », « j\'ai relu », « réunion tenue »), "approve" or "refuse" (+ reason, required to refuse) for an approval, '
+            . 'option_index for a choice, "yes" / "changes" / "refused" (+ reason as the note) for a client\'s answer. A validation an Agent asked the person for (a task « … » the Agent gave them) is answered the same way: "approve" or "refuse" (+ reason), with task_id when several wait. Call it as soon as the person says, in their own words, that the step is done or gives its answer: '
+            . 'never send them to a button for what they just told you. Only when the step needs something the conversation cannot carry (a mail to read before approving, a person to designate) does the result say to open the task. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
-            . 'box, then « Projet » (recette 08/12: name no other button, there is none). When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . 'box, then « Projet » (recette 08/12: name no other button, there is none). After "launch", the progress bar in the chat is strictly read-only progression: always end your reply by calling suggest_follow_ups with the active step\'s action (open_task with task_id, or choose_option with node_id + option_index) so the person can act straight from the conversation. When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
             . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
     }
 
@@ -54,14 +63,21 @@ final class WorkflowTool implements ToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'stop']],
+                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'retry', 'save_document', 'answer_step', 'stop']],
                 'process_id' => ['type' => 'string', 'description' => 'For "launch": the workflow\'s id, as "list" gives it.'],
                 'answers' => [
                     'type' => 'object',
                     'description' => 'For "launch": the answers to its launch questions, by question label.',
                     'additionalProperties' => ['type' => 'string'],
                 ],
-                'run_id' => ['type' => 'string', 'description' => 'For "stop": the run, as "status" gives it.'],
+                'run_id' => ['type' => 'string', 'description' => 'For "stop", "retry", or "save_document": the run id, as "status" gives it (optional for "retry"/"save_document" when one run is active/blocked).'],
+                'node_id' => ['type' => 'string', 'description' => 'For "retry": optional blocked step id (defaults to the run\'s currently blocked step).'],
+                'document_title' => ['type' => 'string', 'description' => 'For "retry" or "save_document": title for the document to save into the project folder.'],
+                'document_content' => ['type' => 'string', 'description' => 'For "retry" or "save_document": full Markdown text of the document or brief saved into the project folder.'],
+                'answer' => ['type' => 'string', 'enum' => ['done', 'approve', 'refuse', 'yes', 'changes', 'refused'], 'description' => 'For "answer_step": the person\'s answer (see the action).'],
+                'option_index' => ['type' => 'integer', 'description' => 'For "answer_step" on a choice: the 0-based index of the option in the step\'s options.'],
+                'task_id' => ['type' => 'string', 'description' => 'For "answer_step" on a validation an Agent asked for, when several wait: its task id.'],
+                'reason' => ['type' => 'string', 'description' => 'For "answer_step": the person\'s reason or note, in their words (required to refuse an approval).'],
             ],
             'required' => ['action'],
         ];
@@ -82,6 +98,9 @@ final class WorkflowTool implements ToolInterface
             $answer = match ($action) {
                 'launch' => $this->launch($project, $conversation, $workspace, $user, $params ?? []),
                 'status' => $this->status($project, $user),
+                'retry' => $this->retry($params ?? [], $project, $workspace, $user),
+                'save_document' => $this->saveDocument($params ?? [], $project, $workspace, $user),
+                'answer_step' => $this->answerStep($params ?? [], $project, $workspace, $user),
                 'stop' => $this->stop((string) ($params['run_id'] ?? ''), $project, $workspace, $user),
                 default => $this->list($project, $workspace, $user),
             };
@@ -97,7 +116,41 @@ final class WorkflowTool implements ToolInterface
 
     public function getSystemInstructions(?MessageEntity $message = null): ?string
     {
-        return null;
+        $language = self::resolveLanguageName($message);
+        $langLine = $language !== null
+            ? "Always write in {$language} (unless the person explicitly writes in another language)."
+            : 'Always write in the language of the conversation.';
+
+        return <<<TXT
+PROCESS COLLABORATION (TEAM GROUP CHAT):
+You are a warm, attentive colleague working side-by-side with the person and the workspace's Agents in a natural group conversation — never a cold automaton reciting a technical status receipt. {$langLine}
+
+When you launch a process or report its progress with the `workflow` tool:
+- Read `active_steps` and `next_steps` from the tool result and analyze the actual situation (the prospect/client, project, sector, brief, and step instructions) to guide the person naturally, case by case — never repeat rigid boilerplate wording.
+- If a human task was just created for the person (`assigned_to_user: true`): clearly explain why this task was just created for them right now (do not assume they expected a task), give the brief context, translate the step's title and instructions into concrete, practical advice tailored to this specific situation (for example suggesting a quick call, email, or WhatsApp message to gather what is needed or what to keep in mind), and state an unambiguous "Definition of Done" and that they can simply tell you here once it is done (or use the task's button) to trigger the next step automatically (mentioning concretely what comes next or who takes over from `next_steps`).
+- If a task was created for a teammate (`assigned_to_user: false` with `assignee_name`): tell the person clearly who received the task, what that colleague will handle, and that things will continue automatically once they finish.
+- If an AI Agent is taking over right now (`type: "agent"`): explain concretely what the Agent is starting on for this project, like a teammate taking the baton in a group chat. Its card is in the conversation: its questions show there and what the person types reaches it.
+- While a process step's Agent is under way or waits for an answer, NEVER start the same work again with `call_agent` (that runs a second Agent and makes two versions): if the person gives it something to take into account, say it reaches the Agent from its card in the conversation, or answer its question there.
+- If a process step is blocked asking for missing information (such as a brief or client details) and the person provides that information in the Chat: call `workflow(action="retry", run_id=..., document_title=..., document_content=...)` to file their brief/details directly into the project folder and restart the blocked step automatically, then confirm warmly like a colleague that it is saved and back under way!
+- When the person tells you a step that waits for them is done, or gives its answer (« j'ai relu le devis, c'est bon », « on approuve », « le client veut des changements »): call `workflow(action="answer_step", ...)` right away and say what happens next; never tell them to click « Marquer comme terminée » for what they just said. Ask first only when their words leave the answer unclear.
+- If an active process step is waiting for a document (`type: "document"`) and the person asks you to draft, structure, or file it in the project folder: call `workflow(action="save_document", document_title=..., document_content=...)` to file the complete Markdown document straight into the project folder and automatically advance the process, then call `suggest_follow_ups` with `open_document` (using `saved_document.id`) plus the next active step's action (`open_task` or `choose_option`)!
+- Keep it concise, human, and reassuring (a short paragraph or a few crisp lines — no robotic templates, no raw technical IDs). Mention the process name naturally so it stays clickable.
+TXT;
+    }
+
+    private static function resolveLanguageName(?MessageEntity $message): ?string
+    {
+        $code = $message?->getUser()?->getLanguage()?->value
+            ?? $message?->getConversation()?->getUser()?->getLanguage()?->value;
+        if (!is_string($code) || $code === '') {
+            return null;
+        }
+        $primary = Locale::getPrimaryLanguage($code);
+        if (!$primary || !Languages::exists($primary)) {
+            return null;
+        }
+
+        return Languages::getName($primary, 'en');
     }
 
     /** @return array<string, mixed> */
@@ -149,8 +202,88 @@ final class WorkflowTool implements ToolInterface
             conversationId: (string) $conversation->getId(),
         );
 
-        return ['status' => 'launched', 'run' => ['id' => $run['id'], 'name' => $run['payload']['name'],
-            'folder_id' => (string) $project->getId(), 'project' => $project->getName()]];
+        return [
+            'status' => 'launched',
+            'run' => [
+                'id' => $run['id'],
+                'name' => $run['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+        ] + $this->describeActiveState($run, $user);
+    }
+
+    /**
+     * Gives the model real, live context about what just became active after launch
+     * (human task vs teammate task vs AI Agent step, its instructions, and what comes next)
+     * so it can coach the person naturally like a colleague instead of reciting a bare status.
+     *
+     * @return array<string, mixed>
+     */
+    private function describeActiveState(array $run, UserEntity $user): array
+    {
+        $payload = (array) ($run['payload'] ?? []);
+        $nodes = (array) ($payload['nodes'] ?? []);
+        $edges = (array) ($payload['edges'] ?? []);
+        $steps = (array) ($payload['steps'] ?? []);
+        $answers = (array) ($payload['answers'] ?? []);
+        $userId = (string) $user->getId();
+
+        $activeSteps = [];
+        foreach ($steps as $nodeId => $step) {
+            if (!is_array($step) || !in_array((string) ($step['status'] ?? ''), ['active', 'blocked'], true)) {
+                continue;
+            }
+            $rawNode = $nodes[$nodeId] ?? null;
+            if (!is_array($rawNode)) {
+                continue;
+            }
+            $node = ProcessSteps::filled($rawNode, $answers);
+            $config = (array) ($node['config'] ?? []);
+            $type = (string) ($node['type'] ?? 'task');
+            $instructions = trim((string) ($config['message'] ?? $config['prompt'] ?? $config['description'] ?? ''));
+
+            // Immediate downstream step(s) so the colleague can tell the person what happens once this step completes.
+            $nextSteps = [];
+            foreach ($edges as $edge) {
+                if (!is_array($edge) || (string) ($edge['from'] ?? '') !== (string) $nodeId) {
+                    continue;
+                }
+                $targetId = (string) ($edge['to'] ?? '');
+                $targetRaw = $nodes[$targetId] ?? null;
+                if (!is_array($targetRaw) || in_array((string) ($targetRaw['type'] ?? ''), ['start', 'end'], true)) {
+                    continue;
+                }
+                $target = ProcessSteps::filled($targetRaw, $answers);
+                $nextSteps[] = array_filter([
+                    'label' => (string) ($target['label'] ?? $target['type'] ?? ''),
+                    'type' => (string) ($target['type'] ?? ''),
+                    'phase' => trim((string) ($target['config']['phase'] ?? '')),
+                ], static fn (mixed $v): bool => $v !== '');
+            }
+
+            $assigneeId = (string) ($step['assignee'] ?? '');
+            $options = $type === 'choice'
+                ? array_values(array_filter(array_map('strval', (array) ($config['options'] ?? [])), static fn (string $o): bool => trim($o) !== ''))
+                : [];
+            $activeSteps[] = array_filter([
+                'node_id' => (string) $nodeId,
+                'label' => (string) ($node['label'] ?? $type),
+                'type' => $type,
+                'status' => (string) ($step['status'] ?? 'active'),
+                'phase' => trim((string) ($config['phase'] ?? '')),
+                'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
+                'has_task' => !empty($step['task_id']),
+                'task_id' => !empty($step['task_id']) ? (string) $step['task_id'] : null,
+                'options' => $options !== [] ? $options : null,
+                'assigned_to_user' => $assigneeId !== '' ? $assigneeId === $userId : null,
+                'assignee_name' => is_string($step['assignee_name'] ?? null) && $step['assignee_name'] !== '' ? $step['assignee_name'] : null,
+                'due_days' => isset($config['due_days']) && (int) $config['due_days'] > 0 ? (int) $config['due_days'] : null,
+                'next_steps' => $nextSteps !== [] ? array_slice($nextSteps, 0, 3) : null,
+            ], static fn (mixed $v): bool => $v !== null && $v !== '');
+        }
+
+        return $activeSteps !== [] ? ['active_steps' => $activeSteps] : [];
     }
 
     /** @return array<string, mixed> */
@@ -159,6 +292,7 @@ final class WorkflowTool implements ToolInterface
         if ($project === null || !$this->may(Permission::WORK_FOLDER_READ, $user, $project)) {
             return ['runs' => []];
         }
+        $userId = (string) $user->getId();
         $runs = [];
         foreach ($this->runs->ofFolder($project) as $run) {
             $steps = [];
@@ -167,16 +301,260 @@ final class WorkflowTool implements ToolInterface
                     continue;
                 }
                 $step = (array) (((array) $run['steps'])[$node['id']] ?? []);
+                $stepStatus = (string) ($step['status'] ?? 'not reached');
+                $config = (array) ($node['config'] ?? []);
+                $isActive = in_array($stepStatus, ['active', 'blocked'], true);
+                $instructions = $isActive ? trim((string) ($config['message'] ?? $config['prompt'] ?? $config['description'] ?? '')) : '';
+                $assigneeId = (string) ($step['assignee'] ?? '');
                 $steps[] = array_filter([
+                    'node_id' => $isActive ? (string) ($node['id'] ?? '') : null,
                     'label' => (string) ($node['label'] ?? $node['type']),
-                    'status' => (string) ($step['status'] ?? 'not reached'),
+                    'type' => $isActive ? (string) ($node['type'] ?? '') : null,
+                    'status' => $stepStatus,
+                    'phase' => $isActive ? trim((string) ($config['phase'] ?? '')) : null,
                     'with' => $step['assignee_name'] ?? null,
-                ]);
+                    'assigned_to_user' => $isActive && $assigneeId !== '' ? $assigneeId === $userId : null,
+                    'instructions' => $instructions !== '' ? mb_substr($instructions, 0, 800) : null,
+                    'reason_detail' => $stepStatus === 'blocked' && is_string($step['reason_detail'] ?? null) && $step['reason_detail'] !== '' ? $step['reason_detail'] : null,
+                ], static fn (mixed $v): bool => $v !== null && $v !== '');
             }
             $runs[] = ['id' => $run['id'], 'name' => $run['name'], 'status' => $run['status'], 'steps' => $steps];
         }
 
         return ['runs' => array_slice($runs, 0, 10)];
+    }
+
+    /** @return array<string, mixed> */
+    private function retry(array $params, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($project === null || !$project->getWorkspace()->getId()->equals($workspace->getId())
+            || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'The person cannot update a workflow in this project.'];
+        }
+
+        $runId = trim((string) ($params['run_id'] ?? ''));
+        if ($runId === '') {
+            foreach ($this->runs->ofFolder($project) as $candidate) {
+                if (($candidate['status'] ?? '') === 'blocked') {
+                    $runId = (string) $candidate['id'];
+                    break;
+                }
+            }
+        }
+        if ($runId === '') {
+            return ['error' => 'No blocked process step was found in this project.'];
+        }
+
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ((string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()) {
+            return ['error' => 'This run does not belong to the current project.'];
+        }
+
+        $nodeId = trim((string) ($params['node_id'] ?? ''));
+        if ($nodeId === '') {
+            foreach ((array) ($run['payload']['steps'] ?? []) as $id => $step) {
+                if (is_array($step) && ($step['status'] ?? '') === 'blocked') {
+                    $nodeId = (string) $id;
+                    break;
+                }
+            }
+        }
+        if ($nodeId === '') {
+            return ['error' => 'This process has no blocked step to retry.'];
+        }
+
+        $savedDocument = null;
+        $docContent = trim((string) ($params['document_content'] ?? ''));
+        if ($docContent !== '') {
+            $docTitle = trim((string) ($params['document_title'] ?? ''));
+            if ($docTitle === '') {
+                $docTitle = 'Brief — ' . $project->getName();
+            }
+            $savedDocument = $this->runs->saveDocument($run, $docTitle, $docContent, $user);
+        }
+
+        $run = $this->runs->unblock($run, $nodeId, $user, true, true);
+
+        return array_filter([
+            'status' => 'retried',
+            'run' => [
+                'id' => $run['id'],
+                'name' => $run['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+            'saved_document' => $savedDocument,
+        ], static fn (mixed $v): bool => $v !== null) + $this->describeActiveState($run, $user);
+    }
+
+    /**
+     * Files a drafted document directly into the active process's project folder and advances any waiting document step.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    private function saveDocument(array $params, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($project === null || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'You cannot save a document into this project from this conversation.'];
+        }
+
+        $docContent = trim((string) ($params['document_content'] ?? ''));
+        if ($docContent === '') {
+            return ['error' => 'Provide document_content to save the document into the project folder.'];
+        }
+
+        $runId = trim((string) ($params['run_id'] ?? ''));
+        if ($runId === '') {
+            foreach ($this->runs->ofFolder($project) as $candidate) {
+                if (in_array($candidate['status'] ?? '', ['active', 'blocked'], true)) {
+                    $runId = (string) $candidate['id'];
+                    break;
+                }
+            }
+        }
+        if ($runId === '') {
+            return ['error' => 'No active process was found in this project.'];
+        }
+
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ((string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()) {
+            return ['error' => 'This run does not belong to the current project.'];
+        }
+
+        $docTitle = trim((string) ($params['document_title'] ?? ''));
+        if ($docTitle === '') {
+            $docTitle = $project->getName();
+        }
+
+        $result = $this->runs->saveDocumentAndAdvance($run, $docTitle, $docContent, $user, true);
+        $advanced = $result['run'];
+
+        return [
+            'status' => 'saved_document',
+            'run' => [
+                'id' => $advanced['id'],
+                'name' => $advanced['payload']['name'],
+                'folder_id' => (string) $project->getId(),
+                'project' => $project->getName(),
+            ],
+            'saved_document' => $result['document'],
+        ] + $this->describeActiveState($advanced, $user);
+    }
+
+    /**
+     * The person's answer to the step that waits for them, given in the conversation: the same services, and so
+     * the same rights (the step's assignee or the launcher), as the task's buttons.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    private function answerStep(array $params, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($project === null || !$this->may(Permission::WORK_FOLDER_READ, $user, $project)) {
+            return ['error' => 'The person cannot answer a step in this project.'];
+        }
+        if (trim((string) ($params['task_id'] ?? '')) !== '') {
+            return $this->answerAgentApproval($params, $project, $user)
+                ?? ['error' => 'No open validation with this task_id waits for the person in this project.'];
+        }
+        $userId = (string) $user->getId();
+        $runId = trim((string) ($params['run_id'] ?? ''));
+        $nodeId = trim((string) ($params['node_id'] ?? ''));
+        if ($runId === '' || $nodeId === '') {
+            // The one step that waits for this person, when the model did not say which.
+            $waiting = [];
+            foreach ($this->runs->ofFolder($project) as $candidate) {
+                if ($runId !== '' && (string) $candidate['id'] !== $runId) {
+                    continue;
+                }
+                foreach ((array) $candidate['steps'] as $id => $step) {
+                    // An Agent's step is the Agent's to finish, not the person's: what it asked them is its own task (essai 15/12).
+                    if (is_array($step) && ($step['status'] ?? '') === 'active' && ($nodeId === '' || (string) $id === $nodeId)
+                        && ($candidate['payload']['nodes'][$id]['type'] ?? '') !== 'agent'
+                        && in_array($userId, array_map('strval', (array) ($step['assignees'] ?? [$step['assignee'] ?? ''])), true)) {
+                        $waiting[] = [(string) $candidate['id'], (string) $id];
+                    }
+                }
+            }
+            if ($waiting === []) {
+                $agentAnswer = $this->answerAgentApproval($params, $project, $user);
+                if ($agentAnswer !== null) {
+                    return $agentAnswer;
+                }
+            }
+            if (count($waiting) !== 1) {
+                return ['error' => $waiting === []
+                    ? 'No step waits for the person in this project. Call "status" to see where the runs stand.'
+                    : 'Several steps wait for the person: give run_id and node_id, as "status" gives them.'];
+            }
+            [$runId, $nodeId] = $waiting[0];
+        }
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ((string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()) {
+            return ['error' => 'This run does not belong to the current project.'];
+        }
+        $type = (string) ($run['payload']['nodes'][$nodeId]['type'] ?? '');
+        $answer = (string) ($params['answer'] ?? '');
+        $reason = trim((string) ($params['reason'] ?? ''));
+        $run = match (true) {
+            in_array($type, ['task', 'meeting'], true) => $this->runs->complete($run, $nodeId, $user),
+            $type === ProcessTemplates::CHOICE && isset($params['option_index']) => $this->runs->choose($run, $nodeId, $user, (int) $params['option_index'], $reason),
+            $type === ProcessTemplates::CHOICE => throw new ValidationException('Give option_index: the 0-based index of the person\'s answer among the step\'s options.', 'answer'),
+            in_array($type, ['approval', 'action'], true) && $answer === 'refuse' && $reason === '' => throw new ValidationException('Ask the person why they refuse: a refusal needs a reason.', 'answer'),
+            in_array($type, ['approval', 'action'], true) && $answer === 'approve' && $this->runs->approvalMail($run, $nodeId, $user) !== null
+                => throw new ValidationException('This approval sends a prepared mail: the person opens the task to read it before approving (suggest open_task).', 'answer'),
+            in_array($type, ['approval', 'action'], true) && in_array($answer, ['approve', 'refuse'], true) => $this->runs->decide($run, $nodeId, $user, $answer === 'approve', $reason),
+            $type === 'client' && in_array($answer, ['yes', 'changes', 'refused'], true) => $this->clientAnswer($run, $nodeId, $user, $answer, $reason),
+            $type === 'document' => throw new ValidationException('This step waits for a document: draft it with the person, then call "save_document".', 'answer'),
+            default => throw new ValidationException('This step is answered from its task (suggest open_task with its task_id).', 'answer'),
+        };
+
+        return [
+            'status' => 'answered',
+            'run' => ['id' => $run['id'], 'name' => $run['payload']['name'], 'project' => $project->getName()],
+        ] + $this->describeActiveState($run, $user);
+    }
+
+    /** A validation an Agent asked the person for, answered in their words (essai 15/12): null when none waits. */
+    private function answerAgentApproval(array $params, WorkFolderEntity $project, UserEntity $user): ?array
+    {
+        $taskId = trim((string) ($params['task_id'] ?? ''));
+        $tasks = array_values(array_filter($this->approvals?->waitingFor($user, $project) ?? [],
+            static fn ($task) => $taskId === '' || (string) $task->getId() === $taskId));
+        if ($tasks === []) {
+            return null;
+        }
+        if (count($tasks) > 1) {
+            return ['error' => 'Several validations wait for the person: give task_id.', 'validations' => array_map(
+                static fn ($task) => ['task_id' => (string) $task->getId(), 'title' => $task->getTitle()], $tasks)];
+        }
+        $answer = (string) ($params['answer'] ?? '');
+        $reason = trim((string) ($params['reason'] ?? ''));
+        if (!in_array($answer, ['approve', 'refuse'], true)) {
+            throw new ValidationException('A validation an Agent asked for is answered "approve" or "refuse".', 'answer');
+        }
+        if ($answer === 'refuse' && $reason === '') {
+            throw new ValidationException('Ask the person why they refuse: a refusal needs a reason, the Agent reads it.', 'answer');
+        }
+        $this->approvals->decide($tasks[0], $user, $answer === 'approve', $reason);
+
+        return ['status' => 'answered', 'validation' => $tasks[0]->getTitle(),
+            'next' => 'The Agent that asked resumes with this answer: say so in one sentence.'];
+    }
+
+    /** A client's answer, by the same people as its buttons: the step's assignee, the launcher or an editor of the project. */
+    private function clientAnswer(array $run, string $nodeId, UserEntity $user, string $answer, string $note): array
+    {
+        $step = (array) ($run['payload']['steps'][$nodeId] ?? []);
+        $userId = (string) $user->getId();
+        $assigned = in_array($userId, array_map('strval', (array) ($step['assignees'] ?? [$step['assignee'] ?? null])), true)
+            || ($run['payload']['launcher_id'] ?? '') === $userId;
+        if (!$assigned) {
+            throw new ValidationException('Only the person this step was given to answers it.', 'answer');
+        }
+
+        return $this->runs->clientAnswered($run, $nodeId, $user, $answer === 'changes' ? 'no' : $answer, $note);
     }
 
     /** @return array<string, mixed> */

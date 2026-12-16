@@ -2,6 +2,7 @@
 
 import Alpine from 'alpinejs';
 import { studioProjectField } from './studio-project.js';
+import { folderTreeRows, recentPlaces, rememberPlace } from './folder-tree.js';
 import api from './api';
 import { transcribe } from './transcription-job.js';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
@@ -166,15 +167,26 @@ export function transcriberView() {
         actionDue(action) {
             return action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : '';
         },
-        projects() {
-            return this.workFolders.filter((folder) => folder.type === 'project');
-        },
-        /** The projects to choose from, « My tasks » having its own line at the top. */
-        // One's own folder has its line at the top, under its names old and new (« Personal » since 09/11).
-        otherProjects(mine) {
+        /**
+         * The task's project, in the one picker's tree (folder-tree.js): projects first, their folders folded under
+         * them, a search listing matches with their path. One's own folder has its line at the top, under its names
+         * old and new (« Personal » since 09/11), so it is left out of the tree.
+         */
+        taskProjectRows(mine) {
             const names = [].concat(mine);
+            const entries = this.taskPlaces.filter((folder) => folder.parent_id || !names.includes(folder.name));
+            const me = window.Alpine?.store('user')?.id || '';
 
-            return this.projects().filter((folder) => !names.includes(folder.name));
+            return folderTreeRows(entries, { me, query: this.taskProjectQuery, open: this.taskProjectOpen, recent: recentPlaces() });
+        },
+        toggleTaskProject(row) {
+            this.taskProjectOpen = { ...this.taskProjectOpen, [row.id]: !this.taskProjectOpen[row.id] };
+        },
+        fetchTaskPlaces() {
+            if (this.taskPlaces.length) return;
+            api.get('/work-folders/paths', {}, { errorHandler: false })
+                .then((response) => { this.taskPlaces = response.data.data || []; })
+                .catch(() => { this.taskPlaces = []; });
         },
         /** A task to write, from an action of the report, with who the meeting says it falls to. */
         actionDraft(action) {
@@ -193,7 +205,9 @@ export function transcriberView() {
             this.taskDraft = { folder_id: '', ...draft };
             this.taskAssignees = [];
             this.taskMenu = null;
+            this.taskProjectQuery = '';
             this.fetchWorkFolders();
+            this.fetchTaskPlaces();
             window.modal.open(name);
         },
         openMeetingTask(action) {
@@ -212,6 +226,8 @@ export function transcriberView() {
             const draft = this.taskDraft;
             const tasks = draft.rows || [draft];
             draft.folder_id = id;
+            this.taskMenu = null;
+            rememberPlace(id);
             tasks.forEach((task) => { task.assignee_id = ''; });
             this.taskAssignees = [];
             const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
@@ -258,7 +274,8 @@ export function transcriberView() {
             this.openTaskWindow({
                 excerpt: text,
                 at,
-                title: selectionTitle(text),
+                // The whole passage, as far as a title holds: a title cut short reads as a fault (16/12).
+                title: selectionTitle(text, 255),
                 due_at: '',
                 priority: 'normal',
                 assignee_id: '',
@@ -266,7 +283,9 @@ export function transcriberView() {
             }, 'meeting-task-modal');
         },
         taskProjectName() {
-            return this.workFolders.find((folder) => folder.id === this.taskDraft?.folder_id)?.name || '';
+            const id = this.taskDraft?.folder_id;
+
+            return (this.taskPlaces.find((folder) => folder.id === id) || this.workFolders.find((folder) => folder.id === id))?.name || '';
         },
         taskAssigneeName() {
             const person = this.taskAssignees.find((candidate) => candidate.id === this.taskDraft?.assignee_id);
@@ -553,6 +572,9 @@ export function transcriberView() {
         // « Ranger dans un projet » (lot 2 of « Projets »), the Library's window.
         ...libraryWorkFolderLinkBindings(),
         workFolders: [],
+        taskPlaces: [],
+        taskProjectQuery: '',
+        taskProjectOpen: {},
         workFoldersLoaded: false,
         isLoadingWorkFolders: false,
         isSavingWorkFolderMemory: false,

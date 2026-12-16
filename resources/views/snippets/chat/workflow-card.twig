@@ -1,98 +1,70 @@
-{# A process launched from the Chat speaks as a peer participant in the group thread
-   (same left alignment, avatar gutter, and bold clickable name grammar as Chat and Agents),
-   with ONE compact continuous progress summary bar and ONLY the steps waiting for whoever
-   reads inline. All collapsible phases, planning, reassignment, and Stop live in the
-   existing right side pane when the user clicks the process name or progress summary. #}
-<div x-data="workflowCard(group.part)" class="flex gap-2 items-start mt-4 -ms-8 text-sm" data-testid="workflow">
-	<div class="sticky top-2 shrink-0">
-		<span class="grid place-items-center size-6 rounded-full bg-intermediate text-intermediate-content" aria-hidden="true">
-			<i class="ti ti-route text-xs"></i>
-		</span>
-	</div>
-
-	<div class="flex flex-col gap-2 min-w-0 grow max-w-2xl" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
-		{# Peer participant heading: bold clickable process name (same grammar as user, Chat & Agents). #}
-		<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
-			<button type="button"
-				class="font-bold text-base truncate text-start hover:underline cursor-pointer"
-				@click="focusProcessRun({ runId: run?.id || runId, folderId: run?.folder_id || folderId, name: run?.name || launchedName })"
-				:aria-label="{{ __('See :name’s details')|json_encode|e('html_attr') }}.replace(':name', run?.name || launchedName)"
-				data-testid="workflow-mention"
-				x-text="run?.name || launchedName"></button>
-			<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="run && yourTurnItems(run).length > 0" x-cloak aria-hidden="true"></span>
-		</div>
-
+{# Pure read-only process progression strip: shows ONLY identity, phase/step progress,
+   thin progress bar, and a 1-line status indicator opening the right Phases pane.
+   When `docked: true`, it fuses aesthetically flush above the composer bar (outside
+   the scrollable conversation feed), keeping 100% of interactions inside the thread. #}
+{% set isDocked = docked|default(false) %}
+<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mx-6 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
-			<div class="h-10 rounded-lg loading"></div>
+			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
+				<div class="h-3.5 w-48 rounded loading"></div>
+				<div class="h-[3px] w-full rounded-full loading"></div>
+			</div>
 		</template>
 
 		<template x-if="!run && !loading">
-			<p class="text-sm text-content-dimmed">{{ __('This process can no longer be read here.') }}</p>
+			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 py-2' : 'box px-3.5 py-2.5' }} flex items-center gap-2 text-xs text-content-dimmed">
+				<i class="ti ti-route text-sm shrink-0" aria-hidden="true"></i>
+				<span>{{ __('This process can no longer be read here.') }}</span>
+			</div>
 		</template>
 
 		<template x-if="run">
-			<div class="flex flex-col gap-2.5">
-				{# One compact, clickable borderless progress zone so only the user's actionable .box card stands out. #}
-				<button type="button"
-					class="flex flex-col gap-1.5 py-2.5 px-3 w-full text-start rounded-xl bg-line-dimmed/70 hover:bg-intermediate transition-colors cursor-pointer"
-					@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
-					data-testid="workflow-progress-summary">
-					<div class="flex gap-2 items-center justify-between text-xs min-w-0">
-						<span class="truncate text-content-dimmed" x-text="summaryLine(run)"></span>
-						<span class="inline-flex gap-0.5 items-center shrink-0 font-medium text-content-dimmed">
+			<button type="button"
+				class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 dark:bg-(--surface-2)/75 hover:bg-intermediate/80' : 'box p-0 hover:bg-intermediate/40' }} overflow-hidden flex flex-col w-full text-start transition-colors cursor-pointer"
+				@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+				data-testid="workflow-unified-card">
+				<div class="flex flex-col {{ isDocked ? 'gap-1.5 px-4 pt-2.5 pb-2.5' : 'gap-2 px-3.5 py-2.5' }} w-full" data-testid="workflow-progress-summary">
+					<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
+						<i class="ti ti-route {{ isDocked ? 'text-sm text-content-dimmed' : 'text-xs text-intermediate-content' }} shrink-0" aria-hidden="true"></i>
+						<span class="font-medium {{ isDocked ? 'text-xs' : 'text-[13px]' }} text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+						<span class="rounded-full size-[6px] shrink-0 bg-accent" x-show="yourTurnItems(run).length > 0" x-cloak aria-hidden="true"></span>
+						<span class="hidden sm:inline {{ isDocked ? 'text-[11px]' : 'text-xs' }} text-content-dimmed truncate" x-text="'· ' + summaryLine(run)"></span>
+						<span class="inline-flex gap-0.5 items-center shrink-0 ms-auto {{ isDocked ? 'text-[11px]' : 'text-xs' }} font-medium text-content-dimmed">
 							<span>{{ __('Phases') }}</span>
 							<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
 						</span>
 					</div>
-					<span class="block overflow-hidden h-1.5 w-full rounded-full bg-line-dimmed" aria-hidden="true">
-						<span class="block h-full rounded-full transition-all duration-300"
-							:class="run.status === 'blocked' ? 'bg-failure' : 'bg-content'"
-							:style="`width: ${progress(run).percent}%`"></span>
-					</span>
-				</button>
 
-				{# Calm Claude-style live line when the process is running on someone else or an Agent. #}
-				<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
-					<button type="button"
-						class="flex gap-2 items-center py-0.5 min-w-0 text-sm text-start text-content-dimmed hover:text-content cursor-pointer"
-						@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
-						data-testid="workflow-live-line">
-						<span class="flex justify-center items-center w-4 shrink-0" aria-hidden="true">
-							<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+					<div class="flex flex-col gap-1 min-w-0">
+						<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="summaryLine(run)"></span>
+						<span class="block overflow-hidden {{ isDocked ? 'h-[3px]' : 'h-1' }} w-full rounded-full bg-line-dimmed/80" aria-hidden="true">
+							<span class="block h-full rounded-full transition-all duration-300"
+								:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-amber-500' : 'bg-failure') : 'bg-content'"
+								:style="`width: ${progress(run).percent}%`"></span>
 						</span>
-						<span class="min-w-0 truncate" x-text="liveSummary(run)"></span>
-						<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
-					</button>
-				</template>
+					</div>
 
-				{# Only the step(s) waiting for whoever reads render inline via the host .box primitive. #}
-				<template x-for="item in yourTurnItems(run)" :key="item.node.id">
-					<section class="box flex flex-col gap-3" data-density="compact" data-testid="workflow-step-yours" :aria-label="title(item.node)">
-						<div class="flex flex-wrap gap-2 items-center min-w-0">
-							<span class="rounded-full size-[7px] shrink-0 bg-failure" x-show="item.step?.status === 'blocked'" x-cloak aria-hidden="true"></span>
-							<span class="font-semibold break-words grow" x-text="title(item.node)"></span>
-							<template x-if="stepTask(item) && item.step?.assignee !== me && item.step?.assignee_name">
-								<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
-							</template>
+					{# Single quiet read-only status line (live Agent orb or current step name) — zero inline interactions. #}
+					<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
+						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-live-line">
+							<span class="flex justify-center items-center size-3.5 overflow-hidden shrink-0" aria-hidden="true">
+								<canvas is="x-orb" data-state="composing" data-size="12"></canvas>
+							</span>
+							<span class="min-w-0 truncate" x-text="liveSummary(run)"></span>
 						</div>
+					</template>
 
-						<template x-if="actionable(item)">
-							<div class="flex flex-col gap-3">
-								{% include "/snippets/process-step-actions.twig" %}
-							</div>
-						</template>
-
-						<template x-if="item.node.type === 'task' && mine(item) && stepTask(item)">
-							<div class="flex flex-wrap gap-2 justify-between items-center">
-								<span class="text-xs text-content-dimmed" x-text="meta(item)"></span>
-								<button type="button" class="button button-sm" @click="openStepTask(item)">
-									{{ p__('button', 'Open task') }}
-								</button>
-							</div>
-						</template>
-					</section>
-				</template>
-			</div>
+					<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
+						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-status-line">
+							<span class="rounded-full size-[5px] shrink-0"
+								:class="yourTurnItems(run)[0]?.step?.status === 'blocked' ? (isInfoRequest(yourTurnItems(run)[0]?.step) ? 'bg-amber-500' : 'bg-failure') : 'bg-accent'"
+								aria-hidden="true"></span>
+							<span class="min-w-0 truncate" x-text="title(yourTurnItems(run)[0].node)"></span>
+						</div>
+					</template>
+				</div>
+			</button>
 		</template>
 	</div>
 </div>

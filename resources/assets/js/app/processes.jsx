@@ -220,6 +220,13 @@ function ProcessesRoot() {
     // Lot 6 (09/11): how each one starts, where it runs, when it was last launched; found by name or state.
     const [query, setQuery] = useState('');
     const [view, setView] = useState('all');
+    const [display, setDisplay] = useState(() => {
+        try { return localStorage.getItem('aw_processes_view') || 'cards'; } catch { return 'cards'; }
+    });
+    const switchDisplay = (mode) => {
+        setDisplay(mode);
+        try { localStorage.setItem('aw_processes_view', mode); } catch {}
+    };
     const [menuId, setMenuId] = useState(null);
     const views = [['all', __('All')], ['running', __('Running')], ['alone', __('Start alone')]];
     const shown = state.data.filter((process) => {
@@ -238,21 +245,18 @@ function ProcessesRoot() {
 
     return (
         <div className="overflow-y-auto h-full" data-testid="processes-list">
-            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-4xl lg:px-6 lg:pt-10 lg:pb-8">
-                <div className="flex gap-4 justify-between items-start">
-                    <div className="flex flex-col gap-1 min-w-0">
-                        <h1>{p__('heading', 'Processes')}</h1>
-                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals. Describe it, launch it and follow it in the Chat.')}</p>
-                    </div>
+            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-5xl lg:px-6 lg:pt-8 lg:pb-8">
+                <div className="flex gap-4 justify-between items-center">
+                    <h1 className="min-w-0 truncate">{p__('heading', 'Processes')}</h1>
                     {state.can_change_in_chat && (
                         <a className="button button-sm shrink-0" href="/app/chat">
-                            <i className="ti ti-message-2"></i> {p__('button', 'Describe one in the Chat')}
+                            <i className="ti ti-plus" aria-hidden="true"></i> {p__('button', 'Describe one in the Chat')}
                         </a>
                     )}
                 </div>
                 <ProcessWindow process={open} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} onClose={closeWindow} onRefresh={load} />
                 {!state.loading && state.data.length > 0 && (
-                    // Chantier 4, lot 4.4 (mockup « Processus · liste »): the search as a field, the views beside it.
+                    // Chantier 4, lot 4.4: calm search + segmented filters + Cards/List toggle (Claude /artifacts grammar).
                     <div className="flex flex-wrap gap-2 items-center">
                         <div className="flex gap-2 items-center px-3 h-9 min-w-48 grow rounded-[10px] bg-main shadow-field">
                             <i className="text-lg ti ti-search text-content-dimmed" aria-hidden="true"></i>
@@ -263,16 +267,20 @@ function ProcessesRoot() {
                                 <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>{text}</button>
                             ))}
                         </div>
-                        <span className="px-2 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
+                        <div className="hidden tabs tabs-sm sm:flex" role="radiogroup" aria-label={p__('label', 'Display')}>
+                            <button type="button" role="radio" aria-checked={display === 'cards'} className={display === 'cards' ? 'active' : ''} aria-label={p__('label', 'Cards')} onClick={() => switchDisplay('cards')}><i className="ti ti-layout-grid" aria-hidden="true"></i></button>
+                            <button type="button" role="radio" aria-checked={display === 'list'} className={display === 'list' ? 'active' : ''} aria-label={p__('label', 'List')} onClick={() => switchDisplay('list')}><i className="ti ti-list" aria-hidden="true"></i></button>
+                        </div>
+                        <span className="px-1 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
                     </div>
                 )}
-                {/* Vague 1 (22/11): while it loads, the rows' shape; empty, the design system's empty page with its one gesture. */}
+                {/* Vague 1 (22/11): while it loads, the cards' shape; empty, the design system's empty page with its one gesture. */}
                 {state.loading && (
-                    <div className="flex flex-col gap-0.5" aria-hidden="true">
-                        {[0, 1, 2, 3].map((n) => (
-                            <div key={n} className="flex gap-3.5 items-center px-3.5 py-3">
-                                <span className="rounded-[11px] size-[38px] loading"></span>
-                                <span className="flex flex-col gap-1.5 grow"><span className="w-48 h-3.5 rounded loading"></span><span className="w-20 h-3 rounded loading"></span></span>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+                        {[0, 1, 2].map((n) => (
+                            <div key={n} className="flex flex-col gap-2 p-1.5 aw-card">
+                                <span className="aspect-[16/10] w-full rounded-xl loading"></span>
+                                <span className="px-2 py-1.5 flex flex-col gap-1.5"><span className="w-2/3 h-4 rounded loading"></span><span className="w-1/2 h-3 rounded loading"></span></span>
                             </div>
                         ))}
                     </div>
@@ -292,7 +300,65 @@ function ProcessesRoot() {
                         )}
                     </div>
                 )}
-                {!state.loading && state.data.length > 0 && (
+                {!state.loading && state.data.length > 0 && display === 'cards' && (
+                    <div className="flex flex-col gap-3">
+                        {shown.length === 0 && <p className="p-6 text-center box text-content-dimmed">{__('No process matches.')}</p>}
+                        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {shown.map((process) => {
+                                const row = listed(process);
+                                const last = launchedText(process.last_run_at);
+                                const title = shownVersion(process).name || p__('process', 'Unnamed');
+                                return (
+                                    <li key={process.id} className="group aw-card p-1.5 cursor-pointer" data-testid="process-row" onClick={() => setOpen(process)}>
+                                        <div className="aw-card-cover">
+                                            <span className="aw-card-icon-tile">
+                                                <i className={`text-lg ti ti-${STARTS_ICON[row.how] || 'route'}`} aria-hidden="true"></i>
+                                            </span>
+                                            <span className="aw-card-editorial-title">{title}</span>
+                                            {process.published === false && (
+                                                <span className="aw-card-pill absolute top-2.5 start-2.5">{__('Draft')}</span>
+                                            )}
+                                            <span className="aw-card-pill absolute bottom-2.5 end-2.5">
+                                                {process.running > 0 ? (
+                                                    <>
+                                                        <span className="rounded-full size-1.5 bg-success" aria-hidden="true"></span>
+                                                        <span>{foldersText(process.running)}</span>
+                                                    </>
+                                                ) : (
+                                                    <span>{row.meta}</span>
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-2 px-2 pt-2.5 pb-1.5 min-w-0">
+                                            <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
+                                                <span className="text-sm font-semibold truncate text-content">{title}</span>
+                                                <span className="flex gap-1.5 items-center text-xs truncate text-content-dimmed" title={row.said}>
+                                                    <span className="truncate">{row.starts}</span>
+                                                    <span>·</span>
+                                                    <span className="shrink-0">{last || __('Never launched')}</span>
+                                                </span>
+                                                {process.for_me > 0 && (
+                                                    <span className="inline-flex mt-1 w-max badge badge-info" data-testid="process-for-me">{process.for_me === 1 ? __('1 for you') : __(':count for you', { ':count': process.for_me })}</span>
+                                                )}
+                                            </button>
+                                            {(state.can_manage || process.editable === true) && (
+                                                <div className="relative shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(event) => event.stopPropagation()}>
+                                                    <button type="button" className="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-intermediate hover:text-content" aria-label={p__('button', 'Options')} onClick={(event) => { event.nativeEvent.stopImmediatePropagation(); setMenuId(menuId === process.id ? null : process.id); }}>
+                                                        <i className="text-base ti ti-dots" aria-hidden="true"></i>
+                                                    </button>
+                                                    <ul className="menu" role="menu" data-open={menuId === process.id || undefined}>
+                                                        <li role="none"><button type="button" className="menu-item text-failure" role="menuitem" onClick={() => { setMenuId(null); removeProcess(process); }}><i className="ti ti-trash"></i><span>{p__('button', 'Remove')}</span></button></li>
+                                                    </ul>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                )}
+                {!state.loading && state.data.length > 0 && display === 'list' && (
                     <div className="flex flex-col gap-1 text-sm">
                         <div className="hidden gap-4 px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase whitespace-nowrap md:grid md:grid-cols-12 text-content-dimmed">
                             <span className="col-span-5 ps-[50px]">{p__('label', 'Process')}</span>

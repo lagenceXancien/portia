@@ -7,21 +7,27 @@
 {# has-[modal-element.open]:z-50 — a modal in here (the Recents delete one) is
    trapped in this z-10 stacking context, so the head bar and composer in
    #content would paint over its scrim. Lift the aside while it is open. #}
-<aside class="sticky z-10 has-[modal-element.open]:z-50 has-[.menu[data-open]]:z-50 py-4 top-0 hidden lg:flex flex-col gap-4 h-screen shrink-0 w-64 bg-intermediate text-intermediate-content group-data-collapsed/html:-ms-64 border-e border-line dark:border-line-dimmed transition-[margin] ease-in" x-data>
-	<div class="relative flex items-center justify-between px-4">
-		<a href="{{ view_namespace }}" data-prefetch>
-			<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden dark:block max-w-[140px] h-6 object-contain object-left">
-			<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block dark:hidden max-w-[140px] h-6 object-contain object-left">
+<aside id="nav-sidebar" class="sticky z-10 has-[modal-element.open]:z-50 has-[.menu[data-open]]:z-50 py-4 top-0 hidden lg:flex flex-col gap-4 h-screen shrink-0 w-64 bg-intermediate text-intermediate-content group-data-collapsed/html:-ms-64 border-e border-line dark:border-line-dimmed transition-[margin] ease-in" x-data>
+	<div class="relative flex items-center justify-between gap-2 px-4">
+		<a href="{{ view_namespace }}" data-prefetch class="min-w-0 shrink">
+			<img src="{{ option.brand.logo_dark ?? '/assets/logo-on-dark.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="hidden dark:block max-w-full w-auto max-h-6 h-6 object-contain object-left">
+			<img src="{{ option.brand.logo ?? '/assets/logo-on-light.webp' }}" alt="{{ option.site.name|default('Avatawork', true) }}" class="block dark:hidden max-w-full w-auto max-h-6 h-6 object-contain object-left">
 		</a>
 
 		{% if nav_mode != 'settings' %}
 			<div class="flex gap-2 items-center">
 				{# Theme is chosen on the General settings page now. #}
 				{% include "/snippets/private-toggle.twig" with {variant: 'sidebar'} %}
-				{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
 			</div>
 		{% endif %}
 	</div>
+
+	{# Claude-style calm sidebar « + Créer » nav row, placed outside <nav>'s overflow-x-hidden so .create-menu never clips. #}
+	{% if nav_mode != 'settings' and view_namespace == 'app' %}
+		<div class="px-2 -mb-2">
+			{% include "/snippets/new-button.twig" with {variant: 'sidebar'} %}
+		</div>
+	{% endif %}
 
 	{# The desktop bar makes everything from « Créer » (new-button.twig): no list of applications here. #}
 	{% include "/snippets/navigation.twig" with { hide_apps: true } %}
@@ -44,6 +50,9 @@
 		{% include "/snippets/account-menu.twig" %}
 	</div>
 
+	{# Bounded resize handle on the menu seam (228–360 px; double-click resets to 256 px). #}
+	<button type="button" id="nav-sidebar-resizer" class="sidebar-resizer sidebar-resizer-end" aria-label="{{ p__('label', 'Resize panel') }}"></button>
+
 	{# window.document: the page's component may have a "document" of its own (the editor's). #}
-	<button type="button" aria-label="{{ __('Toggle sidebar') }}" class="absolute top-1/2 start-full ms-4 w-1.5 h-12 bg-line-dimmed rounded-full -translate-y-1/2 transition-all duration-150 hover:scale-y-110 hover:bg-content-dimmed group-data-collapsed/html:bg-line" x-tooltip.placement.right="{ content: '', allowHTML: true, onShow: (tip) => tip.setContent(shortcuts.tooltip(window.document.documentElement.dataset.collapsed ? `{{ __('Open sidebar') }}` : `{{ __('Close sidebar') }}`, 'toggle_sidebar')) }" @click="window.document.documentElement.dataset.collapsed ? (delete window.document.documentElement.dataset.collapsed, delete localStorage.collapsed) : (window.document.documentElement.dataset.collapsed = localStorage.collapsed = true)"></button>
+	<button type="button" aria-label="{{ __('Toggle sidebar') }}" class="absolute top-1/2 start-full ms-3 w-1.5 h-12 bg-line-dimmed/80 opacity-50 hover:opacity-100 group-data-collapsed/html:opacity-100 rounded-full -translate-y-1/2 transition-all duration-150 hover:scale-y-110 hover:bg-content-dimmed group-data-collapsed/html:bg-line" x-tooltip.placement.right="{ content: '', allowHTML: true, onShow: (tip) => tip.setContent(shortcuts.tooltip(window.document.documentElement.dataset.collapsed ? `{{ __('Open sidebar') }}` : `{{ __('Close sidebar') }}`, 'toggle_sidebar')) }" @click="window.document.documentElement.dataset.collapsed ? (delete window.document.documentElement.dataset.collapsed, delete localStorage.collapsed) : (window.document.documentElement.dataset.collapsed = localStorage.collapsed = true)"></button>
 </aside>

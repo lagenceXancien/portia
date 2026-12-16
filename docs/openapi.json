@@ -27099,6 +27099,52 @@
                 }
             }
         },
+        "/editor/documents/{id}/export/{format}": {
+            "get": {
+                "summary": "Export Editor Document",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-db7c659840e01f8a",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Editor\\ExportEditorDocumentRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "format",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
         "/companion/download/{platform}": {
             "get": {
                 "summary": "Companion Release",
@@ -31737,8 +31783,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 514,
-        "generated_operation_count": 471,
+        "operation_count": 515,
+        "generated_operation_count": 472,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

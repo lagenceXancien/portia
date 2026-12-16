@@ -4,6 +4,7 @@
 
 {# Read state only means something for a finished item, so the
    entry is absent while one is generating or after it failed. #}
+{% if with_read is not defined or with_read %}
 <template x-if="canToggleRead(menu) && $itemState.unread(menu.state)">
 	<li>
 		<button type="button" class="menu-item" @click="markReadFromMenu(menu)">
@@ -23,6 +24,7 @@
 		</button>
 	</li>
 </template>
+{% endif %}
 
 {% if with_new_tab|default(false) %}
 <li>

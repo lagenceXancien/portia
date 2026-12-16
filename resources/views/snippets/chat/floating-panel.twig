@@ -56,13 +56,13 @@ conversation,
 				</div>
 			</template>
 
-			<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
+			<div class="avata-editor-chat-thread flex flex-col gap-3 pb-3">
 				<template x-for="node in tree" :key="node.children[node.index]?.id">
 					<div>
 						{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]' } %}
 
 						<template x-if="node.children.length > 1">
-							<div class="mt-2 flex items-center gap-1 ps-8 text-xs text-content-dimmed">
+							<div class="mt-1.5 flex items-center gap-1 text-xs text-content-dimmed" :class="node.children[node.index]?.role === 'user' ? 'justify-end' : ''">
 								<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
 									<i class="ti ti-chevron-left block text-xs rtl:rotate-180"></i>
 								</button>
