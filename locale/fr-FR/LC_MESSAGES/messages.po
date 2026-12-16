@@ -55359,3 +55359,6 @@ msgstr "Télécharger en Markdown"
 
 msgid "The file could not be prepared. Try again."
 msgstr "Le fichier n’a pas pu être préparé. Réessayez."
+
+msgid "Preparing « :name »…"
+msgstr "Je prépare « :name »…"

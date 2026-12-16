@@ -59,7 +59,8 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                 'preamble' => [
                     'type' => 'string',
                     'description' => 'One short sentence shown above the '
-                        . 'questions, explaining why you are asking. Optional.',
+                        . 'questions, saying concretely what the answers will shape (which deliverable, '
+                        . 'which choice), never a generic « to launch it » or « to continue ». Optional.',
                 ],
                 // Ceiling, not a target. The instructions ask for two or
                 // three; five is the point past which a paged card stops

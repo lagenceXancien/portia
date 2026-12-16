@@ -1772,6 +1772,9 @@ export function chat() {
             if (fallback && String(fallback).trim() !== '') {
                 return fallback;
             }
+            if (this.launchingProcess && ['accepted', 'preparing', 'context', 'model', 'reasoning', 'tool'].includes(phase)) {
+                return __('Preparing « :name »…', { ':name': this.launchingProcess.name });
+            }
 
             const labels = {
                 accepted: __('Message sent.'),
@@ -2904,7 +2907,8 @@ ${edit.text}`;
             this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
-            if (this.workFolderCreateOpen) this.$nextTick(() => this.$refs.workFolderQuickCreateInput?.focus());
+            // After the modal's own focus on the search field.
+            if (this.workFolderCreateOpen) setTimeout(() => this.$refs.workFolderQuickCreateInput?.focus(), 150);
         },
 
         workFolderCategory(folder) {
@@ -4530,6 +4534,9 @@ ${edit.text}`;
             if (!this.canContinueConversation) {
                 return;
             }
+            if (this.launchingProcess && this.prompt !== this.launchingProcess.prompt) {
+                this.launchingProcess = null;
+            }
 
             // A precision or a queued message goes to the Agent, not to the chat:
             // it must not wait for the chat to finish its handoff sentence, or it
@@ -5389,6 +5396,13 @@ ${edit.text}`;
             // Private mode rides on the request header: the server makes the
             // conversation temporary.
             let resp = await api.post(this.conversationEndpoint || '/ai/conversations', {});
+            // Named before the first message, so the server keeps this title instead of guessing one.
+            const launchTitle = this.launchTitle;
+            this.launchTitle = null;
+            if (launchTitle && resp.data?.id) {
+                resp = await api.post(`/library/conversations/${resp.data.id}`, { title: launchTitle.substring(0, 255) }, { errorHandler: false })
+                    .catch(() => resp);
+            }
             let conversation = this.normalizeConversation(resp.data);
 
             if (pendingRunMessages.length > 0) {

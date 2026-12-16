@@ -21,6 +21,8 @@ export function processLaunchMixin() {
         launchableProcessesTotal: 0,
         launchableProcessesLoaded: false,
         pendingProcessLaunch: null,
+        launchingProcess: null,
+        launchTitle: null,
         processLaunchResults: [],
         processLaunchFilteredTotal: 0,
         processLaunchHasMore: false,
@@ -170,6 +172,10 @@ export function processLaunchMixin() {
             }
             window.modal?.close();
             this.prompt = launchProcessPrompt(proc);
+            // Essai 16/12: a launch names its conversation (project · process) and says what it prepares while it waits.
+            this.launchingProcess = { name: proc.name, prompt: this.prompt };
+            this.launchTitle = (this.conversation?.messages || []).length ? null
+                : [this.workFolder?.name, proc.name].filter(Boolean).join(' · ');
             this.$nextTick(() => this.submit());
         },
     };
