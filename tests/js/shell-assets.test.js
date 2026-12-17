@@ -141,7 +141,7 @@ describe('shell asset generation', () => {
 
         // La poignée au bord de l'aside (start-full) reste visible une fois
         // l'aside replié : c'est elle qui le rouvre, comme en V5.
-        expect(source).toContain('absolute top-1/2 start-full ms-4 w-1.5 h-12');
+        expect(source).toContain('absolute top-1/2 start-full ms-3 w-1.5 h-12');
         expect(source).toContain('document.documentElement.dataset.collapsed = localStorage.collapsed = true');
         expect(source).not.toContain('data-collapse-sidebar-toggle');
         expect(source).not.toContain('sidebar-reopen-toggle');

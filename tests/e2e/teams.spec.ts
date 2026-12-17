@@ -15,9 +15,15 @@ test('The owner creates a team, files a project in it and moves another one ther
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/app/work-folders');
   await setLanguage(page, baseURL, 'fr-FR');
-  await page.reload();
   const stamp = Date.now();
   const teamName = `Équipe Nord ${stamp}`;
+  // A first project, so the page shows its list and not the welcome of an empty workspace (run alone).
+  const csrfStart = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  expect((await page.request.post('/api/work-folders', {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrfStart },
+    data: { name: `Départ ${stamp}`, type: 'project' },
+  })).ok()).toBe(true);
+  await page.reload();
 
   // « Nouvelle équipe »: a name; its people are managed right after.
   await page.getByRole('button', { name: 'Nouvelle équipe' }).first().click();
@@ -73,11 +79,22 @@ test('The owner creates a team, files a project in it and moves another one ther
   expect((await moved).ok()).toBe(true);
   expect((await (await page.request.get(`/api/work-folders/${beta.id}`)).json()).parent?.id).toBe(team.id);
 
-  // The team's section holds its two projects.
+  // The team's tab shows its two projects (a tab per team since 09/12; one « Équipes » tab past four teams).
   await page.goto('/app/work-folders');
-  const section = page.getByTestId('team-section').filter({ hasText: teamName });
-  await expect(section.getByText(`Acme ${stamp}`).first()).toBeVisible();
-  await expect(section.getByText(`Beta ${stamp}`).first()).toBeVisible();
+  const tabs = page.getByTestId('projects-tabs');
+  const direct = tabs.getByRole('tab', { name: teamName });
+  // The team tabs come once the teams are read.
+  await expect(direct.or(tabs.getByTestId('projects-tab-teams'))).toBeVisible({ timeout: 30_000 });
+  if (await direct.count()) {
+    await direct.click();
+  } else {
+    await tabs.getByTestId('projects-tab-teams').click();
+    await page.getByRole('button', { name: teamName }).click();
+  }
+  await expect(page.getByTestId('team-section')).toBeVisible();
+  const list = page.getByRole('list', { name: 'Projets' });
+  await expect(list.getByText(`Acme ${stamp}`).first()).toBeVisible();
+  await expect(list.getByText(`Beta ${stamp}`).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/teams/2-section-equipe.png' });
 
   // A team stays at the top: the server refuses one inside a project.

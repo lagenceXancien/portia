@@ -346,19 +346,20 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
   });
 
   describe('WhatsApp-style & zero-new-component template contracts', () => {
-    it('renders workflow-card.twig as a pure read-only progress strip without inline interactions, 44-step wall, 44-dash bar, or floating Stop', () => {
+    it('renders workflow-card.twig with the waiting step\'s gestures and without a 44-step wall, 44-dash bar, or floating Stop', () => {
       const tpl = readTemplate('snippets/chat/workflow-card.twig');
 
-      // Peer WhatsApp participant geometry aligned flush with Chat & Agents — strictly progress only.
+      // Peer WhatsApp participant geometry aligned flush with Chat & Agents.
       expect(tpl).toContain('-ms-8');
       expect(tpl).toContain('data-testid="workflow-card"');
       expect(tpl).toContain('data-testid="workflow-unified-card"');
       expect(tpl).toContain('focusProcessRun(');
       expect(tpl).toContain('progress(run).percent');
-      // Pure progression: zero inline step actions/forms, zero 44-dash segments, zero full inline <ol> wall, zero floating Stop.
-      expect(tpl).not.toContain('process-step-actions.twig');
-      expect(tpl).not.toContain('workflow-step-yours');
-      expect(tpl).not.toContain('workflow-compact-toggle');
+      // The waiting step keeps its gestures here: no other screen shows a choice step (16/12).
+      expect(tpl).toContain('process-step-actions.twig');
+      expect(tpl).toContain('data-testid="workflow-step-yours"');
+      expect(tpl).toContain('data-testid="workflow-compact-toggle"');
+      // No 44-dash segments, no full inline <ol> wall, no floating Stop.
       expect(tpl).not.toContain('w-5 h-1');
       expect(tpl).not.toContain('workflow-card-stop');
       expect(tpl).not.toContain('workflow-card-menu');

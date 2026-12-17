@@ -55369,3 +55369,10 @@ msgstr "Créer une tâche"
 msgctxt "heading"
 msgid "Markers"
 msgstr "Repères"
+
+msgctxt "button"
+msgid "Play"
+msgstr "Lire"
+
+msgid "Toggle sidebar"
+msgstr "Basculer la barre latérale"
