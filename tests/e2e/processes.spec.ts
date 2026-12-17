@@ -93,7 +93,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await launchWorkflow(page, baseURL, client.id, name);
   const run = page.getByTestId('workflow').first();
   await expect(run.getByText('Rédiger la proposition').first()).toBeVisible({ timeout: 30000 });
-  await expect(run).toContainText('À vous, maintenant');
+  await expect(run).toContainText('À vous, pour le');
   await page.screenshot({ path: 'test-results/processes/3-lance.png', fullPage: true });
 
   const runs = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs;
