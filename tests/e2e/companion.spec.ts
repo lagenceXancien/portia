@@ -206,10 +206,24 @@ test('a folder of my computer is filed in a project and opened there', async ({ 
   const view = page.getByTestId('project-local-folder-view');
   await computer('list_folder', 'done', { output: { path: devis, truncated: false, entries: [
     { name: 'devis-2026.pdf', kind: 'file', size: 52000, modified: '2026-11-20T10:00:00Z' },
+    { name: 'notes-chantier.txt', kind: 'file', size: 23, modified: '2026-12-16T10:00:00Z' },
   ] } }, () => chip.click());
   await expect(view).toBeVisible();
   await expect(view.getByTestId('project-local-entry').filter({ hasText: 'devis-2026.pdf' })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/companion/projet-dossier-pc-fichiers.png' });
+
+  // « Importer » (PR 3): the computer is asked for the file and sends it; Portia files it in the project, once.
+  const imported = page.waitForResponse(r => r.url().endsWith('/imports') && r.request().method() === 'POST');
+  await view.getByTestId('project-local-entry').filter({ hasText: 'notes-chantier.txt' }).getByTestId('project-local-import').click();
+  expect((await imported).status()).toBe(201);
+  const action = await (await page.request.get('/api/companion/actions/next', { headers: auth })).json();
+  expect(action.kind).toBe('import_file');
+  expect(action.params.path).toBe(String.raw`C:\Users\test\Documents\Devis\notes-chantier.txt`);
+  const file = { name: 'notes-chantier.txt', mimeType: 'application/octet-stream', buffer: Buffer.from('Livrer le devis lundi.\n') };
+  expect((await page.request.post(`/api/companion/actions/${action.id}/file`, { headers: auth, multipart: { file } })).status()).toBe(201);
+  expect((await page.request.post(`/api/companion/actions/${action.id}/file`, { headers: auth, multipart: { file } })).status()).toBe(409);
+  await expect(page.getByText('« notes-chantier.txt »', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/companion/projet-import-pc.png' });
 
   // « My computers » says where each folder is filed, and links to the project.
   await page.goto('/app/settings/computers');

@@ -16,6 +16,8 @@ export function companionComputers(strings) {
         decided: null,
         deciding: false,
         devices: [],
+        /** Whether Portia has an installer of the app to hand out. */
+        download: false,
         activity: {},
         loaded: false,
         /** Per computer, what is being asked of it right now: { [deviceId]: 'pick_folder' | ... } */
@@ -43,6 +45,7 @@ export function companionComputers(strings) {
             const response = await api.get('/companion/devices', {}, { errorHandler: false }).catch(() => null);
             if (response) {
                 this.devices = response.data.data;
+                this.download = !!response.data.download;
                 await Promise.all(this.devices.map(d => this.loadActivity(d)));
             }
             this.loaded = true;

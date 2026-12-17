@@ -445,7 +445,7 @@ final class CompanionStore
         ) === 1;
         if ($finished) {
             $row = $this->db->fetchAssociative('SELECT user_id, kind, message_id FROM companion_action WHERE id = ?', [$id], [ParameterType::BINARY]);
-            if ($row !== false && ($row['message_id'] !== null || in_array($row['kind'], self::GATED, true))) {
+            if ($row !== false && (self::followed($row) || in_array($row['kind'], self::GATED, true))) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }
@@ -456,7 +456,8 @@ final class CompanionStore
     /**
      * Gives up the actions nobody finished: waiting for the computer longer than PENDING_SECONDS, or taken by it longer
      * than CLAIMED_SECONDS ago. Each is changed only if it is still in the state it was read in, so two passes at once
-     * give up each action once; a Chat turn parked on one is rung awake. At most EXPIRE_BATCH per pass.
+     * give up each action once; whoever follows one (a parked Chat turn, a page importing a file) is rung awake. At
+     * most EXPIRE_BATCH per pass.
      *
      * @param null|string $deviceBytes only this computer's actions
      * @param null|string $messageId only the action this Chat message is parked on
@@ -464,7 +465,7 @@ final class CompanionStore
      */
     public function expireStale(?string $deviceBytes = null, ?string $messageId = null): int
     {
-        $sql = 'SELECT id, user_id, message_id, status FROM companion_action'
+        $sql = 'SELECT id, user_id, message_id, kind, status FROM companion_action'
             . " WHERE ((status = 'pending' AND created_at < ?) OR (status = 'claimed' AND COALESCE(claimed_at, created_at) < ?))";
         $params = [self::now(-self::PENDING_SECONDS), self::now(-self::CLAIMED_SECONDS)];
         $types = [ParameterType::STRING, ParameterType::STRING];
@@ -491,12 +492,23 @@ final class CompanionStore
                 continue;
             }
             $expired++;
-            if ($row['message_id'] !== null) {
+            if (self::followed($row)) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }
 
         return $expired;
+    }
+
+    /**
+     * Whether someone waits for this action to end and is rung when it does: a Chat turn parked on it, or the project
+     * page that asked for a file (PR 3). A card waiting for an approval is rung by finish() alone.
+     *
+     * @param array<string,mixed> $row
+     */
+    private static function followed(array $row): bool
+    {
+        return $row['message_id'] !== null || $row['kind'] === 'import_file';
     }
 
     /**
@@ -509,13 +521,15 @@ final class CompanionStore
      */
     private function endCutOff(?string $deviceBytes, ?string $messageId): int
     {
-        $sql = 'SELECT a.id, a.user_id, a.message_id, a.device_id, d.last_seen_at FROM companion_action a'
+        $sql = 'SELECT a.id, a.user_id, a.message_id, a.kind, a.device_id, d.last_seen_at FROM companion_action a'
             . ' JOIN companion_device d ON d.id = a.device_id'
             . " WHERE a.status = 'claimed' AND ("
             . "(a.kind <> 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?)"
             . " OR (a.kind = 'run_command' AND COALESCE(a.claimed_at, a.created_at) < ?))"
             // Only computers not seen lately count toward the batch; whether they listen is asked below.
-            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)';
+            . ' AND (d.last_seen_at IS NULL OR d.last_seen_at <= ?)'
+            // An import's file may be on its way (PR 3), before Portia sees a byte of it: only the 7 minutes end it.
+            . " AND a.kind <> 'import_file'";
         $params = [
             self::now(-(self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
             self::now(-(2 * self::APPROVAL_SECONDS + self::CUT_GRACE_SECONDS)),
@@ -550,7 +564,7 @@ final class CompanionStore
                 continue;
             }
             $ended++;
-            if ($row['message_id'] !== null) {
+            if (self::followed($row)) {
                 $this->ringPerson((string) $row['user_id']);
             }
         }
@@ -891,6 +905,96 @@ final class CompanionStore
     }
 
     public const REQUESTS = ['pick_folder', 'browse', 'add_folder', 'list_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
+
+    /**
+     * Portia asks the computer for a file of a folder this person filed in a project, to import it there: the click
+     * on « Importer » is the approval, as for add_folder. Only a file inside that filed folder, on its own computer, can
+     * be asked; the computer still refuses on its own whatever lies outside its authorized folders. Whether the person
+     * may add to the project is the caller's to check.
+     *
+     * @param array{target:string,max_bytes:int} $import where the file goes (document, images, videos) and its cap
+     * @return array{id:string}|string the action, or why it cannot be asked: `not_found` (no such filed folder of this
+     *   person in this project) or `outside` (the path is not a file inside it)
+     */
+    public function requestImport(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $workFolderId,
+        string $localFolderId,
+        string $path,
+        array $import,
+    ): array|string {
+        if (!Uuid::isValid($workFolderId) || !Uuid::isValid($localFolderId)) {
+            return 'not_found';
+        }
+        $filed = $this->db->fetchAssociative(
+            'SELECT p.path, p.device_id, d.folders FROM companion_project_folder p JOIN companion_device d ON d.id = p.device_id'
+            . ' WHERE p.id = ? AND p.work_folder_id = ? AND p.user_id = ? AND d.user_id = ?',
+            [Uuid::fromString($localFolderId)->getBytes(), Uuid::fromString($workFolderId)->getBytes(), self::bytes($user), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($filed === false) {
+            return 'not_found';
+        }
+        $root = (string) $filed['path'];
+        $path = trim($path);
+        $segments = preg_split('/[\\\\\/]/', $path) ?: [];
+        $name = (string) end($segments);
+        if (
+            in_array('..', $segments, true) || in_array('.', $segments, true) || $name === ''
+            || !self::covers(['folders' => json_encode([['path' => $root, 'label' => '']])], $path)
+            || !self::covers(['folders' => $filed['folders']], $path)
+            || strcasecmp(rtrim(str_replace('/', '\\', $path), '\\'), rtrim(str_replace('/', '\\', $root), '\\')) === 0
+        ) {
+            return 'outside';
+        }
+
+        return ['id' => $this->enqueue(['id' => $filed['device_id']], $workspace, $user, 'Portia', 'import_file', [
+            'path' => $path,
+            'name' => $name,
+            'work_folder_id' => strtolower($workFolderId),
+            'target' => $import['target'],
+            'max_bytes' => $import['max_bytes'],
+        ])];
+    }
+
+    /**
+     * The computer starts sending the file of an import it took: the action must be this computer's, taken, an import,
+     * of a file of that name (null: no file arrived, the name is not checked), and not sent yet. It is marked as being
+     * sent in the same statement, so a second sending finds it taken.
+     *
+     * @return array{params:array<string,mixed>,user_id:string,workspace_id:string}|string the action, or why the file is
+     *   not wanted: `not_found` (not this computer's import), `not_waiting` (finished, given up or already sent) or
+     *   `wrong_name` (another file than the one asked)
+     */
+    public function takeImport(array $device, string $actionId, ?string $fileName): array|string
+    {
+        if (!Uuid::isValid($actionId)) {
+            return 'not_found';
+        }
+        $id = Uuid::fromString($actionId)->getBytes();
+        $row = $this->db->fetchAssociative(
+            "SELECT params, user_id, workspace_id FROM companion_action WHERE id = ? AND device_id = ? AND kind = 'import_file'",
+            [$id, $device['id']],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($row === false) {
+            return 'not_found';
+        }
+        $params = json_decode((string) $row['params'], true) ?: [];
+        if ($fileName !== null && strcasecmp((string) ($params['name'] ?? ''), $fileName) !== 0) {
+            return 'wrong_name';
+        }
+        $taken = $this->db->executeStatement(
+            "UPDATE companion_action SET result = ? WHERE id = ? AND status = 'claimed' AND result IS NULL",
+            [json_encode(['output' => null, 'error' => null, 'sending' => true]), $id],
+            [ParameterType::STRING, ParameterType::BINARY]
+        );
+
+        return $taken === 1
+            ? ['params' => $params, 'user_id' => (string) $row['user_id'], 'workspace_id' => (string) $row['workspace_id']]
+            : 'not_waiting';
+    }
 
     /** What came back from an action this person asked for; null when it is not theirs. */
     public function outcomeFor(UserEntity $user, string $actionId): ?array

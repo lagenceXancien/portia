@@ -18,8 +18,8 @@ use Shared\Infrastructure\FileSystem\SafeFileRemover;
  */
 class EditorFileImport
 {
-    private const EXTENSIONS = ['md', 'markdown', 'txt', 'doc', 'docx', 'odt', 'pdf', 'html', 'htm'];
-    private const MAX_BYTES = 10 * 1024 * 1024;
+    public const EXTENSIONS = ['md', 'markdown', 'txt', 'doc', 'docx', 'odt', 'pdf', 'html', 'htm'];
+    public const MAX_BYTES = 10 * 1024 * 1024;
     private const MAX_CHARACTERS = 200_000;
 
     public function __construct(

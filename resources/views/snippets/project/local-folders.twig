@@ -54,15 +54,30 @@
 
 			<div class="flex overflow-y-auto flex-col -mx-2 max-h-[60vh]" :class="view?.loading ? 'opacity-50' : ''">
 				<template x-for="entry in view?.entries || []" :key="entry.name">
-					<button type="button" class="flex gap-3 items-center px-2 py-2 text-sm rounded-lg text-start hover:bg-intermediate"
-						:class="entry.kind === 'folder' ? '' : 'cursor-default'"
-						@click="entry.kind === 'folder' && browse(view.path + '\\' + entry.name)" data-testid="project-local-entry">
-						<i class="text-lg ti text-content-dimmed" :class="icon(entry)"></i>
-						<span class="truncate grow" x-text="entry.name"></span>
-						<span class="text-xs text-content-dimmed shrink-0" x-show="entry.kind === 'file'" x-text="size(entry.size)"></span>
-						<span class="w-16 text-xs text-end text-content-dimmed shrink-0" x-text="day(entry.modified)"></span>
-						<i class="ti ti-chevron-right text-content-dimmed" x-show="entry.kind === 'folder'"></i>
-					</button>
+					<div class="flex gap-1 items-center rounded-lg hover:bg-intermediate" data-testid="project-local-entry">
+						<button type="button" class="flex gap-3 items-center px-2 py-2 min-w-0 text-sm text-start grow"
+							:class="entry.kind === 'folder' ? '' : 'cursor-default'"
+							@click="entry.kind === 'folder' && browse(view.path + '\\' + entry.name)">
+							<i class="text-lg ti text-content-dimmed" :class="icon(entry)"></i>
+							<span class="truncate grow" x-text="entry.name"></span>
+							<span class="text-xs text-content-dimmed shrink-0" x-show="entry.kind === 'file'" x-text="size(entry.size)"></span>
+							<span class="w-16 text-xs text-end text-content-dimmed shrink-0" x-text="day(entry.modified)"></span>
+							<i class="ti ti-chevron-right text-content-dimmed" x-show="entry.kind === 'folder'"></i>
+						</button>
+						{# PR 3: the file comes into the project, as if dropped on the page. Only for who may add to it. #}
+						{% if can_edit ?? false %}
+						<button type="button" class="flex gap-1.5 items-center px-2 py-1 text-xs font-medium rounded-md shrink-0 me-1 hover:bg-main disabled:opacity-50"
+							x-show="entry.kind === 'file'" :disabled="importing !== null"
+							@click="importFile(entry)" data-testid="project-local-import">
+							<template x-if="importing === view.path + '\\' + entry.name">
+								<span class="flex gap-1.5 items-center shimmer"><i class="ti ti-loader-2 animate-spin"></i>{{ __('Importing...') }}</span>
+							</template>
+							<template x-if="importing !== view.path + '\\' + entry.name">
+								<span class="flex gap-1.5 items-center"><i class="ti ti-download"></i>{{ p__('button', 'Import') }}</span>
+							</template>
+						</button>
+						{% endif %}
+					</div>
 				</template>
 				<p class="px-2 py-2 text-sm text-content-dimmed shimmer" x-show="view?.loading">{{ __('Asking your computer...') }}</p>
 				<p class="px-2 py-2 text-sm text-content-dimmed" x-show="view && !view.loading && !view.error && view.entries.length === 0">{{ __('This folder is empty.') }}</p>

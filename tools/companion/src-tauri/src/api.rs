@@ -262,6 +262,52 @@ pub async fn post_result(http: &reqwest::Client, base: &str, token: &str, id: &s
     }
 }
 
+/// Why the file of an import did not end up in the project.
+pub enum SendError {
+    /// 401: the link was revoked.
+    Unauthorized,
+    /// Portia refused it and says why (too heavy, not the file asked, the
+    /// project refused it): the import is over.
+    Refused(String),
+    /// The network or Portia failed: the file did not arrive.
+    Failed,
+}
+
+/// Longest an import may take to send: under the 7 minutes after which
+/// Portia gives up an action the computer took (PR 8), with room left for
+/// Portia to file a large video once it has it.
+pub const SEND_LIMIT: Duration = Duration::from_secs(330);
+
+/// Sends the file of an import, read from disk as it goes, never whole in
+/// memory. Portia files it in the project and ends the action itself; what
+/// it answers is the action's output.
+pub async fn send_file(base: &str, token: &str, id: &str, file: &crate::actions::PreparedImport) -> Result<Value, SendError> {
+    let handle = tokio::fs::File::open(&file.path).await.map_err(|_| SendError::Failed)?;
+    let part = reqwest::multipart::Part::stream_with_length(reqwest::Body::from(handle), file.size).file_name(file.name.clone());
+    let res = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(SEND_LIMIT)
+        .user_agent(concat!("Portia-Companion/", env!("CARGO_PKG_VERSION"), " (Windows)"))
+        .build()
+        .map_err(|_| SendError::Failed)?
+        .post(format!("{base}/api/companion/actions/{id}/file"))
+        .bearer_auth(token)
+        .multipart(reqwest::multipart::Form::new().part("file", part))
+        .send()
+        .await
+        .map_err(|_| SendError::Failed)?;
+    let status = res.status().as_u16();
+    let body: Value = res.json().await.unwrap_or(Value::Null);
+    match status {
+        200..=299 => Ok(body),
+        401 => Err(SendError::Unauthorized),
+        400..=499 => Err(SendError::Refused(
+            body["message"].as_str().unwrap_or("Portia a refusé ce fichier.").to_string(),
+        )),
+        _ => Err(SendError::Failed),
+    }
+}
+
 pub async fn delete_device(http: &reqwest::Client, base: &str, token: &str) {
     let _ = http
         .delete(format!("{base}/api/companion/device"))
@@ -341,6 +387,40 @@ mod tests {
                 };
                 assert_eq!(got, expected, "HTTP {status}");
             }
+        })
+        .await
+    }
+
+    /// PR 3: the file goes to its own route, multipart, with the token, and
+    /// what Portia says of a refusal is kept.
+    #[tokio::test]
+    async fn an_import_sends_the_file_itself_and_keeps_portias_refusal() {
+        within(async move {
+            let tmp = tempfile::tempdir().unwrap();
+            let path = tmp.path().join("Devis.pdf");
+            std::fs::write(&path, "%PDF-contenu").unwrap();
+            let file = crate::actions::PreparedImport { path, name: "Devis.pdf".into(), size: 12 };
+
+            let body = r#"{"target":"document","id":"doc-1"}"#;
+            let reply: &'static str =
+                Box::leak(format!("HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_boxed_str());
+            let (base, seen) = serve_once(reply);
+            match send_file(&base, "pc_tok", "a1", &file).await {
+                Ok(v) => assert_eq!(v["id"], "doc-1"),
+                _ => panic!("the file is filed"),
+            }
+            let request = seen.recv().unwrap();
+            assert_eq!(request_line(&request), "POST /api/companion/actions/a1/file HTTP/1.1");
+            assert!(has_header(&request, "authorization: Bearer pc_tok"));
+            assert!(request.contains("name=\"file\"; filename=\"Devis.pdf\""));
+            assert!(request.contains("\r\n\r\n%PDF-contenu\r\n"), "the file's own bytes");
+
+            let (base, _) = serve_routes(|_| (413, "application/json", r#"{"message":"Trop gros."}"#.to_string()));
+            assert!(matches!(send_file(&base, "pc_tok", "a1", &file).await, Err(SendError::Refused(m)) if m == "Trop gros."));
+            let (base, _) = serve_routes(|_| (401, "application/json", "{}".to_string()));
+            assert!(matches!(send_file(&base, "pc_tok", "a1", &file).await, Err(SendError::Unauthorized)));
+            let (base, _) = serve_routes(|_| (502, "text/html", "".to_string()));
+            assert!(matches!(send_file(&base, "pc_tok", "a1", &file).await, Err(SendError::Failed)));
         })
         .await
     }
