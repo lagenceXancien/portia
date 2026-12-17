@@ -133,18 +133,15 @@ describe('shell asset generation', () => {
         expect(source).not.toContain('icons.css');
     });
 
-    it('collapses the sidebar with the Version 5 edge handle only', () => {
-        const source = fs.readFileSync(
-            path.join(root, 'resources/views/sections/aside.twig'),
-            'utf8',
-        );
+    it('hides the sidebar with the panel button, as in Claude', () => {
+        const aside = fs.readFileSync(path.join(root, 'resources/views/sections/aside.twig'), 'utf8');
+        const layout = fs.readFileSync(path.join(root, 'resources/views/layouts/main.twig'), 'utf8');
 
-        // La poignée au bord de l'aside (start-full) reste visible une fois
-        // l'aside replié : c'est elle qui le rouvre, comme en V5.
-        expect(source).toContain('absolute top-1/2 start-full ms-3 w-1.5 h-12');
-        expect(source).toContain('document.documentElement.dataset.collapsed = localStorage.collapsed = true');
-        expect(source).not.toContain('data-collapse-sidebar-toggle');
-        expect(source).not.toContain('sidebar-reopen-toggle');
+        // Le bouton panneau en tête du menu, et son double au même endroit
+        // quand le menu est replié ; plus de poignée au bord (V5).
+        expect(aside).toContain('snippets/panel-toggle.twig');
+        expect(layout).toContain('lg:group-data-collapsed/html:block fixed top-1.5');
+        expect(aside).not.toContain('absolute top-1/2 start-full');
     });
 });
 

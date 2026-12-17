@@ -62,7 +62,12 @@
     // Canvas, 02/10) stays where it is: the headers already refuse any other site (frame-ancestors 'self').
     {% if not embedded|default(false) %}this.top.location !== this.location && (this.top.location = this.location);{% endif %}
 
-    if ('collapsed' in localStorage) {
+    // Side panels are remembered per screen (app/chat, app/editor…), keys
+    // written by toggleNav() and SidebarController (base/sidebar.js).
+    var screenKey = location.pathname.split('/').filter(Boolean).slice(0, 2).join('/');
+    localStorage.removeItem('collapsed'); // the old single, app-wide memory
+
+    if (localStorage.getItem('collapsed:' + screenKey)) {
       document.documentElement.dataset.collapsed = true;
     }
 
@@ -75,9 +80,9 @@
     // Restore the right panel before paint, so a panel the user left open does
     // not slide in again on every page load. The pane key is applied by
     // SidebarController once the element exists.
-    if ('sidebar' in localStorage) {
+    if (localStorage.getItem('sidebar:' + screenKey)) {
       document.documentElement.dataset.sidebar = true;
-      if (localStorage.getItem('sidebar') === 'work') {
+      if (localStorage.getItem('sidebar:' + screenKey) === 'work') {
         var workW = parseInt(localStorage.getItem('avatawork:work-panel:width'), 10);
         if (workW) {
           document.documentElement.style.setProperty('--sidebar-width', Math.min(560, Math.max(300, workW)) + 'px');

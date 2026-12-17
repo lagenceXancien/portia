@@ -1,6 +1,7 @@
 `use strict`;
 
 import shortcuts from './shortcuts.js';
+import { screenKey } from './screen-key.js';
 
 /**
  * Behaviour for the app-chrome shortcuts.
@@ -15,20 +16,35 @@ import shortcuts from './shortcuts.js';
  */
 
 /**
- * Collapse or expand the left nav.
+ * Hide or show the left nav — Claude's panel gesture.
  *
- * The same state the collapse handle in sections/aside.twig writes, and the
- * same key layouts/base.twig reads back before paint. Note this is the *left*
- * nav — window.sidebar is the right-hand panel host, a different thing.
+ * From lg up the nav folds away entirely (html[data-collapsed]) and the
+ * choice is remembered for this screen only, under the key layouts/base.twig
+ * reads back before paint. Below lg the nav is a drawer over the page
+ * (html[data-mobile-menu=nav]) and a drawer is never remembered. Note this is
+ * the *left* nav — window.sidebar is the right-hand panel host.
  */
 export function toggleNav() {
     const html = document.documentElement;
 
+    if (!window.matchMedia('(min-width: 64rem)').matches) {
+        if (html.dataset.mobileMenu === 'nav') {
+            delete html.dataset.mobileMenu;
+        } else {
+            html.dataset.mobileMenu = 'nav';
+        }
+
+        return;
+    }
+
+    const key = screenKey('collapsed');
+
     if (html.dataset.collapsed) {
         delete html.dataset.collapsed;
-        delete localStorage.collapsed;
+        localStorage.removeItem(key);
     } else {
-        html.dataset.collapsed = localStorage.collapsed = true;
+        html.dataset.collapsed = true;
+        localStorage.setItem(key, '1');
     }
 }
 
@@ -45,7 +61,11 @@ export function bindShortcuts() {
         }
     });
 
-    shortcuts.bind('toggle_sidebar', toggleNav);
+    // Ctrl/⌘ B, as in Claude — but inside a text field it stays bold:
+    // returning false hands the key back to the field.
+    shortcuts.bind('toggle_sidebar', (event) => (
+        event && shortcuts.isTyping(event) ? false : toggleNav()
+    ));
 
     // No-ops on a page without a details pane: SidebarController.open()
     // already returns early when the pane does not exist.

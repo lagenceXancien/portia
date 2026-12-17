@@ -9,6 +9,7 @@ import api from './api';
 import { fileInProject } from './studio-project.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
+import { screenKey } from '../base/screen-key.js';
 import { BlockEditor } from './block-editor';
 import { AssetNode, ASSET_BLOCK, assetBlockData, assetMarkdown, assetStoredData, nativeBlocksForAsset } from './editor-asset-block';
 import { libraryAttachmentsMethods } from './library-attachments';
@@ -836,6 +837,9 @@ export function editorView() {
         headingTitle: '',
         // Below 1024px the side chat is a sheet the person opens.
         chatOpen: false,
+        // From 1024px it is a column the panel button folds away, remembered
+        // for the editor screen like every side panel (base/sidebar.js).
+        chatHidden: localStorage.getItem(screenKey('editor-chat')) === 'hidden',
         saveAgain: false,
         isOnline: navigator.onLine,
         conflict: null,
@@ -932,6 +936,7 @@ export function editorView() {
             });
             window.addEventListener('editor-ask-chat', () => {
                 this.chatOpen = true;
+                this.chatHidden = false;
             });
             window.addEventListener('avatawork:embedded-chat-model-selected', (event) => {
                 const selectedModel = event.detail?.model;
@@ -993,6 +998,16 @@ export function editorView() {
             void this.loadConversation();
             this.startCollaboration();
             this.restoreQueuedSave();
+        },
+
+        toggleChatPanel() {
+            this.chatHidden = !this.chatHidden;
+
+            if (this.chatHidden) {
+                localStorage.setItem(screenKey('editor-chat'), 'hidden');
+            } else {
+                localStorage.removeItem(screenKey('editor-chat'));
+            }
         },
 
         handleEditorLayoutChanged() {
