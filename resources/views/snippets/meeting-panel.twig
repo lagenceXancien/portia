@@ -11,6 +11,10 @@
 				{{ p__('heading', 'Speakers') }}
 				<span class="ms-1 opacity-75" x-text="speakers().length"></span>
 			</button>
+			<button type="button" role="tab" :aria-selected="panelTab === 'passages'" :class="{ 'active': panelTab === 'passages' }" @click="panelTab = 'passages'" x-show="sortedPassages().length">
+				{{ p__('heading', 'Markers') }}
+				<span class="ms-1 opacity-75" x-text="sortedPassages().length"></span>
+			</button>
 			{% if chat_services|default([]) and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 				<button type="button" role="tab" :aria-selected="panelTab === 'portia'" :class="{ 'active': panelTab === 'portia' }" @click="openMeetingChat()" x-show="report">Portia</button>
 			{% endif %}
@@ -40,6 +44,25 @@
 						{% include "/snippets/transcript-view.twig" %}
 					</div>
 				</div>
+			</template>
+
+			<template x-if="panelTab === 'passages'">
+				<ul class="flex overflow-y-auto flex-col gap-1 p-2 min-h-0 grow scrollbar-hairline">
+					<template x-for="marker in sortedPassages()" :key="marker.id">
+						<li class="flex gap-3 items-start p-2 rounded-xl group/passage hover:bg-line-super-dimmed">
+							<button type="button" class="mt-0.5 w-12 text-xs tabular-nums shrink-0 text-end text-content-dimmed hover:text-content" @click="revealMoment(marker.t)" x-text="getReadableDuration(marker.t)"></button>
+							<i class="mt-0.5 ti" :class="markerMeta(marker.type).icon"></i>
+							<div class="min-w-0 text-sm grow">
+								<p class="text-xs text-content-dimmed" x-show="marker.author" x-text="marker.author"></p>
+								<p x-text="marker.text || markerMeta(marker.type).label"></p>
+								<p class="text-xs line-clamp-2 text-content-dimmed" x-text="segmentTextAt(marker.t)"></p>
+							</div>
+							<button type="button" class="flex justify-center items-center rounded-lg transition-opacity size-7 shrink-0 text-content-dimmed hover:bg-intermediate hover:text-intermediate-content lg:opacity-0 lg:group-hover/passage:opacity-100 focus-visible:opacity-100" aria-label="{{ p__('button', 'Delete')|e('html_attr') }}" x-tooltip.raw="{{ p__('button', 'Delete')|e('html_attr') }}" @click="removePassage(marker)">
+								<i class="ti ti-trash"></i>
+							</button>
+						</li>
+					</template>
+				</ul>
 			</template>
 
 			<template x-if="panelTab === 'speakers'">
