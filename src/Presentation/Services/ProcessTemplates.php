@@ -75,8 +75,10 @@ class ProcessTemplates
     public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
-    /** The blocks a person handles (essai 16/12): each keeps its consigne, read in its task and by Portia in the chat. */
-    public const BRIEFED = ['task', 'meeting', 'document', 'present', 'approval', 'choice', 'client', 'designate', 'share', 'ask'];
+    /** The blocks a person handles (essai 16/12): each keeps its consigne, read in its task and in the chat. */
+    public const BRIEFED = [
+        'task', 'meeting', 'document', 'present', 'approval', 'choice', 'client', 'designate', 'share', 'ask',
+    ];
     /** A choice holds 2 to 8 named answers; an arrow leaves each by its port, option-0 to option-7. */
     public const CHOICE = 'choice';
     private const MAX_OPTIONS = 8;
@@ -606,7 +608,9 @@ class ProcessTemplates
 
         // A consigne (essai 16/12): what the person does at this step. Only a task kept one, the other blocks
         // dropped it in silence, and the run's people and Portia saw nothing but the step's title.
-        $said = in_array($type, self::BRIEFED, true) ? mb_substr(trim((string) ($config['message'] ?? '')), 0, 4000) : '';
+        $said = in_array($type, self::BRIEFED, true)
+            ? mb_substr(trim((string) ($config['message'] ?? '')), 0, 4000)
+            : '';
 
         return self::block($type, $config, $label) + self::followUps($type, $config, $label)
             + ($said === '' ? [] : ['message' => $said])

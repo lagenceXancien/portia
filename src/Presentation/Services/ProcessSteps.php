@@ -1387,7 +1387,8 @@ class ProcessSteps
                 if ($verdict === '') {
                     return $cleanLabel;
                 }
-                // « Brief reçu = oui · Non » read as a contradiction (essai 16/12): the condition as a question, then its answer.
+                // « Brief reçu = oui · Non » read as a contradiction (essai 16/12):
+                // the condition as a question, then its answer.
                 $question = trim((string) preg_replace('/\s*=\s*(oui|yes|vrai|true)\s*$/iu', '', $cleanLabel));
 
                 return rtrim($question, ' ?') . ' ? → ' . $verdict;
@@ -1523,11 +1524,13 @@ class ProcessSteps
             if ($phase !== '') {
                 $contextParts[] = $phase;
             }
-            $contextParts = array_merge($contextParts, array_slice(self::answerFacts($answers, $folder->getName()), 0, 12 - count($contextParts)));
+            $facts = self::answerFacts($answers, $folder->getName());
+            $contextParts = array_merge($contextParts, array_slice($facts, 0, 12 - count($contextParts)));
 
             // One fact a line (essai 16/12: a « · » run was hard to read, and the cap dropped answers).
             $lines = [];
-            $lines[] = __('Context') . " :\n" . implode("\n", array_map(static fn (string $part): string => '• ' . $part, $contextParts));
+            $bullets = array_map(static fn (string $part): string => '• ' . $part, $contextParts);
+            $lines[] = __('Context') . " :\n" . implode("\n", $bullets);
 
             $safeStep = str_replace(['« ', ' »', '«', '»'], ['“', '”', '“', '”'], $stepLabel);
             $expected = $explicit !== ''

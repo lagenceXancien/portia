@@ -228,7 +228,8 @@ class ProcessDrafts
         if (in_array($step['when'] ?? '', self::WAIT_EVENTS, true)) {
             $kept['when'] = $step['when'];
         }
-        // « consigne : » or « message : » (essai 16/12): what the person does here, on every block a person handles.
+        // « consigne : » or « message : » (essai 16/12): what the person does here,
+        // on every block a person handles.
         $said = trim((string) ($step['message'] ?? $step['instruction'] ?? ''));
         if ($said !== '' && in_array($type, ProcessTemplates::BRIEFED, true)) {
             $kept['message'] = mb_substr($said, 0, 4000);

@@ -41,7 +41,8 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
     public function getDescription(): string
     {
         return 'Pauses the reply to ask the user one to five clarifying
-        questions (up to twelve for the launch questions of a process) (multiple-choice or open-ended free-text), then resumes once
+        questions (up to twelve for the launch questions of a process)
+        (multiple-choice or open-ended free-text), then resumes once
         they answer. Use it only when the request is genuinely ambiguous and the
         answer would differ materially depending on how the ambiguity resolves —
         never to be polite and never when the request is already specific enough
@@ -62,10 +63,8 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                         . 'questions, saying concretely what the answers will shape (which deliverable, '
                         . 'which choice), never a generic « to launch it » or « to continue ». Optional.',
                 ],
-                // Ceiling, not a target. The instructions ask for two or
-                // three, five at most; twelve is only for a process's own
-                // launch questions (a process asks up to twelve), which must
-                // each be asked as written, never merged or guessed.
+                // Ceiling, not a target: two or three, five at most; twelve only for a
+                // process's own launch questions, each asked as written, never merged.
                 // Note these providers do not enforce the schema strictly, so
                 // this bounds intent rather than input — the card and the
                 // resume path handle any count.
@@ -73,11 +72,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                     'type' => 'array',
                     'minItems' => 1,
                     'maxItems' => 12,
-                    'description' => 'The questions to ask, in the order they '
-                        . 'should be shown, at most five. Ask as few as '
-                        . 'possible. Exception: a process\'s unanswered launch '
-                        . 'questions are all asked (up to twelve), one question '
-                        . 'each, with the label and options the process gives.',
+                    'description' => 'The questions, in the order shown, at most five, as few as possible. '
+                        . 'Except a process\'s unanswered launch questions: all of them (up to twelve), '
+                        . 'one question each, with the label and options the process gives.',
                     'items' => [
                         'type' => 'object',
                         'properties' => [
