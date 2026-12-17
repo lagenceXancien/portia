@@ -95,9 +95,10 @@ final class AvataworkBrandContractTest extends TestCase
                 'Progression',
                 'Text, image, audio and video',
                 'Client presentation',
-                'PRIVATE',
-                'WORKSPACE',
-                'PUBLIC',
+                // Translated labels since 13/12 (0008ddc77), no longer upper-case words.
+                "d__('theme', 'Private')",
+                "d__('theme', 'Workspace')",
+                "d__('theme', 'Public')",
             ] as $required
         ) {
             self::assertStringContainsString($required, $surface);
@@ -285,7 +286,7 @@ final class AvataworkBrandContractTest extends TestCase
         $layout = $this->read('packages/avatawork/default/layouts/theme.twig');
         $header = $this->read('packages/avatawork/default/sections/header.twig');
         $css = $this->read(
-            'packages/avatawork/default/assets/avatawork-public.9f5409d8.css'
+            'packages/avatawork/default/assets/avatawork-public.68f62531.css'
         );
 
         self::assertStringContainsString('class="aw-skip-link"', $layout);
