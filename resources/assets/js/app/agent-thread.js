@@ -506,7 +506,7 @@ export function agentThread() {
       }
 
       // Une exécution de routine : la suivante arrive seule, ou « Lancer maintenant » dans Routines.
-      if (this.mission.routine_id || !this.canSteer()) {
+      if (this.mission.routine_id || this.mission.process_step || !this.canSteer()) {
         return false;
       }
 

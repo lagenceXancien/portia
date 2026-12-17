@@ -321,6 +321,15 @@ describe('agent turn inside the conversation', () => {
         expect(view.timer).toBeNull();
     });
 
+    it('leaves a process step to its process: no retry and no routine link in the thread (17/12)', () => {
+        const view = panel();
+        view.canSteer = () => true;
+        view.mission = { status: 'failed', execution_status: 'failed', artifacts: [] };
+        expect(view.resumable()).toBe(true);
+        view.mission = { ...view.mission, process_step: true, routine_id: null };
+        expect(view.resumable()).toBe(false);
+    });
+
     it('keeps following a request the server is still starting after a failed attempt', () => {
         const view = panel();
         view.mission = { id: 'mission-1', status: 'reconciliation', error: 'provider_or_worker_unavailable' };
