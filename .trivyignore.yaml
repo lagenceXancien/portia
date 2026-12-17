@@ -349,3 +349,63 @@ vulnerabilities:
       esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, makes no TLS connection, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
     approver: "Yves SIENI (vendeur, Portia / Avatawork), approuvé le 10/11/2026 ; contre-signature de L'AGENCE X à recueillir"
     expired_at: 2027-02-08
+  - id: CVE-2026-97044
+    # HIGH: golang stdlib: net/http, idna: Unicode hostname conversion without length limit (published December 2026)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, runs no HTTP client or proxy, parses no MIME headers, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI (vendeur, Portia / Avatawork), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild ; contre-signature de L'AGENCE X à recueillir"
+    expired_at: 2027-03-15
+  - id: CVE-2026-97047
+    # HIGH: golang stdlib: net/http: very large number of headers from a malicious backend (published December 2026)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, runs no HTTP client or proxy, parses no MIME headers, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI (vendeur, Portia / Avatawork), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild ; contre-signature de L'AGENCE X à recueillir"
+    expired_at: 2027-03-15
+  - id: CVE-2026-97048
+    # HIGH: golang stdlib: mime: crafted Content-Type or Content-Disposition header (published December 2026)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, runs no HTTP client or proxy, parses no MIME headers, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI (vendeur, Portia / Avatawork), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild ; contre-signature de L'AGENCE X à recueillir"
+    expired_at: 2027-03-15
+  - id: CVE-2026-97049
+    # HIGH: golang stdlib: mime: Content-Disposition header with small fields (published December 2026)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, runs no HTTP client or proxy, parses no MIME headers, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI (vendeur, Portia / Avatawork), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild ; contre-signature de L'AGENCE X à recueillir"
+    expired_at: 2027-03-15
+  - id: CVE-2026-97053
+    # HIGH: golang stdlib: net/http: an HTTPS proxy could observe request data (published December 2026)
+    paths:
+      # relative to the scan root: "." (fs) or "node_modules" (rootfs)
+      - "node_modules/esbuild/bin/esbuild"
+      - "node_modules/@esbuild/*/bin/esbuild"
+      - "esbuild/bin/esbuild"
+      - "@esbuild/*/bin/esbuild"
+    statement: >-
+      esbuild 0.25.x (pinned by vite ^6 through esbuild ^0.25) is built with Go 1.23.12. Newer esbuild builds (0.27+, Go >= 1.25.7) break the Vite 6 production build. esbuild is a development/build tool only: it runs as a local subprocess over stdio, exposes no network listener, runs no HTTP client or proxy, parses no MIME headers, and is not shipped in the Docker image. Review at the next Vite major upgrade (US-012).
+    approver: "Yves SIENI (vendeur, Portia / Avatawork), accord permanent du 18/10/2026 pour les CVE du runtime Go d'esbuild ; contre-signature de L'AGENCE X à recueillir"
+    expired_at: 2027-03-15

@@ -151,6 +151,32 @@ final class OpenAiClientRetryTest extends TestCase
         self::assertStringContainsString('filename="b.webm"', (string) $sent[1]);
     }
 
+    /** Recette 16/12: every part of a long meeting refused, and the page only got « unexpected error » (500). */
+    public function testPartsAllRefusedGiveOpenAisReasonNotAnHttpClientError(): void
+    {
+        $refusal = '{"error":{"message":"Audio file might be corrupted or unsupported"}}';
+        $parallel = new \Symfony\Component\HttpClient\MockHttpClient(
+            static fn (): \Symfony\Component\HttpClient\Response\MockResponse
+                => new \Symfony\Component\HttpClient\Response\MockResponse($refusal, ['http_code' => 400])
+        );
+        $http = $this->createMock(ClientInterface::class);
+        $http->method('sendRequest')
+            ->willReturn((new Response('php://memory', 400))->withBody((new StreamFactory())->createStream($refusal)));
+        $client = new Client($http, new RequestFactory(), new StreamFactory(), new AuthenticatedProviderRequestPolicy(),
+            apiKey: 'test-key', http: $parallel);
+
+        try {
+            $client->sendConcurrently('/v1/audio/transcriptions', [
+                ['file' => ['resource' => 'one', 'filename' => 'a.webm'], 'model' => 'm'],
+                ['file' => ['resource' => 'two', 'filename' => 'b.webm'], 'model' => 'm'],
+                ['file' => ['resource' => 'three', 'filename' => 'c.webm'], 'model' => 'm'],
+            ], 900);
+            self::fail('The refusal was swallowed.');
+        } catch (\Ai\Domain\Exceptions\ApiException $error) {
+            self::assertSame('Audio file might be corrupted or unsupported', $error->getMessage());
+        }
+    }
+
     private function client(ClientInterface $http): Client
     {
         return new Client(

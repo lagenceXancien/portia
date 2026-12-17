@@ -2,12 +2,13 @@
 
 import Alpine from 'alpinejs';
 import { studioProjectField } from './studio-project.js';
-import { folderTreeRows, recentPlaces, rememberPlace } from './folder-tree.js';
 import api from './api';
 import { transcribe } from './transcription-job.js';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
-import { actionGroups, linkTimes, matchingSegments, selectionTitle, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
+import { actionGroups, linkTimes, matchingSegments, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
+import { taskWindow } from './task-window.js';
+import { copyTextToClipboard } from '../base/helpers.js';
 import sidebar from '../base/sidebar.js';
 import { resizablePanel } from '../base/panel-resize.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
@@ -135,6 +136,7 @@ export function transcriberView() {
                 notes: this.hasNotes(),
             });
         },
+        ...taskWindow(),
         /** The tasks made from this meeting (lot 3), and who sees it. */
         meetingTasks: [],
         meetingSeeing: [],
@@ -166,27 +168,6 @@ export function transcriberView() {
         },
         actionDue(action) {
             return action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : '';
-        },
-        /**
-         * The task's project, in the one picker's tree (folder-tree.js): projects first, their folders folded under
-         * them, a search listing matches with their path. One's own folder has its line at the top, under its names
-         * old and new (« Personal » since 09/11), so it is left out of the tree.
-         */
-        taskProjectRows(mine) {
-            const names = [].concat(mine);
-            const entries = this.taskPlaces.filter((folder) => folder.parent_id || !names.includes(folder.name));
-            const me = window.Alpine?.store('user')?.id || '';
-
-            return folderTreeRows(entries, { me, query: this.taskProjectQuery, open: this.taskProjectOpen, recent: recentPlaces() });
-        },
-        toggleTaskProject(row) {
-            this.taskProjectOpen = { ...this.taskProjectOpen, [row.id]: !this.taskProjectOpen[row.id] };
-        },
-        fetchTaskPlaces() {
-            if (this.taskPlaces.length) return;
-            api.get('/work-folders/paths', {}, { errorHandler: false })
-                .then((response) => { this.taskPlaces = response.data.data || []; })
-                .catch(() => { this.taskPlaces = []; });
         },
         /** A task to write, from an action of the report, with who the meeting says it falls to. */
         actionDraft(action) {
@@ -221,34 +202,6 @@ export function transcriberView() {
             const rows = this.missingActions().map((action) => ({ ...this.actionDraft(action), checked: true }));
             this.openTaskWindow({ rows }, 'meeting-tasks-modal');
         },
-        /** Only the people who see the project can be given the task. */
-        async pickTaskFolder(id) {
-            const draft = this.taskDraft;
-            const tasks = draft.rows || [draft];
-            draft.folder_id = id;
-            this.taskMenu = null;
-            rememberPlace(id);
-            tasks.forEach((task) => { task.assignee_id = ''; });
-            this.taskAssignees = [];
-            const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
-            this.taskAssignees = response.data.data || [];
-            tasks.forEach((task) => {
-                if (this.taskAssignees.some((person) => person.id === task.wanted?.id)) task.assignee_id = task.wanted.id;
-            });
-        },
-        /** The person's own project, made the first time (decision 2). */
-        // Found under a former name (« My tasks » until 09/11), the folder is kept and renamed.
-        async pickMyTasks(name, former = []) {
-            const draft = this.taskDraft;
-            const response = await api.post('/work-folders/my-tasks', { name, former });
-            const folder = response.data;
-            if (!this.workFolders.some((known) => known.id === folder.id)) this.workFolders = [...this.workFolders, folder];
-            await this.pickTaskFolder(folder.id);
-            const me = this.people.find((person) => person.me);
-            (draft.rows || [draft]).forEach((task) => {
-                if (me && !task.assignee_id) task.assignee_id = me.id;
-            });
-        },
         /** A passage selected in the report or the transcript offers to make a task of it. */
         selectionTask: null,
         offerSelectionTask() {
@@ -264,9 +217,41 @@ export function transcriberView() {
             this.selectionTask = {
                 text,
                 at: row ? this.getReadableDuration(Number(row.dataset.start)) : place?.closest('li, p')?.querySelector('a[href^="#t="]')?.textContent || '',
+                start: row ? Number(row.dataset.start) : Number(place?.closest('li, p')?.querySelector('a[href^="#t="]')?.getAttribute('href').slice(3) ?? NaN),
+                comment: null,
                 top: Math.max(8, box.top - 44),
                 left: box.left + box.width / 2,
             };
+        },
+        /** A marker or a comment on the passage: it stays on the transcript, for all who see the meeting. */
+        async keepPassage(type, text = '') {
+            const passage = this.selectionTask;
+            const id = this.preview.id;
+            this.selectionTask = null;
+            const response = await api.post(`/library/transcriptions/${id}/passages`, { type, t: passage.start, text });
+            if (this.preview?.id === id) this.preview.meta = { ...this.preview.meta, markers: response.data.data };
+        },
+        async removePassage(marker) {
+            const id = this.preview.id;
+            const response = await api.post(`/library/transcriptions/${id}/passages/remove`, { id: marker.id });
+            if (this.preview?.id === id) this.preview.meta = { ...this.preview.meta, markers: response.data.data };
+        },
+        passagesOf(segment) {
+            return this.transcriptionMarkers(this.preview).filter((marker) => marker.t >= segment.start && marker.t < segment.end);
+        },
+        sortedPassages() {
+            return [...this.transcriptionMarkers(this.preview)].sort((one, other) => one.t - other.t);
+        },
+        async copyPassageLink() {
+            const { start } = this.selectionTask;
+            this.selectionTask = null;
+            await copyTextToClipboard(`${window.location.origin}/app/transcriber/${this.preview.id}#t=${Math.floor(start)}`);
+            toast.success(__('Link copied.'));
+        },
+        /** A link to a passage opens the meeting on it. */
+        openLinkedMoment() {
+            const moment = /^#t=(\d+)$/.exec(window.location.hash);
+            if (moment && this.preview) this.revealMoment(Number(moment[1]));
         },
         openSelectionTask() {
             const { text, at } = this.selectionTask;
@@ -274,23 +259,13 @@ export function transcriberView() {
             this.openTaskWindow({
                 excerpt: text,
                 at,
-                // The whole passage, as far as a title holds: a title cut short reads as a fault (16/12).
-                title: selectionTitle(text, 255),
+                title: '',
                 due_at: '',
                 priority: 'normal',
                 assignee_id: '',
                 wanted: null,
             }, 'meeting-task-modal');
-        },
-        taskProjectName() {
-            const id = this.taskDraft?.folder_id;
-
-            return (this.taskPlaces.find((folder) => folder.id === id) || this.workFolders.find((folder) => folder.id === id))?.name || '';
-        },
-        taskAssigneeName() {
-            const person = this.taskAssignees.find((candidate) => candidate.id === this.taskDraft?.assignee_id);
-
-            return person ? person.name || person.email : '';
+            this.suggestTaskTitle(this.taskDraft, text);
         },
         /** The linked member cannot see the project: the page says so rather than dropping them. */
         taskWantedHidden() {
@@ -446,6 +421,7 @@ export function transcriberView() {
             try { closed = localStorage.getItem('meetings.panel') === 'closed'; } catch { /* no storage */ }
             if (this.preview && this.kind() === 'meeting') {
                 if (!closed && this.wideScreen()) sidebar.open('meeting');
+                this.openLinkedMoment();
             } else if (sidebar.isOpen('meeting')) {
                 sidebar.close();
             }
@@ -1228,8 +1204,9 @@ export function transcriberView() {
         markerMeta(type) {
             const map = {
                 decision: { icon: 'ti-flag-3', label: __('Decision') },
-                action: { icon: 'ti-list-check', label: __('Action') },
+                action: { icon: 'ti-bolt', label: __('Action') },
                 important: { icon: 'ti-star', label: __('Important') },
+                comment: { icon: 'ti-message-circle', label: __('Comment') },
             };
 
             return map[type] || { icon: 'ti-bookmark', label: type };

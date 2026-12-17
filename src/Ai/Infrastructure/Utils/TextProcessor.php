@@ -47,7 +47,7 @@ class TextProcessor
         // Split into words while keeping internal apostrophes (e.g. "d'un", "l’accueil", "don't")
         // and hyphens (e.g. "sous-traitant") intact so contractions are preserved for title generation.
         preg_match_all("/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/u", $text, $matches);
-        $words = $matches[0] ?? [];
+        $words = $matches[0];
 
         // Filter out meaningless words
         $words = array_filter($words, function ($word) {
