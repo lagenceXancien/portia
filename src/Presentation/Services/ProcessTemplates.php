@@ -75,6 +75,10 @@ class ProcessTemplates
     public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
+    /** The blocks a person handles (essai 16/12): each keeps its consigne, read in its task and in the chat. */
+    public const BRIEFED = [
+        'task', 'meeting', 'document', 'present', 'approval', 'choice', 'client', 'designate', 'share', 'ask',
+    ];
     /** A choice holds 2 to 8 named answers; an arrow leaves each by its port, option-0 to option-7. */
     public const CHOICE = 'choice';
     private const MAX_OPTIONS = 8;
@@ -602,7 +606,14 @@ class ProcessTemplates
         // The phase it belongs to (07/11): a name shared by the blocks it groups.
         $phase = $type === 'start' ? '' : mb_substr(trim((string) ($config['phase'] ?? '')), 0, 60);
 
+        // A consigne (essai 16/12): what the person does at this step. Only a task kept one, the other blocks
+        // dropped it in silence, and the run's people and Portia saw nothing but the step's title.
+        $said = in_array($type, self::BRIEFED, true)
+            ? mb_substr(trim((string) ($config['message'] ?? '')), 0, 4000)
+            : '';
+
         return self::block($type, $config, $label) + self::followUps($type, $config, $label)
+            + ($said === '' ? [] : ['message' => $said])
             + ($phase === '' ? [] : ['phase' => $phase]);
     }
 
@@ -666,9 +677,6 @@ class ProcessTemplates
             'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
                 // A message to send (11/11): written in the task, ready to copy, its {questions} answered.
-                + ($type === 'task' && trim((string) ($config['message'] ?? '')) !== ''
-                    ? ['message' => mb_substr(trim((string) $config['message']), 0, 4000)]
-                    : [])
                 // « Meeting » on a date (08/11): so many days after the block starts, at an hour.
                 + ($type === 'meeting' && isset($config['meet']['days'])
                     ? ['meet' => [

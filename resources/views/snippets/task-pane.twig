@@ -680,7 +680,11 @@
 						{{ taskFields.people('user', p__('label', 'Assignee'), 'model.assignee_ids', 'assignees', 'assigneePeople()', 'toggleAssignee', p__('input-value', 'Nobody yet')) }}
 						{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
 						<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
-							<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
+							<i class="ti ti-circle-dashed"></i>
+							{# What closes it depends on the step (17/12): a document step closes on the file, a wait on its event. #}
+							<span x-show="kind() === 'document'">{{ __('Drop the document in the chat or in the project folder: this task closes by itself.') }}</span>
+							<span x-show="kind() === 'wait'">{{ __('This task closes by itself when what it waits for arrives.') }}</span>
+							<span x-show="!['document', 'wait'].includes(kind())">{{ __('Answer above to finish this task.') }}</span>
 						</p>
 						<div x-show="!waitsForAnswer()">
 						{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'model.status', [

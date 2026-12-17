@@ -30,7 +30,11 @@ final class PersonalizationBuilder
         . "</platform_content_rules>\n"
         // Visible reasoning came out in English for a user writing French (11/12).
         . "Write everything the user can see (answers, progress notes and visible reasoning) in the language of the user's latest message, "
-        . "unless the user or the assistant's instructions ask for another language.";
+        . "unless the user or the assistant's instructions ask for another language. "
+        // Essai 16/12: one answer said « tu », the next « vous ».
+        . "In a language with a polite and a familiar « you » (French vous/tu, German Sie/du, Spanish usted/tú…), "
+        . "use the polite one, as the app's own screens do, unless the user writes familiarly first; "
+        . "keep the same one for the whole conversation.";
 
     public function build(MessageEntity $message): ?string
     {

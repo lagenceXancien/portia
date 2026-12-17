@@ -228,6 +228,12 @@ class ProcessDrafts
         if (in_array($step['when'] ?? '', self::WAIT_EVENTS, true)) {
             $kept['when'] = $step['when'];
         }
+        // « consigne : » or « message : » (essai 16/12): what the person does here,
+        // on every block a person handles.
+        $said = trim((string) ($step['message'] ?? $step['instruction'] ?? ''));
+        if ($said !== '' && in_array($type, ProcessTemplates::BRIEFED, true)) {
+            $kept['message'] = mb_substr($said, 0, 4000);
+        }
         foreach (['optional', 'on_demand'] as $flag) {
             if (!empty($step[$flag])) {
                 $kept[$flag] = true;
@@ -261,8 +267,7 @@ class ProcessDrafts
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'template' => (string) ($step['template'] ?? ''),
-            ] + (isset($step['meet']) ? ['meet' => $step['meet']] : [])
-                + ($type === 'task' && ($step['message'] ?? '') !== '' ? ['message' => (string) $step['message']] : []),
+            ] + (isset($step['meet']) ? ['meet' => $step['meet']] : []),
             // By one person, or by several in turn, all, or the first to answer (06/11).
             'approval' => [
                 'who' => $this->who($named, $label, $positions, $people),
