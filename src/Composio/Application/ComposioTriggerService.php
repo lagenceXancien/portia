@@ -120,7 +120,7 @@ final class ComposioTriggerService
             $meta = $overviewBySlug[$slug] ?? null;
             $apps[] = [
                 'slug' => $slug,
-                'label' => is_array($meta) && trim((string) ($meta['label'] ?? '')) !== ''
+                'label' => is_array($meta) && trim($meta['label']) !== ''
                     ? (string) $meta['label']
                     : ucfirst($slug),
                 'logo' => is_array($meta) ? ($meta['logo'] ?? null) : null,
