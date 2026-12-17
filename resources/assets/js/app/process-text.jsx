@@ -209,7 +209,9 @@ export function toText(process, choices, agents) {
             const gives = (config.gives || []).filter((one) => one.label?.trim());
             if (gives.length) parts.push(`${w.gives} : ${gives.map(asQuestion).join(', ')}`);
         }
-        if ((node.type === 'notify' || node.type === 'task') && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        // Every block a person handles keeps its consigne (essai 16/12); a notice keeps its message.
+        if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        else if (node.type !== 'action' && config.message) parts.push(`${w.instruction} : ${quote(config.message)}`);
         if (node.type === 'meeting' && config.meet) parts.push(`${w.when} : ${w.meetIn(config.meet.days, config.meet.hour ?? 10)}`);
         if (node.type === 'document' && config.template) {
             const model = (choices.templates || []).find((template) => template.key === config.template);

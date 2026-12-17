@@ -309,6 +309,18 @@ final class ProcessesTest extends TestCase
         self::assertCount(4, ProcessTemplates::checked(self::drawing())['nodes']);
     }
 
+    /** Every block a person handles keeps its consigne (essai 16/12); a block nobody handles keeps none. */
+    public function testEveryBlockAPersonHandlesKeepsItsConsigne(): void
+    {
+        $drawing = self::drawing();
+        $drawing['nodes'][2]['config']['message'] = 'Read the quote, then approve or refuse with a reason.';
+        $drawing['nodes'][0]['config']['message'] = 'Never kept.';
+        $nodes = ProcessTemplates::checked($drawing)['nodes'];
+
+        self::assertSame('Read the quote, then approve or refuse with a reason.', $nodes[2]['config']['message']);
+        self::assertArrayNotHasKey('message', $nodes[0]['config']);
+    }
+
     /** The Chat's home suggests a process only to someone it names among its launchers (20/11). */
     public function testTheHomeSuggestsOnlyWhatThePersonMayLaunch(): void
     {

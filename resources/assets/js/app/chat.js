@@ -25,6 +25,7 @@ import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
+import { personalNames } from './projects-list.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -1768,6 +1769,9 @@ export function chat() {
         },
 
         generationPhaseLabel(phase, fallback = null) {
+            if (this.launchingProcess && ['accepted', 'preparing', 'context', 'model', 'reasoning', 'tool'].includes(phase)) {
+                return __('Preparing « :name »…', { ':name': this.launchingProcess.name });
+            }
             if (fallback && String(fallback).trim() !== '') {
                 return fallback;
             }
@@ -2897,11 +2901,16 @@ ${edit.text}`;
                 this.pendingProcessLaunch = null;
             }
             this.workFolderTab = 'projects';
-            this.workFolderCreateOpen = false;
+            // Launching a process for someone new (essai 16/12): naming its project comes first, an existing one second.
+            this.workFolderCreateOpen = Boolean(this.pendingProcessLaunch);
             this.workFolderCreateName = '';
             this.workFolderCreateError = '';
             this.fetchWorkFolders();
             window.modal.open(this.modalName('work-folder-context'));
+            // After the modal's own focus on the search field.
+            if (this.workFolderCreateOpen) {
+                setTimeout(() => document.querySelector('[data-testid="work-folder-quick-create-form"] input')?.focus(), 200);
+            }
         },
 
         workFolderCategory(folder) {
@@ -2916,6 +2925,10 @@ ${edit.text}`;
         },
 
         filteredWorkFolders() {
+            // A process starts in a project, never in another one's numbered folder or a team.
+            if (this.pendingProcessLaunch) {
+                return this.workFolders.filter((folder) => this.workFolderCategory(folder) === 'projects');
+            }
             if (this.workFolderQuery && this.workFolderQuery.trim() !== '') {
                 return this.workFolders;
             }
@@ -3069,7 +3082,12 @@ ${edit.text}`;
                 return __('Folder');
             }
 
+            if (this.isPersonalFolder(folder)) return __('Only you');
             return folder.type_label || __('Project folder');
+        },
+
+        isPersonalFolder(folder) {
+            return Boolean(folder) && !folder.nested && personalNames().includes(folder.name);
         },
 
         workFolderContextDescription(folder = null) {
@@ -4518,6 +4536,9 @@ ${edit.text}`;
             if (!this.canContinueConversation) {
                 return;
             }
+            if (this.launchingProcess && this.prompt !== this.launchingProcess.prompt) {
+                this.launchingProcess = null;
+            }
 
             // A precision or a queued message goes to the Agent, not to the chat:
             // it must not wait for the chat to finish its handoff sentence, or it
@@ -5377,6 +5398,14 @@ ${edit.text}`;
             // Private mode rides on the request header: the server makes the
             // conversation temporary.
             let resp = await api.post(this.conversationEndpoint || '/ai/conversations', {});
+            // Named before the first message, so the server keeps this title instead of guessing one.
+            const launchTitle = this.launchTitle;
+            this.launchTitle = null;
+            if (launchTitle && resp.data?.id) {
+                await api.post(`/library/conversations/${resp.data.id}`, { title: launchTitle.substring(0, 255) }, { errorHandler: false })
+                    .then(() => { resp.data.title = launchTitle.substring(0, 255); })
+                    .catch(() => {});
+            }
             let conversation = this.normalizeConversation(resp.data);
 
             if (pendingRunMessages.length > 0) {
