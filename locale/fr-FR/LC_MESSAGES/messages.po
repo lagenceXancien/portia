@@ -25213,11 +25213,11 @@ msgstr "Aperçu"
 
 #: resources/views/sections/aside.twig:45
 msgid "Open sidebar"
-msgstr "Ouvrir la barre latérale"
+msgstr "Afficher la barre latérale"
 
 #: resources/views/sections/aside.twig:45
 msgid "Close sidebar"
-msgstr "Fermer la barre latérale"
+msgstr "Masquer la barre latérale"
 
 #: resources/views/sections/dashboard/quick-access.twig:56
 msgid "Transcribe audio"
@@ -44578,7 +44578,7 @@ msgstr "Raccourcis clavier"
 #: resources/assets/js/base/shortcuts-catalog.js:103
 msgctxt "shortcut"
 msgid "Toggle sidebar"
-msgstr "Basculer la barre latérale"
+msgstr "Afficher ou masquer la barre latérale"
 
 #: resources/assets/js/base/shortcuts-catalog.js:111
 msgctxt "shortcut"
@@ -55368,6 +55368,15 @@ msgstr "Le fichier n’a pas pu être préparé. Réessayez."
 
 msgid "Preparing « :name »…"
 msgstr "Je prépare « :name »…"
+
+msgid "Toggle chat"
+msgstr "Afficher ou masquer le chat"
+
+msgid "Show chat"
+msgstr "Afficher le chat"
+
+msgid "Hide chat"
+msgstr "Masquer le chat"
 
 msgid "From the document “:title”"
 msgstr "Issue du document « :title »"

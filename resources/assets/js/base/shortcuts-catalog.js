@@ -96,8 +96,10 @@ export const CATALOG = {
     // combination no major browser claims. Read it as "exclude from history".
 
     // ── Navigation ───────────────────────────────────────────────────────
+    // B as in Claude. It fires outside text fields only (shortcut-bindings.js),
+    // so bold keeps working in the editor and the composer.
     toggle_sidebar: {
-        keys: 'mod+shift+s',
+        keys: 'mod+b',
         group: 'navigation',
         scope: 'global',
         toggleable: true,

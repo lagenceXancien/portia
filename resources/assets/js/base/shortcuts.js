@@ -243,10 +243,10 @@ export class ShortcutController {
     run(id, event) {
         const handler = this.handlers.get(id);
 
+        // A handler that returns false declines the key, which then goes on
+        // to the page as if no shortcut matched.
         if (handler) {
-            handler(event);
-
-            return true;
+            return handler(event) !== false;
         }
 
         for (const el of document.querySelectorAll(`[data-shortcut="${id}"]`)) {

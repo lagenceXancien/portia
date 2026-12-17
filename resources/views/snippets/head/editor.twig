@@ -119,6 +119,11 @@
 			<i class="text-[17px] ti ti-message-plus"></i>
 		</button>
 
+		{# The chat column's panel button (lg and up; below that the chat is a sheet with its own button). #}
+		<button type="button" class="{{ icon_button }} hidden lg:flex" data-panel-toggle="editor-chat" @click="toggleChatPanel()" :aria-pressed="!chatHidden" aria-label="{{ __('Toggle chat') }}" x-tooltip="chatHidden ? `{{ __('Show chat') }}` : `{{ __('Hide chat') }}`">
+			<i class="text-[17px] ti ti-layout-sidebar-right"></i>
+		</button>
+
 		<span class="hidden sm:block w-px h-4 mx-1 bg-line-dimmed" aria-hidden="true"></span>
 	</div>
 </template>
