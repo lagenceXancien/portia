@@ -14,6 +14,7 @@ use Presentation\AccessControls\WorkFolderAccessControl;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\EmptyResponse;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\AuthenticationContext;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -95,6 +96,14 @@ final class CompanionProjectFoldersRequestHandler extends Api implements Request
      */
     private function import(ServerRequestInterface $request, UserEntity $user, WorkFolderEntity $folder): ResponseInterface
     {
+        // From the page only (Sana, 17/12): a stolen API key would copy whole files of the person's folders.
+        $context = $request->getAttribute(AuthenticationContext::class);
+        if (!$context instanceof AuthenticationContext || $context->method !== AuthenticationContext::COOKIE) {
+            return new JsonResponse(
+                ['code' => 'session_required', 'message' => 'An import is started from Portia, in the browser.'],
+                StatusCode::FORBIDDEN
+            );
+        }
         $this->access->denyUnlessGranted(Permission::WORK_FOLDER_EDIT, $user, $folder);
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         if (!$workspace instanceof WorkspaceEntity || !$folder->getWorkspace()->getId()->equals($workspace->getId())) {

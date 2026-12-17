@@ -23,6 +23,7 @@ use Presentation\RequestHandlers\Api\Companion\CompanionProjectFoldersRequestHan
 use Presentation\RequestHandlers\Api\Editor\CreateEditorDocumentRequestHandler;
 use Presentation\RequestHandlers\Api\Library\CreateImageRequestHandler;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\AuthenticationContext;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -421,6 +422,26 @@ final class CompanionImportTest extends TestCase
         $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'));
     }
 
+    /** Sana, 17/12: a stolen API key must not copy whole files of the person's folders into a project. */
+    public function testAnImportIsStartedFromThePageOnlyNeverWithAKey(): void
+    {
+        $folder = $this->createMock(WorkFolderEntity::class);
+        $folder->method('getWorkspace')->willReturn($this->workspace);
+        $folders = $this->createMock(WorkFolderRepositoryInterface::class);
+        $folders->method('ofId')->willReturn($folder);
+        $handler = new CompanionProjectFoldersRequestHandler($this->store, $folders, $this->createMock(WorkFolderAccessControl::class));
+
+        foreach ([AuthenticationContext::API_KEY, AuthenticationContext::BEARER] as $method) {
+            $refused = $handler->handle($this->pageRequest('C:\Devis\a.pdf', $method));
+            $this->assertSame(403, $refused->getStatusCode(), $method);
+            $this->assertSame('session_required', json_decode((string) $refused->getBody(), true)['code']);
+        }
+        $this->assertSame(403, $handler->handle($this->pageRequest('C:\Devis\a.pdf')->withoutAttribute(AuthenticationContext::class))->getStatusCode());
+        $this->assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM companion_action'), 'nothing asked of the computer');
+
+        $this->assertSame(201, $handler->handle($this->pageRequest('C:\Devis\a.pdf'))->getStatusCode(), 'from the page');
+    }
+
     public function testThePageAsksForAFileTheProjectTakes(): void
     {
         $folder = $this->createMock(WorkFolderEntity::class);
@@ -522,10 +543,11 @@ final class CompanionImportTest extends TestCase
         }
     }
 
-    private function pageRequest(string $path): ServerRequestInterface
+    private function pageRequest(string $path, string $signedInBy = AuthenticationContext::COOKIE): ServerRequestInterface
     {
         return (new ServerRequest([], [], "https://portia.test/api/companion/projects/{$this->project}/local-folders/{$this->local}/imports", 'POST'))
             ->withAttribute(UserEntity::class, $this->yves)
+            ->withAttribute(AuthenticationContext::class, new AuthenticationContext($signedInBy, null))
             ->withAttribute(WorkspaceEntity::class, $this->workspace)
             ->withAttribute('folder', $this->project)
             ->withAttribute('id', $this->local)

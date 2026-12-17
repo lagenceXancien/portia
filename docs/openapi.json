@@ -27317,18 +27317,14 @@
         "/companion/projects/{folder}/local-folders/{id}/imports": {
             "post": {
                 "summary": "Companion Project Folders",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "description": "Asks the person's computer for a file of a folder filed in the project, to import it there. Requires a cookie session and CSRF: an API key is refused (403 session_required).",
                 "operationId": "route-12931afc3a34246e",
                 "tags": [
                     "Route inventory"
                 ],
                 "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
                 "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
+                "security": [],
                 "parameters": [
                     {
                         "name": "folder",
