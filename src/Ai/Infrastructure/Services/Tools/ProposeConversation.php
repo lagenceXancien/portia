@@ -4,21 +4,13 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Tools;
 
-use Ai\Application\Commands\CreateConversationCommand;
-use Ai\Application\Commands\GenerateMessageCommand;
-use Ai\Application\Services\GenerationRunService;
+use Ai\Application\Services\LinkedConversationStarter;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
-use Ai\Domain\ValueObjects\State;
-use Ai\Domain\ValueObjects\Title;
 use Easy\Container\Attributes\Inject;
 use Override;
-use Ramsey\Uuid\Uuid;
-use Shared\Infrastructure\CommandBus\Dispatcher;
-use Shared\Infrastructure\Http\AfterResponse;
-use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -40,18 +32,15 @@ class ProposeConversation extends AbstractTool implements
     public const LOOKUP_KEY = 'propose_conversation';
 
     /** Meta key on the child: the mother conversation's id. */
-    public const PARENT_META = 'parent_conversation';
+    public const PARENT_META = LinkedConversationStarter::PARENT_META;
 
+    /** The same switch as the clarifying questions: both are a card that pauses the turn on the person's choice. */
     public function __construct(
-        private Dispatcher $dispatcher,
-        private AfterResponse $after,
-        private ?GenerationRunService $runs = null,
-
-        // The same switch as the clarifying questions: both are a card that
-        // pauses the turn on the person's choice.
+        private LinkedConversationStarter $starter,
         #[Inject('option.features.tools.ask_questions.is_enabled')]
         private ?bool $isEnabled = null,
-    ) {}
+    ) {
+    }
 
     #[Override]
     public function isEnabled(): bool
@@ -140,56 +129,19 @@ class ProposeConversation extends AbstractTool implements
         ToolPart $call,
         array $answers,
     ): array {
+        $brief = trim((string) ($call->params['brief'] ?? ''));
+        $model = self::modelFor($conversation, $answers);
+
         if (($answers['choice'] ?? null) !== 'new') {
-            return [
-                'choice' => 'here',
-                'note' => 'The user chose to continue in this conversation. '
-                    . 'Answer their request here now.',
-            ];
+            return self::here('The user chose to continue in this conversation. Answer their request here now.');
+        }
+
+        if ($brief === '' || $model === '') {
+            return self::here('No new conversation could be started.');
         }
 
         $title = trim((string) ($call->params['title'] ?? ''));
-        $brief = trim((string) ($call->params['brief'] ?? ''));
-        $model = is_string($answers['model'] ?? null) && $answers['model'] !== ''
-            ? $answers['model']
-            : (string) $conversation->getLastMessage()?->getModel()->value;
-
-        if ($brief === '' || $model === '') {
-            return ['choice' => 'here', 'note' => 'No new conversation could be started.'];
-        }
-
-        $ws = $conversation->getWorkspace();
-        $user = $conversation->getUser();
-
-        /** @var ConversationEntity $child */
-        $child = $this->dispatcher->dispatch(new CreateConversationCommand($ws, $user));
-        $child->setTitle(new Title($title !== '' ? $title : null));
-        $child->setWorkFolder($conversation->getWorkFolder());
-        $child->addMeta(self::PARENT_META, (string) $conversation->getId());
-        $child->setState(State::PROCESSING);
-
-        // Started once the answer has left, so the card shows at once and the
-        // child goes on whatever the page does next.
-        $this->after->defer(function () use ($ws, $user, $child, $model, $brief): void {
-            $cmd = new GenerateMessageCommand($ws, $user, $child, $model);
-            $cmd->setPrompt($brief);
-            $key = Uuid::uuid7()->toString();
-
-            try {
-                $run = $this->runs?->start($child, $ws, $user, $key);
-            } catch (Throwable) {
-                $run = null;
-            }
-
-            if ($run) {
-                $cmd->setGenerationRun($run->id, $key, $run->status, $run->messageId);
-            } else {
-                $cmd->idempotencyKey = $key;
-            }
-
-            foreach ($this->dispatcher->dispatch($cmd) as $_) {
-            }
-        });
+        $child = $this->starter->start($conversation, $title, $brief, $model);
 
         return [
             'choice' => 'new',
@@ -199,6 +151,22 @@ class ProposeConversation extends AbstractTool implements
             'note' => 'The user moved this request to a separate conversation. '
                 . 'Do not answer it here.',
         ];
+    }
+
+    /** @return array<string,string> */
+    private static function here(string $note): array
+    {
+        return ['choice' => 'here', 'note' => $note];
+    }
+
+    /** The model the page runs on, else the one this conversation last answered with. @param array<string,mixed> $answers */
+    private static function modelFor(ConversationEntity $conversation, array $answers): string
+    {
+        $posted = $answers['model'] ?? null;
+
+        return is_string($posted) && $posted !== ''
+            ? $posted
+            : (string) $conversation->getLastMessage()?->getModel()->value;
     }
 
     #[Override]
