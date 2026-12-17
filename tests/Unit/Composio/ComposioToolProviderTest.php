@@ -92,6 +92,14 @@ final class ComposioToolProviderTest extends TestCase
             new \Ai\Domain\ValueObjects\Parts\ToolPart('call_1', 'composio__gmail_send_email', ['to' => 'a@b.c'], 'pending'),
         ]));
         self::assertArrayHasKey('composio__gmail_send_email', iterator_to_array($provider->getToolsForMessage($resumedParts)));
+
+        // The next message keeps it too (essai 17/12): called again, it answered « not available ».
+        $next = $this->createMock(MessageEntity::class);
+        $next->method('getConversation')->willReturn($resumed->getConversation());
+        $next->method('getUser')->willReturn($resumed->getUser());
+        $next->method('getParts')->willReturn(new \Ai\Domain\ValueObjects\Parts\PartCollection());
+        $next->method('getParent')->willReturn($resumedParts);
+        self::assertArrayHasKey('composio__gmail_send_email', iterator_to_array($provider->getToolsForMessage($next)));
     }
 
     public function testAWritingActionWaitsForTheApprovalCardByDefault(): void

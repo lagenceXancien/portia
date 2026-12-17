@@ -63,7 +63,8 @@ const KEY_LABELS = {
     project: () => __('Project'), project_name: () => __('Project'),
     url: () => __('Link'), link: () => __('Link'), href: () => __('Link'),
     query: () => __('Search'), search: () => __('Search'),
-    due_date: () => __('Due date'), deadline: () => __('Due date'),
+    due_date: () => __('Due date'), deadline: () => __('Due date'), due_at: () => __('Due date'),
+    assignee: () => __('Assignee'), assignee_name: () => __('Assignee'),
     priority: () => p__('label', 'Priority'), status: () => p__('label', 'Status'),
     tags: () => __('Tags'), visibility: () => __('Visibility'),
     command: () => __('Command'), note: () => p__('label', 'Note'), notes: () => p__('label', 'Note'),
@@ -87,7 +88,13 @@ const looksLikeMarkdown = (text) => {
         || /(^|\n)\|.+\|/.test(value);
 };
 // Une valeur se lit comme on la dit : 30 s plutôt que 30000 ms, oui plutôt que true.
+const STATUSES = { todo: () => __('To do'), in_progress: () => __('In progress'), done: () => __('Done') };
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const readableValue = (key, value) => {
+    if (key === 'status' && STATUSES[value]) return STATUSES[value]();
+    // A day as the person writes it (essai 17/12: « 2027-01-29 »).
+    const day = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (day) return new Date(+day[1], day[2] - 1, +day[3]).toLocaleDateString(document.documentElement.lang || undefined);
     if (typeof value === 'boolean') return value ? __('Yes') : __('No');
     if (String(key).endsWith('_ms') && Number.isFinite(Number(value))) return __(':count s').replace(':count', Math.round(Number(value) / 1000));
     if (key === 'duration' && /^\d+(\.\d+)?$/.test(String(value))) return __(':count s').replace(':count', value);
@@ -99,6 +106,21 @@ const readableValue = (key, value) => {
 };
 // Des identifiants de prises : leur nombre dit ce qu'il faut, pas leurs numéros.
 const COUNTED_KEYS = new Set(['frames', 'images', 'take_ids', 'start_image_id']);
+
+/**
+ * What a connected app's action does, from its name, when only that tells (essai 17/12: a draft asked for approval
+ * under « What it will send »). Null when the name does not say.
+ */
+export function appActionSentence(name) {
+    const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+    const has = (...any) => any.some(word => words.includes(word));
+    if (has('delete', 'trash', 'remove')) return __('Allow a deletion?');
+    if (has('send', 'forward') || (has('reply') && !has('draft'))) return __('Allow sending this message?');
+    if (has('draft')) return has('create', 'add') ? __('Allow creating this draft? Nothing is sent.') : __('Allow changing this draft?');
+    if (has('update', 'edit', 'patch', 'modify', 'move')) return __('Allow this change?');
+    if (has('create', 'add', 'insert', 'append', 'upload')) return __('Allow creating this?');
+    return null;
+}
 
 export function readableKey(key) {
     return KEY_LABELS[key]?.() || String(key).replaceAll('_', ' ');
@@ -164,7 +186,9 @@ export function operationFields(operation) {
             }
         }
 
-        if (value === null || value === undefined || value === '') {
+        // An internal number names nobody (essai 17/12: « assignee ids 019f50c7… »).
+        if (value === null || value === undefined || value === '' || ID.test(String(value))
+            || (Array.isArray(value) && value.length && value.every(entry => ID.test(String(entry))))) {
             return;
         }
 

@@ -2373,6 +2373,11 @@ export function chat() {
             // La file part d'elle-même quand l'Agent et le chat ont fini.
             this.$watch(() => [this.agentWorking, this.agentMissionUnsettled, this.hasActiveGeneration, this.queuePaused, this.queue.length].join(), () => this.flushQueue());
             this.$watch(() => JSON.stringify(this.queue), () => this.saveQueue());
+            this.$watch(() => this.hasActiveGeneration, busy => {
+                if (busy) return;
+                this.followCreatedProject();
+                this.catchUpProcessThread();
+            });
             // While an Agent works, the next message waits for it by default (as in Atoms).
             // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
             this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
@@ -4311,10 +4316,16 @@ ${edit.text}`;
          */
         async refreshProcessThread() {
             const id = this.conversation?.id;
-            if (!id || String(id).startsWith('tmp-') || this.conversation.is_temporary
-                || this.hasActiveGeneration || this.isProcessing || this._refreshingProcessThread) {
+            if (!id || String(id).startsWith('tmp-') || this.conversation.is_temporary) {
                 return;
             }
+            // Asked while the chat writes: read once it is done. Dropped, an Agent's card and its question stayed
+            // unseen, and the person's next message hung off an older one, hiding them for good (essai 17/12).
+            if (this.hasActiveGeneration || this._refreshingProcessThread) {
+                this._processThreadStale = true;
+                return;
+            }
+            this._processThreadStale = false;
             this._refreshingProcessThread = true;
             try {
                 const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
@@ -4333,7 +4344,25 @@ ${edit.text}`;
                 // Next run event or poll will retry quietly.
             } finally {
                 this._refreshingProcessThread = false;
+                this.catchUpProcessThread();
             }
+        },
+
+        /** The chat created the project, or found it, and put this conversation in it: the bar shows it too (essai 17/12). */
+        followCreatedProject() {
+            const part = (this.getLastMessage()?.parts || []).findLast(p => p.type === 'tool' && p.name === 'project_files' && p.result);
+            if (!part) return;
+            let answer = null;
+            try { answer = JSON.parse(part.result); } catch { return; }
+            if (!answer?.conversation_in_project || !answer.project?.id || this.selectedWorkFolderId === answer.project.id) return;
+            this.workFolder = { ...answer.project, href: `/app/work-folders/${answer.project.id}` };
+            this.workFolderId = answer.project.id;
+            if (this.conversation) this.conversation.meta = { ...(this.conversation.meta || {}), work_folder_id: answer.project.id };
+        },
+
+        /** The process moved while the chat wrote or the thread was being read: read now. */
+        catchUpProcessThread() {
+            if (this._processThreadStale && !this.hasActiveGeneration) this.refreshProcessThread();
         },
 
         async fetchAutomations(force = false) {
@@ -4734,8 +4763,19 @@ ${edit.text}`;
                 return;
             }
 
-            if (!this.canSend) {
+            if (!this.canSend || this._syncingBeforeSend) {
                 return;
+            }
+
+            // A process writes in the conversation on its own: this message follows what it last said, seen or not.
+            if (this.bottomWorkflowParts.length) {
+                this._syncingBeforeSend = true;
+                try {
+                    await this.refreshProcessThread();
+                } finally {
+                    this._syncingBeforeSend = false;
+                }
+                if (!this.canSend) return;
             }
 
             const promptText = this.prompt || '';

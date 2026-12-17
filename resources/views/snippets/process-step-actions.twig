@@ -22,7 +22,7 @@
 </template>
 {# « Share out » (11/11): the tasks handed to people chosen here; what follows waits for all of them. #}
 <template x-if="canShare(run, item)">
-	<div class="flex flex-col gap-2 {{ pad }}" x-data="{ rows: [{ title: '', person: '' }, { title: '', person: '' }] }">
+	<div class="flex flex-col gap-2 {{ pad }}" x-data="{ rows: [{ title: '', person: '' }, { title: '', person: '' }], wait: true }">
 		<template x-for="(row, index) in rows" :key="index">
 			<div class="flex flex-wrap gap-2 items-center">
 				<input type="text" class="input grow min-w-48" maxlength="120" placeholder="{{ __('A task to hand out')|e('html_attr') }}" x-model="row.title">
@@ -37,11 +37,15 @@
 				</button>
 			</div>
 		</template>
+		<label class="flex gap-2 items-center text-xs text-content-dimmed cursor-pointer">
+			<input type="checkbox" class="checkbox" x-model="wait">
+			<span>{{ __('Wait until all these tasks are done before going on') }}</span>
+		</label>
 		<div class="flex flex-wrap gap-2 justify-between items-center">
 			<button type="button" class="button button-sm button-outline" :disabled="rows.length >= 12" @click="rows.push({ title: '', person: '' })">
 				<i class="ti ti-plus"></i>{{ p__('button', 'Add a task') }}
 			</button>
-			<button type="button" class="button button-sm" :disabled="busy" @click="share(run, item.node.id, rows)">{{ p__('button', 'Hand out') }}</button>
+			<button type="button" class="button button-sm" :disabled="busy" @click="share(run, item.node.id, rows, wait)">{{ p__('button', 'Hand out') }}</button>
 		</div>
 	</div>
 </template>
@@ -211,7 +215,7 @@
 			<input type="text" class="input grow" maxlength="1000"
 				placeholder="{{ __('Note (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
-			<button type="button" class="button button-sm" :disabled="busy" @click="presentedLive(run, item.node.id)">
+			<button type="button" class="button button-sm" :disabled="busy || !presentDates[run.id + item.node.id]" @click="presentedLive(run, item.node.id)">
 				<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
 			</button>
 		</div>

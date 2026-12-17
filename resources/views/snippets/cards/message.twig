@@ -1170,6 +1170,11 @@
 				</div>
 			</template>
 
+			{# Claude-style dynamic follow-up actions belong to the answer: between its text and its action bar (Yves, 17/12). #}
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && followUpPart">
+				{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref, 'partExpr': 'followUpPart' } %}
+			</template>
+
 			{# A preset seed turn, process handoff/user-validation turn, or active interactive card is excluded:
 			   no Regenerate/Edit/model-badge noise or phantom blank gap above inline follow-up choices. #}
 			<template x-if="!editing && !{{ ref }}.process_handoff && !{{ ref }}.process_user_action && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }})) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
@@ -1278,11 +1283,6 @@
 						</div>
 					</template>
 				</div>
-			</template>
-
-			{# Claude-style dynamic follow-up actions sit cleanly below the message footer (Copier · Régénérer). #}
-			<template x-if="!editing && {{ ref }}.role == 'assistant' && followUpPart">
-				{% include "/snippets/chat/follow-ups.twig" with { 'ref': ref, 'partExpr': 'followUpPart' } %}
 			</template>
 		</div>
 	</div>

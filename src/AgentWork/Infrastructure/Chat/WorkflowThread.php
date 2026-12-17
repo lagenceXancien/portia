@@ -289,7 +289,7 @@ class WorkflowThread
             if (!$conversation instanceof ConversationEntity) {
                 return null;
             }
-            $transcript = $this->recentTranscript($conversation, 8);
+            $transcript = $this->recentTranscript($conversation, 14);
             $languageName = $this->resolveLanguageName($reader);
             $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
             $currentUserName = trim($reader->getFirstName()->value . ' ' . $reader->getLastName()->value);
@@ -306,6 +306,10 @@ Voice & style rules (MANDATORY):
 - NEVER talk like software, a workflow engine, or a robotic form template.
 - FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
 - NEVER repeat the step title twice.
+- NEVER ask for something `recent_conversation` or `known_answers` already gives, and NEVER ask for work already done there (a mail already written, a document already filed): say it is there and what remains, which may only be their confirmation.
+- When a step comes back after a refusal (« Refusé : … »), and Portia made what was refused, offer to redo it with that reason. Never hand the work back to the person.
+- Dates: today is given in `today`. A meeting or a deadline said for later is still to come, never done.
+- Announce only what happened. A step that opens is not a step done.
 - Ground your message in the REAL recent conversation (the client/prospect name, what the user just clicked or said, what was missing or just found in the report).
 - Keep it short and breathable: 2 to 3 crisp natural sentences max. No headings, no bullet lists, no meta-commentary.
 - CRITICAL — NEVER confuse `current_step_to_do_now` with `after_this_step_completes`! Always address `current_step_to_do_now` as what needs to happen RIGHT NOW; only mention `after_this_step_completes` briefly as what follows once this step is done.
@@ -327,6 +331,7 @@ PROMPT;
 
             $payload = [
                 'current_user_name' => $currentUserName,
+                'today' => date('Y-m-d'),
                 'recent_conversation' => $transcript,
                 'handoff_context' => array_filter($context, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== []),
             ];
@@ -403,7 +408,7 @@ PROMPT;
                     : (is_array($speakerMeta) && !empty($speakerMeta['name']) ? (string) $speakerMeta['name'] : 'Portia');
                 $quote = trim((string) ($cur->getQuote()->value ?? ''));
                 $prefix = $quote !== '' ? "{$who} (replying to \"{$quote}\")" : $who;
-                $turns[] = $prefix . ': ' . (mb_strlen($text) > 420 ? rtrim(mb_substr($text, 0, 417)) . '…' : $text);
+                $turns[] = $prefix . ': ' . (mb_strlen($text) > 1500 ? rtrim(mb_substr($text, 0, 1497)) . '…' : $text);
             }
             $cur = $cur->getParent();
         }
