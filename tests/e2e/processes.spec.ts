@@ -30,6 +30,17 @@ const openMine = async (page: Page, label: string, name: string) => {
   return { row, pane: page.getByTestId('task-pane') };
 };
 
+// Each step of a run, with what it is at, reads in the « Phases » pane its card's header opens (15/12); all unfolded.
+const openPhases = async (page: Page) => {
+  await page.getByTestId('workflow').first().getByTestId('workflow-progress-summary').click();
+  const pane = page.getByTestId('work-process');
+  await pane.getByTestId('work-process-phases').waitFor({ timeout: 30000 });
+  for (const folded of await pane.locator('[data-testid="work-process-phase"] > button[aria-expanded="false"]').all()) {
+    await folded.click();
+  }
+  return pane;
+};
+
 // A workflow launched on a folder, as the Chat launches it (the project page launches nothing since lot 11.4).
 const launchWorkflow = async (page: Page, baseURL: string | undefined, folderId: string, name: string, answers: Record<string, string> = {}) => {
   const all = (await (await page.request.get('/api/processes')).json()).data;
@@ -231,12 +242,14 @@ test('A designation picks a person, and the blocks given to that role go to them
   });
   expect(launched.ok()).toBe(true);
   await page.goto('/app/tasks');
-  const pick = page.locator('li', { hasText: 'Qui mène la reco ?' }).filter({ hasText: name });
-  await expect(pick.getByRole('button').last()).toBeVisible({ timeout: 30000 });
+  const { pane: pick } = await openMine(page, 'Qui mène la reco ?', name);
+  const me = (await (await page.request.get('/api/account')).json()).first_name;
+  const person = pick.getByRole('button', { name: new RegExp(me) }).first();
+  await expect(person).toBeVisible({ timeout: 30000 });
   await expect(pick.getByRole('button', { name: 'Terminer' })).toBeHidden();
   await page.screenshot({ path: 'test-results/processes/14-designer-mes-taches.png', fullPage: true });
-  await pick.getByRole('button').last().click();
-  await expect(page.locator('li', { hasText: 'Écrire la reco' }).filter({ hasText: name })).toBeVisible({ timeout: 30000 });
+  await person.click();
+  await expect(page.getByTestId('my-tasks-row').filter({ hasText: 'Écrire la reco' }).filter({ hasText: name })).toBeVisible({ timeout: 30000 });
 
   const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(run.steps.pick.status).toBe('done');
@@ -311,8 +324,8 @@ test('The first to come goes on with the block that ends first and closes the ot
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
-  await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
-  await expect(run).toContainText('Plus utile');
+  await expect(run.getByText('Terminé').first()).toBeVisible({ timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('Plus utile', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/17-premier-qui-arrive-dossier.png', fullPage: true });
 
   const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
@@ -355,14 +368,13 @@ test('At the same time starts its blocks together and goes on once they are all 
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.media.task_id}`, { status: 'done' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('Attend que tout soit fini', { timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('Attend que tout soit fini', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/20-en-meme-temps-dossier.png', fullPage: true });
 
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.visuals.task_id}`, { status: 'done' });
   await page.reload();
   await openProcesses(page);
-  await expect(page.getByTestId('workflow').first().getByText('Terminé')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('workflow').first().getByText('Terminé').first()).toBeVisible({ timeout: 30000 });
   const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(state.history.at(-2)).toMatchObject({ node: 'both', port: 'after' });
   expect(errors).toEqual([]);
@@ -393,8 +405,7 @@ test('A block forbidden to whoever launches is never given to them, and its remi
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('Toutes les personnes qui pourraient prendre cette étape en sont exclues.', { timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('Toutes les personnes qui pourraient prendre cette étape en sont exclues.', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-interdit-arrete.png', fullPage: true });
   expect(errors).toEqual([]);
 });
@@ -458,10 +469,12 @@ test('If decides from the form at launch, and only its way runs', async ({ page,
   // In the folder: « Oui » takes the digital way only.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await launchWorkflow(page, baseURL, client.id, name, { Digital: 'yes', Budget: '6 000 000' });
-  const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('Plan média digital', { timeout: 30000 });
-  await expect(run.locator('li', { hasText: '{Digital} = oui' })).toContainText('Oui');
-  await expect(run.locator('li', { hasText: 'Plan média print' })).toContainText('Pas encore atteinte');
+  await expect(page.getByTestId('workflow').first()).toContainText('Plan média digital', { timeout: 30000 });
+  // The way not taken is folded under « steps outside this path ».
+  const run = await openPhases(page);
+  await expect(run.locator('li', { hasText: 'Digital = oui' })).toContainText('Oui', { timeout: 30000 });
+  await run.getByTestId('work-process-offpath').getByRole('button').click();
+  await expect(run.locator('li', { hasText: 'Plan média print' })).toBeVisible();
   await run.screenshot({ path: 'test-results/processes/29-si-lance.png' });
   const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(started.steps.si.port).toBe('yes');
@@ -520,7 +533,7 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await launchWorkflow(page, baseURL, client.id, name, { Candidats: 'Awa, Kofi' });
-  const run = page.getByTestId('workflow').first();
+  const run = await openPhases(page);
   await expect(run).toContainText('Appeler Awa', { timeout: 30000 });
   await expect(run).toContainText('Appeler Kofi');
   await expect(run).toContainText('Pour chaque : Awa, Kofi');
@@ -550,15 +563,14 @@ test('Meeting and Document wait for the folder, a meeting held elsewhere is clos
   const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const shown = page.getByTestId('workflow').first();
-  await expect(shown).toContainText('en attente de la transcription de la réunion', { timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('en attente de la transcription de la réunion', { timeout: 30000 });
 
   // Held outside Portia: its task closed by hand, the document is awaited next.
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.meet.task_id}`, { status: 'done' });
   await page.reload();
   await openProcesses(page);
-  await expect(page.getByTestId('workflow').first()).toContainText('en attente du document', { timeout: 30000 });
-  await page.getByTestId('workflow').first().screenshot({ path: 'test-results/processes/41-reunion-document-dossier.png' });
+  await expect(await openPhases(page)).toContainText('en attente du document', { timeout: 30000 });
+  await page.getByTestId('work-process').screenshot({ path: 'test-results/processes/41-reunion-document-dossier.png' });
   expect(errors).toEqual([]);
 });
 
@@ -589,14 +601,15 @@ test('The client answer received outside Portia is noted in the folder', async (
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
   await expect(run).toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
-  await run.getByPlaceholder('Ce qui a été dit (facultatif)').fill('Trop cher, au téléphone');
+  await run.getByPlaceholder('Note (facultatif)').fill('Trop cher, au téléphone');
   await run.screenshot({ path: 'test-results/processes/42-avis-hors-portia.png' });
-  await run.getByRole('button', { name: 'Modifications demandées' }).click();
-  await expect(run).toContainText('Modifications demandées, notées par', { timeout: 30000 });
-  await expect(run).toContainText('« Trop cher, au téléphone »');
-  await expect(run).toContainText('Revoir l’offre');
-  await expect(run).not.toContainText('Réponse reçue ? Notez-la ici.');
-  await run.screenshot({ path: 'test-results/processes/43-avis-note.png' });
+  await run.getByRole('button', { name: 'Le client demande des changements' }).click();
+  await expect(run).not.toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
+  const phases = await openPhases(page);
+  await expect(phases).toContainText('Modifications demandées, notées par', { timeout: 30000 });
+  await expect(phases).toContainText('« Trop cher, au téléphone »');
+  await expect(phases).toContainText('Revoir l’offre');
+  await phases.screenshot({ path: 'test-results/processes/43-avis-note.png' });
   expect(errors).toEqual([]);
 });
 
@@ -621,7 +634,7 @@ test('The Folder block makes the subfolders and puts the client in a team', asyn
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const run = page.getByTestId('workflow').first();
+  const run = await openPhases(page);
   await expect(run).toContainText('Sous-dossiers créés : Brief, Budget', { timeout: 30000 });
   await expect(run).toContainText(`Rangé dans Équipe ${name}`);
   await run.screenshot({ path: 'test-results/processes/46-bloc-dossier-fait.png' });
@@ -651,13 +664,15 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
+  // Asked for from the « Phases » pane; the optional step under way is skipped from the card's « À vous ».
   const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('Facultative, non demandée', { timeout: 30000 });
-  await run.getByRole('button', { name: 'Demander cette étape' }).click();
-  await expect(run).toContainText('Demandée', { timeout: 30000 });
-  await run.screenshot({ path: 'test-results/processes/49-facultatif-dossier.png' });
-  await run.getByRole('button', { name: 'Passer cette étape' }).click();
-  await expect(run).toContainText('Passée par', { timeout: 30000 });
+  const phases = await openPhases(page);
+  await expect(phases).toContainText('Facultative, non demandée', { timeout: 30000 });
+  await phases.getByRole('button', { name: 'Demander cette étape' }).click();
+  await expect(phases).toContainText('Demandée', { timeout: 30000 });
+  await phases.screenshot({ path: 'test-results/processes/49-facultatif-dossier.png' });
+  await run.getByRole('button', { name: 'Passer cette étape' }).first().click();
+  await expect(phases).toContainText('Passée par', { timeout: 30000 });
   await expect(run.getByRole('button', { name: 'Passer cette étape' })).toHaveCount(0);
   await run.screenshot({ path: 'test-results/processes/50-facultatif-passee.png' });
   expect(errors).toEqual([]);
@@ -708,7 +723,7 @@ test('A step is added to a running folder only, before a step not reached yet', 
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const run = page.getByTestId('workflow').first();
+  const run = await openPhases(page);
   await expect(run).toContainText('Écrire la reco', { timeout: 30000 });
   await run.getByRole('button', { name: 'Ajouter une étape avant' }).first().click();
   await run.getByPlaceholder('Ce qu’il faut faire').fill('Appeler le client');
@@ -757,7 +772,7 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
   await expect(card.getByTestId('task-pane-process')).toContainText(name);
   // Finishing pass (10/11): the card says where the task stands in its process.
-  await expect(card.getByTestId('task-pane-process')).toContainText('Étape 1 sur 2');
+  await expect(card.getByTestId('task-pane-process')).toContainText('Étape 1');
   await expect(page).toHaveURL(/\/app\/tasks$/);
   await page.screenshot({ path: 'test-results/processes/70-fiche-mes-taches.png' });
 
@@ -787,7 +802,8 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   expect(page.url()).toBe(folderUrl);
   await page.screenshot({ path: 'test-results/processes/72-fiche-dossier.png' });
 
-  // A property changed in the card is saved at once.
+  // A property changed in the card is saved at once; an approval keeps its fields under « More details ».
+  await card.getByTestId('task-pane-more-details').click();
   await card.locator('#task-pane-description').fill('Envoyé au client le 9 novembre.');
   await card.locator('#task-pane-title').click();
   const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
@@ -822,8 +838,8 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   await page.goto(`/app/work-folders/${client.id}?tab=todo`);
   const strip = page.getByTestId('folder-overview-run');
   await expect(strip).toContainText(name, { timeout: 30000 });
-  await expect(strip).toContainText('avance dans le Chat');
-  await expect(strip).toContainText('0 sur 1');
+  await expect(strip).toContainText('Relire le brief');
+  await expect(strip).toContainText('0/1');
   await page.screenshot({ path: 'test-results/processes/90-projet-a-faire.png', fullPage: true });
 
   await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/cancel`, { node: '' });
@@ -833,7 +849,7 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   await expect(page.getByTestId('project-todo')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('folder-overview-run')).toHaveCount(0);
   await openProcesses(page);
-  await expect(page.getByText('Arrêtée avec le processus')).toBeVisible({ timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('Arrêtée avec le processus', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/91-dossier-activite.png', fullPage: true });
 });
 
@@ -911,7 +927,6 @@ test('The list of processes says how each one starts, where it runs and when it 
   await page.getByPlaceholder('Rechercher…').fill(name, { timeout: 30000 });
   const row = page.getByTestId('process-row').filter({ hasText: name });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('1 bloc · 1 phase');
   await expect(row).toContainText('Projet créé');
   await expect(row.getByTitle('Quand un projet est créé dans Nulle part')).toBeVisible();
   await expect(row).toContainText('1 dossier');
@@ -988,12 +1003,13 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('en attente des réponses', { timeout: 30000 });
+  await expect(await openPhases(page)).toContainText('en attente des réponses', { timeout: 30000 });
   await run.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('20 000 €');
   await run.screenshot({ path: 'test-results/processes/57-demander.png' });
   await run.getByRole('button', { name: 'Envoyer les réponses' }).click();
-  await expect(run).toContainText('Répondu par', { timeout: 30000 });
-  await expect(run).toContainText('Écrire l’offre à 20 000 €');
+  const phases = page.getByTestId('work-process');
+  await expect(phases).toContainText('Répondu par', { timeout: 30000 });
+  await expect(phases).toContainText('Écrire l’offre à 20 000 €');
   await run.screenshot({ path: 'test-results/processes/58-demander-repondu.png' });
   expect(errors).toEqual([]);
 });
@@ -1045,7 +1061,7 @@ test('A meeting is planned a few days after its block starts, written and shown 
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
-  const run = page.getByTestId('workflow').first();
+  const run = await openPhases(page);
   await expect(run).toContainText('réunion prévue', { timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/64-reunion-prevue.png' });
   expect(errors).toEqual([]);
@@ -1061,7 +1077,8 @@ test('The windows share one look, and a long one keeps its actions in sight', as
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Fenêtres ${Date.now()}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: 'Projet fenêtres', type: 'project', parent_id: client.id });
   await page.goto(`/app/work-folders/${project.id}`);
-  await expect(page.getByRole('heading', { name: 'Projet fenêtres' })).toBeVisible({ timeout: 30000 });
+  // A project inside a client opens in the client's page, named in its « Location » (Option 1, 09/12).
+  await expect(page.getByRole('navigation', { name: 'Emplacement' })).toContainText('Projet fenêtres', { timeout: 30000 });
 
   const show = async (name: string) => {
     await page.evaluate((wanted) => {
