@@ -473,8 +473,8 @@ export const folderProcesses = (initialFolderId) => ({
     if (!this.mine(item)) return this.stateLabel(item);
     const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
     const label = this.stepLabel(item);
-    if (dueLater(item.step)) return __('Yours, due on :date', { ':date': shortDay(item.step.due_at) });
-    return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
+    const when = dueLater(item.step) ? __('Yours, due on :date', { ':date': shortDay(item.step.due_at) }) : p__('process', 'Yours, now');
+    return [when, plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
   },
 
   /** Compact progress summary line for the Chat thread and right side pane. */
