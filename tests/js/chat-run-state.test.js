@@ -131,7 +131,7 @@ it('sends an explicit precision to the Agent and preserves a late one for chat',
     const instance = chatWith([message]);
     let running = true;
     const thread = {
-        missionId: 'm1',
+        missionId: 'm1', pendingQuestions: () => [],
         isRunning: () => running, canSteer: () => true, executionStatus: () => 'running',
         command: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(null),
         refresh: vi.fn(() => { running = false; }), errorCode: '',
@@ -159,7 +159,7 @@ it('keeps an uncertain precision tied to its original Agent and key after reload
     const message = { ...persisted('agent-answer', 'assistant'), agent: {} };
     const instance = chatWith([message]);
     let running = true;
-    const thread = { missionId: 'm1', isRunning: () => running, canSteer: () => true,
+    const thread = { missionId: 'm1', pendingQuestions: () => [], isRunning: () => running, canSteer: () => true,
         executionStatus: () => running ? 'running' : 'succeeded',
         command: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ found: true }),
         refresh: vi.fn(), errorCode: 'connection_lost' };
