@@ -77,7 +77,7 @@ final class SimplePdfGenerator
             if (preg_match('/^\s*\|(.*)\|\s*$/', $line, $matches) === 1) {
                 $cells = array_map(fn (string $cell): string => $this->normalizeInlineMarkdown(trim($cell)), explode('|', $matches[1]));
                 $blocks[] = [
-                    'text' => implode('   ·   ', array_filter($cells, 'strlen')),
+                    'text' => implode('   ·   ', array_filter($cells, static fn (string $cell): bool => $cell !== '')),
                     'font' => 'F1',
                     'size' => 10,
                     'indent' => 10.0,

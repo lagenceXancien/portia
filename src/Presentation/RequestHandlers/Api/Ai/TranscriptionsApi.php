@@ -124,15 +124,23 @@ class TranscriptionsApi extends AiServicesApi implements
                 previous: $error,
                 errorCode: 'upload_invalid',
             ),
-            $error instanceof ApiException => new HttpException(
-                'The audio file could not be decoded or its format is not supported.',
-                StatusCode::UNPROCESSABLE_ENTITY,
-                param: 'file',
-                previous: $error,
-            ),
+            $error instanceof ApiException => $this->refused($error),
             $error instanceof HttpException => $error,
             default => $this->unexpected($error),
         };
+    }
+
+    /** The provider's own reason kept in the log (16/12): the page says the file could not be read, not why. */
+    private function refused(ApiException $error): HttpException
+    {
+        $this->logger?->warning('Meeting transcription refused by the provider', ['reason' => $error->getMessage()]);
+
+        return new HttpException(
+            'The audio file could not be decoded or its format is not supported.',
+            StatusCode::UNPROCESSABLE_ENTITY,
+            param: 'file',
+            previous: $error,
+        );
     }
 
     private function unexpected(Throwable $error): HttpException

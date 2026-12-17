@@ -116,12 +116,13 @@ final class ToolCollectionProviderTest extends TestCase
         }
 
         $this->assertSame(['acme__do'], $keys);
-        // Only the rules every model with tools gets (16/11), and outside a project the one
-        // saying no project can be read from here (12/12): the broken provider adds nothing.
+        // Only the rules every model with tools gets (16/11), the person's language (15/12), and outside
+        // a project the one saying no project can be read from here (12/12): the broken provider adds nothing.
         $instructions = $collection->getSystemInstructionsForMessage($this->message());
-        $this->assertCount(2, $instructions);
+        $this->assertCount(3, $instructions);
         $this->assertSame(\Ai\Infrastructure\Services\Tools\ToolCollection::LIMITS, $instructions[0]);
-        $this->assertStringStartsWith('PROJECTS: no project is attached', $instructions[1]);
+        $this->assertStringStartsWith('DEFAULT LANGUAGE: ', $instructions[1]);
+        $this->assertStringStartsWith('PROJECTS: no project is attached', $instructions[2]);
     }
 
     /**
@@ -260,6 +261,7 @@ final class ToolCollectionProviderTest extends TestCase
 
         $user = $this->createMock(UserEntity::class);
         $user->method('getPreferences')->willReturn(new Preferences([]));
+        $user->method('getLanguage')->willReturn(new \User\Domain\ValueObjects\Language('fr-FR'));
 
         $conversation = $this->createMock(ConversationEntity::class);
         $conversation->method('getWorkspace')->willReturn($workspace);

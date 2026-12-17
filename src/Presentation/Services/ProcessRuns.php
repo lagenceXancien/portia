@@ -2255,7 +2255,8 @@ class ProcessRuns
             $run = $this->store->save($run);
             $runName = trim((string) ($run['payload']['name'] ?? ''));
             if ($runName !== '') {
-                [, , $launcher] = $this->context($run);
+                // Only the launcher's language is needed: a run stops too when its project is gone (11/12).
+                $launcher = $this->users->ofId(new Id((string) $run['payload']['launcher_id']));
                 $this->recordTimeline($run, $this->steps->localized($launcher, static fn (): string => __(
                     'Process “:name” stopped',
                     [':name' => $runName],

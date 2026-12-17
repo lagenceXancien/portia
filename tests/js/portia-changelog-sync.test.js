@@ -84,7 +84,7 @@ describe('Portia changelog parity', () => {
             'snippets/details/chat.twig',
             'snippets/details/classifier.twig',
             'snippets/details/composer.twig',
-            'templates/app/editor.twig',
+            // The document's side chat shows no credit counter since 14/12 (01de0b8ae).
             // Imagine, Video and Music share Portia's composer.
             'snippets/media-composer.twig',
             'snippets/details/imagine.twig',
