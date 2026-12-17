@@ -125,6 +125,24 @@ final class AgentChatToolTest extends TestCase
         self::assertContains('cancel', array_map(fn ($row) => $row['payload']['type'], $command));
     }
 
+    public function testTheAgentAProcessAlreadyStartedIsNotStartedTwice(): void
+    {
+        $run = $this->store->create('process_run', (string) $this->workspace->getId(), (string) $this->owner->getId(), 'run', [
+            'conversation_id' => (string) $this->conversation->getId(), 'folder_id' => 'p1',
+            'nodes' => ['a' => ['type' => 'agent', 'label' => 'Analyser', 'config' => ['agent_id' => $this->agentId]]],
+            'steps' => ['a' => ['status' => 'active']],
+        ], 'p1', 'active');
+        $asked = ['agent_id' => $this->agentId, 'task' => 'Lance l’analyse.'];
+        $message = $this->message('Lance l’analyse.', ['authorization_mode' => AuthorizationMode::AUTO]);
+        $answer = $this->provider()->run($message, $asked);
+        self::assertSame(['already_at_work', 'Analyser'], [$answer['status'], $answer['step']]);
+
+        // Once its step is done, the person may ask it for something else.
+        $run['payload']['steps']['a']['status'] = 'done';
+        $this->store->save($run);
+        self::assertSame('started', $this->provider()->run($message, $asked)['status']);
+    }
+
     public function testWorkLaunchedFromTheChatNeverSpendsMoreThanItsSignedBudget(): void
     {
         $provider = $this->provider();

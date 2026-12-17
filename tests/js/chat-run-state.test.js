@@ -797,6 +797,8 @@ describe('a process that moves while the chat writes (essai 17/12)', () => {
     it('shows the project the chat created for the conversation', () => {
         const result = JSON.stringify({ status: 'project_created', project: { id: 'p9', name: 'Savana' }, conversation_in_project: true });
         const instance = chatWith([{ ...persisted('a1', 'assistant'), parts: [{ type: 'tool', name: 'project_files', result }] }]);
+        // The server already wrote the project on the conversation: the bar still has to show it.
+        instance.conversation.meta = { work_folder_id: 'p9' };
         instance.followCreatedProject();
         expect(instance.workFolder).toMatchObject({ id: 'p9', name: 'Savana' });
         expect(instance.conversation.meta.work_folder_id).toBe('p9');

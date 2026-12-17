@@ -352,6 +352,27 @@ final class MissionArtifacts
         return null;
     }
 
+    /**
+     * The project's subfolder of this name (essai 17/12): an Agent could only leave its work at the root, then asked
+     * the person to approve moves that failed one after the other.
+     */
+    private function subfolder(array $mission, ?\WorkFolder\Domain\Entities\WorkFolderEntity $root, string $name): ?\WorkFolder\Domain\Entities\WorkFolderEntity
+    {
+        if ($root === null || $name === '' || ProjectDocuments::bare($name) === ProjectDocuments::bare($root->getName())) { return $root; }
+        [$workspace, $owner] = $this->access->identities($mission, false);
+        $names = [];
+        for ($folders = [$root], $i = 0; $i < count($folders) && $i < 100; ++$i) {
+            foreach ($folders[$i]->getChildren() as $child) {
+                if ($child->isTrashed()) { continue; }
+                $folders[] = $child;
+                try { $this->access->sources([['type' => 'work_folder', 'id' => (string) $child->getId()]], $workspace, $owner); } catch (MissionException) { continue; }
+                if (ProjectDocuments::bare($child->getName()) === ProjectDocuments::bare($name)) { return $child; }
+                $names[] = $child->getName();
+            }
+        }
+        throw new MissionException('deliverable_folder_unknown', 422, 'Pas de sous-dossier « ' . $name . ' ». Sous-dossiers : ' . (implode(', ', $names) ?: 'aucun') . '. Redépose avec un de ces noms, ou sans « folder ».');
+    }
+
     public function text(array $mission, string $key, string $text): array
     {
         return $this->store->transaction(function () use ($mission, $key, $text) {
@@ -378,14 +399,16 @@ final class MissionArtifacts
             return $this->store->save($row);
         });
     }
-    public function rendered(array $mission, string $key, string $name, string $bytes): array
+    public function rendered(array $mission, string $key, string $name, string $bytes, string $subfolder = ''): array
     {
-        return $this->store->transaction(function () use ($mission, $key, $name, $bytes) {
+        return $this->store->transaction(function () use ($mission, $key, $name, $bytes, $subfolder) {
             $existingByKey = $this->store->byKey('artifact', $mission['workspace_id'], $mission['id'] . ':render:' . $key);
             if ($existingByKey && ($existingByKey['status'] ?? '') === 'done') { return $existingByKey; }
             $name = preg_replace('/[^\pL\pN._-]+/u', '-', basename($name)) ?: 'document';
             $sha256 = hash('sha256', $bytes);
-            if (($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) { return $duplicate; }
+            $root = $this->folder($mission);
+            $folder = $this->subfolder($mission, $root, $subfolder);
+            if ($folder === $root && ($duplicate = $this->existingDeliverable($mission, $name, $sha256)) !== null) { return $duplicate; }
             $row = $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':render:' . $key, [], $mission['id']);
             if ($row['status'] === 'done') { return $row; }
             $path = 'missions/' . $mission['workspace_id'] . '/' . $row['id'] . '/' . self::objectName($name, 'document');
@@ -394,10 +417,9 @@ final class MissionArtifacts
             $file = new FileEntity(new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey($path), new Url(), new Size(strlen($bytes)));
             $editable = in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['md', 'txt'], true)
                 && mb_check_encoding($bytes, 'UTF-8') && !str_contains($bytes, "\0");
-            $folder = $this->folder($mission);
             // Essai 15/12: the same file deposited again in the folder is its new version, not a second item;
             // the one before stays in the document's history.
-            $doc = $editable ? $this->sameDeliverable($folder, $name) : null;
+            $doc = $editable ? $this->sameDeliverable($folder, $name) ?? ($folder === $root ? null : $this->sameDeliverable($root, $name)) : null;
             $revisions = new \Ai\Application\Services\EditorDocumentRevisionService($this->em);
             if ($doc !== null) { $revisions->record($doc, $owner, 'agent'); }
             $doc ??= new DocumentEntity($workspace, $owner, new Model($mission['payload']['configuration']['model']), new Title($name));

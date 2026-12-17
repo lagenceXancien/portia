@@ -39,7 +39,7 @@ trait ResolvesAccessResource
 
         $type = ResourceType::tryFrom(strtolower((string) $request->getAttribute('resource_type')));
         if ($type === null) {
-            throw new ValidationException('Unsupported resource type.', 'resource_type');
+            throw new ValidationException('Unsupported resource type. Types: ' . implode(', ', array_column(ResourceType::cases(), 'value')) . '.', 'resource_type');
         }
 
         try {

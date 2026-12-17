@@ -3075,7 +3075,8 @@ ${edit.text}`;
             this.folderMove = { folder, preview: null, error: '', processing: false, sendAfter };
             try {
                 const preview = (await api.post(`/access/library_item/${conversation.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
-                if (this.folderMove?.folder !== folder) return false;
+                // By id: what Alpine hands back is never the plain object put in, and the message stayed unsent (essai 17/12).
+                if (this.folderMove?.folder?.id !== folder.id) return false;
                 if (preview.from_folder_id === preview.to_folder_id) {
                     this.folderMove = null;
                     this.folderSettled = key;
@@ -4354,7 +4355,7 @@ ${edit.text}`;
             if (!part) return;
             let answer = null;
             try { answer = JSON.parse(part.result); } catch { return; }
-            if (!answer?.conversation_in_project || !answer.project?.id || this.selectedWorkFolderId === answer.project.id) return;
+            if (!answer?.conversation_in_project || !answer.project?.id || this.workFolder?.id === answer.project.id) return;
             this.workFolder = { ...answer.project, href: `/app/work-folders/${answer.project.id}` };
             this.workFolderId = answer.project.id;
             if (this.conversation) this.conversation.meta = { ...(this.conversation.meta || {}), work_folder_id: answer.project.id };
@@ -4686,7 +4687,8 @@ ${edit.text}`;
                     return;
                 }
                 const threads = this.activeAgentThreads;
-                const asking = threads.find(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
+                // The latest question is the one on screen (essai 17/12).
+                const asking = threads.findLast(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
                 if (asking) {
                     // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
                     const text = this.prompt.trim();

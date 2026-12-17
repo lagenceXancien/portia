@@ -297,13 +297,18 @@ export function stoppedWithRun(run, step) {
   return run?.status === 'cancelled' && ['active', 'blocked'].includes(step?.status) ? { ...step, status: 'stopped' } : step;
 }
 
+const shortDay = (timestamp) => new Date(timestamp * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' });
+
+// Due another day: not « now », and after what waits today (essai 17/12).
+const dueLater = (step) => Number(step?.due_at) > 0 && new Date(step.due_at * 1000).toDateString() !== new Date().toDateString() && step.due_at * 1000 > Date.now();
+
 // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
 const waitedText = (step) => {
   if (!step?.started_at) return '';
   const days = Math.floor((Date.now() / 1000 - step.started_at) / 86400);
   const since = days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
   const remind = step.remind_at
-    ? __('reminder on :date', { ':date': new Date(step.remind_at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) })
+    ? __('reminder on :date', { ':date': shortDay(step.remind_at) })
     : '';
   return [since, remind].filter(Boolean).join(' · ');
 };
@@ -468,6 +473,7 @@ export const folderProcesses = (initialFolderId) => ({
     if (!this.mine(item)) return this.stateLabel(item);
     const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
     const label = this.stepLabel(item);
+    if (dueLater(item.step)) return __('Yours, due on :date', { ':date': shortDay(item.step.due_at) });
     return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
   },
 
@@ -1131,7 +1137,7 @@ export const workflowCard = (part) => {
       return this.phasesInfo(run).onPath.filter((item) => (
         this.actionable(item)
         || (run.status === 'active' && item.node.type === 'task' && this.mine(item) && Boolean(this.stepTask(item)))
-      ));
+      )).sort((left, right) => Number(dueLater(left.step)) - Number(dueLater(right.step)));
     },
 
     /** Stop the process (truthfully confirms that open tasks are cancelled, without a delete trash icon). */

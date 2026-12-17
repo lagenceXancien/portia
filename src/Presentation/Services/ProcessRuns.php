@@ -393,6 +393,10 @@ class ProcessRuns
             $node = $run['payload']['nodes'][$nodeId] ?? null;
             if (($step['status'] ?? '') === 'active' && $node !== null && $run['status'] === 'active') {
                 $steps[$nodeId]['remind_at'] = ProcessSteps::nextReminder($run, $node, $step);
+                $days = (int) ($node['config']['due_days'] ?? 0);
+                if ($days > 0 && isset($step['started_at'])) {
+                    $steps[$nodeId]['due_at'] = ProcessSteps::dueAt((int) $step['started_at'], $days, ProcessSteps::countsWorkingDays($run));
+                }
             }
         }
 
