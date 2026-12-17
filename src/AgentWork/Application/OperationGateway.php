@@ -102,6 +102,12 @@ final class OperationGateway
             $operation['payload']['refusal_reason'] = 'Mode Planifier : aucune écriture n’est permise dans cette demande. Ne réessaie pas ; présente le plan et indique que la personne peut le faire exécuter en quittant le mode Planifier.';
             return $this->result($this->store->save($operation));
         }
+        if ($operation['status'] === 'pending' && ($refused = $this->refusedBefore($operation)) !== null) {
+            $operation['status'] = 'rejected';
+            $operation['payload']['error'] = 'already_refused';
+            $operation['payload']['refusal_reason'] = $refused;
+            return $this->result($this->store->save($operation));
+        }
         $asked = $this->portiaApproval($mission, $operation, $name, $definition);
         if ($asked !== null) {
             return $asked;
@@ -236,6 +242,27 @@ final class OperationGateway
         $this->store->save($fresh, 'mission.reviewed', ['name' => $name, 'allowed' => $review['allowed']]);
 
         return $this->store->save($operation);
+    }
+
+    /**
+     * The person's refusal of this very change, asked again at another address (essai 17/12: three cards in a row for
+     * one move, the last two after « ne redemande plus »). Same words and same content; anything else is a new request.
+     */
+    private function refusedBefore(array $operation): ?string
+    {
+        $asked = $operation['payload']['arguments'] ?? [];
+        $what = trim((string) ($asked['what'] ?? ''));
+        foreach ($what === '' ? [] : $this->store->all('operation', $operation['workspace_id'], $operation['parent_id']) as $past) {
+            $before = $past['payload']['arguments'] ?? [];
+            if ($past['status'] === 'rejected' && ($past['payload']['approval_decision'] ?? null) === false
+                && ($past['payload']['attempt_id'] ?? null) === ($operation['payload']['attempt_id'] ?? null)
+                && ($past['payload']['name'] ?? '') === ($operation['payload']['name'] ?? '')
+                && trim((string) ($before['what'] ?? '')) === $what && ($before['body'] ?? null) == ($asked['body'] ?? null)) {
+                return ($past['payload']['refusal_reason'] ?? '') . ' Elle n’a pas été sollicitée une seconde fois : continue sans cette action et termine ton travail.';
+            }
+        }
+
+        return null;
     }
 
     /**

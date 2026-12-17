@@ -52300,6 +52300,9 @@ msgctxt "process"
 msgid "Yours, now"
 msgstr "À vous, maintenant"
 
+msgid "Yours, due on :date"
+msgstr "À vous, pour le :date"
+
 msgctxt "process"
 msgid "Yours"
 msgstr "À vous"

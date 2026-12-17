@@ -1004,6 +1004,8 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
   await expect(await openPhases(page)).toContainText('en attente des réponses', { timeout: 30000 });
+  // A form to fill waits folded over the answer: the person opens it.
+  await run.getByTestId('workflow-compact-toggle').click();
   await run.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('20 000 €');
   await run.screenshot({ path: 'test-results/processes/57-demander.png' });
   await run.getByRole('button', { name: 'Envoyer les réponses' }).click();

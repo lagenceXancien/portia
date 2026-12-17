@@ -224,7 +224,7 @@ final class ProjectDocuments
         return array_slice($all, 1);
     }
 
-    private static function bare(string $name): string
+    public static function bare(string $name): string
     {
         return mb_strtolower(trim((string) preg_replace('/^\s*\d+\s*[.)\-–]\s*/u', '', $name)));
     }

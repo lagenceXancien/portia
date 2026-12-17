@@ -168,6 +168,21 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
       .toContain('Koffi Mensah');
   });
 
+  it('puts what waits today before what is due another day, and says its date (essai 17/12)', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    card.me = 'me';
+    const later = Math.floor(Date.now() / 1000) + 5 * 86400;
+    const items = card.yourTurnItems({
+      id: 'run-1', status: 'active', history: [],
+      nodes: [{ id: 'start', type: 'start' }, { id: 'plan', type: 'task', label: 'Plan' }, { id: 'ok', type: 'task', label: 'Ready' }, { id: 'end', type: 'end' }],
+      edges: [{ from: 'start', to: 'plan' }, { from: 'plan', to: 'ok' }, { from: 'ok', to: 'end' }],
+      steps: { plan: { status: 'active', task_id: 't1', assignee: 'me', due_at: later }, ok: { status: 'active', task_id: 't2', assignee: 'me' } },
+    });
+    expect(items.map((item) => item.node.id)).toEqual(['ok', 'plan']);
+    expect(card.meta(items[1])).toContain('due on');
+    expect(card.meta(items[1])).not.toContain('now');
+  });
+
   it('tells the truth when stopping a process: open tasks are cancelled, and shows opened folder name', async () => {
     mocks.confirm.mockReset().mockResolvedValue(false);
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });

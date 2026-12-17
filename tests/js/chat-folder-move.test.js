@@ -99,6 +99,15 @@ describe('putting a conversation under way in a folder (14/11)', () => {
         expect(post).toHaveBeenCalledTimes(2);
     });
 
+    it('lets a message go when the bar knows only the id of the folder (essai 17/12)', async () => {
+        const instance = chatWith([{ id: 'm1', role: 'user' }]);
+        let kept = null;
+        // Alpine hands back a proxy, never the object put in.
+        Object.defineProperty(instance, 'folderMove', { configurable: true, get: () => kept && { ...kept, folder: { ...kept.folder } }, set: value => { kept = value; } });
+        post.mockResolvedValueOnce({ data: { from_folder_id: 'f1', to_folder_id: 'f1', requires_confirmation: false, fingerprint: 'fp' } });
+        expect(await instance.settleFolderMove({ id: 'f1', name: '' }, true)).toBe(true);
+    });
+
     it('lets a message go when the server says the conversation is already in the folder', async () => {
         const instance = chatWith([{ id: 'm1', role: 'user' }]);
         post.mockResolvedValueOnce({ data: { from_folder_id: 'f1', to_folder_id: 'f1', requires_confirmation: false, fingerprint: 'fp' } });
