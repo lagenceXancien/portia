@@ -2051,6 +2051,54 @@ class ProcessSteps
         return $this->missions->create($workspace, $owner, $input, $key, 'process');
     }
 
+    /**
+     * What was answered and decided before an Agent starts (essai 17/12): it followed its instruction to the letter
+     * and wrote « lead to be named » and « idea to come » when both were settled.
+     */
+    private function whereItStands(array $run): string
+    {
+        $nodes = (array) ($run['payload']['nodes'] ?? []);
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        $lines = [];
+        foreach ((array) ($run['payload']['answers'] ?? []) as $answer) {
+            if (trim((string) ($answer['value'] ?? '')) !== '') {
+                $lines[] = '- ' . trim((string) ($answer['label'] ?? '')) . ': ' . mb_substr(trim((string) $answer['value']), 0, 300);
+            }
+        }
+        // ponytail: the last 25 steps over; a whole-run summary when processes run longer.
+        foreach (array_slice((array) ($run['payload']['history'] ?? []), -25) as $entry) {
+            $id = (string) ($entry['node'] ?? '');
+            $node = (array) ($nodes[$id] ?? []);
+            $port = (string) ($entry['port'] ?? '');
+            $said = match ($node['type'] ?? '') {
+                'choice' => (string) ($node['config']['options'][(int) substr($port, strlen('option-'))] ?? ''),
+                'approval', 'client' => $port === 'yes' ? 'yes' : 'no',
+                'designate' => $this->personName((string) ($run['payload']['roles'][mb_strtolower((string) ($node['config']['becomes'] ?? ''))] ?? '')),
+                'task', 'document', 'meeting', 'agent' => 'done',
+                'present' => trim('presented ' . (string) ($steps[$id]['presented']['date'] ?? '')),
+                default => '',
+            };
+            if ($said !== '') {
+                $note = trim((string) ($steps[$id]['answer']['note'] ?? ''));
+                $lines[] = '- ' . trim((string) (self::filled($node, (array) ($run['payload']['answers'] ?? []))['label'] ?? '')) . ': ' . $said . ($note !== '' ? ' (' . mb_substr($note, 0, 300) . ')' : '');
+            }
+        }
+
+        return $lines === [] ? '' : __('Where the project stands now. What is decided here, and in the project\'s most recent documents, wins over anything above that says it is still to come: never ask for it or leave it blank.')
+            . "\n" . mb_substr(implode("\n", $lines), 0, 4000);
+    }
+
+    private function personName(string $id): string
+    {
+        try {
+            $person = $id !== '' ? $this->entityManager->find(UserEntity::class, new Id($id)) : null;
+        } catch (Throwable) {
+            $person = null;
+        }
+
+        return $person instanceof UserEntity ? self::name($person) : '';
+    }
+
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $owner): string
     {
         $config = $node['config'];
@@ -2061,6 +2109,10 @@ class ProcessSteps
             'notify_email' => false,
             'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
         ];
+        $stands = $this->whereItStands($run);
+        if ($stands !== '') {
+            $input['prompt'] .= "\n\n" . $stands;
+        }
         // What it hands to the blocks after it (verrou 2, 07/12), named in its instruction so it is not forgotten.
         if (($config['gives'] ?? []) !== []) {
             $input['gives'] = $config['gives'];

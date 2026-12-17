@@ -25,6 +25,17 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     mocks.get.mockReset().mockResolvedValue({ data: { runs: [{ ...run, id: 'other' }, run], me: 'me', processes: [] } });
   });
 
+  it('keeps a long form folded, since saying the answers does as well (essai 17/12)', async () => {
+    const asking = { ...run, nodes: run.nodes.map((node) => (node.id === 'check' ? { ...node, type: 'ask', config: { questions: [] } } : node)) };
+    for (const [shown, open] of [[asking, false], [run, true]]) {
+      mocks.get.mockResolvedValue({ data: { runs: [shown], me: 'me', processes: [] } });
+      const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+      await card.load();
+      expect(card.yourTurnItems(card.run)).toHaveLength(1);
+      expect(card.actionsOpen).toBe(open);
+    }
+  });
+
   it('reads the launched run of its project, says whose turn it is, and nothing without a run', async () => {
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
     await card.load();

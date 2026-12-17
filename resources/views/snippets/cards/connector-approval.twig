@@ -27,7 +27,7 @@
 			</template>
 
 			<div class="min-w-0 grow">
-				<div class="text-sm font-bold">{{ __('Allow this connector to run?') }}</div>
+				<div class="text-sm font-bold" x-text="action || {{ __('Allow this connector to run?')|json_encode|e('html_attr') }}"></div>
 				<div class="text-sm text-content-dimmed truncate" x-text="subtitle"></div>
 			</div>
 
@@ -41,7 +41,7 @@
 			<div x-data="{ open: true }">
 				<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="open = !open">
 					<i class="ti ti-chevron-right transition-transform" :class="open && 'rotate-90'"></i>
-					{{ __('What it will send') }}
+					{{ __('Details') }}
 				</button>
 
 				<dl x-show="open" class="flex flex-col gap-2 overflow-auto p-3 mt-2 max-h-64 text-sm rounded-lg bg-intermediate text-intermediate-content">

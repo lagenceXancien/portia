@@ -1,7 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
-import { operationFields } from './agent-operations.js';
+import { appActionSentence, operationFields } from './agent-operations.js';
 
 /**
  * The card the user answers when the model wants to use a connector tool
@@ -32,6 +32,11 @@ export function connectorApproval() {
         /** What the call would send, as label/value rows: never JSON. */
         get fields() {
             return operationFields({ arguments: this.part.params || {} });
+        },
+
+        /** What allowing it does, when the action's name tells. */
+        get action() {
+            return String(this.part.name).startsWith('composio__') ? appActionSentence(this.part.name) : null;
         },
 
         /**

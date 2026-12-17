@@ -306,7 +306,10 @@ final class MissionTools implements MissionToolRegistryInterface
         // each; a search when folders hold more.
         $folders = [$folder];
         for ($i = 0; $i < count($folders) && count($folders) < 30; $i++) {
-            foreach ($folders[$i]->getChildren() as $child) { $folders[] = $child; }
+            foreach ($folders[$i]->getChildren() as $child) {
+                // What was set aside there is no longer the project's word (essai 17/12).
+                if ($child->getName() !== ProjectDocuments::ARCHIVES) { $folders[] = $child; }
+            }
         }
         $items = [];
         foreach (array_slice($folders, 0, 30) as $each) {
