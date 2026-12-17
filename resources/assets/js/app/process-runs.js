@@ -1030,6 +1030,9 @@ export const workflowCard = (part) => {
     ...base,
     runId: launched?.id || '',
     launchedName: launched?.name || '',
+    // The waiting step's gestures show at once; docked above the composer, its line can fold them.
+    actionsOpen: true,
+    _activeStepKey: '',
     menuOpen: false,
     timer: null,
     _onRunUpdated: null,
@@ -1043,6 +1046,10 @@ export const workflowCard = (part) => {
       await base.load.call(this);
       const run = this.run;
       if (!run) return;
+      // Another step now waits: its gestures show again even if the previous ones were folded.
+      const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
+      if (activeKey !== this._activeStepKey) this.actionsOpen = true;
+      this._activeStepKey = activeKey;
       const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}`).sort().join(',')}`;
       if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
