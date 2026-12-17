@@ -47,6 +47,9 @@ export function groupByProject(items) {
     return [...groups.values(), ...(loose ? [loose] : [])];
 }
 
+/** The mother of a linked conversation: on a list row, or in the full conversation's meta. */
+const motherId = (item) => item?.parent_conversation || item?.meta?.parent_conversation || null;
+
 export function recentsView() {
     Alpine.data('recents', (config = {}, labels = {}) => ({
         ...itemActions(),
@@ -77,7 +80,53 @@ export function recentsView() {
          * without one. Each group: { key, name (null = no project), items }.
          */
         get recentGroups() {
-            return groupByProject(this.recentItems);
+            return groupByProject(this.recentItems.filter(i => !this.isNested(i)));
+        },
+
+        /*
+         * Linked conversations (16/12): a child started from another
+         * conversation is drawn under it, indented, while its mother is listed.
+         * Grandchildren follow, one step further in. Folding is per mother and
+         * lasts the page.
+         */
+        folded: {},
+
+        parentOf(i) {
+            const id = motherId(i);
+            return id ? this.recentItems.find(c => c.id === id) || this.store.pinnedOrdered.find(c => c.id === id) || null : null;
+        },
+
+        isNested(i) {
+            return !!this.parentOf(i);
+        },
+
+        /** A mother drawn at the top of the list, with children listed under her. */
+        canFold(i) {
+            return !this.isNested(i) && this.recentItems.some(c => motherId(c) === i.id);
+        },
+
+        /** Every listed descendant, in list order, mother before her own. */
+        descendantsOf(i) {
+            const out = [];
+            const walk = (id, seen) => this.recentItems
+                .filter(c => motherId(c) === id && !seen.has(c.id))
+                .forEach(c => { out.push(c); seen.add(c.id); walk(c.id, seen); });
+            walk(i.id, new Set([i.id]));
+            return out;
+        },
+
+        depthOf(i, root) {
+            let depth = 0;
+            for (let p = this.parentOf(i); p && p.id !== root.id && depth < 8; p = this.parentOf(p)) depth++;
+            return depth;
+        },
+
+        isFolded(i) {
+            return !!this.folded[i.id];
+        },
+
+        toggleFold(i) {
+            this.folded = { ...this.folded, [i.id]: !this.folded[i.id] };
         },
 
         get loaded() {

@@ -19,7 +19,7 @@ import { libraryAttachmentsMethods, libraryAttachmentsState } from './library-at
 import { modelPicker } from './model-picker.js';
 import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
-import { ItemState } from './item-state';
+import { ItemState, isInFlight } from './item-state';
 import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
@@ -45,7 +45,7 @@ import {
  * these until a card is answered. Kept beside the mirror of it in PHP,
  * InteractiveToolInterface.
  */
-const INTERACTIVE_TOOLS = ['ask_questions', 'pick_voice'];
+const INTERACTIVE_TOOLS = ['ask_questions', 'pick_voice', 'propose_conversation'];
 /**
  * Connector tools (5.1), named by the server with this prefix (ToolKey in
  * PHP). Any of them can be waiting on the user's approval. mcp__ (two
@@ -1591,6 +1591,82 @@ export function chat() {
         },
 
         /**
+         * A linked child answers on the server, not in this tab (16/12): read
+         * it again until it has, so the answer appears without a reload.
+         */
+        followServerRun(id) {
+            clearTimeout(this._serverRunTimer);
+            this._serverRunTimer = setTimeout(async () => {
+                if (this.conversation?.id !== id || this.hasActiveGeneration) {
+                    return;
+                }
+
+                try {
+                    const response = await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' });
+                    if (this.conversation?.id !== id || this.hasActiveGeneration) {
+                        return;
+                    }
+
+                    const loaded = this.normalizeConversation({ ...response.data, messages_loaded: true });
+                    this.applyConversationUpdate(loaded);
+
+                    const keepUrl = this.preserveCurrentUrl;
+                    this.preserveCurrentUrl = true;
+                    try {
+                        this.select(loaded);
+                    } finally {
+                        this.preserveCurrentUrl = keepUrl;
+                    }
+
+                    if (this.$store.recents?.find(id)) {
+                        this.$store.recents.upsert(response.data);
+                    }
+
+                    if (isInFlight(loaded.state)) {
+                        this.followServerRun(id);
+                    }
+                } catch (_) { /* Read again on the next open. */ }
+            }, 3000);
+        },
+
+        /**
+         * « New conversation » on a linked-conversation card (16/12). The
+         * choice resolves the card without resuming this turn; the server
+         * creates the child and starts it on the brief. The child joins the
+         * sidebar at once, under this conversation.
+         */
+        async startLinkedConversation({ messageId }) {
+            if (this.hasActiveGeneration || !this.conversation || !messageId) {
+                return;
+            }
+
+            const msg = this.findMessage(messageId);
+
+            try {
+                const response = await api.post(
+                    `/ai/conversations/${this.conversation.id}/messages/${messageId}/dismiss`,
+                    { answers: { choice: 'new', model: this.resolveRunnableModel(this.adapter?.model?.key) } }
+                );
+
+                if (msg && response.data?.parts) {
+                    msg.parts = response.data.parts;
+                }
+
+                this.setConversationState(this.conversation, ItemState.COMPLETED);
+
+                const part = (response.data?.parts || []).find(p => p.name === 'propose_conversation' && p.result);
+                const childId = JSON.parse(part?.result || '{}').conversation_id;
+
+                if (childId) {
+                    const child = await api.get(`/library/conversations/${childId}`, {}, { cache: 'no-store' });
+                    this.$store.recents?.upsert(child.data);
+                }
+            } catch (error) {
+                this.error(error);
+            }
+        },
+
+        /**
          * Mirror the state the server puts on the conversation while a message
          * streams, so the Recents dot tracks it without a refetch.
          */
@@ -2096,6 +2172,10 @@ export function chat() {
                 });
                 this.applyConversationUpdate(loaded);
                 this.select(loaded);
+
+                if (loaded.meta?.parent_conversation && isInFlight(loaded.state)) {
+                    this.followServerRun(loaded.id);
+                }
             } catch (error) {
                 console.error('Unable to load conversation.', error);
                 toast.error(__('Couldn’t load this conversation.'));

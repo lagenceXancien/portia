@@ -49,6 +49,7 @@ use Ai\Infrastructure\Services\Tools\MeetingTranscript;
 use Ai\Infrastructure\Services\Tools\SideDiscussionContext;
 use Ai\Infrastructure\Services\Tools\KnowledgeBase;
 use Ai\Infrastructure\Services\Tools\PickVoice;
+use Ai\Infrastructure\Services\Tools\ProposeConversation;
 use Ai\Infrastructure\Services\Tools\EmbeddingSearch;
 use Ai\Infrastructure\Services\Tools\ForgetMemory;
 use Ai\Infrastructure\Services\Tools\GenerateDocument;
@@ -390,6 +391,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         $collection->add(
             PickVoice::LOOKUP_KEY,
             PickVoice::class
+        );
+
+        $collection->add(
+            ProposeConversation::LOOKUP_KEY,
+            ProposeConversation::class
         );
 
         $this->app->set(ToolCollection::class, $collection);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Ai\Infrastructure\Services\Tools\ProposeConversation;
 use Ai\Domain\Entities\ConversationEntity;
 use JsonSerializable;
 use Override;
@@ -54,6 +55,22 @@ final class ConversationSummaryResource implements JsonSerializable
             // pour qu'aucun autre écran n'ait à la répéter.
             'agent_request' => is_array($this->conversation->getMeta('agent'))
                 && !empty($this->conversation->getMeta('agent')['mission_id']),
-        ];
+        ] + $this->linked();
+    }
+
+    /**
+     * A linked conversation (16/12) names its mother, for the sidebar to file it under her, and its state, for the
+     * dot on its row. Only on a child: the other rows keep the summary they always had.
+     *
+     * @return array<string,mixed>
+     */
+    private function linked(): array
+    {
+        $parent = $this->conversation->getMeta(ProposeConversation::PARENT_META);
+
+        return is_string($parent) ? [
+            'parent_conversation' => $parent,
+            'state' => $this->conversation->getState(),
+        ] : [];
     }
 }

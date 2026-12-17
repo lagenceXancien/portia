@@ -25,6 +25,9 @@ class DismissQuestionsCommand
     public Id|ConversationEntity $conversation;
     public Id|MessageEntity $message;
 
+    /** What the card posted, when closing it is itself the answer (a linked conversation). Null = declined. */
+    public ?array $answers = null;
+
     public function __construct(
         string|Id|WorkspaceEntity $workspace,
         string|Id|ConversationEntity $conversation,

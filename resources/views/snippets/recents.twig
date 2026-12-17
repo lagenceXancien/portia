@@ -19,9 +19,8 @@
 	6: p__('status', 'Unread'),
 } %}
 
-{# One row, shared by the pinned and recent lists. #}
-{% set recents_row %}
-					<li>
+{# One row's body, shared by the pinned and recent lists and by linked child conversations. #}
+{% set recents_row_body %}
 						{# Inline rename #}
 						<template x-if="renamingId === i.id">
 							<div class="flex gap-1 items-center p-1 rounded-lg bg-main dark:bg-[#040505]">
@@ -75,12 +74,24 @@
 								</div>
 
 								<a :href="itemUrl(i)"
-									class="overflow-hidden flex-1 no-underline whitespace-nowrap hover:no-underline text-ellipsis"
+									class="overflow-hidden no-underline whitespace-nowrap hover:no-underline text-ellipsis"
+									:style="canFold(i) ? 'flex: 0 1 auto; min-width: 0' : 'flex: 1 1 0%'"
 									:class="i.title ? '' : 'text-intermediate-content-dimmed'"
 									@click.prevent="open(i)"
 									@dblclick.prevent.stop="startRename(i)"
 									x-text="i.title || (i.object === 'conversation' ? `{{ __('New chat') }}` : `{{ __('Untitled resource') }}`)">
 								</a>
+
+								<template x-if="canFold(i)">
+									<button type="button"
+										class="flex justify-center items-center size-5 shrink-0 me-7 rounded-md text-intermediate-content-dimmed hover:text-content"
+										:aria-label="isFolded(i) ? `{{ __('Show linked conversations')|e('js') }}` : `{{ __('Hide linked conversations')|e('js') }}`"
+										:aria-expanded="!isFolded(i)"
+										data-testid="recents-fold"
+										@click.stop="toggleFold(i)">
+										<i class="ti ti-chevron-down text-xs transition-transform" :class="isFolded(i) ? '-rotate-90' : ''"></i>
+									</button>
+								</template>
 
 								<span class="absolute top-0 end-0 h-full w-10 bg-linear-to-l from-intermediate/85 to-transparent pointer-events-none lg:group-hover/recents-item:from-main lg:group-hover/recents-item:via-main rounded-e-lg"></span>
 
@@ -92,6 +103,21 @@
 									<i class="ti ti-dots-vertical"></i>
 								</button>
 							</div>
+						</template>
+{% endset %}
+
+{# One row, then the conversations started from it (linked conversations, 16/12), indented, folded with its chevron. #}
+{% set recents_row %}
+					<li>
+{{ recents_row_body }}
+						<template x-if="canFold(i) && !isFolded(i)">
+							<ul class="flex flex-col gap-0.5 mt-0.5" data-testid="recents-children">
+								<template x-for="c in descendantsOf(i)" :key="c.id">
+									<li class="ps-3" :style="`margin-inline-start: ${depthOf(c, i) * 12}px`" x-data="{ get i() { return c } }">
+{{ recents_row_body }}
+									</li>
+								</template>
+							</ul>
 						</template>
 					</li>
 {% endset %}
