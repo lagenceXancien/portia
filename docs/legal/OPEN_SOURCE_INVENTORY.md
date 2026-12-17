@@ -125,7 +125,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | google/protobuf | v4.33.6 | production | BSD-3-Clause |
 | graham-campbell/result-type | v1.2.0 | production | MIT |
 | grpc/grpc | 1.85.4 | production | Apache-2.0 |
-| guzzlehttp/guzzle | 7.19.0 | production | MIT |
+| guzzlehttp/guzzle | 7.19.1 | production | MIT |
 | guzzlehttp/promises | 2.6.2 | production | MIT |
 | guzzlehttp/psr7 | 2.13.8 | production | MIT |
 | internal/destroy | 1.0.0 | production | BSD-3-Clause |
@@ -612,7 +612,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | update-browserslist-db | 1.3.4 | développement | MIT |
 | use-sync-external-store | 1.6.0 | production | MIT |
 | util-deprecate | 1.0.2 | développement | MIT |
-| vite | 6.4.5 | développement | MIT |
+| vite | 6.4.6 | développement | MIT |
 | vite-plugin-full-reload | 1.2.0 | développement | MIT |
 | vitest | 4.1.12 | développement | MIT |
 | w3c-keyname | 2.2.8 | production | MIT |
