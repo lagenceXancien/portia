@@ -147,13 +147,15 @@ final class ChatFrontend41ContractTest extends TestCase
         self::assertStringContainsString('<x-composer-input', $template);
         self::assertStringContainsString('has-[[contenteditable]:focus]:shadow-lg', $template);
         self::assertStringContainsString("attachment_stack_testid|default('chat-attachment-stack')", $template);
-        self::assertStringContainsString('files.slice(files.length > 3 ? -2 : 0)', $template);
+        // Every file is its own card since 14/12 (beeed9dcc), no more pile of the last two.
+        self::assertStringContainsString('x-for="(file, index) in files"', $template);
         // Object URLs go through previewUrl(), which revokes them when a file
         // leaves the composer.
         self::assertStringContainsString(':src="previewUrl(file)"', $template);
         self::assertStringNotContainsString('URL.createObjectURL', $template);
-        // V5: the pile opens in place, there is no attachments modal.
-        self::assertStringContainsString('@click="attachmentsExpanded = true"', $template);
+        // The cards show in place (14/12): nothing to unfold, and no attachments modal.
+        self::assertStringNotContainsString('attachmentsExpanded = true', $template);
+        self::assertStringNotContainsString('<modal-element name="attachments', $template);
         self::assertStringContainsString('data-testid="chat-empty-state"', $template);
         self::assertStringContainsString('{% include "/snippets/private-note.twig" %}', $template);
     }

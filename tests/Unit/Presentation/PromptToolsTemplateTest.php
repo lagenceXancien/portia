@@ -89,25 +89,29 @@ final class PromptToolsTemplateTest extends TestCase
     public function testToolsStayWhenTheAttachmentsAreExpanded(): void
     {
         $html = $this->renderComposer('imagine', true, true, ['attachments' => true]);
-        $open = strpos($html, '<template x-if="!attachmentsExpanded">');
-        self::assertNotFalse($open);
         // The block runs up to the scroll arrow that follows it (#439: « More options » is the chip's name).
-        $close = strpos($html, 'data-composer-scroll', $open);
+        // The attachments' own thumbnails sit in an earlier !attachmentsExpanded block (14/12): take the last one.
+        $close = strpos($html, 'data-composer-scroll');
         self::assertNotFalse($close);
+        $open = strrpos(substr($html, 0, $close), '<template x-if="!attachmentsExpanded">');
+        self::assertNotFalse($open);
         $hidden = substr($html, $open, $close - $open);
 
         // The chips are in the block that steps aside; the tools are not.
         foreach (['enhance()', 'surprise()', 'undoPrompt()', 'data-prompt-tools'] as $needle) {
             self::assertStringNotContainsString($needle, $hidden);
         }
-        self::assertStringContainsString('adapterDisplayName()', $hidden, 'the chips are what the block hides');
+        // The model chip left the studios' bar on 14/12 (83984ce58, show_model: false); « More options » stays in it.
+        self::assertStringContainsString('data-testid="studio-more-options"', $hidden, 'the chips are what the block hides');
 
         $tools = strpos($html, 'data-prompt-tools');
         self::assertNotFalse($tools);
         self::assertTrue($tools < $open || $tools > $close, 'the tools are outside the x-if block');
         // No other x-if wraps the row either: it opens before the form's own template closes.
         self::assertSame(1, substr_count(substr($html, 0, $tools), '<template x-if="form && adapter?.model">'));
-        self::assertSame(0, substr_count(substr($html, 0, $tools), '<template x-if="!attachmentsExpanded">'));
+        // The attachments' thumbnails (14/12) close their own block before it: only the form's template is still open.
+        $before = substr($html, 0, $tools);
+        self::assertSame(1, substr_count($before, '<template') - substr_count($before, '</template>'));
         // Nor does an x-show on the row's own tag hide it.
         $tag = substr($html, (int) strrpos(substr($html, 0, $tools), '<div'), 400);
         $tag = substr($tag, 0, (int) strpos($tag, '>') + 1);
