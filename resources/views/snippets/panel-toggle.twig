@@ -1,0 +1,12 @@
+{# The panel button: Claude's gesture for hiding and showing the side menu,
+   drawn with V5 primitives. One icon, one place (the menu's top-left corner),
+   one shortcut (toggle_sidebar, Ctrl/⌘ B), one memory per screen — the
+   behaviour lives in toggleNav() (resources/assets/js/base/shortcut-bindings.js),
+   which also turns the menu into a drawer below lg.
+
+   `class`: placement only. The aside's copy sits in its head; main.twig adds a
+   floating copy at the same spot that stays when the menu is folded away, and
+   the phone's top bar has its own. #}
+<button type="button" class="grid shrink-0 place-items-center rounded-lg size-8 text-content-dimmed transition-colors hover:text-content hover:bg-line-dimmed {{ class|default('') }}" data-panel-toggle aria-label="{{ __('Toggle sidebar') }}" x-data x-tooltip.placement.bottom-start="{ content: '', allowHTML: true, onShow: (tip) => tip.setContent(shortcuts.tooltip(window.document.documentElement.dataset.collapsed || (window.innerWidth < 1024 && window.document.documentElement.dataset.mobileMenu !== 'nav') ? `{{ __('Open sidebar') }}` : `{{ __('Close sidebar') }}`, 'toggle_sidebar')) }" @click="shortcuts.run('toggle_sidebar')">
+	<i class="text-xl ti ti-layout-sidebar" aria-hidden="true"></i>
+</button>
