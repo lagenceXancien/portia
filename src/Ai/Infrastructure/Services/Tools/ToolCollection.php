@@ -721,7 +721,7 @@ class ToolCollection implements IteratorAggregate
     private function resolveUserLanguageName(MessageEntity $message): ?string
     {
         $code = $message->getUser()?->getLanguage()?->value
-            ?? $message->getConversation()?->getUser()?->getLanguage()?->value;
+            ?? $message->getConversation()->getUser()->getLanguage()->value;
         if (!is_string($code) || $code === '') {
             return null;
         }

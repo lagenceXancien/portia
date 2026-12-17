@@ -140,7 +140,7 @@ class WorkflowThread
         if ($last === null) {
             return;
         }
-        $model = $last->getModel() ?? new Model('workflow');
+        $model = $last->getModel();
         $parts = [];
         if ($clean !== '') {
             $parts[] = new TextPart($clean);
@@ -162,7 +162,7 @@ class WorkflowThread
             $model,
         );
         $message->addMeta('process_handoff', true);
-        if ($speaker !== null && trim((string) ($speaker['name'] ?? '')) !== '') {
+        if ($speaker !== null && trim($speaker['name']) !== '') {
             $message->addMeta('speaker', [
                 'name' => trim((string) $speaker['name']),
                 'role' => trim((string) ($speaker['role'] ?? 'agent')) ?: 'agent',
@@ -189,7 +189,7 @@ class WorkflowThread
         if ($last === null) {
             return;
         }
-        $model = $last->getModel() ?? new Model('workflow');
+        $model = $last->getModel();
         $message = MessageEntity::assistantMessage($conversation, new PartCollection([
             new ToolPart('agent-' . $missionId, CallAgentTool::KEY, ['task' => mb_substr(trim($task), 0, 2000)], 'result', (string) json_encode([
                 'status' => 'started', 'mission_id' => $missionId, 'agent' => $agent,
@@ -260,7 +260,7 @@ class WorkflowThread
         if ($last === null) {
             return;
         }
-        $model = $last->getModel() ?? new Model('workflow');
+        $model = $last->getModel();
         $message = MessageEntity::assistantMessage(
             $conversation,
             new PartCollection([new TextPart($clean)]),

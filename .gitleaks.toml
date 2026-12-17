@@ -60,3 +60,20 @@ regexTarget = "secret"
 regexes = [
   '''^Correct-Horse-Battery-42$''',
 ]
+
+[[allowlists]]
+description = "Deterministic fake event-server key and idempotency key in the realtime and companion tests (feat/event-server, feat/desktop-doorbell)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/](?:Unit[\\/](?:Realtime[\\/][A-Za-z]+|Companion[\\/]CompanionRealtimeWiring|Shared[\\/]RealtimeConfigurationGuard)Test\.php|js[\\/]chat-computer-resume\.test\.js)$''']
+regexTarget = "secret"
+regexes = [
+  '''^(?:k3y-0123456789-0123456789-012345|0b6f4c9e-1d1a-4a8e-9c55-3f8f6c7d2a10)$''',
+]
+
+[[allowlists]]
+description = "Local bench token in the realtime bench's README"
+targetRules = ["curl-auth-header"]
+condition = "AND"
+paths = ['''(?:^|[\\/])tests[\\/]realtime[\\/]README\.md$''']
+regexes = ['''bench-alpha''']

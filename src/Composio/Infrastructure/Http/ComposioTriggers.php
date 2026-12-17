@@ -53,6 +53,7 @@ final class ComposioTriggers
             'limit' => max(1, min($limit, 200)),
         ]);
 
+        /** @var array<array-key, mixed> $response JSON may decode to a bare list. */
         $response = $this->client->request('GET', self::TYPES_PATH . '?' . $query);
         $items = $response['items'] ?? $response['data'] ?? (array_is_list($response) ? $response : []);
         if (!is_array($items)) {
@@ -156,7 +157,7 @@ final class ComposioTriggers
         try {
             $this->client->request('DELETE', self::MANAGE_PREFIX . rawurlencode($clean));
         } catch (ComposioRequestException $error) {
-            if ($error->httpStatus() !== 404) {
+            if ($error->statusCode !== 404) {
                 throw $error;
             }
         }

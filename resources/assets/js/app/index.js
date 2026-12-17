@@ -19,17 +19,11 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
-import { companionApproval } from './companion-approval.js';
-import { companionComputers } from './companion-computers.js';
-import { companionExplorer } from './companion-explorer.js';
-import { projectLocalFolders } from './project-local-folders.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard, processSidePane } from './process-runs.js';
 import { waitingStore, projectsRunsPane } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
-import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
-import { axBrainSettings } from './ax-brain.js';
 import { fileIntoSharePoint, sharePointFilingModal } from './sharepoint-filing.js';
 import {
     collectAlpineUsage,
@@ -55,11 +49,8 @@ window.workspaceKnowledgeCard = workspaceKnowledgeCard;
 window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
-window.axBrainSettings = axBrainSettings;
 window.fileIntoSharePoint = fileIntoSharePoint;
 window.sharePointFilingModal = sharePointFilingModal;
-window.sharePointSources = sharePointSources;
-window.sharePointSourcePicker = sharePointSourcePicker;
 
 initPerformanceMonitoring();
 
@@ -287,6 +278,34 @@ const alpineComponentLoaders = [
         names: ['coachApp'],
         load: () => import('./coach.js').then(({ coachView }) => coachView()),
     },
+    // One screen each, so they load there and not on every page (17/12, JS budget).
+    {
+        names: ['companionApproval'],
+        load: () => import('./companion-approval.js').then(({ companionApproval }) => Alpine.data('companionApproval', companionApproval)),
+    },
+    {
+        names: ['companionComputers'],
+        load: () => import('./companion-computers.js').then(({ companionComputers }) => Alpine.data('companionComputers', companionComputers)),
+    },
+    {
+        names: ['companionExplorer'],
+        load: () => import('./companion-explorer.js').then(({ companionExplorer }) => Alpine.data('companionExplorer', companionExplorer)),
+    },
+    {
+        names: ['sharePointSources', 'sharePointSourcePicker'],
+        load: () => import('./sharepoint-sources.js').then(({ sharePointSources, sharePointSourcePicker }) => {
+            Alpine.data('sharePointSources', sharePointSources);
+            Alpine.data('sharePointSourcePicker', sharePointSourcePicker);
+        }),
+    },
+    {
+        names: ['axBrainSettings'],
+        load: () => import('./ax-brain.js').then(({ axBrainSettings }) => Alpine.data('axBrainSettings', axBrainSettings)),
+    },
+    {
+        names: ['projectLocalFolders'],
+        load: () => import('./project-local-folders.js').then(({ projectLocalFolders }) => Alpine.data('projectLocalFolders', projectLocalFolders)),
+    },
 ];
 
 const loadAlpineComponents = createComponentLoader(alpineComponentLoaders);
@@ -355,10 +374,6 @@ async function bootstrap() {
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);
     Alpine.data('savoirFaireCard', savoirFaireCard);
-    Alpine.data('companionApproval', companionApproval);
-    Alpine.data('companionComputers', companionComputers);
-    Alpine.data('companionExplorer', companionExplorer);
-    Alpine.data('projectLocalFolders', projectLocalFolders);
     Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('processSidePane', processSidePane);

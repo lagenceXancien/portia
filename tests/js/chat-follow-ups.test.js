@@ -152,7 +152,7 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(stepActionsTpl).toContain('data-testid="process-choice-followup"');
     expect(stepActionsTpl).toContain('data-testid="process-step-choices"');
 
-    // Bottom progress strip is fixed directly above the composer bar (outside the conversation) and strictly read-only.
+    // Bottom progress strip is fixed directly above the composer bar (outside the conversation) and carries the waiting step's gestures again (43f12b912 had removed them, 16/12).
     const chatTpl = readTemplate('templates/app/chat.twig');
     const canvasTpl = readTemplate('snippets/canvas.twig');
     expect(canvasTpl).toContain('data-testid="canvas-open-editor"');
@@ -161,8 +161,9 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(chatTpl.indexOf('data-testid="workflow-bottom-dock"')).toBeLessThan(chatTpl.indexOf('snippets/chat/composer.twig'));
     expect(chatTpl).toContain('docked: true');
     expect(msgTpl).toContain('data-testid="workflow-launch-marker"');
-    expect(workflowTpl).not.toContain('process-step-actions.twig');
-    expect(workflowTpl).not.toContain('workflow-compact-toggle');
+    expect(workflowTpl).toContain('process-step-actions.twig');
+    expect(workflowTpl).toContain('data-testid="workflow-compact-toggle"');
+    expect(workflowTpl).toContain('data-testid="workflow-step-yours"');
 
     // Named Agent speaker identity, in-thread Claude Artifact deliverable cards, and timeline events.
     expect(msgTpl).toContain('data-testid="message-agent-speaker"');

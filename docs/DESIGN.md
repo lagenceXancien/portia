@@ -1,6 +1,6 @@
 # Design d'Avatawork / Portia (Primitives & Expérience Claude-like)
 
-Source de vérité du design de la plateforme (vitrine publique, application `/app/*` et back-office `/admin/*`). Les valeurs vivent dans `resources/views/snippets/css-variables.twig`, `resources/assets/css/*.css` et `packages/avatawork/default/assets/avatawork-public.9f5409d8.css`.
+Source de vérité du design de la plateforme (vitrine publique, application `/app/*` et back-office `/admin/*`). Les valeurs vivent dans `resources/views/snippets/css-variables.twig`, `resources/assets/css/*.css` et `packages/avatawork/default/assets/avatawork-public.68f62531.css`.
 
 ## Principes
 
