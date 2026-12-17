@@ -630,7 +630,9 @@ final class MissionService
             'preparation_id' => $p['preparation_id'] ?? null,
             'from_chat' => ($p['created_by_trigger'] ?? 'manual') === 'chat',
             // Une exécution de routine ne se reprend pas à la main : la suivante arrive seule (24/09).
-            'routine_id' => in_array($p['created_by_trigger'] ?? 'manual', ['manual', 'chat', 'agent_test'], true) ? null : $p['created_by_trigger'],
+            'routine_id' => in_array($p['created_by_trigger'] ?? 'manual', ['manual', 'chat', 'agent_test', 'process'], true) ? null : $p['created_by_trigger'],
+            // A process step is no routine (17/12, « View routine » under its Agent); its process starts it again, not the thread.
+            'process_step' => ($p['created_by_trigger'] ?? 'manual') === 'process',
             'can_steer' => $userId !== null && $mission['owner_id'] === $userId];
     }
 

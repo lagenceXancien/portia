@@ -1,12 +1,12 @@
 {#
 	The one strip above the composer (26/09). It carries the most urgent notice
-	(read-only, resuming, budget, workspace knowledge: composerNotice()) on its
-	left and, while an Agent works, where the next message goes on its right, so
-	notices never stack into several strips.
+	(read-only, resuming, budget, workspace knowledge: composerNotice()), so
+	notices never stack into several strips. With nothing to say it is not there:
+	where the next message goes sits under the bar, once there is one (17/12).
 
 	Takes: composer_strip, composer_icon_button, composer_testid (composer.twig).
 #}
-<template x-if="composerNotice() || (agentWorking && !resumingMessageId && !queue.length)">
+<template x-if="composerNotice()">
 	<div class="{{ composer_strip }}" data-testid="{{ composer_testid }}-strip" x-data="{ get notice() { return composerNotice(); } }">
 		<div class="flex gap-2 items-center min-w-0 grow">
 			<template x-if="notice === 'readonly'">
@@ -61,12 +61,6 @@
 					</template>
 				</span>
 			</template>
-
-			<template x-if="!notice">
-				<span class="truncate text-content-dimmed">{{ __('Your next message') }}</span>
-			</template>
 		</div>
-
-		{% include "snippets/chat/composer-route.twig" %}
 	</div>
 </template>

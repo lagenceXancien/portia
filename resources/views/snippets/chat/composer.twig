@@ -587,6 +587,9 @@
 			{% endif %}
 
 			<div class="flex gap-0.5 items-center ms-auto shrink-0">
+				<template x-if="agentWorking && !queue.length && prompt?.trim()">
+					<div>{% include "snippets/chat/composer-route.twig" %}</div>
+				</template>
 				<template x-if="adapter && !attachmentsExpanded">
 					<div class="relative min-w-0 avata-composer-popover-anchor" x-data="{ more: false }" x-effect="panel !== 'model' && (more = false)" @keydown.window="pickFeatured($event)">
 						<div data-testid="{{ composer_testid }}-model-menu" class="w-80 menu whitespace-normal overflow-visible" :class="[menuDown ? '' : 'menu-tr', more && 'max-md:!hidden avata-narrow-more-open']" :data-open="panel === 'model' ? '' : null">
