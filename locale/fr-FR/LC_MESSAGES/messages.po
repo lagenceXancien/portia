@@ -50918,6 +50918,12 @@ msgstr "Chacune attend votre réponse pour continuer."
 msgid "Answer above to finish this task."
 msgstr "Répondez ci-dessus pour terminer cette tâche."
 
+msgid "Drop the document in the chat or in the project folder: this task closes by itself."
+msgstr "Déposez le document dans le chat ou dans le dossier du projet : la tâche se termine seule."
+
+msgid "This task closes by itself when what it waits for arrives."
+msgstr "Cette tâche se termine seule quand ce qu'elle attend arrive."
+
 msgid "Avatawork — :agent is waiting for your answer"
 msgstr "Avatawork — :agent attend votre réponse"
 

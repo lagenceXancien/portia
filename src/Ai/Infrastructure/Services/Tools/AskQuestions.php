@@ -41,7 +41,7 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
     public function getDescription(): string
     {
         return 'Pauses the reply to ask the user one to five clarifying
-        questions (multiple-choice or open-ended free-text), then resumes once
+        questions (up to twelve for the launch questions of a process) (multiple-choice or open-ended free-text), then resumes once
         they answer. Use it only when the request is genuinely ambiguous and the
         answer would differ materially depending on how the ambiguity resolves —
         never to be polite and never when the request is already specific enough
@@ -63,18 +63,21 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                         . 'which choice), never a generic « to launch it » or « to continue ». Optional.',
                 ],
                 // Ceiling, not a target. The instructions ask for two or
-                // three; five is the point past which a paged card stops
-                // being faster than the user just typing what they meant.
+                // three, five at most; twelve is only for a process's own
+                // launch questions (a process asks up to twelve), which must
+                // each be asked as written, never merged or guessed.
                 // Note these providers do not enforce the schema strictly, so
                 // this bounds intent rather than input — the card and the
                 // resume path handle any count.
                 'questions' => [
                     'type' => 'array',
                     'minItems' => 1,
-                    'maxItems' => 5,
+                    'maxItems' => 12,
                     'description' => 'The questions to ask, in the order they '
                         . 'should be shown, at most five. Ask as few as '
-                        . 'possible.',
+                        . 'possible. Exception: a process\'s unanswered launch '
+                        . 'questions are all asked (up to twelve), one question '
+                        . 'each, with the label and options the process gives.',
                     'items' => [
                         'type' => 'object',
                         'properties' => [
@@ -176,6 +179,12 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         Ask at most five questions in one call. Two or three is typical, and
         one is often enough. Each question must change what you would write;
         drop any whose answer you could reasonably guess.
+
+        Exception: the launch questions of a process are its form. Ask every
+        one still unanswered (up to twelve) in one call, each as its own
+        question with the label, type and options the process gives. Never
+        merge two into one, never fill one yourself (not even a date), and
+        never invent options for a free-text one.
 
         You may ask again in a later turn, but only when the user's answers
         opened something genuinely new that you could not have asked about

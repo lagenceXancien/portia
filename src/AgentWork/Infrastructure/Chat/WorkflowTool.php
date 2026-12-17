@@ -43,7 +43,7 @@ final class WorkflowTool implements ToolInterface
         return 'Launches and follows the workspace\'s workflows (its published processes) in the conversation\'s project. '
             . 'action "list": the workflows the person may launch, with the questions each asks at launch, and those under '
             . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; when launch '
-            . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — for open-ended free-text '
+            . 'questions are unanswered, collect them with ask_questions instead of a plain bullet list — all of them in one call, one question each with its own label and options, never two merged nor one answered for the person (not even a date); for open-ended free-text '
             . 'questions (like a prospect name, email, date, or custom brief), pass options=[] with allow_other=true instead of '
             . 'inventing dummy radio options; for categorical questions, provide 2 to 6 concrete options with allow_other=true). action "status": where the runs of the project stand. '
             . 'action "retry": retries a blocked step (run_id, optional node_id, and optional document_title + document_content to save a brief or missing information the person just provided in Chat straight into the project folder before restarting the step). '
