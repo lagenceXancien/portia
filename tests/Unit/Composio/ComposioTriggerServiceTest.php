@@ -113,6 +113,24 @@ final class ComposioTriggerServiceTest extends TestCase
         self::assertStringContainsString('/api/v3/trigger_instances/manage/trig_abc_123', $recorded[3]['uri']);
     }
 
+    public function testDeletingATriggerComposioNoLongerKnowsIsQuiet(): void
+    {
+        $http = new class ($this->psr17) implements ClientInterface {
+            public function __construct(private Psr17Factory $psr17) {}
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return $this->psr17->createResponse(404)
+                    ->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->psr17->createStream('{"error":{"message":"Not found"}}'));
+            }
+        };
+
+        $triggers = new ComposioTriggers(new ComposioClient($http, $this->psr17, $this->psr17, 'ak_test_key', 'test', null));
+        $triggers->deleteInstance('trig_gone');
+
+        $this->addToAssertionCount(1);
+    }
+
     public function testWebhookVerificationLifecycleAndDispatchToProcess(): void
     {
         $secret = 'whsec_' . base64_encode(str_repeat('K', 32));
