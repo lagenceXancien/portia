@@ -55506,8 +55506,8 @@ msgctxt "button"
 msgid "Pause and delete"
 msgstr "Mettre en pause et supprimer"
 
-msgid "“:name” is paused since the project went to the trash."
-msgstr "« :name » est en pause depuis la mise à la corbeille du projet."
+msgid "“:name” is paused"
+msgstr "« :name » est en pause"
 
 msgid "Paused since its project went to the trash."
 msgstr "En pause depuis la mise à la corbeille de son projet."

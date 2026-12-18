@@ -7,10 +7,10 @@
 	data-testid="project-active-work">
 	{# Back from the trash (18/12): its runs wait, paused, for a hand to resume them. #}
 	<template x-for="run in pausedRuns()" :key="run.id">
-		<div class="flex flex-wrap gap-x-2 gap-y-1 items-center text-sm text-content-dimmed" data-testid="project-paused-run">
+		<div class="flex gap-2 items-center py-0.5 text-sm text-content-dimmed" data-testid="project-paused-run">
 			<i class="ti ti-player-pause shrink-0" aria-hidden="true"></i>
-			<span x-text="{{ __('“:name” is paused since the project went to the trash.')|json_encode|e('html_attr') }}.replace(':name', run.name)"></span>
-			<button type="button" class="button button-xs button-outline" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
+			<span class="min-w-0 truncate" x-text="{{ __('“:name” is paused')|json_encode|e('html_attr') }}.replace(':name', run.name)" x-tooltip.raw="{{ __('Paused since its project went to the trash.') }}"></span>
+			<button type="button" class="button button-xs button-outline shrink-0" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
 		</div>
 	</template>
 	<button type="button" x-show="activeWorkTotal() > 0"
