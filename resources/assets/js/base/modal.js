@@ -212,6 +212,8 @@ export class ModalController {
 
         document.body.setAttribute('data-modal', name);
         el.classList.add('open');
+        // What a window shows may have changed since the page loaded (18/12): its content can ask again.
+        window.dispatchEvent(new CustomEvent('modal-opened', { detail: { name } }));
         if (el.hasAttribute('data-configuration-panel')) {
             this.configurationPanel = el; this.returnFocus = trigger;
             el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');

@@ -1,6 +1,8 @@
 {# What a project's trash pauses (18/12): said in the window that confirms the deletion, in the neutral grey of a
-   piece of information. Takes _resource, the folder about to go (sections/delete-modal.twig). #}
-<div x-effect="loadTrashRuns({{ _resource }})">
+   piece of information. Takes _resource, the folder about to go (sections/delete-modal.twig); asked again each
+   time the window opens, a run may have resumed since. #}
+<div x-effect="loadTrashRuns({{ _resource }})"
+	@modal-opened.window="$event.detail.name === '{{ name }}' && loadTrashRuns({{ _resource }})">
 	<template x-if="trashRuns">
 		<div class="flex gap-3 items-start p-3 mt-1 text-sm rounded-tile border border-line-dimmed bg-intermediate/60" data-testid="trash-runs">
 			<i class="mt-0.5 text-base ti ti-player-pause text-content-dimmed" aria-hidden="true"></i>
