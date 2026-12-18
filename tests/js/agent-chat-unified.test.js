@@ -9,6 +9,7 @@ vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text, p
 
 import { agentThread } from '../../resources/assets/js/app/agent-thread.js';
 import * as agentMessage from '../../resources/assets/js/app/agent-message.js';
+import { operationFields } from '../../resources/assets/js/app/agent-operations.js';
 
 const readTemplate = (rel) => readFileSync(new URL(`../../resources/views/${rel}`, import.meta.url), 'utf8');
 
@@ -261,4 +262,12 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
             expect(list.title(normal)).toBe('Dans Outlook, crée un dossier.');
         });
     });
+});
+
+describe('what an approval bears on (18/12)', () => {
+  it('names the document first, when the server found one in the address', () => {
+    const rows = operationFields({ arguments: { folder: '3. Budget' }, context: { subject: 'devis-baobab.md' } });
+    expect(rows[0].value).toBe('devis-baobab.md');
+    expect(rows.some((row) => row.value === '3. Budget')).toBe(true);
+  });
 });

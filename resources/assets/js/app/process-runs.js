@@ -1007,6 +1007,9 @@ export const folderProcesses = (initialFolderId) => ({
           ? __('The Agent waits for :name, in My tasks', { ':name': step.assignee_name })
           : p__('process', 'The Agent waits for an answer, in My tasks');
       }
+      // Its turn ended (18/12): it is woken later, or the run takes the step up in a moment.
+      if (item.node.type === 'agent' && step.agent_state === 'waiting') return p__('process', 'The Agent has done its part and waits for what comes next');
+      if (item.node.type === 'agent' && step.agent_state === 'done') return p__('process', 'The Agent has finished, what follows is on its way');
       if (item.node.type === 'agent') {
         return step.assignee_name
           ? __('The Agent is working (for :name)', { ':name': step.assignee_name })
@@ -1159,6 +1162,13 @@ export const workflowCard = (part) => {
       await base.load.call(this);
       const run = this.run;
       if (!run) return;
+      // An Agent that has just finished (18/12): the run goes on now, not at the scheduler's next minute. Once per step.
+      const finished = Object.entries(run.steps || {}).filter(([, s]) => s?.status === 'active' && s.agent_state === 'done')
+        .map(([id, s]) => `${id}:${s.count || 1}`).join(',');
+      if (finished && finished !== this._nudged && run.status === 'active') {
+        this._nudged = finished;
+        api.post(`/processes/runs/${run.id}/advance`, {}, { errorHandler: false }).then(() => base.load.call(this)).catch(() => {});
+      }
       // Another step now waits: its gestures show again even if the previous ones were folded.
       const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
       // Except long forms (essai 17/12): they covered the answer being read, and are filled just as well by saying it.

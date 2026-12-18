@@ -218,3 +218,16 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
       .toContain('Maison Kora');
   });
 });
+
+describe('an Agent that has finished (18/12)', () => {
+  it('is not said to be working, and the run is asked to go on once', async () => {
+    const steps = { write: { status: 'active', count: 1, agent_state: 'done' } };
+    const done = { id: 'run-9', status: 'active', name: 'Devis', nodes: [{ id: 'write', type: 'agent', label: 'Écrire' }], edges: [], steps };
+    mocks.get.mockResolvedValue({ data: { runs: [done], me: 'me', processes: [] } });
+    mocks.post.mockResolvedValue({ data: done });
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-9', folder_id: 'p-1' } }) });
+    await card.load();
+    await card.load();
+    expect(mocks.post.mock.calls.filter(([url]) => url === '/processes/runs/run-9/advance')).toHaveLength(1);
+  });
+});

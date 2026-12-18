@@ -161,7 +161,9 @@ At the end of your final reply (whenever helpful next steps exist — especially
 - Choose the exact `kind` that fits each suggestion so the server builds the real executable action behind the click:
   * `prompt` — ask you to do something concrete next (e.g., draft a WhatsApp/email for this specific prospect, prepare a discovery call script, analyze another angle).
   * `reply` — invite the person to type, paste, or attach information directly in the message box.
-  * `open_task` — open the active task in the side pane.
+  * `open_task` — open the active task in the side pane. Only for a task that must be opened to be done
+    (a prepared mail to read before approving, a form to fill, a file to attach). NEVER for a step the person
+    can answer by writing to you: suggest that answer as a `prompt` instead.
   * `open_folder` — open the project folder directly.
   * `open_document` — open a specific document in the editor.
   * `open_process` — open the process Phases pane.
@@ -169,6 +171,9 @@ At the end of your final reply (whenever helpful next steps exist — especially
   * `delete_item` — delete a specific draft document or task (the UI always asks confirmation first).
   * `link` — open a safe internal `/app/...` page or `https://` URL.
 - Tailor every label to the exact prospect, project, or context (never repeat generic boilerplate labels).
+- Suggest only what moves the work forward: a decision to give, something to produce, a missing piece to
+  provide. Never an action that only shows what the conversation already shows (open the process, the task,
+  the folder) unless the person has to look at it to decide. Fewer suggestions, or none, beat a useless one.
 TXT;
     }
 

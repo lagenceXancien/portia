@@ -2573,6 +2573,14 @@ class ProcessRuns
     public function view(array $run): array
     {
         $payload = $run['payload'];
+        $steps = self::withReminders($run);
+        // An Agent that has finished, or only waits, is not « working » (18/12).
+        foreach ($steps as $nodeId => $step) {
+            if (($step['status'] ?? '') === 'active' && !empty($step['mission_id'])) {
+                $steps[$nodeId]['agent_state'] = $this->steps
+                    ->agentState((string) $run['workspace_id'], (string) $step['mission_id']);
+            }
+        }
 
         return [
             'id' => $run['id'], 'status' => $run['status'], 'name' => $payload['name'],
@@ -2583,7 +2591,7 @@ class ProcessRuns
                 $payload['nodes'],
             )),
             'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
-            'steps' => (object) self::withReminders($run), 'history' => array_slice($payload['history'], -50),
+            'steps' => (object) $steps, 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
             'conversation_id' => $payload['conversation_id'] ?? null,
             'paused_at' => $payload['paused']['at'] ?? null,

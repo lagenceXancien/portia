@@ -55515,3 +55515,11 @@ msgstr "En pause depuis la mise à la corbeille de son projet."
 msgctxt "process"
 msgid "Paused"
 msgstr "En pause"
+
+msgctxt "process"
+msgid "The Agent has done its part and waits for what comes next"
+msgstr "L’Agent a fait sa part et attend la suite"
+
+msgctxt "process"
+msgid "The Agent has finished, what follows is on its way"
+msgstr "L’Agent a fini, la suite arrive"

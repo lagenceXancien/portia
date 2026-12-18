@@ -58,6 +58,19 @@
   --tw-prose-kbd: var(--color-content);
   --tw-prose-kbd-shadows: var(--color-content);
 
+  /* Inline code without its backticks (essai 17/12: `devis.md` read as a typo): a light tile says it. */
+  & :not(pre) > code {
+    padding: 0.08rem 0.35rem;
+    border-radius: 0.375rem;
+    background-color: color-mix(in srgb, var(--color-content) 6%, transparent);
+    font-weight: 500;
+  }
+
+  & :not(pre) > code::before,
+  & :not(pre) > code::after {
+    content: none;
+  }
+
   & > *:first-child {
     @apply mt-0;
   }
