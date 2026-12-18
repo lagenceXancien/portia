@@ -23,6 +23,9 @@
 				<p class="font-bold text-content-dimmed">
 					{{ message|replace({':title': title_html, ':full_name': title_html, ':name': title_html})|raw }}
 				</p>
+
+				{# What goes with it, said before the choice (18/12): the runs a project's trash pauses. #}
+				{% if notice is defined and notice %}{% include notice %}{% endif %}
 			</div>
 			</div>
 
@@ -33,7 +36,7 @@
 
 				<button class="grow button button-failure" type="submit" :processing="{{ processing|default('isDeleting') }}">
 					{% include "/snippets/spinner.twig" %}
-					{{ confirm_label|default(p__('button', 'Delete')) }}
+					{% if confirm_expr is defined and confirm_expr %}<span x-text="{{ confirm_expr|e('html_attr') }}"></span>{% else %}{{ confirm_label|default(p__('button', 'Delete')) }}{% endif %}
 				</button>
 			</div>
 		</form>

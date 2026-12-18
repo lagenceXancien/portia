@@ -36,6 +36,14 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_READ);
         $user = $request->getAttribute(UserEntity::class);
 
+        // « ?under=1 » (18/12): the runs under way here and below, for the window that confirms a deletion.
+        if (($request->getQueryParams()['under'] ?? '') === '1') {
+            return new JsonResponse([
+                'runs' => array_map($this->runs->view(...), $this->runs->liveUnder($folder)),
+                'me' => (string) $user->getId(),
+            ]);
+        }
+
         return new JsonResponse([
             'runs' => $this->runs->ofFolder($folder, $user),
             'agents' => $this->plans->working($folder),
