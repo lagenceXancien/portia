@@ -9,6 +9,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessRuns;
+use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -22,7 +23,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill|cancel|resume|retry|pass|grant|reassign:action]', method: RequestMethod::POST)]
+#[Route(
+    path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill'
+        . '|cancel|resume|retry|pass|grant|reassign:action]',
+    method: RequestMethod::POST,
+)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -52,7 +57,7 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             // A run paused with its project in the trash (18/12): resumed by hand, once the project is back.
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
             if ($folder->isTrashed()) {
-                throw new \Presentation\Validation\ValidationException(__('Restore the project first.'), 'id');
+                throw new ValidationException(__('Restore the project first.'), 'id');
             }
 
             return new JsonResponse($this->runs->view($this->runs->resume($run, $user)));
@@ -156,7 +161,7 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($prepared !== null && $this->mails !== null) {
             // Never sent unseen: only the screen that showed the mail sends it back with « Send ».
             if (!isset($body['mail'])) {
-                throw new \Presentation\Validation\ValidationException(__('Open the task to read the mail before sending it.'), 'mail');
+                throw new ValidationException(__('Open the task to read the mail before sending it.'), 'mail');
             }
             $mail = \Presentation\Services\ProcessMailSender::edited(json_decode((string) json_encode($body['mail'] ?? null), true), $prepared);
             $this->mails->send($user, $workspace, $mail);

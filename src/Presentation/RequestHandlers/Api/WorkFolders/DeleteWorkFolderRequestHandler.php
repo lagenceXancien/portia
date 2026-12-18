@@ -37,7 +37,9 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
 
         if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
             $actor = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
-            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))->trash($actor, $folder);
+            // One exception type less to know (18/12): this guard is outside the try below, nothing catches it.
+            ($this->trash ?? throw new InvalidArgumentException('Resource trash service is unavailable.'))
+                ->trash($actor, $folder);
             // Its runs under way wait with it (18/12).
             $paused = $this->runs?->pauseUnder($folder, $actor) ?? [];
         } else {
