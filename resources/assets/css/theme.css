@@ -75,6 +75,35 @@
   --spacing-control: 36px;
   --spacing-control-lg: 40px;
 
+  /* Chat, the cleaner thread (18/12): the measures of its parts, kept apart from the controls above
+     so that nothing else moves. Colours stay Portia's own. */
+  --radius-chat-badge: 6px;
+  --radius-chat-control: 8px;
+  --radius-chat-card: 12px;
+  --radius-chat-menu: 14px;
+  --radius-chat-bubble: 18px;
+  --radius-chat-briefing: 20px;
+  --spacing-chat-control-xs: 24px;
+  --spacing-chat-control: 28px;
+  --spacing-chat-control-lg: 34px;
+  --spacing-chat-composer: 44px;
+  --spacing-chat-task-row: 55px;
+  --spacing-chat-thread: 780px;
+  --spacing-chat-pane: 420px;
+  /* One ink at four strengths carries the hierarchy: hover, active, line, strong line. */
+  --color-chat-ink-5: color-mix(in srgb, var(--color-content) 5%, transparent);
+  --color-chat-ink-7: color-mix(in srgb, var(--color-content) 7%, transparent);
+  --color-chat-ink-10: color-mix(in srgb, var(--color-content) 10%, transparent);
+  --color-chat-ink-20: color-mix(in srgb, var(--color-content) 20%, transparent);
+  /* A card set in the thread has a hairline and no shadow; only what floats casts one. */
+  --shadow-chat-card: inset 0 0 0 1px var(--color-chat-ink-10);
+  --shadow-chat-composer: 0 4px 20px rgba(0, 0, 0, 0.035), inset 0 0 0 1px var(--color-chat-ink-10);
+  --shadow-chat-composer-focus: 0 4px 20px rgba(0, 0, 0, 0.075), inset 0 0 0 1px var(--color-chat-ink-20);
+  --shadow-chat-popover: 0 0 0 1px var(--color-chat-ink-10), 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --duration-chat-hover: 140ms;
+  --duration-chat-pop: 125ms;
+  --duration-chat-pane: 300ms;
+
   /* Tool chrome geometry, from the design system. Declared here rather than
      inline so the Canvas view can introduce a wider panel without hunting
      down every `w-` / `me-` that assumes 360px. */

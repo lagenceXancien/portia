@@ -66,7 +66,7 @@
 		</template>
 
 		<template x-if="request.type === 'approval'">
-			<div class="flex flex-col rounded-2xl border border-line-dimmed bg-main"
+			<div class="chat-card p-0! gap-0!"
 				data-testid="agent-approval-card"
 				x-data="{ reason: '', refusing: false, menuOpen: false, editing: false, fields: [], cost: null, costTimer: null, estimating: false,
 				get opFields() { return messageController({{ ref }})?.operationFields(request.operation) || []; },
@@ -76,13 +76,13 @@
 				reestimate() { clearTimeout(this.costTimer); this.estimating = true; this.costTimer = setTimeout(async () => { this.cost = await messageController({{ ref }}).estimateEdits(request.operation, messageController({{ ref }}).editsFrom(this.fields)); this.estimating = false; }, 500); } }">
 
 				{# Calm Claude-like header strip: crisp action title + understated metadata subtitle. #}
-				<div class="flex gap-3 items-start px-4 py-3 rounded-t-2xl border-b border-line-dimmed/60 bg-intermediate/25">
-					<span class="flex justify-center items-center size-8 rounded-lg bg-main border border-line-dimmed/80 text-content-dimmed shrink-0 mt-0.5">
+				<div class="flex gap-3 items-start px-4 pt-4 pb-1">
+					<span class="flex justify-center items-center size-8 rounded-lg bg-chat-ink-5 text-content-dimmed shrink-0 mt-0.5">
 						<i class="text-base ti" :class="messageController({{ ref }}).operationTechnical(request.operation) ? 'ti-terminal-2' : 'ti-shield-check'" aria-hidden="true"></i>
 					</span>
 
 					<div class="flex flex-col gap-0.5 min-w-0 grow">
-						<p class="text-[13.5px] font-medium text-content leading-snug"
+						<p class="chat-card-title"
 							x-text="messageController({{ ref }}).operationName(request.operation) || {{ __('Allow this action?')|json_encode|e('html_attr') }}"></p>
 						<div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-xs text-content-dimmed">
 							<span>{{ __('Approval required') }}</span>
@@ -172,7 +172,7 @@
 									</template>
 								</div>
 
-								<div class="relative rounded-xl border border-line-dimmed/70 bg-intermediate/25 px-3.5 py-2.5 text-[13px] text-content"
+								<div class="relative chat-card-object text-content"
 									:class="field.collapsible ? (expanded ? 'max-h-[26rem] overflow-y-auto scrollbar-hairline' : 'max-h-36 overflow-hidden') : ''"
 									data-testid="approval-field-preview">
 									<template x-if="field.markdown">
@@ -203,7 +203,7 @@
 
 				{# Calm action bar: Refuser on the left, unified Autoriser split control on the right. #}
 				<template x-if="messageController({{ ref }}).canAnswer() && !refusing && !editing">
-					<div class="flex gap-2 justify-between items-center px-4 py-2.5 rounded-b-2xl border-t border-line-dimmed/60">
+					<div class="chat-card-actions justify-between px-4 pt-1 pb-4">
 						<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ p__('button', 'Refuse') }}</button>
 
 						<div class="relative" @click.outside="menuOpen = false">
