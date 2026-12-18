@@ -280,7 +280,7 @@ class WorkflowThread
      * in the real recent conversation and project context. Never sounds like a canned workflow template.
      *
      * @param array<string, mixed> $context
-     * @return array{message: string, helper_label?: string, helper_prompt?: string}|null
+     * @return array{message: string, helper_label?: string, helper_prompt?: string, confirm?: bool}|null
      */
     public function composeColleagueHandoff(string $conversationId, array $context, UserEntity $reader): ?array
     {
@@ -311,6 +311,9 @@ Voice & style rules (MANDATORY):
 - FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
 - NEVER repeat the step title twice.
 - NEVER ask for something `recent_conversation` or `known_answers` already gives, and NEVER ask for work already done there (a mail already written, a document already filed): say it is there and what remains, which may only be their confirmation.
+- Said ahead (18/12): when recent_conversation shows the person already gave their decision or answer for
+  `current_step_to_do_now` (often in a message about an earlier step), do not ask for it again: recall it in
+  a few words and ask only whether it still holds. Then return "confirm": true.
 - When a step comes back after a refusal (« Refusé : … »), and Portia made what was refused, offer to redo it with that reason. Never hand the work back to the person.
 - Dates: today is given in `today`. A meeting or a deadline said for later is still to come, never done.
 - Announce only what happened. A step that opens is not a step done.
@@ -327,7 +330,9 @@ Voice & style rules (MANDATORY):
 - If event is "process_done": wrap up warmly in 1-2 sentences noting everything is filed in the project folder.
 
 Return ONLY valid raw JSON (no markdown code fences):
-{"message": "...", "helper_label": "...", "helper_prompt": "..."}
+{"message": "...", "helper_label": "...", "helper_prompt": "...", "confirm": false}
+- "confirm" (optional): true only under the « Said ahead » rule. helper_label then names the decision itself
+  (e.g. « Confirmer : 360, seul, sans prestataire ») and helper_prompt gives it as the person's own answer.
 - "message" (required): the natural teammate message.
 - "helper_label" (optional, ONLY when `offer_helper` is true): a short concrete 4-8 word offer in {$languageName} specifically helping with `current_step_to_do_now` (NEVER about `after_this_step_completes`), e.g. "Structurer la proposition de budget pour Maison Solène".
 - "helper_prompt" (optional, paired with helper_label): the exact user prompt to send in {$languageName} if they click helper_label, strictly about `current_step_to_do_now`.
@@ -380,6 +385,7 @@ PROMPT;
                 if ($hLabel !== '' && $hPrompt !== '') {
                     $result['helper_label'] = mb_substr($hLabel, 0, 90);
                     $result['helper_prompt'] = mb_substr($hPrompt, 0, 400);
+                    $result['confirm'] = ($decoded['confirm'] ?? false) === true;
                 }
 
                 return $result;
