@@ -10,14 +10,14 @@
 	</template>
 
 	<template x-for="item in waiting" :key="item.id">
-		<div class="box flex flex-col gap-4 w-full" data-testid="computer-approval-item">
+		<div class="chat-card" data-testid="computer-approval-item">
 			<div class="flex gap-3 items-start">
 				<span class="flex justify-center items-center w-8 h-8 rounded-lg shrink-0 bg-intermediate text-intermediate-content">
 					<i class="text-lg ti ti-device-laptop"></i>
 				</span>
 
 				<div class="min-w-0 grow">
-					<div class="text-sm font-bold" x-text="{
+					<div class="chat-card-title" x-text="{
 						write_file: '{{ __('Allow this write on your computer?')|e('js') }}',
 						run_command: '{{ __('Allow this command on your computer?')|e('js') }}',
 						add_folder: '{{ __('Let Portia work in this folder?')|e('js') }}',
@@ -41,7 +41,7 @@
 				</div>
 			</template>
 
-			<div class="flex flex-wrap gap-2 items-center">
+			<div class="chat-card-actions">
 				<button type="button" class="button button-outline button-sm" :disabled="busy" @click="decide(item, 'refused')">
 					{{ p__('button', 'Refuse') }}
 				</button>
