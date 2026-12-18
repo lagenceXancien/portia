@@ -465,3 +465,63 @@ x-markdown .fade-in-word {
     }
   }
 }
+
+/* The cleaner Chat (18/12), the Work pane: groups that fold, with their count, and one shape of line
+   (55 px, radius 12) with no rule between two of them. */
+.chat-pane-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--spacing-chat-control);
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-chat-control);
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+  font-weight: 500;
+  color: var(--color-content-dimmed);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    color: var(--color-content);
+  }
+
+  & > .ti-chevron-down {
+    transition: transform var(--duration-chat-hover);
+  }
+}
+
+.chat-pane-group:not([open]) > summary > .ti-chevron-down {
+  transform: rotate(-90deg);
+}
+
+.chat-pane-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--spacing-chat-task-row);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-chat-card);
+  transition: background-color var(--duration-chat-hover);
+
+  &:hover,
+  &[data-yours] {
+    background-color: var(--color-chat-ink-5);
+  }
+
+  &[data-yours]:hover {
+    background-color: var(--color-chat-ink-10);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-pane-group > summary > .ti-chevron-down,
+  .chat-pane-row {
+    transition: none;
+  }
+}
