@@ -272,7 +272,12 @@ final class ProcessesTest extends TestCase
         $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$briefDone): ?string {
             return $node['type'] === 'start' || ($node['type'] === 'task' && $briefDone) ? 'next' : null;
         });
-        $steps->method('start')->willReturn([]);
+        // The brief has an Agent at work: the pause stops it, the resume starts its step again.
+        $started = 0;
+        $steps->method('start')->willReturnCallback(static function (array $run, array $node) use (&$started): array {
+            return $node['id'] === 'brief' ? ['mission_id' => 'mission-' . ++$started] : [];
+        });
+        $steps->expects(self::once())->method('stopMission')->with(self::anything(), 'mission-1')->willReturn(true);
         $steps->method('localized')->willReturn('');
         $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
         $run = $runs->launch($process['id'], $folder, $owner);
@@ -284,14 +289,20 @@ final class ProcessesTest extends TestCase
         self::assertNotNull($runs->view($run)['paused_at']);
         self::assertSame([], $runs->liveUnder($folder));
 
-        // The brief is done meanwhile: a paused run does not move, whoever asks.
-        $briefDone = true;
+        self::assertTrue($run['payload']['steps']['brief']['stopped_by_pause']);
+
+        // A paused run does not move, whoever asks.
         $run = $runs->advance($run);
-        self::assertSame('active', $run['payload']['steps']['brief']['status']);
+        self::assertSame('mission-1', $run['payload']['steps']['brief']['mission_id']);
 
         $run = $runs->resume($run, $owner);
         self::assertSame('active', $run['status']);
         self::assertNull($runs->view($run)['paused_at']);
+        self::assertSame('mission-2', $run['payload']['steps']['brief']['mission_id']);
+        self::assertArrayNotHasKey('stopped_by_pause', $run['payload']['steps']['brief']);
+
+        $briefDone = true;
+        $run = $runs->advance($run);
         self::assertSame('done', $run['payload']['steps']['brief']['status']);
         self::assertSame('active', $run['payload']['steps']['check']['status']);
     }

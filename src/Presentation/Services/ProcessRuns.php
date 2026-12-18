@@ -2385,9 +2385,22 @@ class ProcessRuns
                 error_log('process run ' . $run['id'] . ' pause: ' . $error->getMessage());
                 continue;
             }
-            foreach ((array) $run['payload']['steps'] as $step) {
-                if (($step['status'] ?? '') === 'active' && !empty($step['mission_id'])) {
-                    $this->steps->stopMission($folder->getWorkspace(), (string) $step['mission_id'], $actor);
+            // An Agent stopped at work starts its step again when the run resumes: the pause is not its failure.
+            $stopped = false;
+            foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+                if (
+                    ($step['status'] ?? '') === 'active' && !empty($step['mission_id'])
+                    && $this->steps->stopMission($folder->getWorkspace(), (string) $step['mission_id'], $actor)
+                ) {
+                    $run['payload']['steps'][$nodeId]['stopped_by_pause'] = true;
+                    $stopped = true;
+                }
+            }
+            if ($stopped) {
+                try {
+                    $run = $this->store->save($run);
+                } catch (Throwable $error) {
+                    error_log('process run ' . $run['id'] . ' pause: ' . $error->getMessage());
                 }
             }
             $this->recordTimeline($run, $this->steps->localized($actor, static fn (): string => __(
@@ -2408,6 +2421,14 @@ class ProcessRuns
         unset($run['payload']['paused']);
         $run['status'] = self::status($run);
         $run['next_at'] = time();
+        // The Agents the pause stopped take their step up again, with a new work (18/12).
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+            if (!empty($step['stopped_by_pause']) && ($step['status'] ?? '') === 'active') {
+                $run = $this->activate($run, (string) $nodeId, $folder, $taskFolder, $launcher);
+            }
+        }
+        $run['status'] = self::status($run);
         $run = $this->store->save($run);
         $this->recordTimeline($run, $this->steps->localized($person, static fn (): string => __(
             'Process “:name” resumed',
