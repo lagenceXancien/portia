@@ -11,7 +11,7 @@ import { invitedText, openProjectShare, projectShare, resendInvitation } from '.
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectPicker } from './project-picker.js';
 import { projectsList } from './projects-list.js';
-import { folderProcesses, isPastRun, runProgress, stoppedWithRun } from './process-runs.js';
+import { folderProcesses, isPastRun, runProgress, stoppedWithRun, deferTrashUndo, showDeferredTrashUndo, trashRunsNotice } from './process-runs.js';
 export { isPastRun, runProgress, stoppedWithRun };
 
 
@@ -505,6 +505,7 @@ export function workFolderView() {
     activePanel: projectTabFromAddress(),
     isProcessing: false,
     deletingId: null,
+    ...trashRunsNotice(),
     pendingTaskDelete: null,
     pendingItemDelete: null,
     childProjectModel: {
@@ -568,6 +569,7 @@ export function workFolderView() {
         delete document.documentElement.dataset.sidebar;
       }
       this.listenToTaskCard();
+      showDeferredTrashUndo(() => window.location.reload());
       this.fetchDocuments();
       this.fetchFiledItems();
       this.fetchOverview().then(() => this.loadProjectExtras());
@@ -931,8 +933,9 @@ export function workFolderView() {
       if (this.deletingId) return;
       this.deletingId = this.folder.id;
       api.delete(`/work-folders/${this.folder.id}`)
-        .then(() => {
-          toast.show(__('Folder deleted.'), 'ti ti-trash');
+        .then((response) => {
+          // The page it leaves for says so, and offers the way back (18/12).
+          deferTrashUndo(this.folder.id, response.data?.paused_runs || []);
           window.location.href = this.parentFolderHref() || '/app/work-folders';
         })
         .catch(() => {

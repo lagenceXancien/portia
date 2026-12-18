@@ -5,6 +5,7 @@ import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
 import { folderMover, inviteToTeam } from './work-folder.js';
 import { filedCard, isCreation } from './project-page.js';
+import { offerTrashUndo, showDeferredTrashUndo, trashRunsNotice } from './process-runs.js';
 
 /**
  * « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): the person's projects first, then one section
@@ -59,6 +60,7 @@ export const projectsList = () => ({
   managed: null,
   managedName: '',
   trashTarget: null,
+  ...trashRunsNotice(),
   purgeTarget: null,
   deletingId: null,
 
@@ -67,6 +69,7 @@ export const projectsList = () => ({
     this.trash = params.get('show') === 'trash' || params.get('view') === 'trash';
     this.load();
     this.loadUnfiled();
+    showDeferredTrashUndo(() => this.load());
     // A team is made by the workspace's owner and managers (trou n°7).
     api.get('/work-folders/paths', {}, { errorHandler: false })
       .then((response) => {
@@ -523,9 +526,10 @@ export const projectsList = () => ({
     if (!folder || this.isProcessing) return;
     this.isProcessing = true;
     api.delete(`/work-folders/${folder.id}`)
-      .then(() => {
+      .then((response) => {
         window.modal.close();
-        toast.show(__('Sent to the trash.'), 'ti ti-trash');
+        // Its runs are paused with it (18/12); « Undo » brings both back as they were.
+        offerTrashUndo(folder.id, response.data?.paused_runs || [], () => this.load());
         this.managed = null;
         this.load();
       })

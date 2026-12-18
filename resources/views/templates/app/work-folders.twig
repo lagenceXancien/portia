@@ -599,7 +599,9 @@
 		message: __('Delete :title?'),
 		details: __('It goes to the trash: you can restore it for 30 days.'),
 		cancel_label: p__('button', 'Cancel'),
-		confirm_label: p__('button', 'Delete')
+		confirm_label: p__('button', 'Delete'),
+			notice: 'snippets/project/trash-runs.twig',
+			confirm_expr: "trashRuns ? " ~ (p__('button', 'Pause and delete')|json_encode) ~ " : " ~ (p__('button', 'Delete')|json_encode)
 	} %}
 
 	{% include "sections/delete-modal.twig" with {

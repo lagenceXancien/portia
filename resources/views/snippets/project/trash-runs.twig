@@ -1,0 +1,18 @@
+{# What a project's trash pauses (18/12): said in the window that confirms the deletion, in the neutral grey of a
+   piece of information. Takes _resource, the folder about to go (sections/delete-modal.twig); asked again each
+   time the window opens, a run may have resumed since. #}
+<div x-effect="loadTrashRuns({{ _resource }})"
+	@modal-opened.window="$event.detail.name === '{{ name }}' && loadTrashRuns({{ _resource }})">
+	<template x-if="trashRuns">
+		<div class="flex gap-3 items-start p-3 mt-1 text-sm rounded-tile border border-line-dimmed bg-intermediate/60" data-testid="trash-runs">
+			<i class="mt-0.5 text-base ti ti-player-pause text-content-dimmed" aria-hidden="true"></i>
+			<div class="flex flex-col gap-0.5 min-w-0">
+				<span class="font-medium text-content" x-text="trashRuns.count === 1 ? {{ __('1 process under way will be paused')|json_encode|e('html_attr') }} : {{ __(':count processes under way will be paused')|json_encode|e('html_attr') }}.replace(':count', trashRuns.count)"></span>
+				<span class="truncate text-content-dimmed" x-show="trashRuns.count === 1"
+					x-text="[trashRuns.name, trashRuns.total > 0 ? {{ __(':done of :total steps')|json_encode|e('html_attr') }}.replace(':done', trashRuns.done).replace(':total', trashRuns.total) : ''].filter(Boolean).join(' · ')"></span>
+				<span class="text-content-dimmed" x-show="trashRuns.mine > 0 || trashRuns.agents > 0"
+					x-text="[trashRuns.mine > 0 ? (trashRuns.mine === 1 ? {{ __('1 step waits for you')|json_encode|e('html_attr') }} : {{ __(':count steps wait for you')|json_encode|e('html_attr') }}.replace(':count', trashRuns.mine)) : '', trashRuns.agents > 0 ? (trashRuns.agents === 1 ? {{ __('1 Agent at work will stop')|json_encode|e('html_attr') }} : {{ __(':count Agents at work will stop')|json_encode|e('html_attr') }}.replace(':count', trashRuns.agents)) : ''].filter(Boolean).join(' · ')"></span>
+			</div>
+		</div>
+	</template>
+</div>

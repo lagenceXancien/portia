@@ -25,6 +25,7 @@ final class TrashResourceRequestHandler extends AccessApi implements RequestHand
         private AccessResourceDescriptorFactory $descriptors,
         private AccessDecisionService $access,
         private ResourceTrashService $trash,
+        private ?\Presentation\Services\ProcessRuns $runs = null,
     ) {
     }
 
@@ -46,6 +47,11 @@ final class TrashResourceRequestHandler extends AccessApi implements RequestHand
                 previous: $exception,
             );
         }
+        // A folder's runs under way wait with it (18/12), whichever door sent it to the trash.
+        if ($resource instanceof \WorkFolder\Domain\Entities\WorkFolderEntity) {
+            $this->runs?->pauseUnder($resource, $actor);
+        }
+
         return new EmptyResponse();
     }
 }

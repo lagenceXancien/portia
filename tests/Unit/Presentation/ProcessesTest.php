@@ -265,6 +265,52 @@ final class ProcessesTest extends TestCase
         self::assertSame(WorkFolderTaskStatus::CANCELLED, $closed['00000000-0000-0000-0000-0000000000aa'] ?? null);
     }
 
+    public function testAProjectInTheTrashPausesItsRunWhichOnlyAHandResumes(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $briefDone = false;
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$briefDone): ?string {
+            return $node['type'] === 'start' || ($node['type'] === 'task' && $briefDone) ? 'next' : null;
+        });
+        // The brief has an Agent at work: the pause stops it, the resume starts its step again.
+        $started = 0;
+        $steps->method('start')->willReturnCallback(static function (array $run, array $node) use (&$started): array {
+            return $node['id'] === 'brief' ? ['mission_id' => 'mission-' . ++$started] : [];
+        });
+        $steps->expects(self::once())->method('stopMission')->with(self::anything(), 'mission-1')->willReturn(true);
+        $steps->method('localized')->willReturn('');
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertCount(1, $runs->liveUnder($folder));
+        // Only an Agent at work right now counts as one the pause would stop.
+        $steps->method('agentAtWork')->willReturnOnConsecutiveCalls(true, false);
+        self::assertSame(1, $runs->agentsAtWork($runs->liveUnder($folder), $folder));
+        self::assertSame(0, $runs->agentsAtWork($runs->liveUnder($folder), $folder));
+
+        self::assertSame([$run['id']], $runs->pauseUnder($folder, $owner));
+        $run = $runs->get($run['id'], $run['workspace_id']);
+        self::assertSame('paused', $run['status']);
+        self::assertNotNull($runs->view($run)['paused_at']);
+        self::assertSame([], $runs->liveUnder($folder));
+
+        self::assertTrue($run['payload']['steps']['brief']['stopped_by_pause']);
+
+        // A paused run does not move, whoever asks.
+        $run = $runs->advance($run);
+        self::assertSame('mission-1', $run['payload']['steps']['brief']['mission_id']);
+
+        $run = $runs->resume($run, $owner);
+        self::assertSame('active', $run['status']);
+        self::assertNull($runs->view($run)['paused_at']);
+        self::assertSame('mission-2', $run['payload']['steps']['brief']['mission_id']);
+        self::assertArrayNotHasKey('stopped_by_pause', $run['payload']['steps']['brief']);
+
+        $briefDone = true;
+        $run = $runs->advance($run);
+        self::assertSame('done', $run['payload']['steps']['brief']['status']);
+        self::assertSame('active', $run['payload']['steps']['check']['status']);
+    }
+
     public function testAStepNoOneCanTakeStopsTheRunAndTellsTheLauncher(): void
     {
         [$runs, $templates, $folder, $owner, $steps] = $this->engine();

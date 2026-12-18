@@ -284,6 +284,74 @@ export function runProgress(items, run = null) {
   return { items: counted, done, total, current, percent };
 }
 
+/**
+ * What a folder's trash would pause (18/12), for the window that confirms the deletion: how many runs, the first
+ * one's name and progress, what waits for the reader and how many Agents are at work. Null when nothing runs.
+ */
+export async function runsUnderTrash(folderId) {
+  try {
+    const data = (await api.get(`/work-folders/${folderId}/processes`, { under: 1 }, { errorHandler: false })).data;
+    const runs = data.runs || [];
+    if (!runs.length) return null;
+    const items = (run) => liveReadingOrder(run).map((node) => ({ node, step: run.steps?.[node.id] || null }));
+    const first = runProgress(items(runs[0]), runs[0]);
+    const active = runs.flatMap(items).filter((item) => item.step?.status === 'active');
+    return {
+      count: runs.length,
+      name: runs[0].name,
+      done: first.done,
+      total: first.total,
+      // An Agent that asks waits for its person; only the server knows which Agents are at work right now.
+      mine: active.filter((item) => (item.node.type !== 'agent' || item.step.asking) && (item.step.assignee === data.me || (item.step.assignees || []).includes(data.me))).length,
+      agents: data.agents_at_work || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** For the pages that send a folder to the trash: `trashRuns` is what the window says will be paused. */
+export const trashRunsNotice = () => ({
+  trashRuns: null,
+  async loadTrashRuns(folder) {
+    this.trashRuns = null;
+    if (folder?.id) this.trashRuns = await runsUnderTrash(folder.id);
+  },
+});
+
+/** A deletion undone at once: the folder comes back and its runs go on, as if nothing had happened. */
+export async function undoTrash(folderId, pausedRuns = []) {
+  await api.post(`/access/work_folder/${folderId}/restore`);
+  await Promise.all(pausedRuns.map((id) => api.post(`/processes/runs/${id}/resume`, { node: '' }, { errorHandler: false }).catch(() => {})));
+}
+
+const UNDO_KEY = 'trash-undo';
+
+/** What follows a folder sent to the trash: the message, and « Undo » which brings it and its runs back. */
+export function offerTrashUndo(folderId, pausedRuns, done) {
+  toast.show(
+    pausedRuns.length === 0 ? __('Sent to the trash.') : (pausedRuns.length === 1 ? __('Sent to the trash. Its process is paused.') : __('Sent to the trash. Its processes are paused.')),
+    'ti ti-trash',
+    { label: __('Undo'), run: () => undoTrash(folderId, pausedRuns).then(done) },
+  );
+}
+
+/** A project deleted from its own page leaves for another one (18/12): the message waits for it there. */
+export function deferTrashUndo(folderId, pausedRuns) {
+  sessionStorage.setItem(UNDO_KEY, JSON.stringify({ id: folderId, paused: pausedRuns }));
+}
+
+/** Shows the message a deletion left for this page, once. */
+export function showDeferredTrashUndo(done) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(UNDO_KEY) || 'null');
+    sessionStorage.removeItem(UNDO_KEY);
+    if (kept?.id) offerTrashUndo(kept.id, kept.paused || [], done);
+  } catch {
+    sessionStorage.removeItem(UNDO_KEY);
+  }
+}
+
 /** Still under way: shown first. Done, stopped: set apart, unfolded on demand. */
 export function isPastRun(run) {
   return !['active', 'blocked'].includes(run?.status);
@@ -405,6 +473,25 @@ export const folderProcesses = (initialFolderId) => ({
     return this.currentRuns().length + (this.agents || []).length;
   },
 
+  /** Paused with their project in the trash (18/12): they wait for « Resume ». */
+  pausedRuns() {
+    return this.runs.filter((run) => run.status === 'paused');
+  },
+
+  async resumeRun(run) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await api.post(`/processes/runs/${run.id}/resume`, { node: '' }, { errorHandler: false });
+      await this.load();
+      this.notifyRunUpdated(run);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
   filteredCurrentRuns() {
     const query = String(this.q || '').trim().toLowerCase();
     return this.sortedCurrentRuns().filter((run) => {
@@ -483,7 +570,7 @@ export const folderProcesses = (initialFolderId) => ({
     const p = this.progress(run);
     const info = this.phasesInfo(run);
     const parts = [];
-    if (['done', 'cancelled', 'blocked'].includes(run.status)) {
+    if (['done', 'cancelled', 'blocked', 'paused'].includes(run.status)) {
       parts.push(this.runLabel(run));
     }
     if (info.hasNamedPhases && info.phases.length > 1 && ['active', 'blocked'].includes(run.status)) {
@@ -1030,6 +1117,7 @@ export const folderProcesses = (initialFolderId) => ({
       done: p__('process', 'Finished'),
       blocked: p__('process', 'Stopped'),
       cancelled: p__('process', 'Cancelled'),
+      paused: p__('process', 'Paused'),
     }[run.status] || run.status;
   },
 

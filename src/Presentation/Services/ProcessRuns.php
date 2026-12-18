@@ -2328,6 +2328,138 @@ class ProcessRuns
         return $run;
     }
 
+    /**
+     * How many Agents are at work in these runs right now: what a pause would really stop (18/12).
+     *
+     * @param list<array<string, mixed>> $runs
+     */
+    public function agentsAtWork(array $runs, WorkFolderEntity $folder): int
+    {
+        $count = 0;
+        foreach ($runs as $run) {
+            foreach ((array) $run['payload']['steps'] as $step) {
+                $missionId = (string) ($step['mission_id'] ?? '');
+                if (($step['status'] ?? '') === 'active' && $missionId !== '') {
+                    $count += (int) $this->steps->agentAtWork($folder->getWorkspace(), $missionId);
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * The runs under way in a folder and in what is under it (18/12): those its trash pauses, and what the
+     * confirmation window names before anyone deletes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function liveUnder(WorkFolderEntity $folder): array
+    {
+        $ids = self::treeIds($folder);
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $live = [];
+        $offset = 0;
+        do {
+            $batch = $this->store->listByStatuses(self::KIND, $workspaceId, ['active', 'blocked'], 500, $offset);
+            foreach ($batch as $run) {
+                $payload = $run['payload'];
+                $homes = [(string) ($payload['folder_id'] ?? ''), (string) ($payload['task_folder_id'] ?? '')];
+                if (isset($ids[$homes[0]]) || isset($ids[$homes[1]])) {
+                    $live[] = $run;
+                }
+            }
+            $size = count($batch);
+            $offset += $size;
+        } while ($size === 500);
+
+        return $live;
+    }
+
+    /** @return array<string, true> */
+    private static function treeIds(WorkFolderEntity $folder): array
+    {
+        $ids = [(string) $folder->getId() => true];
+        foreach ($folder->getChildren() as $child) {
+            $ids += self::treeIds($child);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * A project in the trash pauses its runs (essai 17/12: the run went on, its tasks and its Agents with it, for a
+     * project no one could see). Paused, not stopped: the trash gives 30 days to restore, and a stopped run cannot
+     * come back. Nothing moves until someone resumes it; an Agent at work is stopped, best effort.
+     *
+     * @return list<string> the runs paused, for whoever undoes the deletion at once
+     */
+    public function pauseUnder(WorkFolderEntity $folder, UserEntity $actor): array
+    {
+        $paused = [];
+        foreach ($this->liveUnder($folder) as $run) {
+            try {
+                $run['payload']['paused'] = ['at' => time(), 'by' => (string) $actor->getId()];
+                $run['status'] = 'paused';
+                $run = $this->store->save($run);
+                $paused[] = (string) $run['id'];
+            } catch (Throwable $error) {
+                error_log('process run ' . $run['id'] . ' pause: ' . $error->getMessage());
+                continue;
+            }
+            // An Agent stopped at work starts its step again when the run resumes: the pause is not its failure.
+            $stopped = false;
+            foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+                if (
+                    ($step['status'] ?? '') === 'active' && !empty($step['mission_id'])
+                    && $this->steps->stopMission($folder->getWorkspace(), (string) $step['mission_id'], $actor)
+                ) {
+                    $run['payload']['steps'][$nodeId]['stopped_by_pause'] = true;
+                    $stopped = true;
+                }
+            }
+            if ($stopped) {
+                try {
+                    $run = $this->store->save($run);
+                } catch (Throwable $error) {
+                    error_log('process run ' . $run['id'] . ' pause: ' . $error->getMessage());
+                }
+            }
+            $this->recordTimeline($run, $this->steps->localized($actor, static fn (): string => __(
+                'Process “:name” paused: its project is in the trash',
+                [':name' => trim((string) ($run['payload']['name'] ?? ''))],
+            )), 'ti-player-pause');
+        }
+
+        return $paused;
+    }
+
+    /** Resumes a run its project's trash paused: it takes up where it stood, by hand only. */
+    public function resume(array $run, UserEntity $person): array
+    {
+        if ($run['status'] !== 'paused') {
+            return $run;
+        }
+        unset($run['payload']['paused']);
+        $run['status'] = self::status($run);
+        $run['next_at'] = time();
+        // The Agents the pause stopped take their step up again, with a new work (18/12).
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+            if (!empty($step['stopped_by_pause']) && ($step['status'] ?? '') === 'active') {
+                $run = $this->activate($run, (string) $nodeId, $folder, $taskFolder, $launcher);
+            }
+        }
+        $run['status'] = self::status($run);
+        $run = $this->store->save($run);
+        $this->recordTimeline($run, $this->steps->localized($person, static fn (): string => __(
+            'Process “:name” resumed',
+            [':name' => trim((string) ($run['payload']['name'] ?? ''))],
+        )), 'ti-player-play');
+
+        return $this->advance($run);
+    }
+
     public function get(string $runId, string $workspaceId): array
     {
         try {
@@ -2454,6 +2586,7 @@ class ProcessRuns
             'steps' => (object) self::withReminders($run), 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
             'conversation_id' => $payload['conversation_id'] ?? null,
+            'paused_at' => $payload['paused']['at'] ?? null,
         ];
     }
 

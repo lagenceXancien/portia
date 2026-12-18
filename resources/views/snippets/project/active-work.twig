@@ -2,10 +2,18 @@
    one quiet clickable status line under the Project metadata opening the shared V5 #sidebar drawer (no stacked cards). #}
 <div class="min-w-0"
 	x-data="folderProcesses(folder.id)"
-	x-show="activeWorkTotal() > 0"
+	x-show="activeWorkTotal() > 0 || pausedRuns().length > 0"
 	x-cloak
 	data-testid="project-active-work">
-	<button type="button"
+	{# Back from the trash (18/12): its runs wait, paused, for a hand to resume them. #}
+	<template x-for="run in pausedRuns()" :key="run.id">
+		<div class="flex gap-2 items-center py-0.5 text-sm text-content-dimmed" data-testid="project-paused-run">
+			<i class="ti ti-player-pause shrink-0" aria-hidden="true"></i>
+			<span class="min-w-0 truncate" x-text="{{ __('“:name” is paused')|json_encode|e('html_attr') }}.replace(':name', run.name)" x-tooltip.raw="{{ __('Paused since its project went to the trash.') }}"></span>
+			<button type="button" class="button button-xs button-outline shrink-0" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
+		</div>
+	</template>
+	<button type="button" x-show="activeWorkTotal() > 0"
 		class="inline-flex flex-wrap gap-x-1.5 gap-y-0.5 items-center text-sm transition-colors cursor-pointer text-content-dimmed hover:text-content"
 		@click="openProjectRunsPane()"
 		data-testid="project-runs-see-all">

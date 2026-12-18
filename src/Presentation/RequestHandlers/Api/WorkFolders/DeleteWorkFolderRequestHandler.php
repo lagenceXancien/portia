@@ -27,6 +27,7 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderService $service,
         private ?ResourceTrashService $trash = null,
+        private ?\Presentation\Services\ProcessRuns $runs = null,
     ) {
     }
 
@@ -35,8 +36,12 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_DELETE);
 
         if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
-            ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
-                ->trash($request->getAttribute(\User\Domain\Entities\UserEntity::class), $folder);
+            $actor = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
+            // One exception type less to know (18/12): this guard is outside the try below, nothing catches it.
+            ($this->trash ?? throw new InvalidArgumentException('Resource trash service is unavailable.'))
+                ->trash($actor, $folder);
+            // Its runs under way wait with it (18/12).
+            $paused = $this->runs?->pauseUnder($folder, $actor) ?? [];
         } else {
             try {
                 $this->service->assertCanDelete($folder);
@@ -50,6 +55,6 @@ class DeleteWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             $this->folders->remove($folder)->flush();
         }
 
-        return new JsonResponse(['deleted' => true]);
+        return new JsonResponse(['deleted' => true, 'paused_runs' => $paused ?? []]);
     }
 }

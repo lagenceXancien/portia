@@ -55468,3 +55468,50 @@ msgstr "Où en est le projet maintenant. Ce qui est décidé ici, et dans les do
 
 msgid "This meeting is still to come: the step waits until it has been held."
 msgstr "Cette réunion n'a pas encore eu lieu : l'étape attend qu'elle soit tenue."
+
+msgid "Process “:name” paused: its project is in the trash"
+msgstr "Processus « :name » mis en pause : son projet est à la corbeille"
+
+msgid "Process “:name” resumed"
+msgstr "Processus « :name » repris"
+
+msgid "Restore the project first."
+msgstr "Restaurez d’abord le projet."
+
+msgid "Sent to the trash. Its process is paused."
+msgstr "Mis à la corbeille. Son processus est en pause."
+
+msgid "Sent to the trash. Its processes are paused."
+msgstr "Mis à la corbeille. Ses processus sont en pause."
+
+msgid "1 process under way will be paused"
+msgstr "1 processus en cours sera mis en pause"
+
+msgid ":count processes under way will be paused"
+msgstr ":count processus en cours seront mis en pause"
+
+msgid "1 step waits for you"
+msgstr "1 étape vous attend"
+
+msgid ":count steps wait for you"
+msgstr ":count étapes vous attendent"
+
+msgid "1 Agent at work will stop"
+msgstr "1 Agent au travail s’arrêtera"
+
+msgid ":count Agents at work will stop"
+msgstr ":count Agents au travail s’arrêteront"
+
+msgctxt "button"
+msgid "Pause and delete"
+msgstr "Mettre en pause et supprimer"
+
+msgid "“:name” is paused"
+msgstr "« :name » est en pause"
+
+msgid "Paused since its project went to the trash."
+msgstr "En pause depuis la mise à la corbeille de son projet."
+
+msgctxt "process"
+msgid "Paused"
+msgstr "En pause"
