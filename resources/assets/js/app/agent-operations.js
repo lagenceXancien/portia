@@ -170,6 +170,8 @@ export function editsFrom(fields = []) {
 export function operationFields(operation) {
     const rows = [];
     const context = operation.context || {};
+    // What the action bears on, first (essai 17/12: a move said where to, not what).
+    if (context.subject) rows.push({ key: __('Document'), value: String(context.subject) });
 
     const walk = (value, path, key = null) => {
         if (key !== null && TECHNICAL_KEYS.has(key)) {

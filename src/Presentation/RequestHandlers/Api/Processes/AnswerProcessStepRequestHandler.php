@@ -24,7 +24,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * by whoever launched it or a manager.
  */
 #[Route(
-    path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill'
+    path: '/runs/[uuid:id]/[advance|approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill'
         . '|cancel|resume|retry|pass|grant|reassign:action]',
     method: RequestMethod::POST,
 )]
@@ -52,6 +52,17 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
             return new JsonResponse($this->runs->view($this->runs->cancel($run)));
+        }
+        if ($action === 'advance') {
+            // Its Agent has just finished under the eyes of whoever watches (18/12): the run takes the step up
+            // now, not at the scheduler's next minute. Two rounds at once: the first one wins, the other reads.
+            try {
+                $run = $run['status'] === 'active' ? $this->runs->advance($run) : $run;
+            } catch (\Throwable) {
+                $run = $this->runs->get((string) $run['id'], (string) $run['workspace_id']);
+            }
+
+            return new JsonResponse($this->runs->view($run));
         }
         if ($action === 'resume') {
             // A run paused with its project in the trash (18/12): resumed by hand, once the project is back.
