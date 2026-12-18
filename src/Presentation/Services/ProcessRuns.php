@@ -806,6 +806,7 @@ class ProcessRuns
             string $taskId,
             ?string $helperLabel = null,
             ?string $helperPrompt = null,
+            bool $confirm = false,
         ) use ($run, $edges, $launcher, $folderName, $folderId): array {
             $type = (string) ($node['type'] ?? '');
             $stepLabel = trim((string) ($node['label'] ?? ''));
@@ -921,7 +922,7 @@ class ProcessRuns
                 'label' => $resolvedLabel,
                 'kind' => 'prompt',
                 'prompt' => $resolvedPrompt,
-                'primary' => false,
+                'primary' => $confirm,
             ];
 
             if ($type === 'document' && !empty($step['document_id'])) {
@@ -939,7 +940,8 @@ class ProcessRuns
                 ];
             }
 
-            return [$openTaskItem(true), $helperItem];
+            // Said ahead (18/12): the person's own decision, to confirm in one click, comes first.
+            return $confirm ? [$helperItem, $openTaskItem(false)] : [$openTaskItem(true), $helperItem];
         };
 
         // 1. Chronological log of automatic silent steps & freshly completed Agent steps from THIS advance.
@@ -1065,6 +1067,7 @@ class ProcessRuns
                             $bundledTaskInfo['task_id'],
                             $composed['helper_label'] ?? null,
                             $composed['helper_prompt'] ?? null,
+                            $composed['confirm'] ?? false,
                         );
                     }
 
@@ -1228,6 +1231,7 @@ class ProcessRuns
                                     $stepTaskId,
                                     $composed['helper_label'] ?? null,
                                     $composed['helper_prompt'] ?? null,
+                                    $composed['confirm'] ?? false,
                                 ),
                                 'deliverables' => [],
                                 'speaker' => null,
