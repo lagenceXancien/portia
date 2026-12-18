@@ -60,7 +60,8 @@ export class Toast extends HTMLElement {
         if (action?.label && typeof action.run === 'function') {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'font-semibold whitespace-nowrap ms-2 text-accent dark:text-button-content hover:opacity-80';
+            // In the toast's own colour, underlined (18/12): the accent red was hard to read on the anthracite.
+            button.className = 'font-semibold whitespace-nowrap ms-2 underline underline-offset-2 hover:opacity-80';
             button.textContent = action.label;
             button.addEventListener('click', (event) => {
                 event.stopPropagation();
@@ -73,7 +74,8 @@ export class Toast extends HTMLElement {
         setTimeout(() =>
             this.dataset.open = true, 100)
 
-        this.timer = setTimeout(() => this.hide(), 5000);
+        // A message that offers a way back stays long enough to be reached.
+        this.timer = setTimeout(() => this.hide(), action ? 8000 : 5000);
     }
 
     hide() {
