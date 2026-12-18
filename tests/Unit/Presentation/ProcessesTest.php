@@ -282,6 +282,10 @@ final class ProcessesTest extends TestCase
         $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
         $run = $runs->launch($process['id'], $folder, $owner);
         self::assertCount(1, $runs->liveUnder($folder));
+        // Only an Agent at work right now counts as one the pause would stop.
+        $steps->method('agentAtWork')->willReturnOnConsecutiveCalls(true, false);
+        self::assertSame(1, $runs->agentsAtWork($runs->liveUnder($folder), $folder));
+        self::assertSame(0, $runs->agentsAtWork($runs->liveUnder($folder), $folder));
 
         self::assertSame([$run['id']], $runs->pauseUnder($folder, $owner));
         $run = $runs->get($run['id'], $run['workspace_id']);

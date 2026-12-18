@@ -301,8 +301,9 @@ export async function runsUnderTrash(folderId) {
       name: runs[0].name,
       done: first.done,
       total: first.total,
-      mine: active.filter((item) => item.node.type !== 'agent' && (item.step.assignee === data.me || (item.step.assignees || []).includes(data.me))).length,
-      agents: active.filter((item) => item.node.type === 'agent').length,
+      // An Agent that asks waits for its person; only the server knows which Agents are at work right now.
+      mine: active.filter((item) => (item.node.type !== 'agent' || item.step.asking) && (item.step.assignee === data.me || (item.step.assignees || []).includes(data.me))).length,
+      agents: data.agents_at_work || 0,
     };
   } catch {
     return null;

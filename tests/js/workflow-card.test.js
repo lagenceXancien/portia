@@ -38,8 +38,13 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
 
   it('says what a project in the trash pauses, and resumes a paused run by hand (18/12)', async () => {
     const agent = { ...run, nodes: [...run.nodes, { id: 'write', type: 'agent' }], steps: { ...run.steps, write: { status: 'active' } } };
-    mocks.get.mockResolvedValue({ data: { runs: [agent], me: 'me' } });
+    mocks.get.mockResolvedValue({ data: { runs: [agent], agents_at_work: 1, me: 'me' } });
     expect(await runsUnderTrash('p-1')).toEqual({ count: 1, name: 'Devis', done: 1, total: 3, mine: 1, agents: 1 });
+    // An Agent whose step is open but who has finished its turn is not announced as stopping.
+    mocks.get.mockResolvedValue({ data: { runs: [agent], agents_at_work: 0, me: 'me' } });
+    expect((await runsUnderTrash('p-1')).agents).toBe(0);
+    mocks.get.mockResolvedValue({ data: { runs: [agent], agents_at_work: 1, me: 'me' } });
+    await runsUnderTrash('p-1');
     expect(mocks.get).toHaveBeenCalledWith('/work-folders/p-1/processes', { under: 1 }, { errorHandler: false });
     mocks.get.mockResolvedValue({ data: { runs: [], me: 'me' } });
     expect(await runsUnderTrash('p-1')).toBeNull();

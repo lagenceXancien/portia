@@ -38,8 +38,11 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
 
         // « ?under=1 » (18/12): the runs under way here and below, for the window that confirms a deletion.
         if (($request->getQueryParams()['under'] ?? '') === '1') {
+            $live = $this->runs->liveUnder($folder);
+
             return new JsonResponse([
-                'runs' => array_map($this->runs->view(...), $this->runs->liveUnder($folder)),
+                'runs' => array_map($this->runs->view(...), $live),
+                'agents_at_work' => $this->runs->agentsAtWork($live, $folder),
                 'me' => (string) $user->getId(),
             ]);
         }
