@@ -121,6 +121,41 @@ final class AgentQuestionTaskTest extends TestCase
     }
 
     /** Verrou 1 (07/12): an action waiting for approval in a process step becomes a task its assignee decides. */
+    /** Essai 17/12: the chat tells every question of the Agent and hands all the answers on, for its assignee only. */
+    public function testTheChatHandsThePersonsAnswersToTheAgent(): void
+    {
+        [$mission, $operation] = $this->asking();
+        $task = new WorkFolderTaskEntity($this->folder, 'Question', new DocumentEntity($this->workspace, $this->owner, new Model(null), new Title('Question')), $this->owner);
+        $arguments = $operation['payload']['arguments'];
+        $task->setAssignee($this->owner)->setMetadata(['process_name' => 'Chiffreur', 'agent_question' => [
+            'mission_id' => $mission['id'], 'operation_id' => $operation['id'], 'fingerprint' => 'fp-1',
+        ] + $arguments]);
+        $this->store->create(ProcessSteps::AGENT_QUESTION, $mission['workspace_id'], $mission['owner_id'], $operation['id'],
+            ['task_id' => (string) $task->getId()], $mission['id'], 'active');
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        foreach (['filterByWorkspace', 'filterByAssignee', 'open', 'add'] as $method) { $tasks->method($method)->willReturnSelf(); }
+        $tasks->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$task]));
+        $tasks->method('ofId')->willReturn($task);
+        $gateway = (new \ReflectionProperty(MissionsRequestHandler::class, 'operations'))->getValue($this->handler($tasks));
+        $questions = new \AgentWork\Application\AgentQuestions($tasks, $this->store, $gateway);
+
+        self::assertSame([$task], $questions->waitingFor($this->owner, $this->folder));
+        self::assertSame(['Quelle est l’adresse du client ?', 'Quel budget ?'], array_column($questions::view($task)['questions'], 'question'));
+        try {
+            $questions->answer($task, new UserEntity(new Email('stranger@example.test'), new FirstName('Paul'), new LastName('Kouassi')), ['x', 'y']);
+            self::fail('someone else cannot answer');
+        } catch (MissionException) {
+            self::assertSame('waiting_answer', $this->store->get($operation['id'])['status']);
+        }
+
+        self::assertTrue($questions->answer($task, $this->owner, ['12 rue des Jardins', '10 000 €']));
+        $output = $this->store->get($operation['id'])['payload']['result']['output'];
+        self::assertStringContainsString('12 rue des Jardins', $output);
+        self::assertSame(['10 000 €'], json_decode($output, true)['more'][0]['selected']);
+        self::assertSame(WorkFolderTaskStatus::DONE, $task->getStatus());
+        self::assertFalse($questions->answer($task, $this->owner, ['encore', 'encore']), 'answered once');
+    }
+
     public function testAnApprovalAProcessStepWaitsForBecomesATaskItsAssigneeDecides(): void
     {
         $ws = (string) $this->workspace->getId();

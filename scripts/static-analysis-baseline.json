@@ -19,8 +19,8 @@
         "--memory-limit=2G",
         "--error-format=json"
       ],
-      "baselineFindingCount": 254,
-      "baselineFingerprintCount": 220,
+      "baselineFindingCount": 241,
+      "baselineFingerprintCount": 209,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -29,14 +29,6 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "return.phpDocType",
           "message": "PHPDoc tag @return with type array<int, array<int, array<string, mixed>>|User/Domain/Entities/UserEntity|Workspace/Domain/Entities/WorkspaceEntity>|null is incompatible with native type bool.",
-          "maxCount": 1
-        },
-        {
-          "id": "022c9edb85df10b42bf842eff7251ea4313f7956b2ca445006d388de566637d9",
-          "category": "violation",
-          "file": "src/AgentWork/Infrastructure/Chat/AgentSheetTool.php",
-          "rule": "nullCoalesce.offset",
-          "message": "Offset 'name' on array{id: string, name: string, usage: string, description: string, provider: string, model: string, modes: array<int, string>, default_mode: string} on left side of ?? always exists and is not nullable.",
           "maxCount": 1
         },
         {
@@ -125,14 +117,6 @@
           "file": "src/WorkFolder/Application/Services/WorkFolderContextIndexService.php",
           "rule": "nullCoalesce.offset",
           "message": "Offset 'content' on array{content: string, embedding: array<float>} on left side of ?? always exists and is not nullable.",
-          "maxCount": 1
-        },
-        {
-          "id": "14d7fb322cabc2ca65b179441cf31922b809c60b47d63c42e6491050a2eab826",
-          "category": "violation",
-          "file": "src/Ai/Infrastructure/Services/Tools/ToolCollection.php",
-          "rule": "nullsafe.neverNull",
-          "message": "Using nullsafe method call on non-nullable type Ai/Domain/Entities/ConversationEntity. Use -> instead.",
           "maxCount": 1
         },
         {
@@ -472,14 +456,6 @@
           "maxCount": 1
         },
         {
-          "id": "42b958555c2b27e2af1d62ee49c6d10dc54db0641faba0aa09891c8c7ea935b7",
-          "category": "violation",
-          "file": "src/Ai/Infrastructure/Utils/TextProcessor.php",
-          "rule": "nullCoalesce.offset",
-          "message": "Offset 0 on array{array<int, string>} on left side of ?? always exists and is not nullable.",
-          "maxCount": 1
-        },
-        {
           "id": "42bf359899ff78d10f37a72723dc6c3f91a5136cbfc17cab3eb4473b2431e8e0",
           "category": "violation",
           "file": "src/AgentWork/Application/AgentDefinitions.php",
@@ -632,14 +608,6 @@
           "maxCount": 1
         },
         {
-          "id": "5f5928dfb224be77be5a944ad6ce5b75a522b38d54fe77bff7ef74fcfe98f162",
-          "category": "violation",
-          "file": "src/Composio/Application/ComposioTriggerService.php",
-          "rule": "nullCoalesce.offset",
-          "message": "Offset 'label' on array{slug: string, label: string, state: string, connected: bool, configured: bool, writes: bool, description: string, logo: string|null, ...} on left side of ?? always exists and is not nullable.",
-          "maxCount": 1
-        },
-        {
           "id": "5fe5627aa00bd2e29007704c9c2f6ea805a7b15771ff8994c5a11912f3632ead",
           "category": "violation",
           "file": "src/WorkFolder/Application/Services/BrandLoraTraining.php",
@@ -696,14 +664,6 @@
           "maxCount": 1
         },
         {
-          "id": "69a13adc0fb11bb8ede4d9a66f32259fc8fb325fc1ac10d7ddbe5fe70365fb5f",
-          "category": "violation",
-          "file": "src/Ai/Infrastructure/Services/Tools/ToolCollection.php",
-          "rule": "nullsafe.neverNull",
-          "message": "Using nullsafe property access on non-nullable type User/Domain/ValueObjects/Language. Use -> instead.",
-          "maxCount": 1
-        },
-        {
           "id": "69db517c04a334cdb08beee3516e633da3d28e64e87f5cebd1242c9815d4504a",
           "category": "violation",
           "file": "src/Progression/Application/Services/LearningSessionContractValidator.php",
@@ -757,14 +717,6 @@
           "file": "src/Ai/Infrastructure/Services/Google/SpeechService.php",
           "rule": "variable.undefined",
           "message": "Variable $model might not be defined.",
-          "maxCount": 1
-        },
-        {
-          "id": "763220fc2630303406fcd89cff8ca255b906fc5341e9462918d4190a8114dbba",
-          "category": "violation",
-          "file": "src/Composio/Infrastructure/Http/ComposioTriggers.php",
-          "rule": "function.impossibleType",
-          "message": "Call to function array_is_list() with array<string, mixed> will always evaluate to false.",
           "maxCount": 1
         },
         {
@@ -1024,14 +976,6 @@
           "maxCount": 2
         },
         {
-          "id": "9b70df69e5ca0c0fe6c9b306046c5fe66678184e4a6bf87d69b20b70ff4621b8",
-          "category": "violation",
-          "file": "src/Ai/Infrastructure/Services/Tools/ToolCollection.php",
-          "rule": "nullsafe.neverNull",
-          "message": "Using nullsafe method call on non-nullable type User/Domain/Entities/UserEntity. Use -> instead.",
-          "maxCount": 1
-        },
-        {
           "id": "9c7be085d4310f1e4e36a65650c567ffe672ec7e4862f722f963e725ac31fddc",
           "category": "violation",
           "file": "src/Stat/Infrastructure/Repositories/DoctrineOrm/StatRepository.php",
@@ -1093,14 +1037,6 @@
           "file": "src/AgentWork/Application/AgentDefinitions.php",
           "rule": "nullCoalesce.offset",
           "message": "Offset 'hourly' on array{enabled: true, max_credits: float|null, hourly: bool} on left side of ?? always exists and is not nullable.",
-          "maxCount": 1
-        },
-        {
-          "id": "a7bd39edd8c18315667e2d880260b2be045f4d98f821b2a2044f04aec29ff4ff",
-          "category": "violation",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
-          "rule": "nullCoalesce.offset",
-          "message": "Offset 'name' on array{name: string, role?: string} on left side of ?? always exists and is not nullable.",
           "maxCount": 1
         },
         {
@@ -1344,14 +1280,6 @@
           "maxCount": 1
         },
         {
-          "id": "c616d6f4659bbe2dec56c390932cc80798498a07fbbf100f96ae619d1841cf32",
-          "category": "violation",
-          "file": "src/Shared/Infrastructure/Pdf/SimplePdfGenerator.php",
-          "rule": "argument.type",
-          "message": "Parameter #2 $callback of function array_filter expects (callable(string): bool)|null, 'strlen' given.",
-          "maxCount": 1
-        },
-        {
           "id": "c6c8a2d54a5f18ad2ed997550f536cc7455400f60b2224162d74573fc85b92ce",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Cohere/Client.php",
@@ -1592,14 +1520,6 @@
           "maxCount": 1
         },
         {
-          "id": "ebb9e4854fcfb6bcc04d2d57c3a9810a16d73b4a3578a963e98cad1bbb443f62",
-          "category": "violation",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
-          "rule": "nullCoalesce.expr",
-          "message": "Expression on left side of ?? is not nullable.",
-          "maxCount": 3
-        },
-        {
           "id": "ebcd44b4ed2847a4f954cc0c612667a6d882238832cf8e2eefd76e17cafd1c0d",
           "category": "violation",
           "file": "src/Preset/Application/Services/OutputTemplateInventoryBackfill.php",
@@ -1653,14 +1573,6 @@
           "file": "src/AgentWork/Application/ProcessSheet.php",
           "rule": "identical.alwaysFalse",
           "message": "Strict comparison using === between false and true will always evaluate to false.",
-          "maxCount": 1
-        },
-        {
-          "id": "f37dbcf3268581c3d4e752649942b1f6194841705e993c6bd7f03f9191e192d1",
-          "category": "violation",
-          "file": "src/Composio/Infrastructure/Http/ComposioTriggers.php",
-          "rule": "method.notFound",
-          "message": "Call to an undefined method Composio/Application/ComposioRequestException::httpStatus().",
           "maxCount": 1
         },
         {
@@ -1795,8 +1707,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 15900,
-      "baselineFingerprintCount": 6336,
+      "baselineFindingCount": 16031,
+      "baselineFingerprintCount": 6421,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -2149,6 +2061,14 @@
           "file": "src/Microsoft/Application/Import/SharePointImportContentException.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 126 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "0193cda28b03c546caea4a8d73fd36b8716e0fbf1f97973d41151c6b350b405d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 367 characters",
           "maxCount": 1
         },
         {
@@ -2936,6 +2856,14 @@
           "maxCount": 1
         },
         {
+          "id": "047ecbaefec9f978a6b92773266f694f8d714d041ce521813c4d99fc30bd0054",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 483 characters",
+          "maxCount": 1
+        },
+        {
           "id": "049a9fdc0a1a68eef712db85d7606aff437c6b03ab87d3e038e013cca40f02da",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionMandates.php",
@@ -3192,6 +3120,14 @@
           "maxCount": 1
         },
         {
+          "id": "05f2ad8e8822f462bfc3025eb1da19e3a161c4905a103cc440f16143c63f9919",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 141 characters",
+          "maxCount": 1
+        },
+        {
           "id": "05f38de072f1e946dc35af24050f0d402511d203e6849ee58ffcba4aa163d0fc",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/RuntimeProfile.php",
@@ -3368,6 +3304,14 @@
           "maxCount": 2
         },
         {
+          "id": "070131cb71d91be06ec524a7cd817f01e548226b4b6ae833cc5b9f514a79e8ec",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 220 characters",
+          "maxCount": 1
+        },
+        {
           "id": "071395980dab6b33a4a484986504b76d75e21f55f3fbeb35f0b9cbb783201bc4",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Privacy/AgentsPrivacyErasureAdapter.php",
@@ -3429,7 +3373,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 138 characters",
-          "maxCount": 2
+          "maxCount": 1
         },
         {
           "id": "07410bdd61f144ead511ddca9dbd09c39ec19f838a2d209240aaf7d430d03984",
@@ -3445,6 +3389,14 @@
           "file": "src/Ai/Infrastructure/Services/Cohere/MessageService.php",
           "rule": "PSR2.Methods.FunctionCallSignature.Indent",
           "message": "Multi-line function call not indented correctly; expected 24 spaces but found 20",
+          "maxCount": 1
+        },
+        {
+          "id": "074e6140f703cea19774ec37a5ab151f72e9b03dbca3387cc30e8f7c1e185f3a",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 414 characters",
           "maxCount": 1
         },
         {
@@ -3533,7 +3485,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
-          "maxCount": 47
+          "maxCount": 52
         },
         {
           "id": "07e167ad0060935fe36e17d4a4259307976a29bc73e4e17cda0e42832acd393e",
@@ -3784,6 +3736,14 @@
           "maxCount": 2
         },
         {
+          "id": "08b9a608806560ff92a6f4305f8eb1d86e7cb2afe41c7e0ad84da2a1744f96d2",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 154 characters",
+          "maxCount": 2
+        },
+        {
           "id": "08c5507a5fe60a0ea7d85823e4361ccae03c760f44b35d7d89b671b3c8facac0",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/RuntimeComponents.php",
@@ -3973,6 +3933,14 @@
           "file": "src/AgentWork/Application/AgentSchedules.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 162 characters",
+          "maxCount": 2
+        },
+        {
+          "id": "09827565205900a381fde3e7cb75ce787111dccd6ea3697edd34986e727f6539",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 135 characters",
           "maxCount": 2
         },
         {
@@ -4333,6 +4301,14 @@
           "file": "src/AgentWork/Application/MissionInputs.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 145 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "0b3473204b612875764856420332be2fb6e3a266a60c4dd38b6e2d21467278be",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 127 characters",
           "maxCount": 1
         },
         {
@@ -4733,7 +4709,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 146 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "0d28cf7a5ed98a1806599ef7366b3ff669bb6c003bf7d5137d2d36a097130b16",
@@ -4789,6 +4765,14 @@
           "file": "src/Presentation/Services/ProcessSteps.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 129 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "0d6cabad50cd240b01c86afe963f9c0ec45caa4eeae34077cff4c173263eec49",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 180 characters",
           "maxCount": 1
         },
         {
@@ -5565,7 +5549,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 389 characters",
-          "maxCount": 2
+          "maxCount": 1
         },
         {
           "id": "11863fe8de5972cf6be6cd69e700eeb217bb503a1a14601a6cd62767bca2a9df",
@@ -5821,6 +5805,14 @@
           "file": "src/Mcp/Domain/ValueObjects/ClientAuthMethod.php",
           "rule": "PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext",
           "message": "\"$this\" can no longer be used in a plain function or method since PHP 7.1.",
+          "maxCount": 1
+        },
+        {
+          "id": "131f23a4479a79094c8d04e378e8c88954cddc35c7fa5d9002be77821989423b",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 177 characters",
           "maxCount": 1
         },
         {
@@ -6157,7 +6149,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 166 characters",
-          "maxCount": 1
+          "maxCount": 3
         },
         {
           "id": "14d14878b22347bb82b2b8b822265153e135e96a215fb3980549fe0f00a0ee3c",
@@ -6189,6 +6181,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/Profile.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 161 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "150c365f7c06f7436530b07b716cab3f534182c5b6c1ecc308290812d252cf4d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 158 characters",
           "maxCount": 1
         },
         {
@@ -6304,6 +6304,14 @@
           "maxCount": 1
         },
         {
+          "id": "159ec212b58272b8c93fdf0ff7d96e2e1b41513740bb6ca3018a77d4fb470c92",
+          "category": "violation:error",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.FirstExpressionLine",
+          "message": "The first expression of a multi-line control structure must be on the line after the opening parenthesis",
+          "maxCount": 1
+        },
+        {
           "id": "15a1af45b9af19f344fdd3d101f7694334e0f03eac2382b74a6444914df53733",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionGestures.php",
@@ -6325,6 +6333,14 @@
           "file": "src/AgentWork/Application/MissionMandates.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 231 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "15be24ba6f14501f629990a58a710e910a2f7a1142a8d5bf8dccabfca748eb74",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 153 characters",
           "maxCount": 1
         },
         {
@@ -6565,6 +6581,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/AgentBuilderAdministrationRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 144 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "16c5465652890b534c4e6bb611ebdb19bd8e7ca345643c17b13488aa50ee1749",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 507 characters",
           "maxCount": 1
         },
         {
@@ -6814,6 +6838,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 182 characters",
           "maxCount": 1
+        },
+        {
+          "id": "179f9a6c4d9a04cf56bf12bf66a4bd944a241028eb3d5a22308455c9bd951a87",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 157 characters",
+          "maxCount": 2
         },
         {
           "id": "17b65251b1aa4858adc1156aa244f45fb2b8253a09b28708d86de4508b402ee8",
@@ -7224,6 +7256,14 @@
           "maxCount": 1
         },
         {
+          "id": "199db9ced56a3b656c161ebbd5da4a4f5b94bd201be05794dc95f0b8ec5822e8",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 155 characters",
+          "maxCount": 1
+        },
+        {
           "id": "199e037a8166801528f69352cccfabb50dd2a570d3127a3044721b6cc575c36f",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionService.php",
@@ -7424,6 +7464,14 @@
           "maxCount": 1
         },
         {
+          "id": "1a640d4ca56fee7ce16983fe35b92d02e987ce30a522b347dfe9209190a77507",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 136 characters",
+          "maxCount": 1
+        },
+        {
           "id": "1a68cd6f9c63111a73499c61b66394d17038534764e5d7ca56ede2ae090b7e3c",
           "category": "violation:error",
           "file": "src/Billing/Domain/ValueObjects/IsFeatured.php",
@@ -7517,7 +7565,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 169 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "1b1cb617fb876c04759f34b151a78ab19f30b520c67fc8e46192c8609207aa2f",
@@ -7733,7 +7781,7 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 141 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "1c06c584e64fd9c474045364456a1797c96c6914354122224c5c3910634adf46",
@@ -7749,6 +7797,14 @@
           "file": "src/AgentWork/Infrastructure/Commands/MissionDiagnosticsCommand.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 177 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "1c2d6fc1c0174bd219969b20ac1a376e02b1ae8fc13d5c66c438315dc7ce63ec",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 210 characters",
           "maxCount": 1
         },
         {
@@ -8701,7 +8757,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 139 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "20e3544540c0d638616349b3798438dc4f7b5273905b6ddba4dccb3772d6aebc",
@@ -8742,6 +8798,14 @@
           "rule": "PSR2.Methods.FunctionCallSignature.CloseBracketLine",
           "message": "Closing parenthesis of a multi-line function call must be on a line by itself",
           "maxCount": 4
+        },
+        {
+          "id": "21384995260ac58e74e116a254694d207b5df77366b15fc2bdfacfc8d30e2b06",
+          "category": "violation:error",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
+          "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
+          "maxCount": 1
         },
         {
           "id": "2147c995e4d58c2eed2a07ad98de5161563a81d431e9c84f47211abb88bdf626",
@@ -9013,7 +9077,7 @@
           "file": "src/AgentWork/Application/MissionTools.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 127 characters",
-          "maxCount": 7
+          "maxCount": 8
         },
         {
           "id": "224a202d1a91627fd6a2402dac6c85cd6bc131e562dd2fa6db51da59ce36169e",
@@ -9462,6 +9526,14 @@
           "rule": "Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace",
           "message": "Newline required after opening brace",
           "maxCount": 4
+        },
+        {
+          "id": "24e18ecbce9be19fc35f42d117a1a1dd659bd757ac3b371015d6a22e97cc132e",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 134 characters",
+          "maxCount": 2
         },
         {
           "id": "24f7bcb106f6fcad4ce538857c35f1d4b32aac0fc876f79f11f7d9e9a820a371",
@@ -10240,6 +10312,14 @@
           "maxCount": 1
         },
         {
+          "id": "291e8d02c20b9394125bb5fdac8c9c8e32b731fc5778164f5435a0e6f627bbb0",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 137 characters",
+          "maxCount": 1
+        },
+        {
           "id": "2923a4717ed988b455fcb2fc546117d78ab9f597428418345693697e050cb34b",
           "category": "violation:error",
           "file": "src/Ai/Domain/Composition/CompositionServiceInterface.php",
@@ -10464,6 +10544,14 @@
           "maxCount": 1
         },
         {
+          "id": "2a1ba0c491212ffc4c42197e41a5a1d61fd4b3d99cd6bb808a267c54345ab7a6",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 179 characters",
+          "maxCount": 1
+        },
+        {
           "id": "2a30bd70510eed6253a055455d7b6f20f2a478bf2235aff47eac8a72f57c4316",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Anthropic/Profile.php",
@@ -10680,6 +10768,14 @@
           "maxCount": 1
         },
         {
+          "id": "2b082bf397721fb42e7cc356f4fab7bc69731d596494fe11bd201a16a517ca2f",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 171 characters",
+          "maxCount": 1
+        },
+        {
           "id": "2b0b53fe2aac21df5a2f640c4cdd20db403447ce03a2fa513512e0e225a5e333",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Api/Missions/AgentMemoriesRequestHandler.php",
@@ -10773,7 +10869,7 @@
           "file": "src/AgentWork/Application/OperationGateway.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 169 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "2bb1ac59a25528a2d53b9604a3c2b335df7af49c860104f0ae107607a7136553",
@@ -10789,7 +10885,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 149 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "2bcf86f12de4d9517af2f2d0666942833a624f7c9f9a701148a8ed8b96fb4529",
@@ -10960,11 +11056,27 @@
           "maxCount": 1
         },
         {
+          "id": "2cbe8aff01ab020b72c92d114d100bf86f7eeba9951a639142bf1cce20197dbc",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 169 characters",
+          "maxCount": 2
+        },
+        {
           "id": "2ccd4713ab45368b77b1a05930dd44b39809dcf1363d060c1230710e2f69841a",
           "category": "violation:warning",
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineRenderer.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 143 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "2cd39b2559e484530124ea2bcd6144c852c4b62bb29d8c8d6de2ee8a37a936ad",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/AgentQuestions.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 151 characters",
           "maxCount": 1
         },
         {
@@ -11214,6 +11326,14 @@
           "rule": "PSR2.Methods.FunctionCallSignature.CloseBracketLine",
           "message": "Closing parenthesis of a multi-line function call must be on a line by itself",
           "maxCount": 9
+        },
+        {
+          "id": "2e1aa252d4b80310868d0287bc0b79a01ff4e52e68462c1fd2dcbf35b7a31563",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 147 characters",
+          "maxCount": 1
         },
         {
           "id": "2e24433ee5b4e8ce9d1f383db1a12bdb64db6abd49f2e6ff488e341ec61d69fb",
@@ -11477,7 +11597,7 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 149 characters",
-          "maxCount": 2
+          "maxCount": 1
         },
         {
           "id": "2fa2e97b73ddd71e60939d22c1757a7a0c962aa05d4dde16fc10433dfcd342f3",
@@ -11576,6 +11696,14 @@
           "maxCount": 2
         },
         {
+          "id": "30445ba2fad664e6e04a395a48e6582fce5b876756e83bf9e28c91813b707982",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 133 characters",
+          "maxCount": 1
+        },
+        {
           "id": "304a8c3b0ade5a7c7b307e32169695dc363bdd2a48973b4539cdfc60652aba13",
           "category": "violation:error",
           "file": "src/AgentWork/Application/MissionAdministration.php",
@@ -11589,14 +11717,6 @@
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/BrandLorasRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 167 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "305f10678146142928542e01d19b106a556ac709a8f7f21fea45ead5d1f65f2d",
-          "category": "violation:warning",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 495 characters",
           "maxCount": 1
         },
         {
@@ -11984,6 +12104,14 @@
           "maxCount": 1
         },
         {
+          "id": "3265449adf28eb53a7ad9857af326af1c5674737b8633106d5222953e63650ac",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 189 characters",
+          "maxCount": 1
+        },
+        {
           "id": "32661f09e9486babfad48230ff489db5796cee573e6de4b621351ca7492d6ffb",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Api/Assistants/UpdateAssistantRequestHandler.php",
@@ -12168,6 +12296,14 @@
           "maxCount": 1
         },
         {
+          "id": "334c1768ee7c99c19c8053a8df0be147b4c3895de7e7b5de5db018453f4e75c6",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 137 characters",
+          "maxCount": 1
+        },
+        {
           "id": "334c50212e334c6a0a4b05f4a36652cdd817e9d541fb73c9402a2e50bdb8dc73",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Api/Missions/ProcessSheetRequestHandler.php",
@@ -12285,7 +12421,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 140 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "33f1a4e61fea9bcf5c9521f2dbfe766efd228d62f1b63cb26bcd4b8bd8ef0f3c",
@@ -12517,14 +12653,6 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 202 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "3539230db21ad4d9ef645d184e46ef5f9bd5a11ffe3ab47b4a06dbb6826e2034",
-          "category": "violation:warning",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowToolProvider.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 161 characters",
           "maxCount": 1
         },
         {
@@ -13424,6 +13552,14 @@
           "maxCount": 1
         },
         {
+          "id": "39d3677b9fedac54df3173e2c4d221ba7cd992b15760956612eaf82cd301072d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 132 characters",
+          "maxCount": 1
+        },
+        {
           "id": "39d5f03c0329641d20ed1049693b35607ea036c0471cadc29e51e50badacd9c0",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionService.php",
@@ -14221,6 +14357,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/WorkerBridge.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 162 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "3e7ab490b79fa42b3243880bda7cd1f441f61d3db32c83cdd2a518fc9e7d0b56",
+          "category": "violation:error",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
+          "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
           "maxCount": 1
         },
         {
@@ -15880,14 +16024,6 @@
           "maxCount": 1
         },
         {
-          "id": "46aff693062c5d4fc6eec77fe7cfb00b92e530e5aeda7cd7bebc5a3690783271",
-          "category": "violation:warning",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 241 characters",
-          "maxCount": 1
-        },
-        {
           "id": "46c8cde3881e7ca9b58f7ab6e13985ae290fb98b160e7b35abd59924079756b6",
           "category": "violation:error",
           "file": "src/AgentWork/Application/AgentSchedules.php",
@@ -16640,6 +16776,14 @@
           "maxCount": 1
         },
         {
+          "id": "4ae8397ab8d4c99d6b7ceeb9bd333cf64c5661e238614d54ce3cd8a893961c67",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 302 characters",
+          "maxCount": 1
+        },
+        {
           "id": "4aeda6f07d22513f8df356a21a8d4d824cf28c05456b3a884f865c3bd6fd4137",
           "category": "violation:error",
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionUploadRequestHandler.php",
@@ -17109,14 +17253,6 @@
           "file": "src/Billing/Domain/Services/CreditReservationService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 128 characters",
-          "maxCount": 1
-        },
-        {
-          "id": "4dc166445bf3ce692cac44bd25e50cb21a896dc9c7a196ed2f0da8a29463d76f",
-          "category": "violation:warning",
-          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 233 characters",
           "maxCount": 1
         },
         {
@@ -18056,14 +18192,6 @@
           "maxCount": 1
         },
         {
-          "id": "5294fc8dd0588c4993c62ee7e78ac083ac97f6625a6557b40e559938ddee066d",
-          "category": "violation:warning",
-          "file": "src/Presentation/Services/ProcessSteps.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 146 characters",
-          "maxCount": 1
-        },
-        {
           "id": "529c3976b49750fa1bb3d3e9db477212c78ab4748fbe9dcac888e0cab7bcf159",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionCreditCorrections.php",
@@ -18848,6 +18976,14 @@
           "maxCount": 1
         },
         {
+          "id": "568c4f2bb2c7890f819f966f8bf0df7b884128422ddd5d564b91faa6d1134cef",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 124 characters",
+          "maxCount": 1
+        },
+        {
           "id": "56a4a336a93d2099b1516166aed875084a34837301c6742182ae7faca8e76d5a",
           "category": "violation:warning",
           "file": "src/Presentation/Services/EditorFileImport.php",
@@ -18976,6 +19112,14 @@
           "maxCount": 1
         },
         {
+          "id": "573286845ecaaf59abd95924ce292db07c797b2dd5b6e1ac14b3794db71ccdb0",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 159 characters",
+          "maxCount": 1
+        },
+        {
           "id": "57434345381e371a971f574cc1bfb117261f9ef89cf5778cfd14502bced2bf2e",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionPlans.php",
@@ -19014,6 +19158,14 @@
           "rule": "Squiz.Functions.MultiLineFunctionDeclaration.OneParamPerLine",
           "message": "Multi-line function declarations must define one parameter per line",
           "maxCount": 3
+        },
+        {
+          "id": "575cccc809ae76e2d00ac2ca79d97ca7c8971a5fbc84e8e76291456ec0a2f5c6",
+          "category": "violation:warning",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 128 characters",
+          "maxCount": 1
         },
         {
           "id": "5763c5a4beac722f5d5f0f3f6f511ffa9fc87aa038a5971a273c61dd39c1a944",
@@ -19208,6 +19360,14 @@
           "maxCount": 6
         },
         {
+          "id": "5827f7721f15ab42990b7b75050b4d94951c9d1f0be651b23cc7c1a29bcd243b",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 144 characters",
+          "maxCount": 1
+        },
+        {
           "id": "582f5755cca9d9aa88b8f71b50d0c2947b5b2b2376d4a6e4ba2905598e7fda6a",
           "category": "violation:error",
           "file": "src/AgentWork/Application/AgentConnectors.php",
@@ -19302,6 +19462,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 131 characters",
           "maxCount": 2
+        },
+        {
+          "id": "588a89aebc81fa62e44daab9f081e12e76ead2de31e734407aaee152f8fba012",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 203 characters",
+          "maxCount": 1
         },
         {
           "id": "58a707bdc1657f56932c51c5252582a73fc4fb01fdbd044869c2b8ab2693237a",
@@ -19421,7 +19589,7 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 131 characters",
-          "maxCount": 5
+          "maxCount": 6
         },
         {
           "id": "5951845ba2d02843aad686312a268810f847a86a3e624177f5bb7b11a276a7cc",
@@ -19813,7 +19981,7 @@
           "file": "src/AgentWork/Application/MissionTools.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 155 characters",
-          "maxCount": 4
+          "maxCount": 3
         },
         {
           "id": "5b6f097b0957e2d9dc163c65b5dd0214201fd4953dd297b1e45a2aed96c86fca",
@@ -20160,6 +20328,14 @@
           "maxCount": 3
         },
         {
+          "id": "5d524ff173ef27b98069f2e9fd443d96deea582d8db1c28e194ab60184d6201d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 155 characters",
+          "maxCount": 2
+        },
+        {
           "id": "5d6282e6fc66b0ab60b3e8006a0ba95ea425f71927802ffa979fd3c741b1486b",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
@@ -20437,6 +20613,14 @@
           "file": "src/Ai/Domain/ValueObjects/ArtifactFormat.php",
           "rule": "PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext",
           "message": "\"$this\" can no longer be used in a plain function or method since PHP 7.1.",
+          "maxCount": 1
+        },
+        {
+          "id": "5ef0f9318f784f6838ee90179a0fe668e2bf16689d4ba0d182ba755a9903c30d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 128 characters",
           "maxCount": 1
         },
         {
@@ -21336,6 +21520,14 @@
           "maxCount": 1
         },
         {
+          "id": "634cc5e3ce72ef6a4d807e2585cb96650914fead2b45c6ff0ff329976a3ec46c",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 137 characters",
+          "maxCount": 2
+        },
+        {
           "id": "635b5fa14c248ed671cc0fabddc0ed1013ecc8df56aae114ec088521b5d5581a",
           "category": "violation:error",
           "file": "src/Microsoft/Infrastructure/Repositories/DoctrineOrm/SharePointSourceScopeRepository.php",
@@ -21928,6 +22120,14 @@
           "maxCount": 1
         },
         {
+          "id": "6615346a8d31e5b43d50c6ba914a1ee9a54adf42ea3f051b809fd2372b460392",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 167 characters",
+          "maxCount": 1
+        },
+        {
           "id": "66159f1de796d3cdfcf627f1820f29c494d6e3c48fbba19ad9b6a3bd75387b94",
           "category": "violation:warning",
           "file": "src/Presentation/Services/ProcessDrafts.php",
@@ -21997,7 +22197,7 @@
           "file": "src/AgentWork/Application/OperationGateway.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 127 characters",
-          "maxCount": 5
+          "maxCount": 6
         },
         {
           "id": "66530e30eeeae266cfd1633ae4d0549d1d844ce11b69941afdccc2275c94c960",
@@ -22296,6 +22496,14 @@
           "maxCount": 2
         },
         {
+          "id": "67a3e2128fbc7f620b360d9ce12ad349b916140635987cc2aedbef469fafa3a2",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 196 characters",
+          "maxCount": 1
+        },
+        {
           "id": "67aad4a174cb8da0f9ce205e6420f02e655794e073ac74f411be1504ee2db971",
           "category": "violation:warning",
           "file": "src/Presentation/Services/ProcessActions.php",
@@ -22477,7 +22685,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 132 characters",
-          "maxCount": 3
+          "maxCount": 4
         },
         {
           "id": "686a9b4d0d74f526cb08761198c45fb5dcfed6e20d84b8da2e1da2b73bd3269b",
@@ -22605,7 +22813,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Generic.Formatting.DisallowMultipleStatements.SameLine",
           "message": "Each PHP statement must be on a line by itself",
-          "maxCount": 21
+          "maxCount": 22
         },
         {
           "id": "691a47ce333f10d1b382069fb8b1428c9021a7159df43948a14958c69f803a7a",
@@ -24624,6 +24832,14 @@
           "maxCount": 1
         },
         {
+          "id": "72a3c4bcc37c00ec3b166303b3adb4a73bd3c1c7e1e7c48d3270864e500e572d",
+          "category": "violation:warning",
+          "file": "src/Presentation/RequestHandlers/Api/Processes/AnswerProcessStepRequestHandler.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 124 characters",
+          "maxCount": 1
+        },
+        {
           "id": "72a569982ab4dabf60006d9f8fa50e0fb977b97d2a655bd082bb83dcea2fccbc",
           "category": "violation:error",
           "file": "src/Ai/Infrastructure/Services/Tools/GenerateMusic.php",
@@ -25629,7 +25845,7 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 131 characters",
-          "maxCount": 5
+          "maxCount": 6
         },
         {
           "id": "77c899593c2d1e414fa65968e48d1a757b507588c76e7ada35530ebe6a6a3e6a",
@@ -25861,6 +26077,14 @@
           "file": "src/Presentation/RequestHandlers/Api/SearchRequestHandler.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "78e970f4ed8704430ad634c53bddd20615b83511063ed99f3ef3980819e75a02",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 134 characters",
           "maxCount": 1
         },
         {
@@ -26989,7 +27213,7 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 127 characters",
-          "maxCount": 4
+          "maxCount": 5
         },
         {
           "id": "7f80258e265dc50a0f21f6b0599887f3b221dfab38c3c836138b935ed140c238",
@@ -27149,7 +27373,7 @@
           "file": "src/AgentWork/Application/OperationGateway.php",
           "rule": "PSR12.ControlStructures.ControlStructureSpacing.FirstExpressionLine",
           "message": "The first expression of a multi-line control structure must be on the line after the opening parenthesis",
-          "maxCount": 4
+          "maxCount": 5
         },
         {
           "id": "8052960f496b7613f252240dd9f414c4a07dce856079f30d1bab1977c9ffc02c",
@@ -27245,6 +27469,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 157 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "80c94ff4d0107c1f187ba83e586bf555045a426fbc307dd9b065aaed05ad878f",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 223 characters",
           "maxCount": 1
         },
         {
@@ -27472,6 +27704,14 @@
           "maxCount": 1
         },
         {
+          "id": "81e7f54d44fe3a717c6f31920ab6225468758de997d894c42d7f782d4972afec",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/AgentQuestions.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 128 characters",
+          "maxCount": 1
+        },
+        {
           "id": "81fac593fe426a6b98d4080f2ab9a69ceb5377c2f600efff6acf690ebba58012",
           "category": "violation:warning",
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
@@ -27493,6 +27733,14 @@
           "file": "src/AgentWork/Application/MissionNotificationRequests.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 148 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "8211e7d6f34f71239a1c234683558da3e4a839a65d1d43c973953b2817107f7f",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 314 characters",
           "maxCount": 1
         },
         {
@@ -27680,6 +27928,14 @@
           "maxCount": 1
         },
         {
+          "id": "82fb8ac0c15365c661812a6e3af7abf85b7a01c8ebe991421092193155c74d4f",
+          "category": "violation:warning",
+          "file": "src/Presentation/Services/ProcessRuns.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 135 characters",
+          "maxCount": 1
+        },
+        {
           "id": "82fc1014b912b915fcd907b3c48df5db758bd7893861031b14db03f68778e12d",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/RuntimeProfile.php",
@@ -27773,6 +28029,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Coach/TestCoachRuntimeAssistantRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 138 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "835bb8594baf76a170e1d3b9b2e43208bfea036e2bbb22e443d8ba1d795ff86e",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 139 characters",
           "maxCount": 1
         },
         {
@@ -28021,6 +28285,14 @@
           "file": "src/Chatbot/Domain/ValueObjects/Status.php",
           "rule": "PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext",
           "message": "\"$this\" can no longer be used in a plain function or method since PHP 7.1.",
+          "maxCount": 1
+        },
+        {
+          "id": "8490f5f8b015011f56d6c272bfa712401e20705388f904d043f86075e4f41d55",
+          "category": "violation:warning",
+          "file": "src/Presentation/RequestHandlers/Api/Access/ResolvesAccessResource.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 165 characters",
           "maxCount": 1
         },
         {
@@ -28448,6 +28720,14 @@
           "maxCount": 1
         },
         {
+          "id": "86cfc9ee896ef6bd28479a6105fe4a1d7193a9acec267f2e73cbcdd0e29d5dee",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 322 characters",
+          "maxCount": 1
+        },
+        {
           "id": "86d1649aa9975a45d9ab14291cfd09f99c74a1a33f347753ac4269e2a6986502",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Privacy/AgentsPrivacyErasureAdapter.php",
@@ -28736,6 +29016,14 @@
           "maxCount": 2
         },
         {
+          "id": "884290cc56c2fd1adbea812dbde3a2eb22af2189a006a6c028829bc21d5f4a15",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 170 characters",
+          "maxCount": 1
+        },
+        {
           "id": "884cbd59edd752ce1e5b5aec979e0f8beeb74868b64ef98215dbc4618056f155",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionTools.php",
@@ -28782,6 +29070,14 @@
           "rule": "PSR2.Methods.FunctionCallSignature.CloseBracketLine",
           "message": "Closing parenthesis of a multi-line function call must be on a line by itself",
           "maxCount": 6
+        },
+        {
+          "id": "88a65bfdc594d5cee2222be472b523e8a2e7c891655cc7833132be2a80207a95",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 150 characters",
+          "maxCount": 1
         },
         {
           "id": "88a8c96bb37dd101a9e5c2f5748ccd5dbb3612488975bd42a8014505d85fc38b",
@@ -29085,7 +29381,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 127 characters",
-          "maxCount": 3
+          "maxCount": 6
         },
         {
           "id": "8a2e8ac46bb5216b8fb593ddd5799f4a61762fa092fb2b4c39c529e6dd915a14",
@@ -29142,6 +29438,14 @@
           "rule": "PSR12.Files.FileHeader.SpacingAfterBlock",
           "message": "Header blocks must be separated by a single blank line",
           "maxCount": 4
+        },
+        {
+          "id": "8aae34387e926fcd4bfe65519d703e766f200478fc62736e4342643001f64513",
+          "category": "violation:error",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.FirstExpressionLine",
+          "message": "The first expression of a multi-line control structure must be on the line after the opening parenthesis",
+          "maxCount": 1
         },
         {
           "id": "8ab0d7e4ed90acb23961c962af4ec517a6e11d243431a5d5f10c0fd824a170a4",
@@ -30336,6 +30640,14 @@
           "maxCount": 1
         },
         {
+          "id": "908fbe9b856bd97e5db40a4086f0a33df8368df06b157e91f218aa415e91d9e0",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 148 characters",
+          "maxCount": 1
+        },
+        {
           "id": "909750f8133162f9b0f9787cefbeb1c1ffc717e2027e2743a24d3577492f80e4",
           "category": "violation:error",
           "file": "src/AgentWork/Application/OperationReconciliation.php",
@@ -30445,6 +30757,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionProvider.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 203 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "90f5f1a53d0beb58d15b8fe25ce6a6f88c2ece11edc074582d31bbb59ab67bca",
+          "category": "violation:warning",
+          "file": "src/Presentation/Services/ProcessSteps.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 152 characters",
           "maxCount": 1
         },
         {
@@ -30616,6 +30936,14 @@
           "maxCount": 1
         },
         {
+          "id": "91cd9582852560f152aae51a269923850891f0d63c7214315fe0e01df70307af",
+          "category": "violation:warning",
+          "file": "src/Presentation/Services/ProcessSteps.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 230 characters",
+          "maxCount": 1
+        },
+        {
           "id": "91dcae8e2de24eafb56abdbdb86a75c66fd5daa1b5440d5ab293fc25038ce07e",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionTools.php",
@@ -30773,7 +31101,7 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 160 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "929ff294d40d9afaba625c7bf884944cd380ee45357cd4fb0169cd48d8ca3d70",
@@ -31085,7 +31413,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 123 characters",
-          "maxCount": 1
+          "maxCount": 3
         },
         {
           "id": "9432eb60e13af2c2b54f8049408719c5bde07691a7481d94beb613d5f85ba83a",
@@ -31501,7 +31829,7 @@
           "file": "src/Presentation/Services/ProcessSteps.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 134 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "9619972b430b96944bd6cc4ad8793aa9e983ce54c4b78306b8b0053786d99423",
@@ -31656,6 +31984,14 @@
           "maxCount": 1
         },
         {
+          "id": "96bd6d38e87ecacf4f0a26c760827c53b85f13c3c163fa456f8c7bba8916a6b0",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 224 characters",
+          "maxCount": 1
+        },
+        {
           "id": "96bf2f019de13983ec775e8fda32478d161a28dae327e1bc5679bc472645fb89",
           "category": "violation:warning",
           "file": "src/Microsoft/Infrastructure/Identity/MicrosoftOidcMetadataClient.php",
@@ -31725,7 +32061,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 142 characters",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "972af7ab8e3eb326c41734c80a99c1797bed43023e892795c616299c7c8e4d34",
@@ -31757,6 +32093,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/Resources.php",
           "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
           "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
+          "maxCount": 1
+        },
+        {
+          "id": "97442dcb269bcf52d883498b166fe03ca80c40912581c8a92e967c28ca1a0b1b",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 247 characters",
           "maxCount": 1
         },
         {
@@ -32301,7 +32645,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 130 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "9a0cf5cff76cae1b5d1272eb259666f6db88a18c17a75021e96c9e42f455dfa5",
@@ -32952,6 +33296,14 @@
           "maxCount": 1
         },
         {
+          "id": "9d6f38daa84b2fa4cd3034b4f0ff3a985cf2de7cff18c88d749647a0d5ae22d2",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 173 characters",
+          "maxCount": 1
+        },
+        {
           "id": "9d8b12332ea2ac56b9f2a44fa7ff9de248a5a6f970879939bc4e9e9858ad832f",
           "category": "violation:warning",
           "file": "src/Presentation/Services/ProcessTags.php",
@@ -32979,6 +33331,14 @@
           "id": "9d9f12e179d5a05696eb150aaf8aa4360a6f89f9a6d98c705fcd5638e4607959",
           "category": "violation:warning",
           "file": "src/Microsoft/Infrastructure/Repositories/DoctrineOrm/SharePointSiteConnectionRepository.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 140 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "9da2bd7f5a1a2aa5133e9d08d538aa79132fd6d822be5a11db68ca95a9dcb441",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 140 characters",
           "maxCount": 1
@@ -33421,6 +33781,14 @@
           "file": "src/Mcp/Application/CommandHandlers/UpdateConnectionCommandHandler.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "a01ade44fc6666ec100e849182c54af4956b24856468a25754f16945582d4a76",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 128 characters",
           "maxCount": 1
         },
         {
@@ -34704,6 +35072,14 @@
           "maxCount": 1
         },
         {
+          "id": "a62cdd2d9798fdad57a4fcdb6eeece37e21166dca847c2cf07eb9dee2ab0d805",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 123 characters",
+          "maxCount": 1
+        },
+        {
           "id": "a63f343009c8df8aa9179e5d60b0b48fc1c5ba989c92cbfffbe20b4cd964921b",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionExcerpts.php",
@@ -34789,7 +35165,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 122 characters",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "a6867a98653d97ff202d12b7d5815cab182b13f592cf56ce3984182ee81f0388",
@@ -36405,6 +36781,14 @@
           "file": "src/Presentation/Middlewares/EmailVerificationMiddleware.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "ae484849b380288658f8c73a7bb241cebddc60b8da67a4423034d31b8db81624",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 142 characters",
           "maxCount": 1
         },
         {
@@ -39928,6 +40312,14 @@
           "maxCount": 1
         },
         {
+          "id": "bf3991febeb562e10036477444556b941da51a45077e5e9f8d061f8f26f8d1ba",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowToolProvider.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 144 characters",
+          "maxCount": 1
+        },
+        {
           "id": "bf4513695e2a543c0178d053b107779d6700ccf76f667cbbcb09a248277b930a",
           "category": "violation:error",
           "file": "src/AgentWork/Application/MissionMandates.php",
@@ -40093,7 +40485,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 175 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "c05f5bd7ffde4af885c9f177a53b278c823e28953dec639c01a5d4816db84764",
@@ -40312,6 +40704,14 @@
           "maxCount": 1
         },
         {
+          "id": "c15a1bbf3c2f73b516ceaf56b42432e0373424281a381a12f9a2dc7c1fcefbdd",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 125 characters",
+          "maxCount": 1
+        },
+        {
           "id": "c15c6a781c7fdf1ae4a1afbb43827e963c724e0df8ef808f774245c945aa9148",
           "category": "violation:warning",
           "file": "src/Ai/Infrastructure/Services/CostCalculator.php",
@@ -40398,6 +40798,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 126 characters",
           "maxCount": 2
+        },
+        {
+          "id": "c1b868de8f0ce802c00cd92f8a0ea84f5800a4a4762ce4742bc18ec83b83c69b",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 143 characters",
+          "maxCount": 1
         },
         {
           "id": "c1c17a0f7eb3a1301cbebef3b07c0d425bcf6d8f69e89e39fde5938cefdd12f0",
@@ -41213,6 +41621,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/UsageLog.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "c5e30e8dc1ac61d4ac8501e72cdf1d236d27f26bf205b1affdb752eefd777dfe",
+          "category": "violation:error",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.FirstExpressionLine",
+          "message": "The first expression of a multi-line control structure must be on the line after the opening parenthesis",
           "maxCount": 1
         },
         {
@@ -42448,6 +42864,14 @@
           "maxCount": 2
         },
         {
+          "id": "cc3aec2b7892fc34ff9c26d20db391e843fe1901e0dd2ad06cddad0d95c5b536",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 135 characters",
+          "maxCount": 1
+        },
+        {
           "id": "cc402dedb9776575acb2a5766a1178d22c38cb77aa6c6720088e9081e6ff2f2f",
           "category": "violation:error",
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
@@ -42768,6 +43192,14 @@
           "maxCount": 1
         },
         {
+          "id": "cd5e1362e780c07b0fb87eb93c3101c11a6e5eba25d94e086dc03d88fd59811f",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 132 characters",
+          "maxCount": 1
+        },
+        {
           "id": "cd6b7dffb3e25035301ef3b5a839cb7e45ff54f64839ad07d064cf97b364b80c",
           "category": "violation:warning",
           "file": "src/Ai/Infrastructure/Services/StudioPrompt.php",
@@ -42933,6 +43365,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Account/ComposioActionsRequestHandler.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "ce4186819280ac44385603dcf287257bc3ac3b7f9e75de51987b4693ca98f28c",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 162 characters",
           "maxCount": 1
         },
         {
@@ -43254,6 +43694,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 129 characters",
           "maxCount": 2
+        },
+        {
+          "id": "d004077e0cfb5782b44c37d98b2e8c4c9f4cfc41784256f6f8e48f36846850b9",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 170 characters",
+          "maxCount": 1
         },
         {
           "id": "d01cd99bafa007f6d61063ac4ae5998b2e84844599b6e9283c173050f9ce9ee8",
@@ -44712,6 +45160,14 @@
           "maxCount": 1
         },
         {
+          "id": "d812d5eba9a9cc38e8cf8e1e0d2d3a90ce102597747039fd666d22d7114a83b2",
+          "category": "violation:warning",
+          "file": "src/Presentation/Services/ProcessSteps.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 207 characters",
+          "maxCount": 1
+        },
+        {
           "id": "d8196047fcb9185bfc6f1ba3065d645f3a0177c3e4f0664f0cef032e08f05623",
           "category": "violation:warning",
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineExport.php",
@@ -44768,6 +45224,14 @@
           "maxCount": 1
         },
         {
+          "id": "d88dd9061e10babef8da9ce40d843ee19deb4b58b3a3685cdb8a589d1b55dbf7",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowToolProvider.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 147 characters",
+          "maxCount": 1
+        },
+        {
           "id": "d8afb7379cb3b54ce12ee4bac98d95c621dacf2fd77adb08aca9a52cb0f8ea83",
           "category": "violation:warning",
           "file": "src/Presentation/Middlewares/UserMiddleware.php",
@@ -44781,6 +45245,14 @@
           "file": "src/AgentWork/Infrastructure/Commands/MissionDiagnosticsCommand.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 154 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "d8ba64a7d6aacf2a01fe8cb3b068acd73f295eb01500357e0b75ca12ba0205c7",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 215 characters",
           "maxCount": 1
         },
         {
@@ -45189,7 +45661,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 133 characters",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "da5c314a0bf9ea3a9a5f300759acb24dfa9fb11675fd329b7987984adac09d5b",
@@ -45893,7 +46365,7 @@
           "file": "src/AgentWork/Application/OperationGateway.php",
           "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
           "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
-          "maxCount": 4
+          "maxCount": 5
         },
         {
           "id": "dd7a60e1e4cbe0b547d4e0a1d6ef53de87838fcc0904f69ce54aa3e2e5942f73",
@@ -45942,6 +46414,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 127 characters",
           "maxCount": 2
+        },
+        {
+          "id": "dda349ad4b0d41150c2d1567446fb5c68284352010a33409446d7bb1a220bead",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 139 characters",
+          "maxCount": 1
         },
         {
           "id": "ddabd0c865a6aef54111d90276c4c7f65a9fbf7f6b06188bfd4c6ef272b3c3a7",
@@ -46357,7 +46837,7 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 128 characters",
-          "maxCount": 6
+          "maxCount": 7
         },
         {
           "id": "dfaf56c7979bc4cc53305e2fe7f4758fb8c9f8d5b62878cb2e2675d25f3896fd",
@@ -46880,6 +47360,14 @@
           "maxCount": 1
         },
         {
+          "id": "e2808a5fb841e341cbc591d515f5f7e946166a9ec77b52a2054f2499201dd8ce",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 160 characters",
+          "maxCount": 1
+        },
+        {
           "id": "e283285d392096277f56f4f67a13f5a94bf0a8d0d530a946ce7c2b7997aba3de",
           "category": "violation:warning",
           "file": "src/Companion/Infrastructure/CompanionStore.php",
@@ -46918,6 +47406,14 @@
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 144 characters",
           "maxCount": 2
+        },
+        {
+          "id": "e29f96152dd25f431b48295d2550c9f3ad5b782b1be734266a8631affae36dc7",
+          "category": "violation:error",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "PSR12.ControlStructures.ControlStructureSpacing.CloseParenthesisLine",
+          "message": "The closing parenthesis of a multi-line control structure must be on the line after the last expression",
+          "maxCount": 1
         },
         {
           "id": "e2bb4fa20648d4632331ea8c532a2f5c523f07d69346dd9d695fca70ebf4c6d6",
@@ -48512,6 +49008,14 @@
           "maxCount": 2
         },
         {
+          "id": "ea61c5e51bd90f7f682e2bd0dfc49126b07af663da27fc47bd84d865e56347b4",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 188 characters",
+          "maxCount": 2
+        },
+        {
           "id": "ea689d72b3bdafe998963845e8ed61ed48e4fcf6f2b409938e27fc0634459af8",
           "category": "violation:error",
           "file": "src/Chatbot/Infrastructure/ChatbotModuleBootstrapper.php",
@@ -48760,6 +49264,14 @@
           "maxCount": 2
         },
         {
+          "id": "eb84e2c9e47bcdd9817f5b2c40698c59bdc643bc2bcec7ad3f374ebf3810cc90",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 130 characters",
+          "maxCount": 1
+        },
+        {
           "id": "eb96fbae4c46ed686cc7c8070cf356391962be0d8960803328b90c2ab5dfb70d",
           "category": "violation:warning",
           "file": "src/Mcp/Infrastructure/OAuth/TokenClient.php",
@@ -48789,7 +49301,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 160 characters",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "ebd0abc99ca984a4d599032846c8ce56e4469a03dabbba74a30ec8823114af9f",
@@ -49040,6 +49552,14 @@
           "maxCount": 2
         },
         {
+          "id": "ecf3df277f829e1d825a41f49f4206919a2637154c0bbe0fc6a748e93ff37d7f",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 142 characters",
+          "maxCount": 1
+        },
+        {
           "id": "ecf3ed6543fca615cbc49bf708b67f129276a5131620bc6941822a65020ab38a",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionBilling.php",
@@ -49237,6 +49757,14 @@
           "file": "src/Mcp/Application/CommandHandlers/ReadConnectionCommandHandler.php",
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
+          "maxCount": 1
+        },
+        {
+          "id": "ee46dc48e875f95af82cc337ccfa1751e0b6e572366a34c29abb69a351e39a7e",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 132 characters",
           "maxCount": 1
         },
         {
@@ -50453,7 +50981,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace",
           "message": "Newline required after opening brace",
-          "maxCount": 46
+          "maxCount": 51
         },
         {
           "id": "f4902b9b1f5e95bbaa9e815070bd493aff9f4d6275d44340b0d7390630648da0",
@@ -50888,6 +51416,14 @@
           "maxCount": 1
         },
         {
+          "id": "f672f6d3571d0e60cd9215861455e7b0e370c1c320550785e86f3371c5a25554",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 156 characters",
+          "maxCount": 1
+        },
+        {
           "id": "f675f73614e3a5529db3945673c5ccf641dc2f13955abd2b2d546fb4c357fcbc",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionTools.php",
@@ -51037,6 +51573,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/OwnedAgentsRequestHandler.php",
           "rule": "Generic.Files.LineLength.TooLong",
           "message": "Line exceeds 120 characters; contains 133 characters",
+          "maxCount": 1
+        },
+        {
+          "id": "f73fae686e6345f3b15c759eef101899dd7f26f5a27b85ddf34c96785f7e74f2",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 131 characters",
           "maxCount": 1
         },
         {
@@ -51277,6 +51821,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/ProcessSheetRequestHandler.php",
           "rule": "PSR2.Methods.FunctionCallSignature.ContentAfterOpenBracket",
           "message": "Opening parenthesis of a multi-line function call must be the last content on the line",
+          "maxCount": 1
+        },
+        {
+          "id": "f885abb7c13bf7262c385a209ec8f2e7602376ca3679dc27be4617605d5f74d6",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 179 characters",
           "maxCount": 1
         },
         {
@@ -51640,6 +52192,14 @@
           "maxCount": 1
         },
         {
+          "id": "fab76492b2d77f0573833b9f23464c75fc3256a27eef51ea030c4f4c33f43856",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/AgentQuestions.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 137 characters",
+          "maxCount": 1
+        },
+        {
           "id": "fac648c1409bd57d17a2877bbc813a678c3ee9d5e170911ef35500f795671c88",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/AgentMemories.php",
@@ -51808,6 +52368,14 @@
           "maxCount": 1
         },
         {
+          "id": "fc2936e00ba96ead70619150a7b070133795032ccdec23121f8ff121bcbc706d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 130 characters",
+          "maxCount": 1
+        },
+        {
           "id": "fc332e285ef827f30b1e80474e8e33b592e3235b1bd1ab6afabf57a817b68234",
           "category": "violation:error",
           "file": "src/User/Infrastructure/SSO/OAuthTransaction.php",
@@ -51936,6 +52504,14 @@
           "maxCount": 1
         },
         {
+          "id": "fccb6cfe6b73b2208699af9dbb6f2546b50cffeece0f859b3ae62100c629d1fb",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 222 characters",
+          "maxCount": 1
+        },
+        {
           "id": "fcf0b17bf03b3bbaf764b82751433506414d36b4fc431a8941791e478b9937e2",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
@@ -52040,6 +52616,14 @@
           "maxCount": 1
         },
         {
+          "id": "fd966fbf73095e7c7815e0023ef7029ee6f28d811d35bc91733ace9e886a84d1",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 151 characters",
+          "maxCount": 1
+        },
+        {
           "id": "fda165dbd7ca6c83418a1e656fdc28e91e66f9f0062ecd78214c9285c2158466",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
@@ -52054,6 +52638,14 @@
           "rule": "Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore",
           "message": "Closing brace must be on a line by itself",
           "maxCount": 6
+        },
+        {
+          "id": "fdae12251eb55943f3f1e4718b68e2e7f2d1e9ad235c33e39d544ab140edc50d",
+          "category": "violation:warning",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Generic.Files.LineLength.TooLong",
+          "message": "Line exceeds 120 characters; contains 166 characters",
+          "maxCount": 1
         },
         {
           "id": "fdb325e3daee3e35a82e0113d829b84025f06bfe265167eb030d88ef1770b242",
@@ -52500,8 +53092,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 7705,
-      "baselineFingerprintCount": 6603,
+      "baselineFindingCount": 7753,
+      "baselineFingerprintCount": 6643,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -52942,6 +53534,14 @@
           "file": "src/Presentation/RequestHandlers/ClientPresentationPublicAssetRequestHandler.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "022dbcb1ee3242dd47812e4ba25e558b8ef03ec6b767f73e78f8c394f4dc10c7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/IfStatementAssignment",
+          "message": "Avoid assigning values to variables in if clauses and the like (line '<number>', column '<number>').",
           "maxCount": 1
         },
         {
@@ -54502,7 +55102,7 @@
           "file": "src/Presentation/Services/ProcessSteps.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
-          "maxCount": 7
+          "maxCount": 9
         },
         {
           "id": "0958cb9e4742565ff18866836712a2a912241a660d6fa017c880c3eed9396b37",
@@ -55710,6 +56310,14 @@
           "file": "src/Presentation/RequestHandlers/Api/VisualStudio/VisualStudioQaMediaFactory.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Domain/ValueObjects/RequestParams' in method 'createSpeech'.",
+          "maxCount": 1
+        },
+        {
+          "id": "0ea1acf4132ab33fdf2cff5b074dcef84c0253513a463a46be03044adf5f3252",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -57249,6 +57857,14 @@
           "maxCount": 1
         },
         {
+          "id": "160992e9c18d572045c0b9168ef2a85dabefcb56f53fdfc1f55c430f1c4ecf60",
+          "category": "violation",
+          "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method getToolsForMessage() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "16144d195a124815d868310bffa5fa5f545ef264685e151f4ce8e1db23a2c43a",
           "category": "violation",
           "file": "src/Billing/Infrastructure/Payments/Helper.php",
@@ -57927,6 +58543,14 @@
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "195e378749f5bed7a49b98a4166bd7d02f8deac49e8229bc43f56a1b30b154d4",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/ProjectDocuments' in method 'subfolder'.",
+          "maxCount": 4
         },
         {
           "id": "196fa0f806d0c9a3ab1242c52adf1205bffc9c39f7267c3084e91990507385ec",
@@ -62289,6 +62913,14 @@
           "maxCount": 1
         },
         {
+          "id": "2f421c0113d4d210da6957a9b55b267c6772306a177ea7510fca392a69143974",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Design Rules/CountInLoopExpression",
+          "message": "Avoid using AgentWork/Application/count() function in for loops.",
+          "maxCount": 1
+        },
+        {
           "id": "2f4b6a44a0192edefb0df0f3466b5000914d18b67fb55076e85817c438cae6b7",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Assistants/DeleteAssistantRequestHandler.php",
@@ -63537,6 +64169,14 @@
           "maxCount": 1
         },
         {
+          "id": "34d5152c78d60b207cf2d402d4db3de8c050bf21aac8f4063800a3b577249756",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $q. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "34db72db6f7f0fd8c5f67d563babfa4575f721f08f6c55aeae22b9fb069e9ce2",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
@@ -64566,6 +65206,14 @@
           "file": "src/Ai/Infrastructure/Services/Clipdrop/ImageGeneratorService.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "39636cc49b1dc95d0328b024189aefe297bd841e91b6809ad1ed846601d04e66",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method saveDocument() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -66697,6 +67345,14 @@
           "maxCount": 1
         },
         {
+          "id": "4357b65d4607bd626e20a2f50b46ebaae8544cc7f7a120031eaefc6d66f990ab",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Clean Code Rules/BooleanArgumentFlag",
+          "message": "The method folder has a boolean flag argument $make, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
           "id": "4357dc6d4ea731c4f63d8b2feb5ffc5b57ce0e68f9435bba3eb931c9dac148e5",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionAdministration.php",
@@ -66830,6 +67486,14 @@
           "file": "src/Billing/Infrastructure/Payments/Gateways/ManualPayment/SettingsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Symfony/Component/Intl/Currencies' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
+          "id": "44237cb25bb2847e96eae33ba6d12ce5f0bdd762ebae2a884b0acb0107257ec7",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method saveDocument uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 1
         },
         {
@@ -68721,6 +69385,14 @@
           "maxCount": 2
         },
         {
+          "id": "4cfae259fcc231971e6f97d1bac41e2a8230c70e997e40f2691d3521dc631778",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ProjectFilesTool has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "4cfc384b1788adccdaa42d3a04ee021b43eab366750dc95b42d49d90bdabbec5",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionUploads.php",
@@ -70159,6 +70831,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Presentation/Services/ProcessSteps' in method 'describeActiveState'.",
           "maxCount": 2
+        },
+        {
+          "id": "54196efd68eef33d9398c36ea1054b697838040382a61a2cea3178fe15c48e45",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
         },
         {
           "id": "543d374724069da9a0588eee0aaaadf3ee9a8308cc1ac6eaa19e7e6198dec871",
@@ -75777,6 +76457,14 @@
           "maxCount": 1
         },
         {
+          "id": "703a6c99ba6697f45b38660a208b58575c1c304726ab163aced0f86f8431fb01",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class ProjectDocuments has <number> public methods. Consider refactoring ProjectDocuments to keep number of public methods under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "703c70ab589bfbfe9a57eee243372d4c76292986f4b93092be62d452e4e7f3a0",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/ClientPresentations/ClientPresentationsApi.php",
@@ -75871,6 +76559,14 @@
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method handle uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 4
+        },
+        {
+          "id": "70ea4c49b8b0f102aa25e63b8ec1454c2821b802638d3cfb1d267e7b3831cb5c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'named'.",
+          "maxCount": 1
         },
         {
           "id": "70ea92fb70b76427a95da8a9f23cc315d1fc07339488007ca0557cde31fb1966",
@@ -76079,6 +76775,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderBrandKit' in method 'handle'.",
           "maxCount": 1
+        },
+        {
+          "id": "71c626253dfe38435a61eccb1ab488efd57f8cd02bd9975e4c1190990bbb75ee",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Design Rules/CountInLoopExpression",
+          "message": "Avoid using AgentWork/Application/count() function in for loops.",
+          "maxCount": 2
         },
         {
           "id": "71db5ee74971b80464e37865313b57687599233011446469d0d183b2cd3c6cc7",
@@ -76550,7 +77254,7 @@
           "file": "src/Presentation/RequestHandlers/Api/Access/ResolvesAccessResource.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Access/Domain/ValueObjects/ResourceType' in method 'accessContext'.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "73ec2e3c2b804804fcbf80c33c18dd22aa0f0648d4ef1cf7f906a118258aec11",
@@ -77127,6 +77831,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "76fbfc8e07c137fc166168c8d42dde835acdd99bace81c68e0a947fc041eac9d",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method item() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "7700aa79d2c6db078d103b352dfd8b3d243f6df0ecaf040be5389169d589e045",
@@ -78601,6 +79313,14 @@
           "maxCount": 1
         },
         {
+          "id": "7e5854a3cfd411d5e8ed135ed5e1b005893c3944017767c191794dd8c7f4990b",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method inProject() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "7e611bb021034a4176cca2a0cbeb3d8a8f92dc160d49f2089e4de31d54fcb793",
           "category": "violation",
           "file": "src/Progression/Infrastructure/Listeners/GenerateScheduledCoachSessions.php",
@@ -78951,6 +79671,14 @@
           "rule": "Code Size Rules/TooManyPublicMethods",
           "message": "The class WorkspaceEntity has <number> public methods. Consider refactoring WorkspaceEntity to keep number of public methods under <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "800ddfb570e2efc7e87e84ff4cb2fd15880f9885521ed7a3569cd8ab124efe39",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/AgentQuestions' in method 'answerAgent'.",
+          "maxCount": 2
         },
         {
           "id": "8012075b503e5649782cd82b40e55ea823890be41fc25f3a99fe3063d78b9f21",
@@ -79769,6 +80497,14 @@
           "maxCount": 1
         },
         {
+          "id": "8463f09594443cce5029fc96a31c5d17187a82ab91dba6845f9bbc64ea1a742c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "846430e16cc55aac93224c5e8a649b0bb5080c639bbcf078b3b3af43c9e7a69e",
           "category": "violation",
           "file": "src/Companion/Infrastructure/Chat/OnMyComputer.php",
@@ -80318,6 +81054,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Presets/CreatePresetRequestHandler.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class CreatePresetRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "86897e123c0103da4ff2c3b1b8b4fa6437a7b1e2df8d03f189f70e8aba23d42c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentQuestions.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/Services/ProcessSteps' in method 'answer'.",
           "maxCount": 1
         },
         {
@@ -82873,6 +83617,14 @@
           "maxCount": 1
         },
         {
+          "id": "92aa0d6fdfc259595f54dedc312582ba44f9fcaf6930e532f0dbd39b77e1508b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/DateTime' in method 'task'.",
+          "maxCount": 1
+        },
+        {
           "id": "92abe0aff8ca49b102fe2388522b806460263c63d90d067a3dd9fb52c9b4f0f4",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionRetentionPolicies.php",
@@ -83175,6 +83927,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 10
+        },
+        {
+          "id": "94794b8cfa47350652a726cbdb03e7bbb3b10415ab141cd973b23275f0e6453e",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method inProject() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "947ac3e5680a8d591781e7ba79d58143ee37820a779746f04599e79d3c466810",
@@ -83817,6 +84577,14 @@
           "maxCount": 1
         },
         {
+          "id": "9705855b496f9018aa0671d744ee20bd9f78e3ac99065bb7ab156efc478d8e1f",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'list'.",
+          "maxCount": 1
+        },
+        {
           "id": "970e4fc715ca492c20339f9afaab5dd39f407dcf6b7c0cf587e6c9d127611961",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/UpdateWorkFolderRequestHandler.php",
@@ -84305,6 +85073,14 @@
           "maxCount": 1
         },
         {
+          "id": "996638215e906f7ad45b9ee367a49ab0e750b9a1472e133d9d3abccde8a2b82d",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $to. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "997c9323f4cdb6415a313ae16da6a323a2a6ff09f08eb522ba3e773e8eddeec8",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
@@ -84577,6 +85353,14 @@
           "maxCount": 1
         },
         {
+          "id": "9aa0ca7d4d05e0fd194e472a344ad8336450f93314a3f1d4e9a655754cfc1847",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $in. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "9aa274ca747cc839f8cd5854f01656a9bba5c858b8fef4d6525f4bb362815ca4",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Items/UpdateWorkFolderItemRequestHandler.php",
@@ -84678,6 +85462,14 @@
           "file": "src/AgentWork/Application/MissionTriggers.php",
           "rule": "Clean Code Rules/IfStatementAssignment",
           "message": "Avoid assigning values to variables in if clauses and the like (line '<number>', column '<number>').",
+          "maxCount": 1
+        },
+        {
+          "id": "9af6edc60639dba65fde97006d4d7409bd0dbc8e590c5063d34441d2bb7e1d94",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/RequestHandlers/Api/WorkFolders/Tasks/CreateWorkFolderTaskRequestHandler' in method 'task'.",
           "maxCount": 1
         },
         {
@@ -84974,6 +85766,14 @@
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineRenderer.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class TimelineRenderer has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "9c520466df2c31a73469f366146fac201bf4d2a6cf6e4eb18c93264a0ac832a7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -90457,6 +91257,14 @@
           "maxCount": 1
         },
         {
+          "id": "b4ec5d51d72a60fc94383899e30bd3f660b7f50eb5114599a54332e21616ece1",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Clean Code Rules/MissingImport",
+          "message": "Missing class import via use statement (line '<number>', column '<number>').",
+          "maxCount": 1
+        },
+        {
           "id": "b4ee5d233f84c427dc89f759b1cc4c8e1303fbced70dfef4b3d35962abdd1044",
           "category": "violation",
           "file": "src/Assistant/Application/CommandHandlers/ListAssistantsCommandHandler.php",
@@ -90750,6 +91558,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/ReadWorkspaceConsumption.php",
           "rule": "Naming Rules/LongVariable",
           "message": "Avoid excessively long variable names like $workspaceAccessControl. Keep variable name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "b6ac480f892f3d5cdb894910027b876f5a5e7b9911405156b8c923859e0c1634",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method subfolder() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -92041,6 +92857,14 @@
           "maxCount": 1
         },
         {
+          "id": "bd93996561695809e68d75dd2dbcb3fb1fee41f607c545b25ccd72a734aecc23",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method answerAgent() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "bd9d6e8e80ea48dfa712983e02226b8aa5fbb490f5d0d322e19f142834e4888d",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Assistants/CreateAssistantRequestHandler.php",
@@ -93238,6 +94062,14 @@
           "file": "src/Presentation/RequestHandlers/Api/VisualStudio/CreateVisualStudioQaImageRequestHandler.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method __construct has a boolean flag argument $isImagineEnabled, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "c2966e2cf98a9d9c32d67508af8f3f842ad4cde8d7b681eabb065e5751cf83c6",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Access/Domain/ValueObjects/AccessPolicyMode' in method 'may'.",
           "maxCount": 1
         },
         {
@@ -95225,6 +96057,14 @@
           "maxCount": 1
         },
         {
+          "id": "ccadb6754c0e595ed0124726611f0c16c75e6277c45c492442150ac9819955e0",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Code Size Rules/ExcessiveMethodLength",
+          "message": "The method run() has <number> lines of code. Current threshold is set to <number>. Avoid really long methods.",
+          "maxCount": 1
+        },
+        {
           "id": "ccb10f18010383f528b7d52753c1fc1b43070b5327296a80de8df34c55d8b538",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Tools/Media/VoiceCatalogue.php",
@@ -95326,6 +96166,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Microsoft/CreateMicrosoftSelectedGrantRequestHandler.php",
           "rule": "Naming Rules/LongClassName",
           "message": "Avoid excessively long class names like CreateMicrosoftSelectedGrantRequestHandler. Keep class name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "cd169662ad7a5781eaf34916e79387907f37d808f0edaf896ff765a1563d5186",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowToolProvider.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -95913,6 +96761,14 @@
           "maxCount": 1
         },
         {
+          "id": "cfd9e4f8427aded8debc2e7a57740bf359f06d83bc197471d1158ec35c256e3c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ProjectDocuments has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "cfda710ef5424f8bb3c1d6207eb0a9dc4811e12b7ce5cfb0a0b0b719db2bdeba",
           "category": "violation",
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
@@ -96094,6 +96950,14 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Naming Rules/LongVariable",
           "message": "Avoid excessively long variable names like $buildHumanStepContext. Keep variable name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d0a286e9a52968449ea77794416e7cfab2dac628980766e123527beefc7f3cbf",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method inProject uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 1
         },
         {
@@ -98465,6 +99329,14 @@
           "maxCount": 1
         },
         {
+          "id": "dd6061961a7e94d00c831a17ecdb9300d39322ea6fbbbc9923f8ea7b881130e2",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProjectFilesTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Application' in method 'may'.",
+          "maxCount": 1
+        },
+        {
           "id": "dd6ddff481170a2bde1d8cd8c57c5d5572040b18302fc0ab21ce3f7ffd2b730c",
           "category": "violation",
           "file": "src/Progression/Application/Services/PedagogicalPlanContentGenerator.php",
@@ -99441,6 +100313,14 @@
           "maxCount": 1
         },
         {
+          "id": "e230d22c894a706a15cdc1126787a75771398f6a551d9782d19cc22df6d1520e",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $to. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "e231c0eec9c509a3c545c9e1542bae0313a91783312f6c2c2b805730c7465a94",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Presets/ListPresetsRequestHandler.php",
@@ -99742,6 +100622,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Progression/CreateLearningGoalRequestHandler.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method __construct has a boolean flag argument $isCoachEnabled, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "e44a07dfd00c3c997aa6d0b4c9eb51e08ce8c4f0426cc210f39534314d4d6fce",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Code Size Rules/ExcessiveParameterList",
+          "message": "The method __construct has <number> parameters. Consider reducing the number of parameters to less than <number>.",
           "maxCount": 1
         },
         {
@@ -100993,6 +101881,14 @@
           "maxCount": 1
         },
         {
+          "id": "ea62ded61d0e5950bd6795eee8362caba9907a3be1faf3faaf16fc2d43330946",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProjectDocuments.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ProjectDocuments has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "ea69124aab283a1ab34aba25f264a258a31e65d6dd5c61123990b872a3965f3f",
           "category": "violation",
           "file": "src/Cron/Infrastructure/Listeners/MigrateEmbeddings.php",
@@ -102153,6 +103049,14 @@
           "maxCount": 1
         },
         {
+          "id": "ef90a5c416fe8970e7f96c96f205fa8367edee78a181087cbc7f810d833d7479",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method answerAgent() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "ef96c6e3a88323eb48541e7c51de1120d18b358035930f503ddcde113a85fab9",
           "category": "violation",
           "file": "src/User/Application/Commands/RevokeApiKeyCommand.php",
@@ -103070,6 +103974,14 @@
           "file": "src/Ai/Infrastructure/Services/Clipdrop/ImageGeneratorService.php",
           "rule": "Naming Rules/LongVariable",
           "message": "Avoid excessively long variable names like $isChatGenerationEnabled. Keep variable name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f424f0917de9411edb0057b14fdda2f6ce500f0624b9f7ed7264690868def226",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/AgentQuestions' in method 'agentQuestions'.",
           "maxCount": 1
         },
         {

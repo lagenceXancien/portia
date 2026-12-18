@@ -93,7 +93,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await launchWorkflow(page, baseURL, client.id, name);
   const run = page.getByTestId('workflow').first();
   await expect(run.getByText('Rédiger la proposition').first()).toBeVisible({ timeout: 30000 });
-  await expect(run).toContainText('À vous, maintenant');
+  await expect(run).toContainText('À vous, pour le');
   await page.screenshot({ path: 'test-results/processes/3-lance.png', fullPage: true });
 
   const runs = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs;
@@ -1004,6 +1004,8 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
   await expect(await openPhases(page)).toContainText('en attente des réponses', { timeout: 30000 });
+  // A form to fill waits folded over the answer: the person opens it.
+  await run.getByTestId('workflow-compact-toggle').click();
   await run.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('20 000 €');
   await run.screenshot({ path: 'test-results/processes/57-demander.png' });
   await run.getByRole('button', { name: 'Envoyer les réponses' }).click();
@@ -1112,4 +1114,49 @@ test('The windows share one look, and a long one keeps its actions in sight', as
   await expect(save).toBeInViewport({ ratio: 1 });
   expect((await save.boundingBox())!.y).toBeLessThan((await cancel.boundingBox())!.y);
   expect(errors).toEqual([]);
+});
+
+// Essai 17/12: a long form stays folded over the answer; work handed out may leave what follows start at once; a
+// presentation is never dated by default.
+test('A form to fill waits folded, and what follows tasks handed out may start without them', async ({ page, baseURL }) => {
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Sans attendre ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'ask', type: 'ask', label: 'Compléter le besoin', config: { who: launcher, questions: [{ label: 'Budget', type: 'text' }] }, x: 200, y: 0 },
+      { id: 'split', type: 'share', label: 'Répartir les livrables', config: { who: launcher }, x: 400, y: 0 },
+      { id: 'show', type: 'present', label: 'Présenter au client', config: { who: launcher }, x: 600, y: 0 },
+      { id: 'end', type: 'end', x: 800, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'ask' }, { from: 'ask', to: 'split' }, { from: 'split', to: 'show' }, { from: 'show', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
+  await launchWorkflow(page, baseURL, client.id, name);
+  const run = page.getByTestId('workflow').first();
+
+  const toggle = run.getByTestId('workflow-compact-toggle');
+  await expect(toggle).toContainText('Compléter le besoin', { timeout: 30000 });
+  await expect(run.getByTestId('workflow-step-yours')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/processes/40-formulaire-replie.png' });
+  await toggle.click();
+  await run.getByTestId('workflow-step-yours').locator('input').first().fill('5 M FCFA');
+  await run.getByTestId('workflow-step-yours').locator('button.button').last().click();
+
+  await expect(toggle).toContainText('Répartir les livrables', { timeout: 30000 });
+  await toggle.click();
+  const step = run.getByTestId('workflow-step-yours');
+  await step.locator('input[type="text"], input:not([type])').first().fill('Bannières web');
+  await step.locator('select').first().selectOption({ index: 1 });
+  await step.getByText('Attendre que toutes ces tâches').click();
+  await page.screenshot({ path: 'test-results/processes/41-repartir-sans-attendre.png' });
+  await step.locator('button.button').last().click();
+
+  const present = run.getByRole('button', { name: 'Présentée en réunion' });
+  await expect(present).toBeVisible({ timeout: 30000 });
+  await expect(present).toBeDisabled();
+  await expect(run).toContainText('Bannières web');
+  await page.screenshot({ path: 'test-results/processes/42-suite-en-parallele.png' });
 });

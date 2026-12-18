@@ -306,7 +306,10 @@ final class MissionTools implements MissionToolRegistryInterface
         // each; a search when folders hold more.
         $folders = [$folder];
         for ($i = 0; $i < count($folders) && count($folders) < 30; $i++) {
-            foreach ($folders[$i]->getChildren() as $child) { $folders[] = $child; }
+            foreach ($folders[$i]->getChildren() as $child) {
+                // What was set aside there is no longer the project's word (essai 17/12).
+                if ($child->getName() !== ProjectDocuments::ARCHIVES) { $folders[] = $child; }
+            }
         }
         $items = [];
         foreach (array_slice($folders, 0, 30) as $each) {
@@ -514,6 +517,7 @@ final class MissionTools implements MissionToolRegistryInterface
             'parameters' => ['type' => 'object', 'properties' => [
                 'filename' => ['type' => 'string', 'maxLength' => 120, 'description' => 'Nom du fichier avec son extension, ex. rapport-tendances-ia.md'],
                 'content' => ['type' => 'string', 'description' => 'Contenu complet du livrable.'],
+                'folder' => ['type' => 'string', 'maxLength' => 120, 'description' => 'Le sous-dossier du projet où le ranger, par son nom (ex. « 3. Budget »), quand la consigne en nomme un. Ne le déplace pas ensuite.'],
                 'take_id' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Une image, une vidéo, une voix ou une musique terminée de ce travail, à remettre telle quelle.'],
             ], 'required' => ['filename'], 'additionalProperties' => false],
         ];
@@ -913,7 +917,9 @@ final class MissionTools implements MissionToolRegistryInterface
             // Un refus revient à l'agent comme résultat : il corrige et redépose.
             if (!in_array($extension, self::DELIVERABLE_TYPES, true)) { throw new MissionException('deliverable_type_unsupported', 422, 'Formats acceptés : ' . implode(', ', self::DELIVERABLE_TYPES) . '.'); }
             if (trim($content) === '' || strlen($content) > self::MAX_DELIVERABLE) { throw new MissionException('deliverable_content_invalid', 422, 'Le contenu doit être non vide et faire au plus 1 Mo.'); }
-            $artifact = $this->artifacts->rendered($mission, MissionStore::fingerprint([$name, $filename, hash('sha256', $content)]), $filename, $content);
+            $subfolder = trim((string) ($arguments['folder'] ?? ''));
+            $key = [$name, $filename, hash('sha256', $content), ...($subfolder !== '' ? [$subfolder] : [])];
+            $artifact = $this->artifacts->rendered($mission, MissionStore::fingerprint($key), $filename, $content, $subfolder);
             // Le chat relit ce passage pour que la conversation continue sur le livrable lui-même.
             if (!isset($artifact['payload']['excerpt'])) { $artifact['payload']['excerpt'] = mb_substr($content, 0, 6000); $artifact = $this->records->save($artifact); }
             return ['output' => json_encode(['deposited' => $artifact['payload']['path'] ?? $filename, 'document_id' => $artifact['payload']['document_id'] ?? null], JSON_THROW_ON_ERROR), 'credits' => 0.0];

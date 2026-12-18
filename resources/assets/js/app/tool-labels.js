@@ -25,6 +25,7 @@ export const TOOLS = {
     agent_sheet: tool('ti-robot', __('Writes an Agent’s sheet'), __('Writing the Agent’s sheet…')),
     savoir_faire_sheet: tool('ti-book-2', __('Writes a savoir-faire'), __('Writing the savoir-faire…')),
     process_sheet: tool('ti-route', __('Writes a process'), __('Writing the process…')),
+    project_files: tool('ti-folder', __('Tidied the project'), __('Working in the project…')),
     workflow: tool('ti-route', __('Looked at the processes'), __('Working on the process…')),
     deposit_deliverable: tool('ti-file-check', __('Deliverable saved'), __('Saving the deliverable…'), 'filename'),
     generate_image: tool('ti-photo', __('Generated image'), __('Generating image...'), 'prompt'),

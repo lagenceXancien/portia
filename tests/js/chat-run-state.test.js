@@ -778,3 +778,29 @@ it('records the first opening of an Agent deliverable once, without delaying it'
     expect(window.open).toHaveBeenCalledTimes(1);
     delete globalThis.window;
 });
+
+describe('a process that moves while the chat writes (essai 17/12)', () => {
+    it('reads the thread once the chat is done, instead of never', async () => {
+        const instance = chatWith([persisted('a1', 'assistant')]);
+        api.get.mockReset().mockResolvedValue({ data: { id: 'c1', messages: [persisted('a1', 'assistant'), persisted('a2', 'assistant', 'a1')], meta: {} } });
+        instance.isProcessing = true;
+        await instance.refreshProcessThread();
+        expect(api.get).not.toHaveBeenCalled();
+        instance.isProcessing = false;
+        instance.catchUpProcessThread();
+        await vi.waitFor(() => expect(ids(instance)).toContain('a2'));
+        expect(instance.getLastMessage().id).toBe('a2');
+        instance.catchUpProcessThread();
+        expect(api.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the project the chat created for the conversation', () => {
+        const result = JSON.stringify({ status: 'project_created', project: { id: 'p9', name: 'Savana' }, conversation_in_project: true });
+        const instance = chatWith([{ ...persisted('a1', 'assistant'), parts: [{ type: 'tool', name: 'project_files', result }] }]);
+        // The server already wrote the project on the conversation: the bar still has to show it.
+        instance.conversation.meta = { work_folder_id: 'p9' };
+        instance.followCreatedProject();
+        expect(instance.workFolder).toMatchObject({ id: 'p9', name: 'Savana' });
+        expect(instance.conversation.meta.work_folder_id).toBe('p9');
+    });
+});

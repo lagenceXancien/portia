@@ -321,6 +321,15 @@ describe('agent turn inside the conversation', () => {
         expect(view.timer).toBeNull();
     });
 
+    it('leaves a process step to its process: no retry and no routine link in the thread (17/12)', () => {
+        const view = panel();
+        view.canSteer = () => true;
+        view.mission = { status: 'failed', execution_status: 'failed', artifacts: [] };
+        expect(view.resumable()).toBe(true);
+        view.mission = { ...view.mission, process_step: true, routine_id: null };
+        expect(view.resumable()).toBe(false);
+    });
+
     it('keeps following a request the server is still starting after a failed attempt', () => {
         const view = panel();
         view.mission = { id: 'mission-1', status: 'reconciliation', error: 'provider_or_worker_unavailable' };
@@ -884,4 +893,16 @@ describe('questions asked together', () => {
         expect(view.answeredQuestions().map(row => [row.question, row.answer]))
             .toEqual([['Ton ?', 'Vif'], ['Sections ?', 'Chiffres, Risques']]);
     });
+});
+
+it('says what a connected app will do, and shows no internal number (essai 17/12)', async () => {
+    const { appActionSentence, operationFields } = await import('../../resources/assets/js/app/agent-operations.js');
+    expect(appActionSentence('composio__outlook_create_draft')).toContain('Nothing is sent');
+    expect(appActionSentence('composio__gmail_create_draft_reply')).toContain('Nothing is sent');
+    expect(appActionSentence('composio__outlook_send_draft')).toContain('sending');
+    expect(appActionSentence('composio__gmail_reply_to_thread')).toContain('sending');
+    expect(appActionSentence('composio__gmail_delete_draft')).toContain('deletion');
+    expect(appActionSentence('composio__notion_query_database')).toBeNull();
+    const fields = operationFields({ arguments: { assignee: 'Awa', assignee_ids: ['019f50c7-1111-7000-8000-000000000000'], status: 'todo' } });
+    expect(fields.map(f => `${f.key} = ${f.value}`)).toEqual(['Assignee = Awa', 'Status = To do']);
 });

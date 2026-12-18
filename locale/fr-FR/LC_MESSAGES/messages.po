@@ -52300,6 +52300,9 @@ msgctxt "process"
 msgid "Yours, now"
 msgstr "À vous, maintenant"
 
+msgid "Yours, due on :date"
+msgstr "À vous, pour le :date"
+
 msgctxt "process"
 msgid "Yours"
 msgstr "À vous"
@@ -55423,3 +55426,45 @@ msgstr "Lire"
 
 msgid "Toggle sidebar"
 msgstr "Basculer la barre latérale"
+
+msgid "Allow a deletion?"
+msgstr "Autoriser une suppression ?"
+
+msgid "Allow changing this draft?"
+msgstr "Autoriser la modification de ce brouillon ?"
+
+msgid "Allow creating this draft? Nothing is sent."
+msgstr "Autoriser la création de ce brouillon ? Rien n'est envoyé."
+
+msgid "Allow creating this?"
+msgstr "Autoriser cette création ?"
+
+msgid "Allow sending this message?"
+msgstr "Autoriser l'envoi de ce message ?"
+
+msgid "Allow this change?"
+msgstr "Autoriser cette modification ?"
+
+msgid "Assignee"
+msgstr "Responsable"
+
+msgid "Choose the date of the meeting."
+msgstr "Choisissez la date de la réunion."
+
+msgid "The Agent is waiting for your answer"
+msgstr "L'Agent attend votre réponse"
+
+msgid "Tidied the project"
+msgstr "A travaillé dans le projet"
+
+msgid "Working in the project…"
+msgstr "Travaille dans le projet…"
+
+msgid "Wait until all these tasks are done before going on"
+msgstr "Attendre que toutes ces tâches soient terminées avant de continuer"
+
+msgid "Where the project stands now. What is decided here, and in the project's most recent documents, wins over anything above that says it is still to come: never ask for it or leave it blank."
+msgstr "Où en est le projet maintenant. Ce qui est décidé ici, et dans les documents les plus récents du projet, l'emporte sur toute consigne ci-dessus qui le dit encore à venir : ne le redemande jamais et ne le laisse pas en blanc."
+
+msgid "This meeting is still to come: the step waits until it has been held."
+msgstr "Cette réunion n'a pas encore eu lieu : l'étape attend qu'elle soit tenue."

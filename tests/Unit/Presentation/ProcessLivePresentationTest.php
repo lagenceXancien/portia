@@ -107,11 +107,13 @@ final class ProcessLivePresentationTest extends TestCase
         } catch (ValidationException) {
         }
 
-        // An invalid date is refused.
-        try {
-            $runs->presentedLive($run, 'p', $this->presenter, '09/12/2026', 'Note');
-            self::fail('Invalid date format must be refused.');
-        } catch (ValidationException) {
+        // An invalid date is refused, so are none and one still to come (essai 17/12).
+        foreach (['09/12/2026', '', date('Y-m-d', time() + 30 * 86400)] as $wrong) {
+            try {
+                $runs->presentedLive($run, 'p', $this->presenter, $wrong, 'Note');
+                self::fail('Wrong date « ' . $wrong . ' » must be refused.');
+            } catch (ValidationException) {
+            }
         }
 
         // Marking presented in a meeting finishes the step and closes its task without any email review sent.

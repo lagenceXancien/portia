@@ -297,13 +297,18 @@ export function stoppedWithRun(run, step) {
   return run?.status === 'cancelled' && ['active', 'blocked'].includes(step?.status) ? { ...step, status: 'stopped' } : step;
 }
 
+const shortDay = (timestamp) => new Date(timestamp * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' });
+
+// Due another day: not « now », and after what waits today (essai 17/12).
+const dueLater = (step) => Number(step?.due_at) > 0 && new Date(step.due_at * 1000).toDateString() !== new Date().toDateString() && step.due_at * 1000 > Date.now();
+
 // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
 const waitedText = (step) => {
   if (!step?.started_at) return '';
   const days = Math.floor((Date.now() / 1000 - step.started_at) / 86400);
   const since = days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
   const remind = step.remind_at
-    ? __('reminder on :date', { ':date': new Date(step.remind_at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) })
+    ? __('reminder on :date', { ':date': shortDay(step.remind_at) })
     : '';
   return [since, remind].filter(Boolean).join(' · ');
 };
@@ -468,7 +473,8 @@ export const folderProcesses = (initialFolderId) => ({
     if (!this.mine(item)) return this.stateLabel(item);
     const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
     const label = this.stepLabel(item);
-    return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
+    const when = dueLater(item.step) ? __('Yours, due on :date', { ':date': shortDay(item.step.due_at) }) : p__('process', 'Yours, now');
+    return [when, plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
   },
 
   /** Compact progress summary line for the Chat thread and right side pane. */
@@ -496,6 +502,12 @@ export const folderProcesses = (initialFolderId) => ({
     if (!current) return '';
     const detail = current.node?.type === 'agent' ? this.stepLabel(current) : this.meta(current);
     return [this.title(current.node), detail].filter(Boolean).join(' · ');
+  },
+
+  /** Its Agent is stopped on a question of whoever reads: shown as their turn, not as work under way (essai 17/12). */
+  agentAsksMe(run) {
+    const step = run && !this.isPast(run) ? this.progress(run).current?.step : null;
+    return Boolean(step?.asking) && (step.assignees || [step.assignee]).includes(this.me);
   },
 
   /** Whether an active run has an on-path step currently waiting on the person reading. */
@@ -553,6 +565,13 @@ export const folderProcesses = (initialFolderId) => ({
     }
   },
 
+  /** A step may come back (a refusal redone): what was typed the last time is not its new answer (essai 17/12). */
+  forgetAnswer(run, nodeId) {
+    delete this.reasons[run.id + nodeId];
+    delete this.presentDates[run.id + nodeId];
+    delete this.mails[run.id + nodeId];
+  },
+
   async answer(run, nodeId, action) {
     if (this.busy) return;
     const reason = (this.reasons[run.id + nodeId] || '').trim();
@@ -566,6 +585,7 @@ export const folderProcesses = (initialFolderId) => ({
     this.busy = true;
     try {
       await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason, ...(mail ? { mail } : {}) }, { errorHandler: false });
+      this.forgetAnswer(run, nodeId);
       if (mail) toast.success(__('Mail sent. The process goes on.'));
       await this.load();
       this.notifyRunUpdated(run);
@@ -642,13 +662,16 @@ export const folderProcesses = (initialFolderId) => ({
   /** A presentation delivered live in a meeting (08/12), with date and optional note. */
   async presentedLive(run, nodeId) {
     if (this.busy) return;
+    const date = (this.presentDates[run.id + nodeId] || '').trim();
+    if (!date) {
+      toast.error(__('Choose the date of the meeting.'));
+      return;
+    }
     this.busy = true;
     try {
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const date = (this.presentDates[run.id + nodeId] || today).trim();
       const note = (this.reasons[run.id + nodeId] || '').trim();
       await api.post(`/processes/runs/${run.id}/present`, { node: nodeId, date, note }, { errorHandler: false });
+      this.forgetAnswer(run, nodeId);
       await this.load();
       this.notifyRunUpdated(run);
     } catch (error) {
@@ -668,6 +691,7 @@ export const folderProcesses = (initialFolderId) => ({
       const finalAnswer = answer === 'refused' && !canRefuse ? 'no' : answer;
       const note = answer === 'refused' && !canRefuse && !rawNote ? __('The client said no') : rawNote;
       await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer: finalAnswer, note }, { errorHandler: false });
+      this.forgetAnswer(run, nodeId);
       await this.load();
       this.notifyRunUpdated(run);
     } catch (error) {
@@ -819,12 +843,12 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
-  async share(run, nodeId, rows) {
+  async share(run, nodeId, rows, wait = true) {
     if (this.busy) return;
     this.busy = true;
     try {
       const tasks = rows.filter((row) => row.title.trim() || row.person);
-      await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
+      await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks, wait }, { errorHandler: false });
       await this.load();
       this.notifyRunUpdated(run);
     } catch (error) {
@@ -891,6 +915,7 @@ export const folderProcesses = (initialFolderId) => ({
       }
       // Its Agent asked something (recette 08/12): the question waits in « My tasks », for the step's owner.
       if (item.node.type === 'agent' && step.asking) {
+        if ((step.assignees || [step.assignee]).includes(this.me)) return __('The Agent is waiting for your answer');
         return step.assignee_name
           ? __('The Agent waits for :name, in My tasks', { ':name': step.assignee_name })
           : p__('process', 'The Agent waits for an answer, in My tasks');
@@ -1048,9 +1073,12 @@ export const workflowCard = (part) => {
       if (!run) return;
       // Another step now waits: its gestures show again even if the previous ones were folded.
       const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
-      if (activeKey !== this._activeStepKey) this.actionsOpen = true;
+      // Except long forms (essai 17/12): they covered the answer being read, and are filled just as well by saying it.
+      if (activeKey !== this._activeStepKey) {
+        this.actionsOpen = !this.yourTurnItems(run).every((item) => ['ask', 'share'].includes(item.node.type) && item.step?.status !== 'blocked');
+      }
       this._activeStepKey = activeKey;
-      const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}`).sort().join(',')}`;
+      const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}${s?.asking ? '?' : ''}`).sort().join(',')}`;
       if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
           window.dispatchEvent(new CustomEvent('process-thread-sync', { detail: { runId: this.runId } }));
@@ -1109,7 +1137,7 @@ export const workflowCard = (part) => {
       return this.phasesInfo(run).onPath.filter((item) => (
         this.actionable(item)
         || (run.status === 'active' && item.node.type === 'task' && this.mine(item) && Boolean(this.stepTask(item)))
-      ));
+      )).sort((left, right) => Number(dueLater(left.step)) - Number(dueLater(right.step)));
     },
 
     /** Stop the process (truthfully confirms that open tasks are cancelled, without a delete trash icon). */

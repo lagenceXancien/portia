@@ -50,9 +50,10 @@
 					<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
 						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-live-line">
 							<span class="flex justify-center items-center size-3.5 overflow-hidden shrink-0" aria-hidden="true">
-								<canvas is="x-orb" data-state="composing" data-size="12"></canvas>
+								<template x-if="!agentAsksMe(run)"><canvas is="x-orb" data-state="composing" data-size="12"></canvas></template>
+								<template x-if="agentAsksMe(run)"><span class="rounded-full size-[6px] bg-accent"></span></template>
 							</span>
-							<span class="min-w-0 truncate" x-text="liveSummary(run)"></span>
+							<span class="min-w-0 truncate" :class="agentAsksMe(run) && 'font-medium text-content'" x-text="liveSummary(run)"></span>
 						</div>
 					</template>
 				</button>
@@ -78,7 +79,7 @@
 
 				{# The step(s) waiting for whoever reads, with their gestures. #}
 				<template x-if="actionsOpen && yourTurnItems(run).length > 0">
-					<div class="{{ isDocked ? 'max-h-[45vh] overflow-y-auto bg-main' : '' }} flex flex-col text-sm">
+					<div class="{{ isDocked ? 'max-h-[34vh] overflow-y-auto bg-main' : '' }} flex flex-col text-sm">
 						<template x-for="item in yourTurnItems(run)" :key="item.node.id">
 							<section class="flex flex-col gap-2.5 px-4 py-3.5 border-t border-line-dimmed" data-testid="workflow-step-yours" :aria-label="title(item.node)">
 								<div class="flex flex-wrap gap-2 items-center min-w-0">

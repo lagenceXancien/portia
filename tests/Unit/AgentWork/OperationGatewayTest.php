@@ -750,6 +750,16 @@ final class OperationGatewayTest extends TestCase
         $gateway->approve($refused, $mission['owner_id'], $refused['payload']['fingerprint'], false, '');
         self::assertSame('La personne a refusé cette action. Ne la retente pas.', $this->store->get($bare['operation_id'])['payload']['refusal_reason']);
 
+        // Refused once, the same change tried at another address does not ask again (essai 17/12).
+        $move = static fn (string $path, string $what): array => ['path' => $path, 'what' => $what, 'body' => ['work_folder_id' => 'f1']];
+        $asked = $gateway->call($mission, 'write', $move('/a', 'Ranger le devis'), 'move-1');
+        $first = $this->store->get($asked['operation_id']);
+        $gateway->approve($first, $mission['owner_id'], $first['payload']['fingerprint'], false, 'Laisse-le où il est.');
+        $again = $gateway->call($mission, 'write', $move('/b', 'Ranger le devis'), 'move-2');
+        self::assertSame('rejected', $again['status']);
+        self::assertStringContainsString('Laisse-le où il est.', $again['reason']);
+        self::assertSame('approval_required', $gateway->call($mission, 'write', $move('/b', 'Ranger le budget'), 'move-3')['status']);
+
         // Autoriser ne transporte rien : il n'y a rien à corriger.
         $second = $gateway->call($mission, 'write', ['content' => 'autre'], 'key-2');
         $approved = $this->store->get($second['operation_id']);

@@ -131,7 +131,7 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             // « Share out » (11/11): the tasks handed to people chosen on the way.
             $rows = json_decode((string) json_encode($body['tasks'] ?? []), true);
             $rows = array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
-            $run = $this->runs->share($run, $nodeId, $user, $rows);
+            $run = $this->runs->share($run, $nodeId, $user, $rows, filter_var($body['wait'] ?? true, FILTER_VALIDATE_BOOL));
 
             return new JsonResponse($this->runs->view($run));
         }

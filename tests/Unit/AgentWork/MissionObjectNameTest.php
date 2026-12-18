@@ -106,6 +106,55 @@ final class MissionObjectNameTest extends TestCase
         self::assertSame($markdown, end($documents)->getContent()->value);
     }
 
+    /** Essai 17/12: a deliverable goes straight into the subfolder the instructions name, with no move to approve. */
+    public function testADeliverableIsFiledInTheNamedSubfolder(): void
+    {
+        [$user, $workspace] = \Tests\Support\Fixtures::userAndWorkspace();
+        $type = \WorkFolder\Domain\ValueObjects\WorkFolderType::PROJECT;
+        $project = new \WorkFolder\Domain\Entities\WorkFolderEntity($workspace, $type, 'Baobab', $user);
+        $budget = new \WorkFolder\Domain\Entities\WorkFolderEntity($workspace, $type, '3. Budget', $user);
+        $budget->setParent($project);
+        // Doctrine fills the other side of the relation from the database.
+        (fn () => $this->children->add($budget))->call($project);
+        $folders = [(string) $project->getId() => $project, (string) $budget->getId() => $budget];
+        $db = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new \Doctrine\DBAL\Schema\Schema();
+        \AgentWork\Infrastructure\Persistence\AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) {
+            $db->executeStatement($sql);
+        }
+        $store = new \AgentWork\Infrastructure\Persistence\MissionStore($db);
+        $mission = $store->create('mission', (string) $workspace->getId(), (string) $user->getId(), 'm', [
+            'configuration' => ['model' => 'test'],
+            'sources' => [['type' => 'work_folder', 'id' => (string) $project->getId()]],
+        ], null, 'running');
+        $documents = [];
+        $em = $this->createMock(\Doctrine\ORM\EntityManagerInterface::class);
+        $em->method('find')->willReturnCallback(static fn (string $class, mixed $entity): ?object => match ($class) {
+            \User\Domain\Entities\UserEntity::class => $user,
+            \Workspace\Domain\Entities\WorkspaceEntity::class => $workspace,
+            \WorkFolder\Domain\Entities\WorkFolderEntity::class => $folders[(string) ($entity instanceof \Shared\Domain\ValueObjects\Id ? $entity->getValue() : $entity)] ?? null,
+            default => null,
+        });
+        $em->method('persist')->willReturnCallback(static function (object $entity) use (&$documents): void {
+            if ($entity instanceof \Ai\Domain\Entities\DocumentEntity) {
+                $documents[] = $entity;
+            }
+        });
+        $membership = new \AgentWork\Application\MissionMembership($em, $this->createMock(\Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface::class));
+        $grants = $this->createMock(\Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface::class); $grants->method('ofResource')->willReturn([]);
+        $access = new \AgentWork\Application\MissionAccess($em, new \Access\Domain\Services\AccessDecisionService($grants, new \Access\Domain\Services\AccessResourceDescriptorFactory()), $membership, new \AgentWork\Application\ConnectionGrants($store, $em, $membership));
+        $artifacts = new MissionArtifacts($store, $access, $em, $this->createMock(\Shared\Infrastructure\FileSystem\PrivateStorageInterface::class), new \AgentWork\Infrastructure\OpenAi\AgentsClient(new \Symfony\Component\HttpClient\MockHttpClient(), 'test'));
+
+        $artifacts->rendered($mission, 'one', 'devis.md', '# Devis', 'budget');
+        self::assertSame($budget, end($documents)->getWorkFolder());
+        $artifacts->rendered($mission, 'two', 'note.md', '# Note');
+        self::assertSame($project, end($documents)->getWorkFolder());
+
+        $this->expectExceptionMessage('3. Budget');
+        $artifacts->rendered($mission, 'three', 'plan.md', '# Plan', 'Contrats');
+    }
+
     public function testTheDownloadKeepsTheAccentedNameOfTheFile(): void
     {
         [$user, $workspace] = \Tests\Support\Fixtures::userAndWorkspace();

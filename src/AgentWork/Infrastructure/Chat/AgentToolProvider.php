@@ -241,6 +241,11 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         $task = trim((string) ($params['task'] ?? ''));
         if (!in_array($agentId, array_column($agents, 'id'), true)) { return ['status' => 'unavailable', 'reason' => 'agent_not_available']; }
         if ($task === '') { return ['status' => 'unavailable', 'reason' => 'task_required']; }
+        $step = $this->stepUnderWay($agentId, $message->getConversation(), (string) $workspace->getId());
+        if ($step !== null) {
+            return ['status' => 'already_at_work', 'step' => $step, 'note' => 'The process already started this Agent on this step: '
+                . 'nothing was started again. Say it is at work and its result comes here; what the person adds reaches it from its card.'];
+        }
         // Les réglages du Studio choisis dans le chat deviennent le cahier des charges de l'Agent.
         $brief = \Ai\Infrastructure\Services\StudioBrief::ofMessage($message);
         if ($brief) { $task .= "\n\n" . $brief->forAgent(); }
@@ -325,6 +330,28 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         } catch (MissionException $error) {
             return ['status' => 'unavailable', 'reason' => $error->reason];
         }
+    }
+
+    /**
+     * The process step this Agent is already on for this conversation or its project. The instructions forbid a second
+     * start, and the chat still made one twice (essai 17/12): two Agents, two versions, the answer gone to the wrong one.
+     */
+    private function stepUnderWay(string $agentId, ConversationEntity $conversation, string $workspaceId): ?string
+    {
+        $folder = (string) ($conversation->getMeta('work_folder_id') ?? '');
+        foreach ($this->store->listByStatuses('process_run', $workspaceId, ['active']) as $run) {
+            $payload = $run['payload'];
+            $here = ($payload['conversation_id'] ?? null) === (string) $conversation->getId()
+                || ($folder !== '' && in_array($folder, [$payload['folder_id'] ?? '', $payload['task_folder_id'] ?? ''], true));
+            foreach ($here ? (array) ($payload['steps'] ?? []) : [] as $nodeId => $step) {
+                $node = (array) ($payload['nodes'][$nodeId] ?? []);
+                if (($step['status'] ?? '') === 'active' && ($node['type'] ?? '') === 'agent' && ($node['config']['agent_id'] ?? '') === $agentId) {
+                    return (string) ($node['label'] ?? '');
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

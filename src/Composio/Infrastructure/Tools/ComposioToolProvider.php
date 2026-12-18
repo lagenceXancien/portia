@@ -77,6 +77,9 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
     /** @var array<string,true> actions the model loaded for this message */
     private array $memoLoaded = [];
 
+    /** How far back an action used in the conversation is still offered. */
+    private const KEPT_MESSAGES = 12;
+
     public const LOADER_KEY = 'composio__load_actions';
 
     public function __construct(
@@ -113,9 +116,14 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         yield self::LOADER_KEY => new ComposioLoadActionsTool($this, $toolkits);
 
         $called = [];
-        foreach ($message->getParts()->all() as $part) {
-            if ($part instanceof ToolPart && isset($offer[$part->name])) {
-                $called[$part->name] = true;
+        // Those used in the last exchanges stay at hand (essai 17/12): the model called them again at the next
+        // message, was told they did not exist, and answered as if it had looked. Capped, for what they weigh.
+        for ($from = $message, $back = 0; $from !== null && $back <= self::KEPT_MESSAGES; $from = $from->getParent(), ++$back) {
+            foreach ($from->getParts()->all() as $part) {
+                if ($part instanceof ToolPart && isset($offer[$part->name])
+                    && ($back === 0 || count($called) < ComposioLoadActionsTool::MAX_LOAD)) {
+                    $called[$part->name] = true;
+                }
             }
         }
 

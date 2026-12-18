@@ -122,7 +122,7 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Answer recorded.');
   });
 
-  it('wires follow-ups below message footer, shows Agent report previews, and renders choice options as follow-up rows', () => {
+  it('wires follow-ups above the message footer, shows Agent report previews, and renders choice options as follow-up rows', () => {
     const msgTpl = readTemplate('snippets/cards/message.twig');
     const followUpsTpl = readTemplate('snippets/chat/follow-ups.twig');
     const workflowTpl = readTemplate('snippets/chat/workflow-card.twig');
@@ -133,9 +133,8 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(msgTpl).toContain('snippets/chat/follow-ups.twig');
     expect(msgTpl).toContain('.process_handoff');
     expect(msgTpl).toContain('.process_user_action');
-    expect(followUpsTpl).toContain('.process_handoff');
-    // Follow-up rows must render below the message action bar (.avata-message-footer), like Claude.ai.
-    expect(msgTpl.indexOf('snippets/chat/follow-ups.twig')).toBeGreaterThan(msgTpl.indexOf('avata-message-footer'));
+    // Follow-up rows belong to the answer: above its action bar (Yves, 17/12).
+    expect(msgTpl.indexOf('snippets/chat/follow-ups.twig')).toBeLessThan(msgTpl.lastIndexOf('avata-message-footer'));
 
     expect(followUpsTpl).toContain('data-testid="chat-follow-ups"');
     expect(followUpsTpl).toContain('data-testid="chat-follow-up-item"');

@@ -2091,6 +2091,63 @@ final class ProcessesTest extends TestCase
         self::assertSame('stopped', $stopped['status']);
     }
 
+    /** Essai 17/12: what the person says in the conversation answers the steps that ask, hand out or present. */
+    public function testTheChatAnswersTheStepsThatHadOnlyAForm(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn(['task_id' => '00000000-0000-0000-0000-000000000001', 'assignee' => (string) $owner->getId()]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node, array $step): ?string => match ($node['type']) {
+            'start' => 'next', 'end' => 'end',
+            'ask' => isset($step['filled']) ? 'next' : null,
+            'share' => isset($step['shared']) ? 'next' : null,
+            'present' => isset($step['presented']) ? 'next' : null,
+            default => null,
+        });
+        $workspace = $folder->getWorkspace();
+        $process = $templates->save((string) $workspace->getId(), (string) $owner->getId(), [
+            'name' => 'Reco',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('budget', 'ask', ['who' => ['type' => 'launcher'], 'questions' => [['label' => 'Budget validé', 'type' => 'yesno'], ['label' => 'Client', 'type' => 'text']]]),
+                self::node('split', 'share', ['who' => ['type' => 'launcher']]),
+                self::node('check', 'task', ['who' => ['type' => 'launcher']]), self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'budget'], ['from' => 'budget', 'to' => 'split'], ['from' => 'split', 'to' => 'check'], ['from' => 'check', 'to' => 'end']],
+        ]);
+        $tool = new \AgentWork\Infrastructure\Chat\WorkflowTool($runs, $templates);
+        $conversation = new \Ai\Domain\Entities\ConversationEntity($workspace, $owner);
+        $conversation->setWorkFolder($folder);
+        $call = static fn (array $params): array => json_decode((string) $tool->call($conversation, $workspace, $owner, null, $params)->content, true);
+
+        $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+        $people = [['id' => (string) $owner->getId(), 'name' => 'Awa Koné'], ['id' => 'other', 'name' => 'Awa Diallo']];
+        $task->method('getMetadata')->willReturn(['process_candidates' => $people]);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->method('getAssignee')->willReturn($owner);
+        $task->method('setStatus')->willReturnSelf();
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        (new \ReflectionProperty($runs, 'tasks'))->setValue($runs, $tasks);
+        $launched = $call(['action' => 'launch', 'process_id' => $process['id']]);
+        self::assertArrayHasKey('active_steps', $launched, (string) json_encode($launched));
+        self::assertSame(['Budget validé', 'Client'], array_column($launched['active_steps'][0]['questions'], 'label'));
+        self::assertArrayHasKey('error', $call(['action' => 'answer_step', 'step_id' => 'budget', 'answer' => 'done', 'values' => ['Budget validé' => 'oui']]));
+        $filled = $call(['action' => 'answer_step', 'step_id' => 'budget', 'answer' => 'done', 'values' => ['Budget validé' => 'oui', 'Client' => 'Savana']]);
+        self::assertSame(['Budget validé' => 'yes', 'Client' => 'Savana'], $filled['known_answers'] ?? json_encode($filled));
+
+        $run = $runs->get($launched['run']['id'], (string) $workspace->getId());
+        $run['payload']['steps']['split']['candidates'] = $people;
+        (new \ReflectionProperty($runs, 'store'))->getValue($runs)->save($run);
+
+        $hand = static fn (string $person): array => $call(['action' => 'answer_step', 'step_id' => 'split', 'answer' => 'done', 'wait' => false, 'tasks' => [['title' => 'Créas', 'person' => $person]]]);
+        self::assertStringContainsString('Awa Diallo', $hand('Awa')['error'], 'Two people bear this name: never guessed.');
+        $shared = $hand('koné');
+        self::assertStringContainsString('starts now', $shared['note'] ?? '', json_encode($shared));
+        $run = $runs->get($launched['run']['id'], (string) $workspace->getId());
+        self::assertSame('active', $run['payload']['steps']['check']['status'], 'What follows starts beside the tasks.');
+        self::assertSame('active', $run['status']);
+    }
+
     /**
      * Lot 11.2 of « Projets »: the mail an approval shows rides on its step for whoever it waits for, so the Chat's
      * « À vous » sends it as the task card does; another reader never sees it.

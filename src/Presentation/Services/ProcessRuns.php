@@ -393,6 +393,10 @@ class ProcessRuns
             $node = $run['payload']['nodes'][$nodeId] ?? null;
             if (($step['status'] ?? '') === 'active' && $node !== null && $run['status'] === 'active') {
                 $steps[$nodeId]['remind_at'] = ProcessSteps::nextReminder($run, $node, $step);
+                $days = (int) ($node['config']['due_days'] ?? 0);
+                if ($days > 0 && isset($step['started_at'])) {
+                    $steps[$nodeId]['due_at'] = ProcessSteps::dueAt((int) $step['started_at'], $days, ProcessSteps::countsWorkingDays($run));
+                }
             }
         }
 
@@ -435,6 +439,29 @@ class ProcessRuns
         }
 
         return $out;
+    }
+
+    /** The conversation the chat is answering in now: there, its own reply says what moved (see inChat). */
+    private string $answeringIn = '';
+
+    /**
+     * What the person says in the run's own conversation is their answer, and the chat's reply tells what comes next
+     * (essai 17/12): no « Task done » in their name, no relay written by another model beside that reply, which asked
+     * again what had just been answered.
+     */
+    public function inChat(string $conversationId, callable $work): mixed
+    {
+        $this->answeringIn = $conversationId;
+        try {
+            return $work();
+        } finally {
+            $this->answeringIn = '';
+        }
+    }
+
+    private function saidInChat(array $run): bool
+    {
+        return $this->answeringIn !== '' && $this->answeringIn === (string) ($run['payload']['conversation_id'] ?? '');
     }
 
     /** Moves the run as far as it can go now, then saves it. */
@@ -566,9 +593,10 @@ class ProcessRuns
      *
      * @return array{id: string, title: string, folder: string}
      */
-    public function saveDocument(array $run, string $title, string $content, UserEntity $author): array
+    public function saveDocument(array $run, string $title, string $content, UserEntity $author, ?WorkFolderEntity $into = null): array
     {
         [, $taskFolder] = $this->context($run);
+        $taskFolder = $into ?? $taskFolder;
         $document = $this->steps->saveFolderDocumentEntity($taskFolder, $author, $title, $content);
         $this->missionEvents?->documentAdded($taskFolder, $document);
 
@@ -591,11 +619,26 @@ class ProcessRuns
         string $content,
         UserEntity $author,
         bool $silentChatAdvance = true,
+        ?WorkFolderEntity $into = null,
     ): array {
-        $saved = $this->saveDocument($run, $title, $content, $author);
+        $saved = $this->saveDocument($run, $title, $content, $author, $into);
         $advanced = $this->advance($run, $silentChatAdvance);
 
         return ['document' => $saved, 'run' => $advanced];
+    }
+
+    /**
+     * A document already in the project is the one a « Document » step waits for (essai 17/12): updated in place, or
+     * made as slides or a page in the conversation, which told the process nothing.
+     */
+    public function documentReady(array $run, \Ai\Domain\Entities\AbstractLibraryItemEntity $document): array
+    {
+        $folder = $document->getWorkFolder();
+        if ($folder !== null) {
+            $this->missionEvents?->documentAdded($folder, $document, (string) $document->getId() . ':' . bin2hex(random_bytes(4)));
+        }
+
+        return $this->advance($run, true);
     }
 
     /**
@@ -649,7 +692,10 @@ class ProcessRuns
             }
         };
 
-        if ($initialLaunch) {
+        // An Agent that ends in this very move still hands its report over in the conversation.
+        $agentEnded = array_filter($newlyCompleted, static fn (mixed $entry): bool => is_array($entry)
+            && ($nodes[$entry['node'] ?? '']['type'] ?? '') === 'agent') !== [];
+        if ($initialLaunch || ($this->saidInChat($run) && !$agentEnded)) {
             foreach ($steps as $nodeId => $step) {
                 if (!is_array($step)) {
                     continue;
@@ -746,6 +792,10 @@ class ProcessRuns
                 'has_mail_draft' => $hasMail,
                 'candidate_names' => $type === 'designate' ? array_map(static fn (array $c): string => (string) $c['name'], $candidates) : [],
                 'offer_helper' => $offerHelper,
+                'known_answers' => array_filter(
+                    array_column((array) ($run['payload']['answers'] ?? []), 'value', 'label'),
+                    static fn (mixed $value): bool => (string) $value !== '',
+                ),
             ];
         };
 
@@ -1223,7 +1273,7 @@ class ProcessRuns
     private function recordUserAction(array $run, string $nodeId, UserEntity $actor, string $text): void
     {
         $conversationId = (string) ($run['payload']['conversation_id'] ?? '');
-        if ($conversationId === '' || $this->threads === null) {
+        if ($conversationId === '' || $this->saidInChat($run) || $this->threads === null) {
             return;
         }
         try {
@@ -1456,7 +1506,9 @@ class ProcessRuns
     public function complete(array $run, string $nodeId, UserEntity $user): array
     {
         $type = (string) ($run['payload']['nodes'][$nodeId]['type'] ?? '');
-        if (!in_array($type, ['task', 'meeting'], true)) {
+        // A document made from a model is there from the start: its task, done, ends the step.
+        $fromModel = $type === 'document' && !empty($run['payload']['steps'][$nodeId]['document_id']);
+        if (!in_array($type, ['task', 'meeting'], true) && !$fromModel) {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
         $task = $this->waitingTask($run, $nodeId, $type, $user);
@@ -1510,8 +1562,12 @@ class ProcessRuns
      * run: one task goes in line, several start together, and what follows waits for all of them.
      *
      * @param list<array<string, mixed>> $rows each a title, a person and, if any, days to do it
+     * @param bool $wait false: what follows starts now, beside the tasks (essai 17/12: a task for January held the
+     *     Agent that could start today); the process ends once all are done either way
+     *
+     * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
      */
-    public function share(array $run, string $nodeId, UserEntity $user, array $rows): array
+    public function share(array $run, string $nodeId, UserEntity $user, array $rows, bool $wait = true): array
     {
         $task = $this->waitingTask($run, $nodeId, 'share', $user);
         $offered = array_column((array) ((array) $task->getMetadata())['process_candidates'], 'id');
@@ -1559,7 +1615,7 @@ class ProcessRuns
         $first = $several ? $name('fork') : $name('t0');
         // What followed the block now follows the tasks handed out.
         foreach ($run['payload']['edges'] as $index => $edge) {
-            if ($edge['from'] === $nodeId) {
+            if ($wait && $edge['from'] === $nodeId) {
                 $run['payload']['edges'][$index] = $several
                     ? ['from' => $first, 'port' => 'after'] + $edge
                     : ['from' => $first] + $edge;
@@ -1645,12 +1701,17 @@ class ProcessRuns
     public function presentedLive(array $run, string $nodeId, UserEntity $person, string $date, string $note): array
     {
         $task = $this->waitingTask($run, $nodeId, 'present', $person);
-        $day = trim($date) !== '' ? trim($date) : date('Y-m-d');
+        // Never today by default (essai 17/12): a meeting of January was kept as held the day it was typed.
+        $day = trim($date);
         if (
             preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $part) !== 1
             || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])
         ) {
             throw new ValidationException(__('Enter a valid presentation date.'), 'date');
+        }
+        // One day of margin: it may already be tomorrow where the person is.
+        if ($day > date('Y-m-d', time() + 86400)) {
+            throw new ValidationException(__('This meeting is still to come: the step waits until it has been held.'), 'date');
         }
         $presented = [
             'mode' => 'live',
