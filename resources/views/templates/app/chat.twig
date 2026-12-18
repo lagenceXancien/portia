@@ -1,4 +1,6 @@
 {% extends "/layouts/main.twig" %}
+{# The cleaner thread (18/12): the thread and its box keep the 780 px measure. #}
+{% set main_content_max_width = 'max-w-(--spacing-chat-thread)' %}
 {% set new_chat_href = 'app/chat' ~ (assistant is defined and assistant ? '/' ~ assistant.id : '') %}
 {% set mobile_head_button = {
   link: new_chat_href,
@@ -249,7 +251,7 @@ chat(
 
 					<div class="flex flex-col gap-3 md:gap-4 mt-4 pb-10"
 						@connector-view:message.window="sendFromInterface($event.detail)">
-						<template x-for="node in tree" :key="node.children[node.index]?.id">
+						<template x-for="(node, index) in tree" :key="node.children[node.index]?.id">
 							{# Le dernier échange réserve une hauteur d'écran pendant la
 							   génération, pour que la question reste en haut et que la
 							   réponse s'écrive dessous. Cette réserve restait ensuite en
@@ -259,6 +261,11 @@ chat(
 							   la génération. #}
 							<div class="group/turn has-[[data-editing]]:[&_[data-branch-nav]]:hidden"
 								:class="hasActiveGeneration ? 'last:min-h-[calc(100dvh-18rem)] lg:last:min-h-[calc(100dvh-15.5rem)]' : ''">
+								{# The cleaner thread (18/12): a quiet line where the day changes. #}
+								<template x-if="dayBreak(index)">
+									<div class="pb-3 text-xs text-center text-content-dimmed select-none" data-testid="chat-day-break" x-text="dayBreak(index)"></div>
+								</template>
+
 								{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]'} %}
 
 								<template x-if="node.children.length > 1">

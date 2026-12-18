@@ -1,26 +1,26 @@
 {# A process followed in the Chat: identity, progress bar and status open the right Phases pane; the steps waiting
    for whoever reads render under it with their gestures (approve or refuse, choose, answer, open the task). Docked
-   above the composer (`docked: true`), the waiting step's line folds or unfolds them.
+   above the composer (`docked: true`) it is a card of its own, a gap away from the box (18/12), and the waiting step's line folds or unfolds them.
    43f12b912 (15/12) had removed the gestures: nothing else showed a choice step, so the card is their place again. #}
 {% set isDocked = docked|default(false) %}
-<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mx-6 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
 	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
-			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
+			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
 				<div class="h-3.5 w-48 rounded loading"></div>
 				<div class="h-[3px] w-full rounded-full loading"></div>
 			</div>
 		</template>
 
 		<template x-if="!run && !loading">
-			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 px-4 py-2' : 'box px-3.5 py-2.5' }} flex items-center gap-2 text-xs text-content-dimmed">
+			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main px-4 py-2' : 'box px-3.5 py-2.5' }} flex items-center gap-2 text-xs text-content-dimmed">
 				<i class="ti ti-route text-sm shrink-0" aria-hidden="true"></i>
 				<span>{{ __('This process can no longer be read here.') }}</span>
 			</div>
 		</template>
 
 		<template x-if="run">
-			<div class="{{ isDocked ? 'rounded-t-2xl border border-b-0 border-line-dimmed/90 bg-intermediate/50 dark:bg-(--surface-2)/75' : 'box p-0' }} overflow-hidden flex flex-col w-full"
+			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main dark:bg-(--surface-2)' : 'box p-0' }} overflow-hidden flex flex-col w-full"
 				data-testid="workflow-unified-card">
 				<button type="button"
 					class="flex flex-col {{ isDocked ? 'gap-1.5 px-4 pt-2.5 pb-2.5 hover:bg-intermediate/80' : 'gap-2 px-3.5 py-2.5 hover:bg-intermediate/40' }} w-full text-start transition-colors cursor-pointer"
