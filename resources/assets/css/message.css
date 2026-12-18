@@ -199,6 +199,39 @@
   }
 }
 
+/* The cleaner thread (18/12): a short answer sits in a bubble, ink at 5 %. An answer with a table, a list,
+   code, headings or more than three paragraphs stays bare text: a bubble would cramp it. */
+.message[data-role='assistant']
+  .message-text:has(p):not(:has(table, pre, h1, h2, h3, h4, ul, ol, blockquote, img, hr, p:nth-of-type(4))) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-chat-bubble);
+  background-color: var(--color-chat-ink-5);
+}
+
+/* What the person chose or validated in a process: a quiet centred line, not a bubble. */
+.message[data-role='user'][data-choice]:not([data-editing]) {
+  justify-content: center;
+
+  & > .avata-message-body {
+    align-items: center;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  & .content {
+    padding: 0;
+    background-color: transparent !important;
+  }
+
+  & x-markdown > div {
+    --tw-prose-body: var(--color-content-dimmed);
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+  }
+}
+
 .message x-markdown[size='sm'] > div {
   @apply text-sm leading-4;
 

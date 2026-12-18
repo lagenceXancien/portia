@@ -99,11 +99,11 @@
 		@resize.window="panel && placeMenu()"
 		@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 
-		<div class="bg-main dark:bg-(--surface-2) relative rounded-[1.375rem] border border-line-dimmed focus-within:border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/5 flex flex-col shadow-(--shadow-float) transition-all duration-200"
-			:class="conversation || $data.embedded ? 'px-2.5 py-2 gap-2' : 'px-3.5 py-3 gap-2.5'"
+		<div class="bg-main dark:bg-(--surface-2) relative rounded-chat-menu min-h-chat-composer flex flex-col shadow-chat-composer has-[[contenteditable]:focus]:shadow-chat-composer-focus transition-shadow duration-200"
+			:class="conversation || $data.embedded ? 'px-1.5 py-1.5 gap-2' : 'px-3.5 py-3 gap-2.5'"
 			data-testid="{{ composer_testid }}-composer">
 			<template x-if="quote">
-				<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-2 -mx-2.5 px-3.5 py-2.5 text-sm rounded-t-[1.375rem] bg-line-super-dimmed text-content-dimmed">
+				<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-1.5 -mx-1.5 px-3.5 py-2.5 text-sm rounded-t-chat-menu bg-line-super-dimmed text-content-dimmed">
 					<i class="w-5 text-base text-center ti ti-corner-down-right mt-0.5"></i>
 
 					<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" x-tooltip="quote"></div>
