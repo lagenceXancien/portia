@@ -2329,6 +2329,26 @@ class ProcessRuns
     }
 
     /**
+     * How many Agents are at work in these runs right now: what a pause would really stop (18/12).
+     *
+     * @param list<array<string, mixed>> $runs
+     */
+    public function agentsAtWork(array $runs, WorkFolderEntity $folder): int
+    {
+        $count = 0;
+        foreach ($runs as $run) {
+            foreach ((array) $run['payload']['steps'] as $step) {
+                $missionId = (string) ($step['mission_id'] ?? '');
+                if (($step['status'] ?? '') === 'active' && $missionId !== '') {
+                    $count += (int) $this->steps->agentAtWork($folder->getWorkspace(), $missionId);
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * The runs under way in a folder and in what is under it (18/12): those its trash pauses, and what the
      * confirmation window names before anyone deletes.
      *

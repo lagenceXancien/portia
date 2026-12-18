@@ -2041,6 +2041,18 @@ class ProcessSteps
         return [$agentsAs ?? $launcher];
     }
 
+    /** Whether a step's Agent is at work right now: one that has finished or waits for an answer is not (18/12). */
+    public function agentAtWork(WorkspaceEntity $workspace, string $missionId): bool
+    {
+        try {
+            $mission = $this->store->get($missionId, (string) $workspace->getId());
+
+            return in_array($mission['status'], ['queued', 'running'], true);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /**
      * Stops the Agent of a step whose run is paused (18/12). Best effort: one already finished has nothing to stop.
      *
