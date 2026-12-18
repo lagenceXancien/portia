@@ -58,6 +58,15 @@
 					</template>
 				</button>
 
+				{# Paused with its project in the trash (18/12): nothing moves until someone resumes it. #}
+				<template x-if="run.status === 'paused'">
+					<div class="flex gap-2 items-center px-4 pb-2.5 text-xs text-content-dimmed" data-testid="workflow-paused">
+						<i class="ti ti-player-pause shrink-0" aria-hidden="true"></i>
+						<span class="min-w-0 truncate">{{ __('Paused since its project went to the trash.') }}</span>
+						<button type="button" class="button button-xs button-outline ms-auto shrink-0" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
+					</div>
+				</template>
+
 				{% if isDocked %}
 					{# Docked: one line names the waiting step and folds its gestures to give the conversation room. #}
 					<template x-if="!isPast(run) && yourTurnItems(run).length > 0">

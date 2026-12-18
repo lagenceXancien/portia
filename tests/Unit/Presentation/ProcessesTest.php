@@ -265,6 +265,37 @@ final class ProcessesTest extends TestCase
         self::assertSame(WorkFolderTaskStatus::CANCELLED, $closed['00000000-0000-0000-0000-0000000000aa'] ?? null);
     }
 
+    public function testAProjectInTheTrashPausesItsRunWhichOnlyAHandResumes(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $briefDone = false;
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$briefDone): ?string {
+            return $node['type'] === 'start' || ($node['type'] === 'task' && $briefDone) ? 'next' : null;
+        });
+        $steps->method('start')->willReturn([]);
+        $steps->method('localized')->willReturn('');
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertCount(1, $runs->liveUnder($folder));
+
+        self::assertSame([$run['id']], $runs->pauseUnder($folder, $owner));
+        $run = $runs->get($run['id'], $run['workspace_id']);
+        self::assertSame('paused', $run['status']);
+        self::assertNotNull($runs->view($run)['paused_at']);
+        self::assertSame([], $runs->liveUnder($folder));
+
+        // The brief is done meanwhile: a paused run does not move, whoever asks.
+        $briefDone = true;
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['payload']['steps']['brief']['status']);
+
+        $run = $runs->resume($run, $owner);
+        self::assertSame('active', $run['status']);
+        self::assertNull($runs->view($run)['paused_at']);
+        self::assertSame('done', $run['payload']['steps']['brief']['status']);
+        self::assertSame('active', $run['payload']['steps']['check']['status']);
+    }
+
     public function testAStepNoOneCanTakeStopsTheRunAndTellsTheLauncher(): void
     {
         [$runs, $templates, $folder, $owner, $steps] = $this->engine();
