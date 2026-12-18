@@ -441,25 +441,16 @@ PROMPT;
     }
 
     /**
-     * The person's older messages kept for a hand-off, oldest first: all of them, none dropped. When they
-     * are many, each is cut shorter so that the request keeps its size.
+     * The person's older messages kept for a hand-off, oldest first: all of them, in full.
      *
      * @param list<string> $texts oldest first
      * @return list<string>
      */
     public static function earlierWords(array $texts): array
     {
-        $texts = array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
-        // ponytail: 400 characters each up to a hundred messages, then less, never under 120; past some
-        // 330 messages the request grows with them. Summarize the oldest if that ever weighs.
-        $length = max(120, min(400, intdiv(40000, max(1, count($texts)))));
-
-        return array_map(
-            static fn (string $text): string => mb_strlen($text) > $length
-                ? rtrim(mb_substr($text, 0, $length - 1)) . '…'
-                : $text,
-            $texts,
-        );
+        // ponytail: nothing bounds the request; a model that refuses it leaves the plain hand-off text.
+        // Summarize the oldest messages if a very long conversation ever weighs.
+        return array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
     }
 
     private function plainTextOf(MessageEntity $message): string
