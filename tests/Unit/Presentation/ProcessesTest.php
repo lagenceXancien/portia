@@ -2263,6 +2263,49 @@ final class ProcessesTest extends TestCase
         self::assertSame('chat-1', $runs->view($fromChat)['conversation_id']);
     }
 
+    /**
+     * A decision given ahead (18/12): when its step opens, the hand-off offers the person's own answer first,
+     * to confirm in one click, before the task.
+     */
+    public function testADecisionSaidAheadIsOfferedToConfirmFirst(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $briefDone = false;
+        $steps->method('outcome')->willReturnCallback(
+            static function (array $node) use (&$briefDone): ?string {
+                return $node['type'] === 'start' || ($briefDone && $node['id'] === 'brief') ? 'next' : null;
+            },
+        );
+        $steps->method('start')->willReturn(['task_id' => 'task-1']);
+        $drawing = ['name' => 'Brief', 'nodes' => [
+            self::node('start', 'start'), self::node('brief', 'task'),
+            self::node('team', 'task'), self::node('end', 'end'),
+        ], 'edges' => [
+            ['from' => 'start', 'to' => 'brief'], ['from' => 'brief', 'to' => 'team'],
+            ['from' => 'team', 'to' => 'end'],
+        ]];
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), $drawing);
+        $threads->method('composeColleagueHandoff')->willReturn([
+            'message' => 'Vous aviez dit 360.', 'helper_label' => 'Confirmer : 360',
+            'helper_prompt' => 'Type 360.', 'confirm' => true,
+        ]);
+        $offered = [];
+        $threads->method('note')->willReturnCallback(
+            static function (string $id, string $text, array $followUps = []) use (&$offered): void {
+                $offered = $followUps === [] ? $offered : $followUps;
+            },
+        );
+
+        $run = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+        $briefDone = true;
+        $runs->advance($run);
+
+        self::assertSame(['prompt', 'open_task'], array_column($offered, 'kind'));
+        self::assertSame([true, false], array_column($offered, 'primary'));
+        self::assertSame('Confirmer : 360', $offered[0]['label']);
+    }
+
     /** Someone who did not launch a process follows it in a conversation of their own, made once (20/11). */
     public function testWhoeverDidNotLaunchFollowsInTheirOwnConversation(): void
     {

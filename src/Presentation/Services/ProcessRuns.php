@@ -806,7 +806,10 @@ class ProcessRuns
             string $taskId,
             ?string $helperLabel = null,
             ?string $helperPrompt = null,
+            ?array $composed = null,
         ) use ($run, $edges, $launcher, $folderName, $folderId): array {
+            // Said ahead (18/12): the hand-off found the person's decision in the conversation.
+            $confirm = ($composed['confirm'] ?? false) === true;
             $type = (string) ($node['type'] ?? '');
             $stepLabel = trim((string) ($node['label'] ?? ''));
             $runId = (string) $run['id'];
@@ -921,7 +924,7 @@ class ProcessRuns
                 'label' => $resolvedLabel,
                 'kind' => 'prompt',
                 'prompt' => $resolvedPrompt,
-                'primary' => false,
+                'primary' => $confirm,
             ];
 
             if ($type === 'document' && !empty($step['document_id'])) {
@@ -939,7 +942,8 @@ class ProcessRuns
                 ];
             }
 
-            return [$openTaskItem(true), $helperItem];
+            // Said ahead (18/12): the person's own decision, to confirm in one click, comes first.
+            return $confirm ? [$helperItem, $openTaskItem(false)] : [$openTaskItem(true), $helperItem];
         };
 
         // 1. Chronological log of automatic silent steps & freshly completed Agent steps from THIS advance.
@@ -1065,6 +1069,7 @@ class ProcessRuns
                             $bundledTaskInfo['task_id'],
                             $composed['helper_label'] ?? null,
                             $composed['helper_prompt'] ?? null,
+                            $composed,
                         );
                     }
 
@@ -1228,6 +1233,7 @@ class ProcessRuns
                                     $stepTaskId,
                                     $composed['helper_label'] ?? null,
                                     $composed['helper_prompt'] ?? null,
+                                    $composed,
                                 ),
                                 'deliverables' => [],
                                 'speaker' => null,
