@@ -427,7 +427,7 @@ PROMPT;
         }
         // What the person wrote before those turns (18/12): a decision given long before its step opens.
         // The whole conversation is read: its messages are loaded at once with the last one, so this costs
-        // no query. ponytail: the person's latest eighty messages are kept, for the size of the request.
+        // no query.
         $older = [];
         while ($cur !== null) {
             if ($cur->getRole()->value === 'user') {
@@ -441,20 +441,24 @@ PROMPT;
     }
 
     /**
-     * The person's older messages kept for a hand-off, oldest first: the latest eighty, each cut short.
+     * The person's older messages kept for a hand-off, oldest first: all of them, none dropped. When they
+     * are many, each is cut shorter so that the request keeps its size.
      *
      * @param list<string> $texts oldest first
      * @return list<string>
      */
-    public static function earlierWords(array $texts, int $keep = 80, int $length = 400): array
+    public static function earlierWords(array $texts): array
     {
         $texts = array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
+        // ponytail: 400 characters each up to a hundred messages, then less, never under 120; past some
+        // 330 messages the request grows with them. Summarize the oldest if that ever weighs.
+        $length = max(120, min(400, intdiv(40000, max(1, count($texts)))));
 
         return array_map(
             static fn (string $text): string => mb_strlen($text) > $length
                 ? rtrim(mb_substr($text, 0, $length - 1)) . '…'
                 : $text,
-            array_slice($texts, -$keep),
+            $texts,
         );
     }
 
