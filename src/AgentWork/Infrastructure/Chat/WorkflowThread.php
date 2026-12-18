@@ -289,8 +289,8 @@ class WorkflowThread
             if (!$conversation instanceof ConversationEntity) {
                 return null;
             }
-            $earlier = [];
-            $transcript = $this->recentTranscript($conversation, 14, $earlier);
+            $transcript = $this->recentTranscript($conversation, 14);
+            $earlier = $this->earlierWords($conversation, 14);
             $languageName = $this->resolveLanguageName($reader);
             $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
             $currentUserName = trim($reader->getFirstName()->value . ' ' . $reader->getLastName()->value);
@@ -407,7 +407,7 @@ PROMPT;
     }
 
     /** @return list<string> */
-    private function recentTranscript(ConversationEntity $conversation, int $limit, array &$earlier = []): array
+    private function recentTranscript(ConversationEntity $conversation, int $limit): array
     {
         $turns = [];
         $cur = $conversation->getLastMessage();
@@ -425,32 +425,35 @@ PROMPT;
             }
             $cur = $cur->getParent();
         }
-        // What the person wrote before those turns (18/12): a decision given long before its step opens.
-        // The whole conversation is read: its messages are loaded at once with the last one, so this costs
-        // no query.
-        $older = [];
-        while ($cur !== null) {
-            if ($cur->getRole()->value === 'user') {
-                $older[] = $this->plainTextOf($cur);
-            }
-            $cur = $cur->getParent();
-        }
-        $earlier = self::earlierWords(array_reverse($older));
 
         return array_reverse($turns);
     }
 
     /**
-     * The person's older messages kept for a hand-off, oldest first: all of them, in full.
+     * What the person wrote before the recent turns (18/12), oldest first: all of it, in full, so that a
+     * decision given long before its step opens is not asked again. The whole conversation is read: its
+     * messages are loaded at once with the last one, so this costs no query.
      *
-     * @param list<string> $texts oldest first
      * @return list<string>
      */
-    public static function earlierWords(array $texts): array
+    private function earlierWords(ConversationEntity $conversation, int $recent): array
     {
-        // ponytail: nothing bounds the request; a model that refuses it leaves the plain hand-off text.
-        // Summarize the oldest messages if a very long conversation ever weighs.
-        return array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
+        // ponytail: nothing bounds the request; a model that refuses it leaves the plain hand-off text
+        // (measured 18/12: past a million tokens). Summarize the oldest messages if that ever weighs.
+        $older = [];
+        for ($cur = $conversation->getLastMessage(); $cur !== null; $cur = $cur->getParent()) {
+            $text = $this->plainTextOf($cur);
+            if ($text === '') {
+                continue;
+            }
+            if ($recent > 0) {
+                --$recent;
+            } elseif ($cur->getRole()->value === 'user') {
+                $older[] = $text;
+            }
+        }
+
+        return array_reverse($older);
     }
 
     private function plainTextOf(MessageEntity $message): string
