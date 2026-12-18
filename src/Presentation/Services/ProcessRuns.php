@@ -2364,8 +2364,8 @@ class ProcessRuns
             $batch = $this->store->listByStatuses(self::KIND, $workspaceId, ['active', 'blocked'], 500, $offset);
             foreach ($batch as $run) {
                 $payload = $run['payload'];
-                $in = [(string) ($payload['folder_id'] ?? ''), (string) ($payload['task_folder_id'] ?? '')];
-                if (isset($ids[$in[0]]) || isset($ids[$in[1]])) {
+                $homes = [(string) ($payload['folder_id'] ?? ''), (string) ($payload['task_folder_id'] ?? '')];
+                if (isset($ids[$homes[0]]) || isset($ids[$homes[1]])) {
                     $live[] = $run;
                 }
             }
