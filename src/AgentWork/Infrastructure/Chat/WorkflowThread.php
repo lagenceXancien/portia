@@ -289,7 +289,8 @@ class WorkflowThread
             if (!$conversation instanceof ConversationEntity) {
                 return null;
             }
-            $transcript = $this->recentTranscript($conversation, 14);
+            $earlier = [];
+            $transcript = $this->recentTranscript($conversation, 14, $earlier);
             $languageName = $this->resolveLanguageName($reader);
             $speaker = trim((string) ($context['speaker'] ?? '')) ?: 'Portia';
             $currentUserName = trim($reader->getFirstName()->value . ' ' . $reader->getLastName()->value);
@@ -311,7 +312,8 @@ Voice & style rules (MANDATORY):
 - FORBIDDEN stiff phrases: "Prochaine étape pour...", "Réaliser « ... »", "À vous de jouer", "Étape suivante prête pour vous", "Une fois terminé, marquez la tâche comme terminée pour passer à...".
 - NEVER repeat the step title twice.
 - NEVER ask for something `recent_conversation` or `known_answers` already gives, and NEVER ask for work already done there (a mail already written, a document already filed): say it is there and what remains, which may only be their confirmation.
-- Said ahead (18/12): when recent_conversation shows the person already gave their decision or answer for
+- Said ahead (18/12): when recent_conversation or earlier_from_the_person (their own older messages, oldest
+  first; a later message wins over an older one) shows the person already gave their decision or answer for
   `current_step_to_do_now` (often in a message about an earlier step), do not ask for it again: recall it in
   a few words and ask only whether it still holds. Then return "confirm": true.
 - When a step comes back after a refusal (« Refusé : … »), and Portia made what was refused, offer to redo it with that reason. Never hand the work back to the person.
@@ -342,6 +344,7 @@ PROMPT;
                 'current_user_name' => $currentUserName,
                 'today' => date('Y-m-d'),
                 'recent_conversation' => $transcript,
+                'earlier_from_the_person' => $earlier,
                 'handoff_context' => array_filter($context, static fn (mixed $v): bool => $v !== null && $v !== '' && $v !== []),
             ];
 
@@ -404,7 +407,7 @@ PROMPT;
     }
 
     /** @return list<string> */
-    private function recentTranscript(ConversationEntity $conversation, int $limit): array
+    private function recentTranscript(ConversationEntity $conversation, int $limit, array &$earlier = []): array
     {
         $turns = [];
         $cur = $conversation->getLastMessage();
@@ -422,8 +425,36 @@ PROMPT;
             }
             $cur = $cur->getParent();
         }
+        // What the person wrote before those turns (18/12): a decision given long before its step opens.
+        // ponytail: the 150 messages before the recent ones are read, older ones are not; raise it if needed.
+        $older = [];
+        for ($seen = 0; $cur !== null && $seen < 150; ++$seen) {
+            if ($cur->getRole()->value === 'user') {
+                $older[] = $this->plainTextOf($cur);
+            }
+            $cur = $cur->getParent();
+        }
+        $earlier = self::earlierWords(array_reverse($older));
 
         return array_reverse($turns);
+    }
+
+    /**
+     * The person's older messages kept for a hand-off, oldest first: the latest twenty, each cut short.
+     *
+     * @param list<string> $texts oldest first
+     * @return list<string>
+     */
+    public static function earlierWords(array $texts, int $keep = 20, int $length = 600): array
+    {
+        $texts = array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
+
+        return array_map(
+            static fn (string $text): string => mb_strlen($text) > $length
+                ? rtrim(mb_substr($text, 0, $length - 1)) . '…'
+                : $text,
+            array_slice($texts, -$keep),
+        );
     }
 
     private function plainTextOf(MessageEntity $message): string
