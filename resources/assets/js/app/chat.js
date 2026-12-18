@@ -25,6 +25,7 @@ import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
+import { dayBreakLabel } from './day-break.js';
 import { personalNames } from './projects-list.js';
 import {
     appendReasoningToFormData,
@@ -850,6 +851,13 @@ export function chat() {
         // panel — would both answer to "attachments" and the first in the DOM
         // would always win. Each instance therefore owns a namespace.
         modalPrefix: options.modalPrefix || '',
+
+        /** The date line above the message at this place of the thread, '' when none is due (18/12). */
+        dayBreak(index) {
+            const sentAt = at => this.tree[at]?.children?.[this.tree[at].index]?.created_at;
+
+            return dayBreakLabel(index > 0 ? sentAt(index - 1) ?? '' : null, sentAt(index), new Date(), document.documentElement.lang || undefined);
+        },
 
         get hasActiveGeneration() {
             return Boolean(this.activeRun)

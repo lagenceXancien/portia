@@ -41,7 +41,7 @@ describe('editor chat parity with the main chat', () => {
         expect(editorComposer).toContain('{% include "snippets/chat/attachment-stack.twig"');
         // No model: V5's lock button in place of Send.
         expect(editorComposer).toContain('<i class="ti ti-lock-up"></i>');
-        expect(editorComposer).toContain('has-[[contenteditable]:focus]:shadow-lg');
+        expect(editorComposer).toContain('has-[[contenteditable]:focus]:shadow-chat-composer-focus');
         expect(editorComposer).toContain(':accept="adapter.file_accept"');
         expect(editorComposer).toContain('addFiles($refs.file.files).finally(');
         expect(editorTemplate).toContain("composer_testid: 'editor-chat'");

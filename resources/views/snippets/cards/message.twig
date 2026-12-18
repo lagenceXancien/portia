@@ -14,7 +14,7 @@
 	</template>
 
 	<template x-if="!{{ ref }}.timeline_event">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-choice="{{ ref }}.process_user_action ? '1' : null" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
 
 		/* Generations no media card already draws (history written before the
@@ -838,7 +838,7 @@
 							</template>
 
 							<template x-if="group.type === 'text'">
-								<div class="content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+								<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
 									{# setSources first: the chips are built during the render,
 									   so the sources have to be known by then. #}
 									<x-markdown x-effect="$el.setSources(citationSources); $el.setContent(linkAgentMentions(group.content, {{ ref }}))" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
@@ -1062,7 +1062,7 @@
 			</template>
 
 			<template x-if="!editing && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && {{ ref }}.content">
-				<div class="content selection:bg-accent/50">
+				<div class="content message-text selection:bg-accent/50">
 					<x-markdown x-effect="$el.setContent({{ ref }}.content)" :animate="{{ ref }}.isProcessing ? true : false"></x-markdown>
 				</div>
 			</template>

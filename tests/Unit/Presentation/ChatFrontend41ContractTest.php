@@ -145,7 +145,7 @@ final class ChatFrontend41ContractTest extends TestCase
 
         self::assertStringContainsString('{% include "snippets/chat/composer.twig"', $page);
         self::assertStringContainsString('<x-composer-input', $template);
-        self::assertStringContainsString('has-[[contenteditable]:focus]:shadow-lg', $template);
+        self::assertStringContainsString('has-[[contenteditable]:focus]:shadow-chat-composer-focus', $template);
         self::assertStringContainsString("attachment_stack_testid|default('chat-attachment-stack')", $template);
         // Every file is its own card since 14/12 (beeed9dcc), no more pile of the last two.
         self::assertStringContainsString('x-for="(file, index) in files"', $template);
