@@ -14,6 +14,7 @@ use Composio\Application\ComposioUsageRecorder;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Tools\ComposioTool;
 use Composio\Infrastructure\Tools\ComposioToolProvider;
+use Shared\Domain\ValueObjects\Id;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
@@ -1081,7 +1082,7 @@ final class MissionTools implements MissionToolRegistryInterface
         preg_match_all('/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', $path, $ids);
         foreach ($this->libraryItems === null ? [] : $ids[0] as $id) {
             try {
-                $item = $this->libraryItems->ofId(new \Shared\Domain\ValueObjects\Id($id));
+                $item = $this->libraryItems->ofId(new Id($id));
             } catch (\Throwable) {
                 continue;
             }
