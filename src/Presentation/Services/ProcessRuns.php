@@ -806,8 +806,10 @@ class ProcessRuns
             string $taskId,
             ?string $helperLabel = null,
             ?string $helperPrompt = null,
-            bool $confirm = false,
+            ?array $composed = null,
         ) use ($run, $edges, $launcher, $folderName, $folderId): array {
+            // Said ahead (18/12): the hand-off found the person's decision in the conversation.
+            $confirm = ($composed['confirm'] ?? false) === true;
             $type = (string) ($node['type'] ?? '');
             $stepLabel = trim((string) ($node['label'] ?? ''));
             $runId = (string) $run['id'];
@@ -1067,7 +1069,7 @@ class ProcessRuns
                             $bundledTaskInfo['task_id'],
                             $composed['helper_label'] ?? null,
                             $composed['helper_prompt'] ?? null,
-                            $composed['confirm'] ?? false,
+                            $composed,
                         );
                     }
 
@@ -1231,7 +1233,7 @@ class ProcessRuns
                                     $stepTaskId,
                                     $composed['helper_label'] ?? null,
                                     $composed['helper_prompt'] ?? null,
-                                    $composed['confirm'] ?? false,
+                                    $composed,
                                 ),
                                 'deliverables' => [],
                                 'speaker' => null,
