@@ -14,7 +14,7 @@
 	</template>
 
 	<template x-if="!{{ ref }}.timeline_event">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.agent || {{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
 
 		/* Generations no media card already draws (history written before the

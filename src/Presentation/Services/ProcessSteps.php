@@ -2041,6 +2041,27 @@ class ProcessSteps
         return [$agentsAs ?? $launcher];
     }
 
+    /**
+     * Where a step's Agent stands (18/12): « working », « waiting » (its turn ended, it is woken later) or
+     * « done » (the run takes the step up at its next round). The card said « working » in all three.
+     */
+    public function agentState(string $workspaceId, string $missionId): string
+    {
+        try {
+            $mission = $this->store->get($missionId, $workspaceId);
+            if (!in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true)) {
+                return 'working';
+            }
+            $waits = $this->store->list(\AgentWork\Application\MissionWaits::KIND, $workspaceId, $missionId, 1);
+
+            $held = in_array($waits[0]['status'] ?? '', ['active', 'blocked'], true);
+
+            return $mission['status'] === 'succeeded' && $held ? 'waiting' : 'done';
+        } catch (Throwable) {
+            return 'working';
+        }
+    }
+
     /** Whether a step's Agent is at work right now: one that has finished or waits for an answer is not (18/12). */
     public function agentAtWork(WorkspaceEntity $workspace, string $missionId): bool
     {

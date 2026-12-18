@@ -14,6 +14,7 @@ use Composio\Application\ComposioUsageRecorder;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Tools\ComposioTool;
 use Composio\Infrastructure\Tools\ComposioToolProvider;
+use Shared\Domain\ValueObjects\Id;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
@@ -1075,6 +1076,25 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         throw new MissionException('source_requires_specialized_reader', 422);
     }
+    /** @return array{subject?: string} the title of the document an address of Portia names, when it names one */
+    private function subject(string $path, string $workspaceId): array
+    {
+        preg_match_all('/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', $path, $ids);
+        foreach ($this->libraryItems === null ? [] : $ids[0] as $id) {
+            try {
+                $item = $this->libraryItems->ofId(new Id($id));
+            } catch (\Throwable) {
+                continue;
+            }
+            $title = trim((string) $item->getTitle()->value);
+            if ($title !== '' && (string) $item->getWorkspace()->getId() === $workspaceId) {
+                return ['subject' => mb_substr($title, 0, 140)];
+            }
+        }
+
+        return [];
+    }
+
     public function approvalContext(array $mission, string $name, array $arguments): array
     {
         $tool = $this->definition($mission, $name); [$workspace, $user] = $this->access->identities($mission);
@@ -1126,6 +1146,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {
             $context += ['what' => mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140), 'method' => (string) $arguments['method'], 'path' => (string) $arguments['path'],
                 'action' => $this->portia->describe((string) $arguments['method'], (string) $arguments['path'])];
+            // Which document it bears on, by its title (essai 17/12: a move said where to, not what).
+            $context += $this->subject((string) $arguments['path'], (string) $workspace->getId());
         }
         return $context;
     }

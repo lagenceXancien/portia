@@ -926,6 +926,24 @@ export function chat() {
          * La file survit à un rechargement : elle est gardée dans ce navigateur,
          * conversation par conversation (une commodité locale, pas un envoi).
          */
+        /**
+         * What is being typed survives a reload (essai 17/12: a page reloaded lost it): kept in this tab,
+         * conversation by conversation, until it is sent or erased.
+         */
+        draftKey() { return 'chat-draft:' + (this.conversation?.id || 'new'); },
+        restoreDraft() {
+            try {
+                const kept = sessionStorage.getItem(this.draftKey());
+                if (kept && !this.prompt) this.prompt = kept;
+            } catch { /* private mode: nothing kept */ }
+        },
+        keepDraft(text) {
+            try {
+                if (text && String(text).trim()) sessionStorage.setItem(this.draftKey(), text);
+                else sessionStorage.removeItem(this.draftKey());
+            } catch { /* private mode */ }
+        },
+
         restoreQueue() {
             const id = this.conversation?.id;
             let stored = [];
@@ -2306,6 +2324,15 @@ export function chat() {
                 });
                 this._followObserver.observe(this.contentElement, { childList: true, subtree: true, characterData: true });
             }
+            // What stands under the thread grows (the process card opens its gestures): who reads at the bottom
+            // stays there, or the last card's buttons went under it (essai 17/12).
+            if (this.$refs.dock && typeof ResizeObserver === 'function') {
+                this._dockObserver = new ResizeObserver(() => {
+                    const el = this.contentElement;
+                    if (el && this._followBottom && this.conversation && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
+                });
+                this._dockObserver.observe(this.$refs.dock);
+            }
             this.measurePinnedBarOffset();
             this._onPinnedBarResize = () => this.measurePinnedBarOffset();
             window.addEventListener('resize', this._onPinnedBarResize, { passive: true });
@@ -2381,7 +2408,16 @@ export function chat() {
             // While an Agent works, the next message waits for it by default (as in Atoms).
             // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
             this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
-            this.$watch('conversation?.id', () => this.restoreQueue());
+            this.$watch('conversation?.id', () => {
+                this.restoreQueue();
+                // The first message of a new conversation is sent: its draft is not the next new conversation's.
+                try { if (!this.prompt) sessionStorage.removeItem('chat-draft:new'); } catch { /* private mode */ }
+                this.restoreDraft();
+            });
+            if (!this.embedded && !this.handoff) {
+                this.restoreDraft();
+                this.$watch('prompt', text => this.keepDraft(text));
+            }
             if (!this.embedded) {
                 const microsoftReturnUrl = new URL(window.location.href);
                 const notice = microsoftConnectionReturnNotice(microsoftReturnUrl);
@@ -2627,6 +2663,7 @@ ${edit.text}`;
             this.contentElement?.removeEventListener('pointerdown', this._pauseFollow);
             this.contentElement?.removeEventListener('focusin', this._pauseFollow);
             this._followObserver?.disconnect();
+            this._dockObserver?.disconnect();
             if (this._onPinnedBarResize) {
                 window.removeEventListener('resize', this._onPinnedBarResize);
             }
