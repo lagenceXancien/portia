@@ -4847,6 +4847,9 @@ ${edit.text}`;
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
             this.prompt = '';
+            // Sent: its draft goes now, not at the next tick, where a conversation that has just taken its
+            // id read it back into the composer (essai 18/12: a launched process left its sentence there).
+            this.keepDraft('');
             this.quote = null;
 
             if (!this.conversation || String(this.conversation.id || '').startsWith('tmp-')) {
