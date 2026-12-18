@@ -2416,7 +2416,10 @@ export function chat() {
             });
             if (!this.embedded && !this.handoff) {
                 this.restoreDraft();
-                this.$watch('prompt', text => this.keepDraft(text));
+                // What is in the composer now, not the value this call was queued with: a sentence set and sent
+                // within one tick (a process launched from the home page, essai 18/12) was kept after its send,
+                // then read back into the composer.
+                this.$watch('prompt', () => this.keepDraft(this.prompt));
             }
             if (!this.embedded) {
                 const microsoftReturnUrl = new URL(window.location.href);
@@ -4847,9 +4850,6 @@ ${edit.text}`;
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
             this.prompt = '';
-            // Sent: its draft goes now, not at the next tick, where a conversation that has just taken its
-            // id read it back into the composer (essai 18/12: a launched process left its sentence there).
-            this.keepDraft('');
             this.quote = null;
 
             if (!this.conversation || String(this.conversation.id || '').startsWith('tmp-')) {
