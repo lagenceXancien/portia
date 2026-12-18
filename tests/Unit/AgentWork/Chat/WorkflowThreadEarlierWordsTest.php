@@ -12,15 +12,15 @@ final class WorkflowThreadEarlierWordsTest extends TestCase
 {
     public function testTheLatestOlderMessagesAreKeptOldestFirstAndCutShort(): void
     {
-        $texts = array_map(static fn (int $n): string => 'message ' . $n, range(1, 25));
+        $texts = array_map(static fn (int $n): string => 'message ' . $n, range(1, 85));
         $texts[] = '  ';
         $texts[] = str_repeat('a', 700);
 
         $kept = WorkflowThread::earlierWords($texts);
 
-        self::assertCount(20, $kept);
+        self::assertCount(80, $kept);
         self::assertSame('message 7', $kept[0], 'the oldest ones leave first, the order stays');
-        self::assertSame(600, mb_strlen($kept[19]));
-        self::assertStringEndsWith('…', $kept[19]);
+        self::assertSame(400, mb_strlen($kept[79]));
+        self::assertStringEndsWith('…', $kept[79]);
     }
 }
