@@ -2041,14 +2041,25 @@ class ProcessSteps
         return [$agentsAs ?? $launcher];
     }
 
-    /** Stops the Agent of a step whose run is paused (18/12). Best effort: one already finished has nothing to stop. */
-    public function stopMission(WorkspaceEntity $workspace, string $missionId, UserEntity $actor): void
+    /**
+     * Stops the Agent of a step whose run is paused (18/12). Best effort: one already finished has nothing to stop.
+     *
+     * @return bool whether an Agent still at work was told to stop: its step starts again when the run resumes
+     */
+    public function stopMission(WorkspaceEntity $workspace, string $missionId, UserEntity $actor): bool
     {
         try {
             $mission = $this->store->get($missionId, (string) $workspace->getId());
-            $this->missions?->command($mission, $workspace, $actor, 'cancel', [], 'process-paused');
+            if ($this->missions === null || in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true)) {
+                return false;
+            }
+            $this->missions->command($mission, $workspace, $actor, 'cancel', [], 'process-paused');
+
+            return true;
         } catch (Throwable $error) {
             error_log('process step mission ' . $missionId . ' stop: ' . $error->getMessage());
+
+            return false;
         }
     }
 

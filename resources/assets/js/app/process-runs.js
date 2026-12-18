@@ -324,6 +324,33 @@ export async function undoTrash(folderId, pausedRuns = []) {
   await Promise.all(pausedRuns.map((id) => api.post(`/processes/runs/${id}/resume`, { node: '' }, { errorHandler: false }).catch(() => {})));
 }
 
+const UNDO_KEY = 'trash-undo';
+
+/** What follows a folder sent to the trash: the message, and « Undo » which brings it and its runs back. */
+export function offerTrashUndo(folderId, pausedRuns, done) {
+  toast.show(
+    pausedRuns.length === 0 ? __('Sent to the trash.') : (pausedRuns.length === 1 ? __('Sent to the trash. Its process is paused.') : __('Sent to the trash. Its processes are paused.')),
+    'ti ti-trash',
+    { label: __('Undo'), run: () => undoTrash(folderId, pausedRuns).then(done) },
+  );
+}
+
+/** A project deleted from its own page leaves for another one (18/12): the message waits for it there. */
+export function deferTrashUndo(folderId, pausedRuns) {
+  sessionStorage.setItem(UNDO_KEY, JSON.stringify({ id: folderId, paused: pausedRuns }));
+}
+
+/** Shows the message a deletion left for this page, once. */
+export function showDeferredTrashUndo(done) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(UNDO_KEY) || 'null');
+    sessionStorage.removeItem(UNDO_KEY);
+    if (kept?.id) offerTrashUndo(kept.id, kept.paused || [], done);
+  } catch {
+    sessionStorage.removeItem(UNDO_KEY);
+  }
+}
+
 /** Still under way: shown first. Done, stopped: set apart, unfolded on demand. */
 export function isPastRun(run) {
   return !['active', 'blocked'].includes(run?.status);

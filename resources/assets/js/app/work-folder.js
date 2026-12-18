@@ -11,7 +11,7 @@ import { invitedText, openProjectShare, projectShare, resendInvitation } from '.
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectPicker } from './project-picker.js';
 import { projectsList } from './projects-list.js';
-import { folderProcesses, isPastRun, runProgress, stoppedWithRun, trashRunsNotice } from './process-runs.js';
+import { folderProcesses, isPastRun, runProgress, stoppedWithRun, deferTrashUndo, showDeferredTrashUndo, trashRunsNotice } from './process-runs.js';
 export { isPastRun, runProgress, stoppedWithRun };
 
 
@@ -569,6 +569,7 @@ export function workFolderView() {
         delete document.documentElement.dataset.sidebar;
       }
       this.listenToTaskCard();
+      showDeferredTrashUndo(() => window.location.reload());
       this.fetchDocuments();
       this.fetchFiledItems();
       this.fetchOverview().then(() => this.loadProjectExtras());
@@ -933,8 +934,8 @@ export function workFolderView() {
       this.deletingId = this.folder.id;
       api.delete(`/work-folders/${this.folder.id}`)
         .then((response) => {
-          const paused = (response.data?.paused_runs || []).length;
-          toast.show(paused === 0 ? __('Folder deleted.') : (paused === 1 ? __('Sent to the trash. Its process is paused.') : __('Sent to the trash. Its processes are paused.')), 'ti ti-trash');
+          // The page it leaves for says so, and offers the way back (18/12).
+          deferTrashUndo(this.folder.id, response.data?.paused_runs || []);
           window.location.href = this.parentFolderHref() || '/app/work-folders';
         })
         .catch(() => {
