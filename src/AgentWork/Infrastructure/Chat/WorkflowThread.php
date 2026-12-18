@@ -426,9 +426,10 @@ PROMPT;
             $cur = $cur->getParent();
         }
         // What the person wrote before those turns (18/12): a decision given long before its step opens.
-        // ponytail: the 150 messages before the recent ones are read, older ones are not; raise it if needed.
+        // The whole conversation is read: its messages are loaded at once with the last one, so this costs
+        // no query. ponytail: the person's latest eighty messages are kept, for the size of the request.
         $older = [];
-        for ($seen = 0; $cur !== null && $seen < 150; ++$seen) {
+        while ($cur !== null) {
             if ($cur->getRole()->value === 'user') {
                 $older[] = $this->plainTextOf($cur);
             }
@@ -440,12 +441,12 @@ PROMPT;
     }
 
     /**
-     * The person's older messages kept for a hand-off, oldest first: the latest twenty, each cut short.
+     * The person's older messages kept for a hand-off, oldest first: the latest eighty, each cut short.
      *
      * @param list<string> $texts oldest first
      * @return list<string>
      */
-    public static function earlierWords(array $texts, int $keep = 20, int $length = 600): array
+    public static function earlierWords(array $texts, int $keep = 80, int $length = 400): array
     {
         $texts = array_values(array_filter(array_map('trim', $texts), static fn (string $text): bool => $text !== ''));
 
