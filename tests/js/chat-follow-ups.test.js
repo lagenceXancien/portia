@@ -138,7 +138,10 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
 
     expect(followUpsTpl).toContain('data-testid="chat-follow-ups"');
     expect(followUpsTpl).toContain('data-testid="chat-follow-up-item"');
-    expect(followUpsTpl).toContain('ti-corner-down-right');
+    // The cleaner thread (18/12): follow-ups are the buttons of an action card, the main one in full.
+    expect(followUpsTpl).toContain('chat-card-actions');
+    expect(followUpsTpl).toContain(`:class="!item.primary && 'button-outline'"`);
+    expect(followUpsTpl).not.toContain('ti-corner-down-right');
     expect(followUpsTpl).toContain('executeFollowUp(item)');
 
     // Agent report opens in right Canvas Artifact pane from message deliverable cards, follow-ups, and Phases pane.

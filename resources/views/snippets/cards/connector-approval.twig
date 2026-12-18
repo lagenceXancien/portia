@@ -10,7 +10,7 @@
 #}
 <template x-if="isAnswerable({{ ref }})">
 	<div x-data="connectorApproval({{ ref }}.id, group.part)"
-		class="box flex flex-col gap-4 w-full max-w-2xl focus:outline-none"
+		class="chat-card focus:outline-none" data-testid="connector-approval-card"
 		@keydown.escape.prevent.stop="dismiss()"
 		tabindex="-1"
 		x-ref="card">
@@ -27,8 +27,8 @@
 			</template>
 
 			<div class="min-w-0 grow">
-				<div class="text-sm font-bold" x-text="action || {{ __('Allow this connector to run?')|json_encode|e('html_attr') }}"></div>
-				<div class="text-sm text-content-dimmed truncate" x-text="subtitle"></div>
+				<div class="chat-card-title" x-text="action || {{ __('Allow this connector to run?')|json_encode|e('html_attr') }}"></div>
+				<div class="chat-card-text truncate" x-text="subtitle"></div>
 			</div>
 
 			<button type="button" class="p-1 shrink-0 text-content-dimmed hover:text-content" @click="dismiss()"
@@ -44,7 +44,7 @@
 					{{ __('Details') }}
 				</button>
 
-				<dl x-show="open" class="flex flex-col gap-2 overflow-auto p-3 mt-2 max-h-64 text-sm rounded-lg bg-intermediate text-intermediate-content">
+				<dl x-show="open" class="chat-card-object flex flex-col gap-2 overflow-auto mt-2 max-h-64">
 				<template x-for="field in fields" :key="field.id">
 					<div>
 						<dt class="text-xs text-content-dimmed" x-text="field.key"></dt>
@@ -59,7 +59,7 @@
 			{{ __('Only allow tools you expect the AI to use for this request. Connectors act with your account on the service they connect to.') }}
 		</p>
 
-		<div class="flex flex-wrap gap-2 items-center">
+		<div class="chat-card-actions">
 			<button type="button" class="button button-outline button-sm" :disabled="!!isSubmitting"
 				:processing="isSubmitting === 'deny'" @click="decide('deny')">
 				{% include "/snippets/spinner.twig" %}
