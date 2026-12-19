@@ -147,9 +147,10 @@ if (typeof document !== 'undefined') {
             handle: workHandle,
             property: '--sidebar-width',
             key: 'avatawork:work-panel:width',
-            min: 300,
-            max: 560,
-            initial: 360,
+            // The cleaner Chat (18/12): 420 px by default, 280 to 620 by hand.
+            min: 280,
+            max: 620,
+            initial: 420,
             side: 'end',
             free: () => 480 + (document.documentElement.dataset.collapsed ? 0 : (document.getElementById('nav-sidebar')?.getBoundingClientRect().width || 256)),
             active: () => sc.isOpen('work'),
