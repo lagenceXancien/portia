@@ -22,6 +22,7 @@ import { HumanHash, humanhash } from './humanhash.js';
 import { IpService } from '../ip.js';
 import { getCsrfToken } from '../helpers.js';
 import { initIntentPrefetch } from './navigation.js';
+import { menuShift } from './anchored.js';
 import shortcuts from './shortcuts.js';
 import { bindShortcuts } from './shortcut-bindings.js';
 
@@ -236,18 +237,25 @@ function observeLazyDefinitions() {
         });
     };
 
-    // A context menu that would run past the bottom of the screen (or its clipping modal) opens upward.
+    // A context menu that would run past the bottom of the screen (or its clipping modal) opens upward,
+    // and one that would run past a side slides back in (lot F, 20/12).
     new MutationObserver((mutations) => {
         mutations.forEach(({ target }) => {
             if (!target.classList.contains('menu')) return;
             if (target.style.position === 'fixed') return;
             target.classList.remove('menu-up');
+            target.style.transform = '';
             if (!target.hasAttribute('data-open')) return;
+            // Measured at full size: the opening animation shrinks it by 4 % and the slide fell short (20/12).
+            target.style.animation = 'none';
             const box = target.getBoundingClientRect();
+            target.style.animation = '';
             const clip = target.closest('.modal')?.getBoundingClientRect();
             const limitBottom = clip ? Math.min(window.innerHeight, clip.bottom) : window.innerHeight;
             const limitTop = clip ? Math.max(0, clip.top) : 0;
             if (box.bottom > limitBottom && box.top - box.height >= limitTop) target.classList.add('menu-up');
+            const shift = menuShift(box, clip ? Math.max(0, clip.left) : 0, clip ? Math.min(window.innerWidth, clip.right) : window.innerWidth);
+            if (shift) target.style.transform = `translateX(${shift}px)`;
         });
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-open'], subtree: true });
 

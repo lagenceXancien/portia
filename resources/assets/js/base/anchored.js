@@ -19,6 +19,16 @@
 
 const MARGIN = 8;
 
+/**
+ * How far a menu moves sideways to stay whole on screen, 12 px from the edge (lot F, 20/12):
+ * a menu opened near the left or right edge was cut. The left edge wins when it is wider than the room.
+ */
+export function menuShift(box, left, right, margin = 12) {
+    const over = Math.min(0, right - margin - box.right);
+
+    return Math.round(Math.max(over, left + margin - box.left));
+}
+
 /** Nearest ancestor that establishes a containing block for fixed children. */
 function trapped(element) {
     for (let node = element.parentElement; node; node = node.parentElement) {
