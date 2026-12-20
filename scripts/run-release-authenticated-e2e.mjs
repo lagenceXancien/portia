@@ -311,8 +311,13 @@ try {
       for await (const chunk of req) chunks.push(chunk);
       const body = Buffer.concat(chunks);
 
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        await ensurePhpReady(attempt > 0);
+      // A failed request first tries again on the same server (20/12): restarting it at once killed every
+      // other request under way, which restarted it in turn, until all of them gave up with a 502.
+      // Only the last two attempts force a restart, for a server still running but no longer answering.
+      const attempts = 5;
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        if (attempt > 0) await new Promise((wait) => setTimeout(wait, 250 * attempt));
+        await ensurePhpReady(attempt >= attempts - 2);
         try {
           await new Promise((resolveReq, rejectReq) => {
             const upstream = httpRequest(
@@ -336,7 +341,7 @@ try {
           });
           return;
         } catch (err) {
-          if (res.headersSent || attempt === 2) throw err;
+          if (res.headersSent || attempt === attempts - 1) throw err;
         }
       }
     } catch {
