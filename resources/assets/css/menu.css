@@ -1,11 +1,12 @@
 @keyframes claude-menu-in {
+  /* `scale`, not `transform` (lot F, 20/12): `transform` is left to the script that slides a menu back on screen. */
   from {
     opacity: 0;
-    transform: scale(0.96);
+    scale: 0.96;
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    scale: 1;
   }
 }
 
@@ -22,7 +23,7 @@
     
     border
     border-line-dimmed
-    rounded-tile
+    rounded-chat-menu
 
     bg-main 
     text-content
@@ -44,7 +45,7 @@
   transform-origin: top right;
 
   &[data-open] {
-    animation: claude-menu-in 150ms cubic-bezier(0, 0, 0.2, 1);
+    animation: claude-menu-in var(--duration-chat-pop) cubic-bezier(0, 0, 0.2, 1);
   }
 
   &.menu-bl {
