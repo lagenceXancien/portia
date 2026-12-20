@@ -87,6 +87,9 @@ class TextProcessor
      *                                      only when the content is too short
      *                                      to identify a language from.
      * @return string The system message
+     *
+     * 20/12: the subject rule. A Chat where the person refused a file on their computer
+     * titled itself "Problem while creating a file": the title read the answer's outcome.
      */
     public static function getSystemMessage(
         ?string $fallbackLanguage = null
@@ -108,6 +111,10 @@ Requirements for the title:
 - Length: 30-64 characters
 - Style: Natural language, not a list
 - Format: Blog post/news article style
+- Subject: name what the content is about or asks for, never how it turned out.
+  A request that was declined, cancelled or not carried out is still titled by
+  the request itself: no "problem", "failure", "error" or "refusal" unless the
+  content is a question about one
 - No surrounding quotation marks, emojis, or decorative symbols (keep standard grammar such as apostrophes and hyphens)
 - Proper capitalization for the language you identified
 - Single title only, no variations
