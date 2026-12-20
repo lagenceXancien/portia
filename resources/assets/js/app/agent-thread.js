@@ -772,7 +772,12 @@ export function agentThread() {
 
         // « Action autorisée. » restait affiché sous « a atteint son budget » : une notice
         // dit ce qui vient de se passer, elle s'efface quand le travail change d'état (26/09).
-        if (this.mission && this.mission.status !== snapshot.status) this.notice = '';
+        if (this.mission && this.mission.status !== snapshot.status) {
+          this.notice = '';
+          // The counts and lists elsewhere on the page follow (20/12): the sidebar's « My tasks » and the
+          // Work pane kept « waits for your approval » after the answer, until the page was reloaded.
+          window.dispatchEvent(new CustomEvent('task-changed', { detail: { mission: id } }));
+        }
         // Un suivi raté une fois (réseau, session) n'est pas un travail raté : « La demande n'a pas
         // abouti » restait sous un travail qui tournait très bien (recette 27/09).
         if (this.refreshFailed) { this.error = ''; this.refreshFailed = false; }

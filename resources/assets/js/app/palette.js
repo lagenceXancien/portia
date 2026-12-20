@@ -196,6 +196,12 @@ export function paletteView() {
     projects: [],
 
     init() {
+      this.load();
+      // A project deleted or restored on this page leaves or rejoins the list at once (20/12).
+      window.addEventListener('work-folders-changed', () => this.load());
+    },
+
+    load() {
       api.get('/work-folders', { root: 1, type: 'project', limit: 6, sort: 'recent:desc' }, { errorHandler: false })
         .then((response) => {
           this.projects = recentProjects(response.data?.data, Alpine.store('user')?.id).slice(0, 4);
