@@ -266,14 +266,21 @@ try {
     appServer = child;
     return child;
   };
-  const ensurePhpReady = async (forceRestart = false) => {
+  // A server killed by a signal (a crash) has no exit code: `signalCode` says it is gone (20/12).
+  const phpRuns = () => appServer && appServer.exitCode === null && appServer.signalCode === null;
+  let phpStartedAt = 0;
+  // `failedSince`: when the request that asks for a restart was sent. A server started after that is not
+  // the one that failed it: it is kept, so requests failing together do not restart it one after the other.
+  const ensurePhpReady = async (forceRestart = false, failedSince = Infinity) => {
     if (shuttingDown) return;
     if (restartPromise) return restartPromise;
-    if (!forceRestart && appServer && appServer.exitCode === null) return;
+    if (forceRestart && phpStartedAt > failedSince) forceRestart = false;
+    if (!forceRestart && phpRuns()) return;
     restartPromise = (async () => {
-      if (appServer && appServer.exitCode === null && forceRestart) {
+      if (phpRuns() && forceRestart) {
         try { appServer.kill(); } catch {}
       }
+      phpStartedAt = Date.now();
       const child = spawnPhp();
       await waitForApplication(`http://127.0.0.1:${phpPort}`, child, serverOutput);
     })().finally(() => {
@@ -311,13 +318,14 @@ try {
       for await (const chunk of req) chunks.push(chunk);
       const body = Buffer.concat(chunks);
 
-      // A failed request first tries again on the same server (20/12): restarting it at once killed every
-      // other request under way, which restarted it in turn, until all of them gave up with a 502.
-      // Only the last two attempts force a restart, for a server still running but no longer answering.
+      // A failed request restarts the server only if nobody restarted it since (20/12): before, each of the
+      // requests failing together restarted it in turn, killing the others, until all gave up with a 502.
       const attempts = 5;
+      let sentAt = Infinity;
       for (let attempt = 0; attempt < attempts; attempt += 1) {
         if (attempt > 0) await new Promise((wait) => setTimeout(wait, 250 * attempt));
-        await ensurePhpReady(attempt >= attempts - 2);
+        await ensurePhpReady(attempt > 0, sentAt);
+        sentAt = Date.now();
         try {
           await new Promise((resolveReq, rejectReq) => {
             const upstream = httpRequest(
