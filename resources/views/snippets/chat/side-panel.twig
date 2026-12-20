@@ -78,7 +78,7 @@
 {% endmacro %}
 {% import _self as agentsUi %}
 <div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak
-	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" data-testid="agents-at-work">
+	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" @task-changed.window="loaded && load()" data-testid="agents-at-work">
 	<template x-if="yours().length">
 		<details open class="chat-pane-group">
 			<summary>{{ __('Your turn') }} <span class="font-normal" x-text="'· ' + yours().length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>

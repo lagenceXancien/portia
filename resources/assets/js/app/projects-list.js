@@ -7,6 +7,10 @@ import { folderMover, inviteToTeam } from './work-folder.js';
 import { filedCard, isCreation } from './project-page.js';
 import { offerTrashUndo, showDeferredTrashUndo, trashRunsNotice } from './process-runs.js';
 
+/** A project left or came back (20/12): the sidebar's recent projects and its « My tasks » count follow. */
+const foldersChanged = () => ['work-folders-changed', 'task-changed']
+  .forEach((name) => window.dispatchEvent(new CustomEvent(name)));
+
 /**
  * « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): the person's projects first, then one section
  * per team, each a card showing three of its latest creations, how many it holds, what they cost, who sees it and
@@ -529,9 +533,10 @@ export const projectsList = () => ({
       .then((response) => {
         window.modal.close();
         // Its runs are paused with it (18/12); « Undo » brings both back as they were.
-        offerTrashUndo(folder.id, response.data?.paused_runs || [], () => this.load());
+        offerTrashUndo(folder.id, response.data?.paused_runs || [], () => { this.load(); foldersChanged(); });
         this.managed = null;
         this.load();
+        foldersChanged();
       })
       .finally(() => {
         this.isProcessing = false;
@@ -543,6 +548,7 @@ export const projectsList = () => ({
       .then(() => {
         toast.success(__('Restored.'));
         this.load();
+        foldersChanged();
       });
   },
 
