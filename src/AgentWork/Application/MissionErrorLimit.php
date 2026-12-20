@@ -78,7 +78,8 @@ final class MissionErrorLimit
         $template = match (true) {
             // Said in plain words, without the code: the person can only call their admin (20/12).
             $code === 'usage_limit_exceeded'
-                => 'The Agent’s service account has hit a usage or billing limit. Your admin must check it before anything resumes.',
+                => 'The Agent’s service account has hit a usage or billing limit. '
+                    . 'Your admin must check it before anything resumes.',
             preg_match('/^(anthropic|agents)_http_(400|422)$/', $code) === 1
                 => 'The Agent’s engine refused the request :count times in a row (:code). The work was stopped.',
             preg_match('/^(anthropic|agents)_http_(401|403)$/', $code) === 1
