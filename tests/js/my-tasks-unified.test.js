@@ -175,6 +175,23 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(pane.detailsOpen).toBe(true);
     });
 
+    it('stops asking for an answer already given, even when the card cannot be reloaded (20/12)', async () => {
+      taskPaneModule.taskPaneView();
+      const pane = mocks.alpineComponents.taskPane();
+      pane.$watch = vi.fn();
+      const task = { id: 't-approve', title: 'Valider le devis', status: 'todo', folder_id: 'f1', metadata: { process_run: 'r1', process_node: 'check', process_kind: 'approval' } };
+      mocks.get.mockImplementation((url) => (url === '/work-folder-tasks/t-approve' ? Promise.resolve({ data: task }) : Promise.resolve({ data: { data: [] } })));
+      await pane.open({ id: 't-approve', task });
+
+      mocks.post.mockResolvedValueOnce({ data: { status: 'done' } });
+      mocks.get.mockImplementation((url) => (url === '/work-folder-tasks/t-approve' ? Promise.reject(new Error('502')) : Promise.resolve({ data: { data: [] } })));
+      await pane.answer('approve');
+      await new Promise((done) => setTimeout(done));
+
+      expect(mocks.post).toHaveBeenCalledWith('/processes/runs/r1/approve', expect.objectContaining({ node: 'check' }), expect.anything());
+      expect(pane.task.status).toBe('done');
+    });
+
     it('opens a waiting Agent mission in the same right task pane and handles budget continue, approval decision, and stop', async () => {
       taskPaneModule.taskPaneView();
       const pane = mocks.alpineComponents.taskPane();
