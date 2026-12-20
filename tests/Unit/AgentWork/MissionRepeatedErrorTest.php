@@ -233,4 +233,14 @@ final class MissionRepeatedErrorTest extends TestCase
         $cleared = MissionErrorLimit::clear($r2['mission']);
         self::assertArrayNotHasKey('repeated_error', $cleared['payload']);
     }
+
+    /** An empty service account stops at the first refusal and says so without a technical code (20/12). */
+    public function testAnEmptyServiceAccountStopsAtOnceInPlainWords(): void
+    {
+        $tracked = MissionErrorLimit::track(['payload' => []], 'usage_limit_exceeded', 3, static fn (string $tpl, array $params): string => strtr($tpl, $params));
+
+        self::assertTrue($tracked['stopped']);
+        self::assertStringContainsString('Your admin must check it', $tracked['readable']);
+        self::assertStringNotContainsString('usage_limit_exceeded', $tracked['mission']['payload']['failure_reason']);
+    }
 }

@@ -36,6 +36,10 @@ final class MissionErrorLimit
         if (in_array($reason, self::RECONCILIATION_ONLY, true)) {
             return ['mission' => $mission, 'stopped' => false, 'count' => 0, 'readable' => ''];
         }
+        // An empty service account does not heal by itself: stop at the first refusal (20/12).
+        if ($reason === 'usage_limit_exceeded') {
+            $max = 1;
+        }
         $prev = (array) ($mission['payload']['repeated_error'] ?? []);
         $same = ($prev['code'] ?? '') === $reason;
         $count = $same ? ((int) ($prev['count'] ?? 0) + 1) : 1;
@@ -72,6 +76,10 @@ final class MissionErrorLimit
     public static function readable(string $code, int $count, ?callable $translate = null): string
     {
         $template = match (true) {
+            // Said in plain words, without the code: the person can only call their admin (20/12).
+            $code === 'usage_limit_exceeded'
+                => 'The Agent’s service account has hit a usage or billing limit. '
+                    . 'Your admin must check it before anything resumes.',
             preg_match('/^(anthropic|agents)_http_(400|422)$/', $code) === 1
                 => 'The Agent’s engine refused the request :count times in a row (:code). The work was stopped.',
             preg_match('/^(anthropic|agents)_http_(401|403)$/', $code) === 1
