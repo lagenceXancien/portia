@@ -543,7 +543,8 @@
 		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
 			{% if not hide_folder_line|default(false) %}
 			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
-				<div class="min-w-0">
+				{# `flex` (19/12): on a phone a long project name ran under the model's name instead of being cut. #}
+				<div class="flex min-w-0">
 					<template x-if="!conversation && typeof $data.openWorkFolderPicker === 'function'">
 						<button type="button"
 							data-testid="chat-project-line"
