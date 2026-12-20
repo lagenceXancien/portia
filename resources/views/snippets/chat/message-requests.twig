@@ -206,7 +206,8 @@
 					<div class="chat-card-actions justify-between px-4 pt-1 pb-4">
 						<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ p__('button', 'Refuse') }}</button>
 
-						<div class="relative" @click.outside="menuOpen = false">
+						{# The bar comes and goes with the state of the card: its menu always starts closed (20/12). #}
+						<div class="relative" x-init="menuOpen = false" @click.outside="menuOpen = false" @keydown.escape="menuOpen = false">
 							<div class="inline-flex items-center">
 								<button type="button" class="button button-sm rounded-e-none" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
 								<button type="button" class="button button-sm icon-only rounded-s-none border-s border-main/20" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="text-sm ti ti-chevron-down" aria-hidden="true"></i></button>
