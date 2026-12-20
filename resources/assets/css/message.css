@@ -525,3 +525,20 @@ x-markdown .fade-in-word {
     transition: none;
   }
 }
+
+/* Lot F (20/12): the Chat's head bar floats on a fade, 76 px in all with the bar, no line under it. */
+.head-fade::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 1rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--color-main), transparent);
+}
+
+@media (min-width: 1024px) {
+  .head-fade::after {
+    height: 2rem;
+  }
+}

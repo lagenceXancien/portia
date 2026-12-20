@@ -111,7 +111,7 @@ chat(
 {% block title p__('title', 'Chat')|title %}
 
 {% block head %}
-	{% include "/snippets/head.twig" with {ref: 'conversation'} %}
+	{% include "/snippets/head.twig" with {ref: 'conversation', head: {fade: true}} %}
 {% endblock %}
 
 {% block sidebar %}
