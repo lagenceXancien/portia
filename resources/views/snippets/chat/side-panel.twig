@@ -311,7 +311,8 @@
 						</span>
 					</div>
 
-					<div class="flex flex-col divide-y divide-line-dimmed" data-testid="work-process-phases">
+					{# No line between phases (20/12): spacing alone, as in the rest of the pane. #}
+					<div class="flex flex-col" data-testid="work-process-phases">
 						<template x-for="phase in phasesInfo(run).phases" :key="phase.key">
 							<section class="py-2 first:pt-0 last:pb-0" data-testid="work-process-phase">
 								<button type="button"

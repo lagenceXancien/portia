@@ -18,8 +18,13 @@ test('A project is presented from « Créer », and the presentation shows among
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Promo présentée ${stamp}`, type: 'project' });
 
   await page.goto(`/app/work-folders/${project.id}`);
-  await page.getByTestId('project-create').getByRole('button', { name: 'Créer' }).click();
-  await page.getByRole('menuitem', { name: 'Présentation' }).click();
+  // The menu opens once Alpine holds the page (20/12): click again until its entry shows, as the other tests do.
+  const entry = page.getByRole('menuitem', { name: 'Présentation' });
+  await expect(async () => {
+    if (!(await entry.isVisible())) await page.getByTestId('project-create').getByRole('button', { name: 'Créer' }).click();
+    await expect(entry).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await entry.click();
   await expect(page.getByTestId('presentation-start')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nouvelle présentation' })).toBeVisible();
   for (const goal of ['update', 'showcase', 'proposal', 'blank']) {
