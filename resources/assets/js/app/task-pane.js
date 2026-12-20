@@ -661,8 +661,10 @@ export function taskPaneView() {
             this.reason = '';
             this.presentDate = todayIso();
             this.reassignPerson = '';
-            this.changed({ ...task, status: 'done' });
-            this.open({ id: task.id });
+            // Shown as answered at once (20/12): if the reload fails, the card no longer asks again.
+            const answered = { ...task, status: 'done' };
+            this.changed(answered);
+            this.open({ id: task.id, task: answered });
         },
 
         // A task an Agent gave, done with what the Agent reads when it resumes (14/11).
