@@ -246,7 +246,10 @@ function observeLazyDefinitions() {
             target.classList.remove('menu-up');
             target.style.transform = '';
             if (!target.hasAttribute('data-open')) return;
+            // Measured at full size: the opening animation shrinks it by 4 % and the slide fell short (20/12).
+            target.style.animation = 'none';
             const box = target.getBoundingClientRect();
+            target.style.animation = '';
             const clip = target.closest('.modal')?.getBoundingClientRect();
             const limitBottom = clip ? Math.min(window.innerHeight, clip.bottom) : window.innerHeight;
             const limitTop = clip ? Math.max(0, clip.top) : 0;
