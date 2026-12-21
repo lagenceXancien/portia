@@ -1203,7 +1203,6 @@
 				<div class="avata-message-footer"
 					x-data="{ moreOpen: false, copied: false }"
 					:data-duet-menu-open="moreOpen ? '1' : null"
-					@click.outside="moreOpen = false"
 					@keydown.escape.window="moreOpen = false">
 					<template x-if="{{ ref }}.silent">
 						<div class="mt-1 flex items-center text-xs text-content-dimmed">
@@ -1248,6 +1247,8 @@
 							   with an invisible hover bridge so moving the cursor onto it never closes it. #}
 							<div class="duet-floating-actions"
 								data-testid="duet-floating-actions"
+								@click.outside="moreOpen = false"
+								@pointerdown.window="if (moreOpen && !$el.contains($event.target)) moreOpen = false"
 								:style="({{ ref }}.role == 'assistant' && actionsTop !== null) ? `--duet-actions-top: ${actionsTop}px; --duet-actions-end: ${actionsEnd}px;` : ''"
 								x-show="messagePlainText({{ ref }}).trim().length > 0"
 								:class="moreOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none group-hover/message:opacity-100 group-hover/message:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'">
