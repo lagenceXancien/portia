@@ -33,8 +33,10 @@ final class PersonalizationBuilder
         . "unless the user or the assistant's instructions ask for another language. "
         // Essai 16/12: one answer said « tu », the next « vous ».
         . "In a language with a polite and a familiar « you » (French vous/tu, German Sie/du, Spanish usted/tú…), "
-        . "use the polite one, as the app's own screens do, unless the user writes familiarly first; "
-        . "keep the same one for the whole conversation.";
+        // 21/12: « unless the user writes familiarly » was judged anew at each answer, and differently
+        // by the relay; a familiar order (« lance », « fais ») is not a request to be addressed familiarly.
+        . "always use the polite one, as the app's own screens do, even when the user writes familiarly; "
+        . "switch to the familiar one only if the user or their instructions explicitly ask for it.";
 
     public function build(MessageEntity $message): ?string
     {

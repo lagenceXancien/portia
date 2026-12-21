@@ -3,7 +3,7 @@
    above the composer (`docked: true`) it is a card of its own, a gap away from the box (18/12), and the waiting step's line folds or unfolds them.
    43f12b912 (15/12) had removed the gestures: nothing else showed a choice step, so the card is their place again. #}
 {% set isDocked = docked|default(false) %}
-<div x-data="workflowCard(group.part)" class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+<div x-data="workflowCard(group.part)" :data-live="Boolean(run) && !isPast(run)" :data-past="Boolean(run) && isPast(run)" class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
 	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
 			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">

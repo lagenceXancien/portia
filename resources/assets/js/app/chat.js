@@ -4023,7 +4023,7 @@ ${edit.text}`;
         },
 
         /**
-         * Latest launched workflow in the active branch, docked fixed right above the
+         * The workflows launched in the active branch, docked fixed right above the
          * composer bar (completely outside the scrollable conversation feed) so progress
          * is always visible while 100% of messages, validations, and deliverables stay
          * in the chronological WhatsApp thread.
@@ -4055,7 +4055,10 @@ ${edit.text}`;
                 }
             }
 
-            return docked.length > 0 ? [docked[docked.length - 1]] : [];
+            // Every launched run keeps its card (21/12): with only the latest docked, an earlier run still
+            // under way had no card to show its progress, nudge it on after an Agent or bring its relay in.
+            // The dock itself hides the finished ones (chat.twig).
+            return docked;
         },
 
         isWorkflowDockedToBottom(message) {
