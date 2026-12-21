@@ -436,7 +436,7 @@ chat(
 				{# Several runs in one conversation (21/12): the ones under way show; a finished one only when none is, and then the latest. #}
 				<div class="flex flex-col [&:has([data-live])_[data-past]]:hidden [&>div:not(:last-child)_[data-past]]:hidden" data-testid="workflow-bottom-dock">
 					<template x-for="docked in bottomWorkflowParts" :key="docked.key">
-						<div x-data="{ get group() { return { part: docked.part, folded: docked !== bottomWorkflowParts[bottomWorkflowParts.length - 1] }; } }">
+						<div x-data="{ get group() { return { part: docked.part, folded: docked.key !== bottomWorkflowParts[bottomWorkflowParts.length - 1]?.key }; } }">
 							{% include "/snippets/chat/workflow-card.twig" with { docked: true } %}
 						</div>
 					</template>
