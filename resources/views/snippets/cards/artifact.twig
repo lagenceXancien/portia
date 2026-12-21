@@ -11,9 +11,9 @@
 
   Expects `card`: the tool result, as CanvasCreate serialises it.
 #}
-<div class="aw-card w-full max-w-2xl overflow-hidden" x-data="artifactCard(card)">
+<div class="duet-ask-card max-w-2xl p-0 gap-0 overflow-hidden" x-data="artifactCard(card)">
 
-	<div class="flex h-11 shrink-0 items-center gap-2.5 border-b border-line-dimmed px-3.5">
+	<div class="flex h-11 shrink-0 items-center gap-2.5 border-b border-line-dimmed bg-(--duet-card-inset) px-3.5">
 		{# An email leads with its subject, because that is what the reader is
 		   about to send — the title is the subject line. #}
 		<template x-if="isEmail">
@@ -21,8 +21,8 @@
 		</template>
 
 		<template x-if="!isEmail">
-			<span class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-intermediate/90 text-content-dimmed">
-				<i class="text-base ti ti-file-text" aria-hidden="true"></i>
+			<span class="duet-artifact-thumb" aria-hidden="true">
+				<i class="text-[11px] ti ti-file-text"></i>
 			</span>
 		</template>
 
@@ -38,17 +38,17 @@
 			   people reach for, everything else sits on the caret. #}
 			<div class="flex items-center" x-show="!card.pending && !loading && !failed">
 				<button type="button"
-					class="button button-outline button-sm rounded-e-none px-3"
+					class="button button-outline button-sm h-7 rounded-lg rounded-e-none px-2.5 text-xs"
 					@click="copy()">
 					{{ p__('button', 'Copy') }}
 				</button>
 
 				<div class="relative" @click.outside="menuOpen = false">
 					<button type="button"
-						class="button button-outline button-sm rounded-s-none -ms-px w-8 px-0"
+						class="button button-outline button-sm h-7 rounded-lg rounded-s-none -ms-px w-7 px-0"
 						aria-label="{{ p__('label', 'More') }}"
 						@click="menuOpen = !menuOpen">
-						<i class="ti ti-chevron-down"></i>
+						<i class="ti ti-chevron-down text-xs"></i>
 					</button>
 
 					<ul class="menu max-w-72" :data-open="menuOpen ? true : null">

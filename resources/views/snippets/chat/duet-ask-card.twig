@@ -1,0 +1,23 @@
+{#
+  Claude Duet resolved interaction summary primitive:
+  renders a compact grey status bubble (`duet-resolved-pill`) + quiet centered choice line (`duet-choice-receipt`),
+  matching Claude Duet's post-decision thread rhythm ("Vous avez choisi ...").
+
+  Parameters:
+    summary_expr  Alpine expression for the grey pill text (optional)
+    receipt_expr  Alpine expression for the centered quiet choice receipt line
+    icon          Optional Tabler icon class inside the grey pill (default none)
+#}
+<div class="flex flex-col gap-1.5 w-full">
+	{% if summary_expr is defined and summary_expr %}
+		<div class="duet-resolved-pill">
+			{% if icon is defined and icon %}
+				<i class="ti {{ icon }} text-sm text-content-dimmed shrink-0" aria-hidden="true"></i>
+			{% endif %}
+			<span class="min-w-0 break-words" x-text="{{ summary_expr }}"></span>
+		</div>
+	{% endif %}
+	{% if receipt_expr is defined and receipt_expr %}
+		<div class="duet-choice-receipt w-full" x-text="{{ receipt_expr }}"></div>
+	{% endif %}
+</div>

@@ -2,6 +2,69 @@
 
 import '../../css/code.css';
 import { highlightCode, normalizeHighlightLanguage } from './highlight.js';
+import { __ } from './translate.js';
+
+function openFullscreenCodeModal(lang, code, highlighted) {
+    const existing = document.getElementById('duet-code-fullscreen');
+    if (existing) existing.remove();
+
+    const lines = code.split('\n').map((_, idx) => idx + 1).join('\n');
+    const overlay = document.createElement('div');
+    overlay.id = 'duet-code-fullscreen';
+    overlay.className = 'duet-code-modal-backdrop';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', lang.toUpperCase());
+    overlay.dataset.testid = 'duet-code-fullscreen';
+
+    overlay.innerHTML = `
+        <div class="duet-code-modal">
+            <div class="duet-code-modal-head">
+                <span class="duet-code-modal-lang"></span>
+                <div class="duet-code-modal-actions">
+                    <button type="button" class="duet-pane-btn" data-code-copy>
+                        <i class="ti ti-copy" aria-hidden="true"></i>
+                        <span>${__('Copy')}</span>
+                    </button>
+                    <button type="button" class="button button-sm h-7 rounded-lg text-[13px]" data-code-done>
+                        ${__('Done')}
+                    </button>
+                </div>
+            </div>
+            <div class="duet-code-modal-body scrollbar-hairline">
+                <pre class="duet-code-modal-pre"><pre class="gutter" aria-hidden="true">${lines}</pre><code class="language-${lang} hljs">${highlighted}</code></pre>
+            </div>
+        </div>
+    `;
+    overlay.querySelector('.duet-code-modal-lang').textContent = lang;
+
+    const close = () => {
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+    };
+    const onKey = (e) => {
+        if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay || e.target.closest('[data-code-done]')) {
+            close();
+        }
+    });
+
+    const copyBtn = overlay.querySelector('[data-code-copy]');
+    copyBtn?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(code).then(() => {
+            const icon = copyBtn.querySelector('i');
+            if (icon) icon.className = 'ti ti-check';
+            setTimeout(() => { if (icon) icon.className = 'ti ti-copy'; }, 1500);
+        }).catch(() => {});
+    });
+
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-code-done]')?.focus();
+}
 
 export class CodeElement extends HTMLElement {
     static get observedAttributes() {
@@ -25,6 +88,7 @@ export class CodeElement extends HTMLElement {
     constructor() {
         super();
         this.code = '';
+        this._highlighted = '';
     }
 
     connectedCallback() {
@@ -37,10 +101,6 @@ export class CodeElement extends HTMLElement {
     }
 
     setContent(code) {
-        // See the note in markdown-element: x-effect hands the same content
-        // back repeatedly, and re-highlighting a whole document is expensive.
-        // The language is part of the identity — markdown-element changes it
-        // and calls back with unchanged code when a fence's language changes.
         const language = this.language;
 
         if (code === this.code && language === this._renderedLanguage && this._rendered) {
@@ -65,21 +125,23 @@ export class CodeElement extends HTMLElement {
         if (code !== this.code) {
             return;
         }
+        this._highlighted = highlighted;
 
-        // The gutter is a sibling column rather than a number per line: the
-        // highlighter emits spans that run across line breaks, so splitting its
-        // output to inject numbers would tear them open. Two <pre> columns with
-        // the same line-height stay in step without touching the markup.
         const gutter = this.isNumbered
             ? `<pre class="gutter" aria-hidden="true">${this.lineNumbers()}</pre>`
             : '';
 
         const actions = this.isBare
             ? ''
-            : `<div class="actions"><span class="lang">${lang}</span><x-copy class="copy" data-copy="${this.escapeAttr(this.code)}"><i class="ti ti-copy"></i></x-copy></div>`;
+            : `<div class="actions"><span class="lang">${lang}</span><div class="action-buttons"><button type="button" class="expand" data-duet-code-expand aria-label="${this.escapeAttr(__('Fullscreen'))}" title="${this.escapeAttr(__('Fullscreen'))}"><i class="ti ti-arrows-maximize" aria-hidden="true"></i><span>${__('Fullscreen')}</span></button><x-copy class="copy" data-copy="${this.escapeAttr(this.code)}" title="${this.escapeAttr(__('Copy'))}"><i class="ti ti-copy" aria-hidden="true"></i><span>${__('Copy')}</span></x-copy></div></div>`;
 
         // Note: No indentation in template to avoid whitespace in <pre>
         this.innerHTML = `<pre>${actions}<div class="code-wrapper">${gutter}<code class="language-${lang} hljs">${highlighted}</code></div></pre>`;
+
+        const expandBtn = this.querySelector('[data-duet-code-expand]');
+        expandBtn?.addEventListener('click', () => {
+            openFullscreenCodeModal(lang, this.code, this._highlighted);
+        });
     }
 
     lineNumbers() {
@@ -94,6 +156,6 @@ export class CodeElement extends HTMLElement {
     }
 
     escapeAttr(str) {
-        return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
+        return String(str).replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
     }
 }

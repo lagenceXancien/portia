@@ -1,112 +1,137 @@
-{# A process followed in the Chat: identity, progress bar and status open the right Phases pane; the steps waiting
-   for whoever reads render under it with their gestures (approve or refuse, choose, answer, open the task). Docked
-   above the composer (`docked: true`) it is a card of its own, a gap away from the box (18/12), and the waiting step's line folds or unfolds them.
-   43f12b912 (15/12) had removed the gestures: nothing else showed a choice step, so the card is their place again. #}
+{# A process followed in the Chat (Lot 4):
+   - Docked (`docked: true`): ultra-slim single-line Duet floating capsule right above the 44px composer
+     with SVG status ring, process name, compact progress, optional 1-click "Your turn" toggle, and "Phases ›"
+     opening the right Tasks/Process pane. Hairline 2px progress track along bottom edge.
+   - Inline (`docked: false`): soft `.duet-ask-card` surface aligned with the conversation stream. #}
 {% set isDocked = docked|default(false) %}
 <div x-data="workflowCard(group.part, Boolean(group.folded))" :data-live="Boolean(run) && !isPast(run)" :data-past="Boolean(run) && isPast(run)" class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
 	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
-			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main px-4 pt-2.5 pb-2' : 'box px-3.5 py-2.5' }} flex flex-col gap-1.5">
+			<div class="{{ isDocked ? 'duet-process-pill px-3.5 py-2.5' : 'duet-ask-card max-w-2xl' }} flex flex-col gap-1.5">
 				<div class="h-3.5 w-48 rounded loading"></div>
-				<div class="h-[3px] w-full rounded-full loading"></div>
+				<div class="h-[2px] w-full rounded-full loading"></div>
 			</div>
 		</template>
 
 		<template x-if="!run && !loading">
-			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main px-4 py-2' : 'box px-3.5 py-2.5' }} flex items-center gap-2 text-xs text-content-dimmed">
+			<div class="{{ isDocked ? 'duet-process-pill px-3.5 py-2' : 'duet-ask-card max-w-2xl' }} flex items-center gap-2 text-xs text-content-dimmed">
 				<i class="ti ti-route text-sm shrink-0" aria-hidden="true"></i>
 				<span>{{ __('This process can no longer be read here.') }}</span>
 			</div>
 		</template>
 
 		<template x-if="run">
-			<div class="{{ isDocked ? 'rounded-chat-card shadow-chat-card bg-main dark:bg-(--surface-2)' : 'box p-0' }} overflow-hidden flex flex-col w-full"
+			<div class="{{ isDocked ? 'duet-process-pill' : 'duet-ask-card max-w-2xl p-0 gap-0 overflow-hidden' }} flex flex-col w-full"
 				data-testid="workflow-unified-card">
-				<button type="button"
-					class="flex flex-col {{ isDocked ? 'gap-1.5 px-4 pt-2.5 pb-2.5 hover:bg-intermediate/80' : 'gap-2 px-3.5 py-2.5 hover:bg-intermediate/40' }} w-full text-start transition-colors cursor-pointer"
-					@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
-					data-testid="workflow-progress-summary">
-					<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
-						<i class="ti ti-route {{ isDocked ? 'text-sm text-content-dimmed' : 'text-xs text-intermediate-content' }} shrink-0" aria-hidden="true"></i>
-						<span class="font-medium {{ isDocked ? 'text-xs' : 'text-[13px]' }} text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
-						<span class="rounded-full size-[6px] shrink-0 bg-accent" x-show="yourTurnItems(run).length > 0" x-cloak aria-hidden="true"></span>
-						<span class="hidden sm:inline {{ isDocked ? 'text-[11px]' : 'text-xs' }} text-content-dimmed truncate" x-text="'· ' + summaryLine(run)"></span>
-						<span class="inline-flex gap-0.5 items-center shrink-0 ms-auto {{ isDocked ? 'text-[11px]' : 'text-xs' }} font-medium text-content-dimmed">
+				{% if isDocked %}
+					{# Slim 1-line Duet capsule: status ring + title + live/progress + Your turn toggle + Phases button #}
+					<div class="flex items-center gap-1 min-h-[40px] px-2 py-1 min-w-0">
+						<button type="button"
+							class="flex items-center gap-2 min-w-0 grow text-start rounded-lg px-1.5 py-1 hover:bg-chat-ink-5 transition-colors cursor-pointer"
+							@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+							data-testid="workflow-progress-summary">
+							<span class="flex items-center gap-2 min-w-0 grow" data-testid="workflow-speaker">
+								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
+								<span class="font-medium text-[13px] text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+								<span class="hidden sm:inline text-xs text-content-dimmed truncate"
+									x-show="yourTurnItems(run).length > 0 || isPast(run) || !liveSummary(run)"
+									x-text="'· ' + summaryLine(run)"></span>
+								<span class="hidden sm:inline text-xs truncate"
+									x-show="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)"
+									:class="agentAsksMe(run) ? 'font-medium text-duet-waiting' : 'text-content-dimmed'"
+									data-testid="workflow-live-line"
+									x-text="'· ' + liveSummary(run)"></span>
+							</span>
+						</button>
+
+						<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
+							<button type="button"
+								class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-duet-waiting/10 hover:bg-duet-waiting/15 text-xs font-medium text-duet-waiting shrink-0 transition-colors cursor-pointer max-w-[46%]"
+								@click="actionsOpen = !actionsOpen"
+								:aria-expanded="actionsOpen.toString()"
+								data-testid="workflow-compact-toggle">
+								<span class="truncate" x-text="`{{ __('Your turn: :step')|e('js') }}`.replace(':step', title(yourTurnItems(run)[0].node))"></span>
+								<i class="ti ti-chevron-down text-xs shrink-0 transition-transform duration-150"
+									:class="actionsOpen && 'rotate-180'" aria-hidden="true"></i>
+							</button>
+						</template>
+
+						<button type="button"
+							class="inline-flex items-center gap-0.5 h-7 px-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 shrink-0 transition-colors cursor-pointer"
+							:class="yourTurnItems(run).length > 0 && 'max-sm:hidden'"
+							@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })">
 							<span>{{ __('Phases') }}</span>
 							<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
-						</span>
+						</button>
 					</div>
 
-					<div class="flex flex-col gap-1 min-w-0">
-						<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="summaryLine(run)"></span>
-						<span class="block overflow-hidden {{ isDocked ? 'h-[3px]' : 'h-1' }} w-full rounded-full bg-line-dimmed/80" aria-hidden="true">
-							<span class="block h-full rounded-full transition-all duration-300"
-								:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-amber-500' : 'bg-failure') : 'bg-content'"
-								:style="`width: ${progress(run).percent}%`"></span>
-						</span>
-					</div>
-
-					{# Quiet live line while the process runs on someone else or an Agent. #}
-					<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
-						<div class="flex gap-1.5 items-center min-w-0 {{ isDocked ? 'text-[11.5px]' : 'text-xs pt-0.5' }} text-content-dimmed" data-testid="workflow-live-line">
-							<span class="flex justify-center items-center size-3.5 overflow-hidden shrink-0" aria-hidden="true">
-								<template x-if="!agentAsksMe(run)"><canvas is="x-orb" data-state="composing" data-size="12"></canvas></template>
-								<template x-if="agentAsksMe(run)"><span class="rounded-full size-[6px] bg-accent"></span></template>
+					<span class="block overflow-hidden h-[2px] w-full bg-line-dimmed/60" aria-hidden="true">
+						<span class="block h-full transition-all duration-300"
+							:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-duet-waiting' : 'bg-failure') : (isPast(run) ? 'bg-duet-review' : 'bg-duet-running')"
+							:style="`width: ${progress(run).percent}%`"></span>
+					</span>
+				{% else %}
+					<button type="button"
+						class="flex flex-col gap-2 px-4 py-3 hover:bg-chat-ink-5 w-full text-start transition-colors cursor-pointer"
+						@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
+						data-testid="workflow-progress-summary">
+						<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
+							{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
+							<span class="font-medium text-[13.5px] text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+							<span class="hidden sm:inline text-xs text-content-dimmed truncate" x-text="'· ' + summaryLine(run)"></span>
+							<span class="inline-flex gap-0.5 items-center shrink-0 ms-auto text-xs font-medium text-content-dimmed">
+								<span>{{ __('Phases') }}</span>
+								<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
 							</span>
-							<span class="min-w-0 truncate" :class="agentAsksMe(run) && 'font-medium text-content'" x-text="liveSummary(run)"></span>
 						</div>
-					</template>
-				</button>
 
-				{# Paused with its project in the trash (18/12): nothing moves until someone resumes it. #}
+						<div class="flex flex-col gap-1 min-w-0">
+							<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="summaryLine(run)"></span>
+							<span class="block overflow-hidden h-[3px] w-full rounded-full bg-line-dimmed/80" aria-hidden="true">
+								<span class="block h-full rounded-full transition-all duration-300"
+									:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-duet-waiting' : 'bg-failure') : (isPast(run) ? 'bg-duet-review' : 'bg-duet-running')"
+									:style="`width: ${progress(run).percent}%`"></span>
+							</span>
+						</div>
+
+						<template x-if="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)">
+							<div class="flex gap-1.5 items-center min-w-0 text-xs pt-0.5 text-content-dimmed" data-testid="workflow-live-line">
+								<span class="min-w-0 truncate" :class="agentAsksMe(run) && 'font-medium text-duet-waiting'" x-text="liveSummary(run)"></span>
+							</div>
+						</template>
+					</button>
+				{% endif %}
+
+				{# Paused with its project in the trash: nothing moves until someone resumes it. #}
 				<template x-if="run.status === 'paused'">
-					<div class="flex gap-2 items-center px-4 pb-2.5 text-xs text-content-dimmed" data-testid="workflow-paused">
+					<div class="flex gap-2 items-center px-3.5 py-2 text-xs text-content-dimmed border-t border-line-dimmed" data-testid="workflow-paused">
 						<i class="ti ti-player-pause shrink-0" aria-hidden="true"></i>
 						<span class="min-w-0 truncate">{{ __('Paused since its project went to the trash.') }}</span>
-						<button type="button" class="button button-xs button-outline ms-auto shrink-0" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
+						<button type="button" class="duet-pane-btn ms-auto" :disabled="busy" @click="resumeRun(run)">{{ p__('button', 'Resume') }}</button>
 					</div>
 				</template>
 
-				{% if isDocked %}
-					{# Docked: one line names the waiting step and folds its gestures to give the conversation room. #}
-					<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
-						<button type="button"
-							class="flex gap-2 items-center px-4 py-2 w-full min-w-0 text-xs text-start text-content hover:bg-intermediate/80 border-t border-line-dimmed transition-colors cursor-pointer"
-							@click="actionsOpen = !actionsOpen"
-							:aria-expanded="actionsOpen.toString()"
-							data-testid="workflow-compact-toggle">
-							<span class="rounded-full size-[6px] shrink-0"
-								:class="yourTurnItems(run)[0]?.step?.status === 'blocked' ? (isInfoRequest(yourTurnItems(run)[0]?.step) ? 'bg-amber-500' : 'bg-failure') : 'bg-accent'"
-								aria-hidden="true"></span>
-							<span class="min-w-0 truncate grow font-medium"
-								x-text="`{{ __('Your turn: :step')|e('js') }}`.replace(':step', title(yourTurnItems(run)[0].node))"></span>
-							<i class="ti ti-chevron-down text-xs text-content-dimmed shrink-0 transition-transform duration-150"
-								:class="actionsOpen && 'rotate-180'" aria-hidden="true"></i>
-						</button>
-					</template>
-				{% endif %}
-
-				{# The step(s) waiting for whoever reads, with their gestures. #}
+				{# The step(s) waiting for whoever reads, with their gestures (unfolded cleanly on demand). #}
 				<template x-if="actionsOpen && yourTurnItems(run).length > 0">
-					<div class="{{ isDocked ? 'max-h-[34vh] overflow-y-auto bg-main' : '' }} flex flex-col text-sm">
+					<div class="{{ isDocked ? 'max-h-[38vh] overflow-y-auto scrollbar-hairline bg-(--duet-popover)' : '' }} flex flex-col text-sm">
 						<template x-for="item in yourTurnItems(run)" :key="item.node.id">
 							<section class="flex flex-col gap-2.5 px-4 py-3.5 border-t border-line-dimmed" data-testid="workflow-step-yours" :aria-label="title(item.node)">
 								<div class="flex flex-wrap gap-2 items-center min-w-0">
-									<span class="rounded-full size-[7px] shrink-0" :class="isInfoRequest(item.step) ? 'bg-amber-500' : 'bg-failure'" x-show="item.step?.status === 'blocked'" x-cloak aria-hidden="true"></span>
-									<span class="font-medium break-words grow text-content" x-text="title(item.node)"></span>
+									{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "item.step?.status === 'blocked' ? (isInfoRequest(item.step) ? 'waiting' : 'blocked') : 'waiting'", size: 16 } only %}
+									<span class="font-semibold text-[13.5px] break-words grow text-content" x-text="title(item.node)"></span>
 									<template x-if="stepTask(item) && item.step?.assignee !== me && item.step?.assignee_name">
 										<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
 									</template>
 								</div>
 
 								<template x-if="item.step?.prior_report">
-									<a class="group/report p-3 rounded-xl bg-intermediate/60 hover:bg-intermediate/90 flex flex-col gap-2 transition-colors cursor-pointer"
+									<a class="group/report duet-ask-inset flex flex-col gap-1.5 hover:bg-chat-ink-7 transition-colors cursor-pointer"
 										:href="`/app/editor/${item.step.prior_report.id}`"
 										@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(item.step.prior_report.id, item.step.prior_report.title); }"
 										data-testid="process-step-prior-report">
 										<div class="flex items-center justify-between gap-2 min-w-0">
-											<span class="inline-flex items-center gap-1.5 text-xs font-medium text-content min-w-0">
-												<i class="ti ti-file-text text-sm text-content-dimmed shrink-0" aria-hidden="true"></i>
+											<span class="inline-flex items-center gap-1.5 text-xs font-medium text-duet-link group-hover/report:underline min-w-0">
+												<i class="ti ti-file-text text-sm shrink-0" aria-hidden="true"></i>
 												<span class="truncate" x-text="item.step.prior_report.title"></span>
 											</span>
 											<span class="inline-flex items-center gap-0.5 text-xs font-medium text-content-dimmed group-hover/report:text-content shrink-0 transition-colors"
@@ -130,7 +155,7 @@
 								<template x-if="item.node.type === 'task' && mine(item) && stepTask(item)">
 									<div class="flex flex-wrap gap-2 justify-between items-center pt-0.5">
 										<span class="text-xs text-content-dimmed" x-text="meta(item)"></span>
-										<button type="button" class="button button-sm" @click="openStepTask(item)">
+										<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" @click="openStepTask(item)">
 											{{ p__('button', 'Open task') }}
 										</button>
 									</div>

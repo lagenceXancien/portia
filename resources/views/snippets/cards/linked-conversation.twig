@@ -1,30 +1,25 @@
 {#
-	Linked conversations (16/12): the model found the latest request unrelated
-	to this conversation and asks where to handle it, as Claude Code Desktop does.
-
-	- pending: two choices, « New conversation » or « Continue here ».
-	- « New conversation »: a card that opens the child, with its title, model
-	  and a status line; once the child has answered, its first lines come back
-	  here as a short note.
-	- « Continue here »: one quiet line; the answer follows in this message.
+	Linked conversations (16/12) — unified onto Claude Duet's `duet-ask-card` shell.
+	- pending: 484px card with "Continue here" / "New conversation" 28px actions.
+	- "Continue here": quiet centered Duet choice receipt line.
+	- "New conversation": sleek 484px card with Duet SVG status ring.
 #}
 <template x-if="!group.part.result && isAnswerable({{ ref }})">
-	<div class="box flex flex-col gap-3 w-full max-w-2xl" data-testid="linked-conversation-offer">
+	<div class="duet-ask-card" data-testid="linked-conversation-offer">
 		<div class="flex flex-col gap-0.5">
-			<div class="text-sm font-medium">{{ __('This looks like a new subject') }}</div>
-			<div class="text-sm text-content-dimmed">
+			<div class="chat-card-title">{{ __('This looks like a new subject') }}</div>
+			<div class="chat-card-text">
 				{{ __('Open it in its own conversation, linked to this one?') }}
-				<span class="text-content" x-text="group.part.params?.title ? `« ${group.part.params.title} »` : ''"></span>
+				<span class="font-medium text-content" x-text="group.part.params?.title ? `« ${group.part.params.title} »` : ''"></span>
 			</div>
 		</div>
 
-		<div class="flex flex-wrap gap-2 justify-end"
-			x-data="{ busy: false }">
-			<button type="button" class="button button-outline button-sm" :disabled="busy"
+		<div class="chat-card-actions justify-between" x-data="{ busy: false }">
+			<button type="button" class="button button-outline" :disabled="busy"
 				@click="busy = true; $dispatch('questions:submit', { messageId: {{ ref }}.id, payload: { choice: 'here' } })">
 				{{ p__('button', 'Continue here') }}
 			</button>
-			<button type="button" class="button button-sm" :disabled="busy"
+			<button type="button" class="button" :disabled="busy"
 				@click="busy = true; $dispatch('linked:new', { messageId: {{ ref }}.id })">
 				<i class="ti ti-message-plus"></i>
 				{{ p__('button', 'New conversation') }}
@@ -34,40 +29,32 @@
 </template>
 
 <template x-if="group.part.result">
-	<div x-data="linkedConversation(group.part)">
+	<div x-data="linkedConversation(group.part)" class="w-full">
 		<template x-if="!childId">
-			<div class="text-sm text-content-dimmed" data-testid="linked-conversation-here">
+			<div class="duet-choice-receipt w-full" data-testid="linked-conversation-here">
 				{{ __('Continued in this conversation') }}
 			</div>
 		</template>
 
 		<template x-if="childId">
 			<button type="button"
-				class="box p-0 hover:bg-intermediate/40 flex flex-col w-full max-w-2xl text-start transition-colors cursor-pointer"
+				class="duet-ask-card p-3! gap-1.5! text-start cursor-pointer"
 				data-testid="linked-conversation-card"
 				@click="openConversation({ id: childId })">
-				<div class="flex flex-col gap-1 px-3.5 py-2.5 w-full min-w-0">
-					<div class="flex gap-2 items-center min-w-0">
-						<i class="ti ti-arrow-ramp-right text-sm text-content-dimmed shrink-0" aria-hidden="true"></i>
-						<span class="text-[13px] font-medium text-content truncate" x-text="title"></span>
-						<span class="text-xs text-content-dimmed shrink-0 truncate max-w-40" x-text="findAdapter(model)?.model.name || model"></span>
-						<span class="rounded-full size-1.5 shrink-0"
-							:class="running ? 'bg-content animate-pulse' : (failed ? 'bg-failure' : 'border border-intermediate-content-dimmed')"
-							aria-hidden="true"></span>
-						<i class="ti ti-chevron-right text-xs text-content-dimmed shrink-0 ms-auto" aria-hidden="true"></i>
-					</div>
-
-					<div class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed" data-testid="linked-conversation-status">
-						<template x-if="running">
-							<i class="ti ti-loader animate-spin shrink-0" aria-hidden="true"></i>
-						</template>
-						<span class="shrink-0" x-text="running ? `{{ __('In progress…')|e('js') }}` : (failed ? `{{ __('Stopped before the end')|e('js') }}` : `{{ __('Done')|e('js') }}`)"></span>
-					</div>
-
-					<template x-if="!running && note">
-						<div class="pt-1 text-xs text-content-dimmed line-clamp-2" data-testid="linked-conversation-note" x-text="note"></div>
-					</template>
+				<div class="flex gap-2 items-center min-w-0 w-full">
+					{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "running ? 'running' : (failed ? 'blocked' : 'done')", size: 18 } only %}
+					<span class="text-[13.5px] font-medium text-content truncate" x-text="title"></span>
+					<span class="text-xs text-content-dimmed shrink-0 truncate max-w-36" x-text="findAdapter(model)?.model.name || model"></span>
+					<i class="ti ti-chevron-right text-xs text-content-dimmed shrink-0 ms-auto" aria-hidden="true"></i>
 				</div>
+
+				<div class="flex gap-1.5 items-center min-w-0 ps-6 text-xs text-content-dimmed" data-testid="linked-conversation-status">
+					<span class="shrink-0" x-text="running ? `{{ __('In progress…')|e('js') }}` : (failed ? `{{ __('Stopped before the end')|e('js') }}` : `{{ __('Done')|e('js') }}`)"></span>
+				</div>
+
+				<template x-if="!running && note">
+					<div class="ps-6 text-xs text-content-dimmed line-clamp-2" data-testid="linked-conversation-note" x-text="note"></div>
+				</template>
 			</button>
 		</template>
 	</div>

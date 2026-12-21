@@ -14,21 +14,20 @@
 {% set composer_testid = composer_testid|default('chat') %}
 {% set chat_enabled = workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 {% set dictation = option.features.chat.dictation.is_enabled|default(false) %}
-{% set composer_strip = 'flex items-center justify-between gap-3 mx-5 px-4 py-2 text-xs text-content-dimmed rounded-t-2xl border border-line-dimmed border-b-0 bg-intermediate/80' %}
-{% set composer_icon_button = 'flex shrink-0 justify-center items-center size-8 rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line' %}
+{% set composer_strip = 'flex items-center justify-between gap-3 mx-3 px-3.5 py-2 text-xs text-content-dimmed rounded-t-[12px] border border-line-dimmed/80 border-b-0 bg-duet-card-inset' %}
+{% set composer_icon_button = 'flex shrink-0 justify-center items-center size-8 rounded-lg text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer' %}
 
 {# Hosts wrap this in a `relative` box: the scroll button sits above it. #}
 {% include "snippets/chat/scroll-to-bottom.twig" %}
 {% include "snippets/chat/session-limit-banner.twig" %}
 
-{# Hidden, not removed, while the model waits on a clarifying-questions or
-   voice card: the card takes the composer's place, but a half-typed prompt,
-   staged files and Canvas comments survive the detour. #}
-<form @submit.prevent="{{ chat_enabled ? 'submit' : '' }}" class="bg-main" x-show="!pendingQuestions">
+{# Claude Duet behavior: the 44px composer remains visible even while an interactive
+   ask_questions / approval card is active in the thread so the person can always reply freely. #}
+<form @submit.prevent="{{ chat_enabled ? 'submit' : '' }}" class="bg-main">
 	{# La file d'attente (25/09, comme Atoms) : ce qui partira quand l'Agent aura fini. #}
 	<template x-if="queue.length">
-		<div class="mx-6 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed" data-testid="{{ composer_testid }}-queue">
-			<div class="flex gap-3 items-center py-2 ps-4 pe-2">
+		<div class="mx-3 text-sm rounded-t-[12px] border border-b-0 border-line-dimmed/80 bg-duet-card-inset" data-testid="{{ composer_testid }}-queue">
+			<div class="flex gap-3 items-center py-1.5 ps-3.5 pe-1.5">
 				<span class="font-medium whitespace-nowrap">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
 				<span class="text-xs text-content-dimmed max-sm:hidden" x-show="queuePaused">{{ __('paused') }}</span>
 				<div class="flex gap-0.5 items-center ms-auto">
@@ -99,17 +98,16 @@
 		@resize.window="panel && placeMenu()"
 		@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 
-		<div class="bg-main dark:bg-(--surface-2) relative rounded-chat-menu min-h-chat-composer flex flex-col shadow-chat-composer has-[[contenteditable]:focus]:shadow-chat-composer-focus transition-shadow duration-200"
-			:class="conversation || $data.embedded ? 'px-1.5 py-1.5 gap-2' : 'px-3.5 py-3 gap-2.5'"
+		<div class="bg-main dark:bg-(--duet-popover) relative rounded-chat-menu min-h-chat-composer flex flex-col px-1.5 py-1.5 gap-1.5 shadow-chat-composer has-[[contenteditable]:focus]:shadow-chat-composer-focus transition-shadow duration-200"
 			data-testid="{{ composer_testid }}-composer">
 			<template x-if="quote">
-				<div class="flex gap-2 border-2 border-main border-b-0 items-start -mt-1.5 -mx-1.5 px-3.5 py-2.5 text-sm rounded-t-chat-menu bg-line-super-dimmed text-content-dimmed">
-					<i class="w-5 text-base text-center ti ti-corner-down-right mt-0.5"></i>
+				<div class="flex gap-2 items-center -mt-1.5 -mx-1.5 px-3 py-2 text-xs rounded-t-[13px] bg-duet-card-inset border-b border-line-dimmed/60 text-content-dimmed" data-testid="{{ composer_testid }}-quote-banner">
+					<i class="text-sm ti ti-corner-down-right shrink-0 opacity-75" aria-hidden="true"></i>
+					<span class="font-medium text-content shrink-0">{{ __('Replying to:') }}</span>
+					<div x-text="quote" class="min-w-0 grow truncate" x-tooltip="quote"></div>
 
-					<div x-text="quote" class="overflow-y-auto max-h-24 grow truncate" x-tooltip="quote"></div>
-
-					<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center w-7 hover:text-content mt-0.5" aria-label="{{ __('Remove quote') }}">
-						<i class="text-base ti ti-x"></i>
+					<button type="button" @click="quote=null" class="flex shrink-0 justify-center items-center size-6 rounded-md text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer" aria-label="{{ __('Remove quote') }}">
+						<i class="text-sm ti ti-x" aria-hidden="true"></i>
 					</button>
 				</div>
 			</template>
@@ -191,23 +189,23 @@
 			</div>
 
 			{# Active context chips (assistant, agent, folder, studio): only occupy vertical space when active. #}
-			<div class="flex flex-wrap gap-1.5 items-center"
+			<div class="flex flex-wrap gap-1.5 items-center px-1 pt-0.5"
 				x-show="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)){{ not hide_folder_line|default(false) ? ' || (!$store.privateMode?.active && selectedWorkFolderId && !conversation)' : '' }} || (!$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (studioMode && typeof $data.setStudioMode === 'function'))"
 				x-cloak>
 				<template x-if="assistant">
-					<span class="flex items-center h-7 rounded-lg bg-line-dimmed text-xs font-medium min-w-0 max-w-60" data-testid="{{ composer_testid }}-assistant-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-1.5 pe-1 min-w-0 h-full" @click="showOptions()">
+					<span class="flex items-center h-7 rounded-lg bg-chat-ink-5 text-xs font-medium min-w-0 max-w-60" data-testid="{{ composer_testid }}-assistant-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-1.5 pe-1 min-w-0 h-full cursor-pointer" @click="showOptions()">
 							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
 							<span class="truncate" x-text="'@' + assistant.name"></span>
 						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content cursor-pointer" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
 					</span>
 				</template>
 
 				<template x-if="showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
 					<div class="relative" x-data="{ agentMenu: false }" @click.outside="agentMenu = false" @keydown.escape="agentMenu = false" data-testid="{{ composer_testid }}-agent-chip">
-						<button type="button" class="flex gap-1.5 items-center px-2 h-7 rounded-lg bg-line-dimmed text-xs font-medium max-w-60" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
-							<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-user-circle'"></i>
+						<button type="button" class="flex gap-1.5 items-center px-2 h-7 rounded-lg bg-chat-ink-5 hover:bg-chat-ink-10 text-xs font-medium max-w-60 transition-colors cursor-pointer" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
+							<i class="ti text-content-dimmed" :class="agentPlanning ? 'ti-list-check' : 'ti-user-circle'"></i>
 							<span class="truncate" x-text="'@' + (selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }})"></span>
 							<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
 						</button>
@@ -247,12 +245,12 @@
 				{% include "/snippets/studio-style-chip.twig" with {shown: '!$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
 
 				<template x-if="studioMode && typeof $data.setStudioMode === 'function'">
-					<span class="flex items-center h-7 rounded-lg border border-line-dimmed bg-intermediate text-xs font-medium" data-testid="{{ composer_testid }}-studio-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 h-full" @click="panel = 'studio'">
+					<span class="flex items-center h-7 rounded-lg bg-chat-ink-5 text-xs font-medium" data-testid="{{ composer_testid }}-studio-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-2 h-full cursor-pointer" @click="panel = 'studio'">
 							<i class="ti" :class="studioLoading ? 'ti-loader-2 animate-spin' : (studioMode === 'video' ? 'ti-movie' : 'ti-photo')"></i>
 							<span x-text="studioMode === 'video' ? {{ __('Video')|json_encode|e('html_attr') }} : {{ __('Image')|json_encode|e('html_attr') }}"></span>
 						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="setStudioMode(null)" aria-label="{{ __('Text only') }}"><i class="ti ti-x"></i></button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content cursor-pointer" @click="setStudioMode(null)" aria-label="{{ __('Text only') }}"><i class="ti ti-x"></i></button>
 					</span>
 				</template>
 			</div>
@@ -389,6 +387,18 @@
 									<span class="ms-auto max-w-28 text-xs truncate text-content-dimmed" x-text="assistant ? assistant.name : {{ (option.features.chat.name|default(p__('heading', 'AI Chat')))|json_encode|e('html_attr') }}"></span>
 								</button>
 							</li>
+
+							{% if header_model_controls|default(false) %}
+							<template x-if="adapter">
+								<li>
+									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-plus-model" @click="panel = null; $dispatch('chat-open-model-menu')">
+										<i class="ti ti-sparkles" aria-hidden="true"></i>
+										<span class="whitespace-nowrap">{{ __('Model') }}</span>
+										<span class="ms-auto max-w-28 text-xs truncate text-content-dimmed" x-text="adapter.model.name"></span>
+									</button>
+								</li>
+							</template>
+							{% endif %}
 						</ul>
 					</div>
 
@@ -466,16 +476,16 @@
 					</div>
 
 					<button type="button" class="{{ composer_icon_button }}" data-testid="{{ composer_testid }}-plus"
-						:class="['root', 'agent', 'studio'].includes(panel) && 'bg-line-dimmed text-content'"
+						:class="['root', 'agent', 'studio'].includes(panel) && 'bg-chat-ink-7 text-content'"
 						@click="placeMenu($el.parentElement); panel = ['root', 'agent', 'studio'].includes(panel) ? null : 'root'"
 						:aria-expanded="['root', 'agent', 'studio'].includes(panel).toString()"
 						aria-label="{{ __('Add and choose') }}" x-tooltip.raw="{{ __('Add and choose') }}">
-						<i class="text-xl ti ti-plus"></i>
+						<i class="text-lg ti ti-plus"></i>
 					</button>
 				</div>
 
 				<template x-if="!recording">
-					<div class="overflow-y-auto max-h-36 scrollbar text-content grow min-w-0 py-1 cursor-text" @click="$refs.prompt.focus()">
+					<div class="overflow-y-auto max-h-36 scrollbar text-content grow min-w-0 py-1 px-0.5 cursor-text" @click="$refs.prompt.focus()">
 						<x-composer-input
 							x-ref="prompt"
 							{# On the Chat page the box is ready to type in; not on a phone, where it would raise the keyboard. #}
@@ -486,7 +496,7 @@
 							@input="prompt = $event.target.value; mentionIndex = 0"
 							@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
 							@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
-							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`))))"
+							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (quote ? `{{ __('Reply to this message')|e('html_attr') }}` : ($data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`))))))"
 							:disabled="isRecording || !canContinueConversation"
 							@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 							@paste="paste"></x-composer-input>
@@ -494,16 +504,22 @@
 				</template>
 
 				<div class="flex gap-1 items-center shrink-0">
+					{% if header_model_controls|default(false) %}
+						<template x-if="agentWorking && !queue.length && prompt?.trim()">
+							<div>{% include "snippets/chat/composer-route.twig" %}</div>
+						</template>
+					{% endif %}
+
 					{% if chat_enabled %}
 						{% if dictation %}
 							<template x-if="adapter && !prompt && !recording && !composerShowsStop">
-								<button type="button" class="text-content-dimmed hover:text-content gap-1 size-8 rounded-xl hover:bg-line-dimmed flex justify-center items-center group" :aria-label="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" x-tooltip="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" @click="isRecording ? stopRecording() : startRecording()">
+								<button type="button" class="text-content-dimmed hover:text-content gap-1 size-8 rounded-lg hover:bg-chat-ink-5 flex justify-center items-center group transition-colors cursor-pointer" :aria-label="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" x-tooltip="isRecording ? {{ __('Stop recording')|json_encode|e('html_attr') }} : {{ __('Dictate')|json_encode|e('html_attr') }}" @click="isRecording ? stopRecording() : startRecording()">
 									<template x-if="!isRecording">
-										<i class="ti ti-microphone text-xl"></i>
+										<i class="ti ti-microphone text-lg"></i>
 									</template>
 
 									<template x-if="isRecording">
-										<i class="ti ti-player-stop-filled text-xl hidden group-hover:block"></i>
+										<i class="ti ti-player-stop-filled text-lg hidden group-hover:block"></i>
 									</template>
 
 									<template x-if="isRecording">
@@ -516,11 +532,11 @@
 						{% endif %}
 
 						<template x-if="adapter">
-							<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-full" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
+							<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-[10px]" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
 								{% include "/snippets/spinner.twig" %}
 
 								<template x-if="!isStoppingGeneration && !isStoppingAgent">
-									<i class="ti" :class="composerShowsStop ? 'ti-player-stop-filled' : 'ti-arrow-up'"></i>
+									<i class="ti" :class="composerShowsStop ? 'ti-player-stop-filled text-sm' : 'ti-arrow-up text-base'"></i>
 								</template>
 							</button>
 						</template>
@@ -539,7 +555,10 @@
 			</div>
 		</div>
 
-		{# Claude-style footer strip beneath the bar: compact Project selector / folder badge (or calm disclaimer in active thread) on left, Model + Effort on right. #}
+		{# On /app/chat (header_model_controls: true), Project, Model & Effort live in the top bar so the bottom
+		   is a pure 44px Claude Duet capsule with zero permanent footer clutter. Embedded chats (Editor, Brainstorm)
+		   keep their compact local Model/Effort footer strip below the capsule. #}
+		{% if not header_model_controls|default(false) %}
 		<div class="relative flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5">
 			{% if not hide_folder_line|default(false) %}
 			<template x-if="$data.selectedWorkFolderId && $data.workFolder?.name && !$store.privateMode?.active">
@@ -724,6 +743,9 @@
 				</template>
 			</div>
 		</div>
+		{% else %}
+		<div class="h-3" aria-hidden="true"></div>
+		{% endif %}
 	</div>
 </form>
 

@@ -1,10 +1,6 @@
 {#
-  Insights for a conversation.
-
-  Everything here is computed from `conversation.messages`, which the chat
-  component already holds — each MessageResource carries its own `model` and
-  `cost`, so the panel needs no request of its own. The array is absent until
-  the first exchange, hence the `?? []` guards.
+  Insights, deliverables gallery ("Created here"), and Sources summary for a conversation.
+  Everything computes directly from `conversation.messages` and active chat state — zero extra requests.
 #}
 {% import "/snippets/details/stats.twig" as stats %}
 
@@ -15,6 +11,78 @@
 		{{ __('Agent request') }}
 	</span>
 </template>
+
+{# Duet "Created here" deliverables section: lists Canvas artifacts & Agent reports created in this thread. #}
+<div class="flex flex-col gap-2"
+	data-testid="details-created-here"
+	x-data="{
+		get items() {
+			const seen = new Set();
+			const out = [];
+			for (const msg of (conversation?.messages || [])) {
+				for (const part of (msg.parts || [])) {
+					if ((part.type === 'tool' || part.type === 'tool_call') && (part.name === 'canvas_create' || part.name === 'canvas_update')) {
+						try {
+							const data = typeof part.result === 'string' ? JSON.parse(part.result) : part.result;
+							const id = data?.id || part.params?.id;
+							if (id && !seen.has('art:' + id)) {
+								seen.add('art:' + id);
+								out.push({ key: 'art:' + id, kind: 'canvas', id, title: data?.title || part.params?.title || '{{ __('Untitled document')|e('js') }}', format: data?.format || part.params?.format || 'markdown', raw: { ...data, id } });
+							}
+						} catch {}
+					}
+				}
+				for (const doc of (msg.deliverables || [])) {
+					if (doc?.id && !seen.has('doc:' + doc.id)) {
+						seen.add('doc:' + doc.id);
+						out.push({ key: 'doc:' + doc.id, kind: 'document', id: doc.id, title: doc.title || '{{ __('Report')|e('js') }}', subtitle: doc.subtitle || '{{ __('Report')|e('js') }}', href: doc.href || `/app/editor/${doc.id}` });
+					}
+				}
+			}
+			return out;
+		}
+	}"
+	x-show="items.length > 0"
+	x-cloak>
+	<h4 class="text-xs font-medium text-content-dimmed">{{ __('Created here') }}</h4>
+	<div class="flex flex-col gap-1">
+		<template x-for="entry in items" :key="entry.key">
+			<button type="button"
+				class="chat-pane-row min-h-0 py-2 px-2.5 text-start cursor-pointer"
+				@click="entry.kind === 'canvas' ? openCanvas(entry.raw) : ($store.canvas?.isAvailable ? $store.canvas.openDocument(entry.id, entry.title) : (window.location.href = entry.href))">
+				<span class="duet-artifact-thumb" aria-hidden="true">
+					<i class="text-[11px] ti" :class="entry.format === 'html' ? 'ti-world' : (entry.format === 'svg' ? 'ti-photo' : (entry.format === 'code' ? 'ti-code' : 'ti-file-text'))"></i>
+				</span>
+				<span class="min-w-0 grow">
+					<span class="block truncate text-[13px] font-medium text-content" x-text="entry.title"></span>
+					<span class="block truncate text-[11.5px] text-content-dimmed" x-text="entry.subtitle || entry.format"></span>
+				</span>
+				<i class="ti ti-chevron-right text-xs text-content-dimmed shrink-0" aria-hidden="true"></i>
+			</button>
+		</template>
+	</div>
+	<hr class="mt-1">
+</div>
+
+{# Sources summary (Work folder + Knowledge) accessible directly in Details too. #}
+<div class="flex flex-col gap-2" data-testid="details-sources" x-show="typeof workFolderDisplayName === 'function' && (selectedWorkFolderId || workspaceKnowledge?.enabled)" x-cloak>
+	<h4 class="text-xs font-medium text-content-dimmed">{{ __('Sources') }}</h4>
+	<div class="flex flex-col gap-1.5 text-xs">
+		<div class="flex items-center gap-2 min-w-0">
+			<i class="ti ti-folder text-sm text-content-dimmed shrink-0" :style="workFolder?.color ? `color: ${workFolder.color}` : ''" aria-hidden="true"></i>
+			<span class="text-content-dimmed shrink-0">{{ __('Work folder') }}</span>
+			<span class="ms-auto font-medium truncate text-content" x-text="typeof workFolderDisplayName === 'function' ? workFolderDisplayName() : ''"></span>
+		</div>
+		<template x-if="workspaceKnowledge?.enabled">
+			<div class="flex items-center gap-2 min-w-0">
+				<i class="ti ti-database-search text-sm shrink-0" :class="workspaceKnowledge.status === 'ready' ? 'text-duet-review' : 'text-content-dimmed'" aria-hidden="true"></i>
+				<span class="text-content-dimmed shrink-0">{{ __('Knowledge') }}</span>
+				<span class="ms-auto font-medium truncate text-content" x-text="workspaceKnowledge.label"></span>
+			</div>
+		</template>
+	</div>
+	<hr class="mt-1">
+</div>
 
 <div class="flex flex-col gap-2">
 	<h4>{{ p__('heading', 'Insights') }}</h4>

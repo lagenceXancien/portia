@@ -55529,3 +55529,34 @@ msgstr "Cette conversation"
 
 msgid "Another conversation"
 msgstr "Autre conversation"
+
+msgid "Back to tasks"
+msgstr "Retour aux tâches"
+
+msgid "You chose"
+msgstr "Vous avez choisi"
+
+msgid "Replying to:"
+msgstr "Réponse à :"
+
+msgid "Reply to this message"
+msgstr "Répondre à ce message"
+
+msgid "Response needed"
+msgstr "Réponse requise"
+
+msgid "Created here"
+msgstr "Contenus créés ici"
+
+msgid "1 waiting for you"
+msgstr "1 vous attend"
+
+msgid ":count waiting for you"
+msgstr ":count vous attendent"
+
+msgid "One item awaits your attention today:"
+msgstr "Un point demande votre attention aujourd’hui :"
+
+msgid ":count items await your attention today:"
+msgstr ":count points demandent votre attention aujourd’hui :"
+

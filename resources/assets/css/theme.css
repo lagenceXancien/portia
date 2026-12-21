@@ -104,6 +104,21 @@
   --duration-chat-pop: 125ms;
   --duration-chat-pane: 300ms;
 
+  /* Claude Duet chat semantic utilities */
+  --color-duet-canvas: var(--duet-canvas);
+  --color-duet-bubble-assistant: var(--duet-bubble-assistant);
+  --color-duet-bubble-user: var(--duet-bubble-user);
+  --color-duet-popover: var(--duet-popover);
+  --color-duet-card-inset: var(--duet-card-inset);
+  --color-duet-link: var(--duet-link);
+  --color-duet-running: var(--duet-status-running);
+  --color-duet-waiting: var(--duet-status-waiting);
+  --color-duet-review: var(--duet-status-review);
+  --color-duet-thinking: var(--duet-status-thinking);
+  --shadow-duet-card: var(--duet-shadow-card);
+  --shadow-duet-card-hover: var(--duet-shadow-card-hover);
+  --shadow-duet-float: var(--duet-shadow-float);
+
   /* Tool chrome geometry, from the design system. Declared here rather than
      inline so the Canvas view can introduce a wider panel without hunting
      down every `w-` / `me-` that assumes 360px. */

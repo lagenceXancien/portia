@@ -4,18 +4,14 @@
    `pad`: the inset of each block. #}
 {% set pad = pad|default('') %}
 <template x-if="canChoose(run, item)">
-	<div class="flex flex-col gap-0.5 {{ pad }}" data-testid="process-step-choices">
+	<div class="flex flex-col gap-1.5 {{ pad }}" data-testid="process-step-choices">
 		<template x-for="(option, index) in item.node.config.options" :key="index">
 			<button type="button"
-				class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
-				:class="index === 0 ? 'text-content' : 'text-content-dimmed hover:text-content'"
+				class="duet-option-row disabled:opacity-40"
 				:disabled="busy"
 				@click="choose(run, item.node.id, index)"
 				data-testid="process-choice-followup">
-				<i class="ti ti-corner-down-right text-base shrink-0 transition-colors"
-					:class="index === 0 ? 'text-accent' : 'text-content-super-dimmed group-hover:text-accent'"
-					aria-hidden="true"></i>
-				<span x-text="option"></span>
+				<span class="font-medium text-content" x-text="option"></span>
 			</button>
 		</template>
 	</div>
@@ -52,7 +48,7 @@
 <template x-if="canDesignate(run, item)">
 	<div class="flex flex-wrap gap-2 items-center {{ pad }}">
 		<template x-for="person in item.step.candidates || []" :key="person.id">
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="designate(run, item.node.id, person.id)" x-text="person.name"></button>
+			<button type="button" class="duet-option-pill" :disabled="busy" @click="designate(run, item.node.id, person.id)" x-text="person.name"></button>
 		</template>
 	</div>
 </template>
@@ -93,7 +89,7 @@
 </template>
 {# Missing project access alert: holder exists in workspace but cannot see this folder. #}
 <template x-if="(item.step?.missing_access || []).length > 0">
-	<div class="flex flex-col gap-2 p-3 rounded-xl border border-line bg-intermediate {{ pad }}" data-testid="process-step-access-alert">
+	<div class="flex flex-col gap-2 duet-pane-inset {{ pad }}" data-testid="process-step-access-alert">
 		<p class="text-xs text-content" x-text="`{{ __(':names cannot see this project. Sharing it settles the next steps too; or reassign this step.')|e('js') }}`.replace(':names', missingNames(item))"></p>
 		<div class="flex flex-wrap gap-2 items-center">
 			<button type="button" class="button button-sm" :disabled="busy" @click="grantStepAccess(run, item)" data-testid="process-step-grant">
@@ -121,7 +117,7 @@
 <template x-if="run.status === 'blocked' && item.step?.status === 'blocked'">
 	<div class="flex flex-col gap-2.5 {{ pad }}" data-testid="process-step-blocked">
 		<template x-if="item.step?.reason_detail && isInfoRequest(item.step)">
-			<p class="p-3 rounded-xl bg-intermediate/60 text-sm leading-relaxed text-content" data-testid="process-step-info-request" x-text="blockedNotice(item.step)"></p>
+			<p class="duet-ask-inset text-sm leading-relaxed text-content" data-testid="process-step-info-request" x-text="blockedNotice(item.step)"></p>
 		</template>
 		<template x-if="item.step?.reason_detail && !isInfoRequest(item.step)">
 			<p class="text-xs text-failure" x-text="reason(item.step.reason, item.step)"></p>
@@ -256,9 +252,9 @@
 			x-model="reasons[run.id + item.node.id]"></textarea>
 		<div class="flex flex-wrap gap-2 items-center justify-end">
 			<span class="text-xs grow text-content-dimmed">{{ __('Refusing sends the step back with your word.') }}</span>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="answer(run, item.node.id, 'refuse')"
+			<button type="button" class="duet-pane-btn" :disabled="busy" @click="answer(run, item.node.id, 'refuse')"
 				x-text="mailFor(run, item.node.id) ? `{{ p__('button', 'Don’t send')|e('js') }}` : `{{ p__('button', 'Refuse')|e('js') }}`"></button>
-			<button type="button" class="button button-sm" :disabled="busy" @click="answer(run, item.node.id, 'approve')" data-testid="process-step-approve">
+			<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" :disabled="busy" @click="answer(run, item.node.id, 'approve')" data-testid="process-step-approve">
 				<i class="ti" :class="mailFor(run, item.node.id) ? 'ti-send' : 'ti-check'"></i>
 				<span x-text="mailFor(run, item.node.id) ? `{{ p__('button', 'Send')|e('js') }}` : `{{ p__('button', 'Approve')|e('js') }}`"></span>
 			</button>

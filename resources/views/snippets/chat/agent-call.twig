@@ -22,20 +22,24 @@
 			<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="yourTurn()" x-cloak aria-hidden="true"></span>
 		</div>
 
-		{# Budget confirmation required before starting the Agent. #}
+		{# Budget confirmation required before starting the Agent — unified Duet ask-card. #}
 		<template x-if="pending">
-			<div class="flex flex-col gap-3 box" data-density="compact" x-data="{ briefOpen: false }">
+			<div class="duet-ask-card" data-testid="agent-budget-card" x-data="{ briefOpen: false }">
+				<div class="flex items-center justify-between gap-2">
+					<span class="chat-card-title" x-text="agentName"></span>
+					<span class="text-xs text-content-dimmed" x-text="modeLabel()"></span>
+				</div>
 				<template x-if="task">
-					<p class="break-words cursor-pointer text-content-dimmed" :class="!briefOpen && 'line-clamp-3'" @click="briefOpen = !briefOpen"><span class="whitespace-pre-wrap" x-text="task.trim()"></span></p>
+					<p class="duet-ask-inset break-words cursor-pointer text-content" :class="!briefOpen && 'line-clamp-3'" @click="briefOpen = !briefOpen"><span class="whitespace-pre-wrap" x-text="task.trim()"></span></p>
 				</template>
 				<template x-if="editBudget">
-					<div>
-						<label :for="'agent-budget-' + result.preparation_id">{{ __('Maximum budget') }}</label>
-						<div class="flex gap-2 items-center mt-2">
-							<input :id="'agent-budget-' + result.preparation_id" class="w-32 input input-sm" type="number" min="0" step="any" inputmode="decimal" x-model="budget" :disabled="busy" :aria-invalid="(!budgetValid()).toString()">
+					<div class="duet-ask-inset">
+						<label class="text-xs text-content-dimmed" :for="'agent-budget-' + result.preparation_id">{{ __('Maximum budget') }}</label>
+						<div class="flex gap-2 items-center mt-1.5">
+							<input :id="'agent-budget-' + result.preparation_id" class="w-28 input input-sm h-7 bg-main" type="number" min="0" step="any" inputmode="decimal" x-model="budget" :disabled="busy" :aria-invalid="(!budgetValid()).toString()">
 							<span class="text-xs text-content-dimmed">{{ __('credits') }}</span>
 						</div>
-						<p class="mt-1 text-xs text-content-dimmed">
+						<p class="mt-1 text-[11.5px] text-content-dimmed">
 							{{ __('The Agent stops at this amount. Only what it uses is charged.') }}
 							<template x-if="available != null">
 								<span x-text="{{ __('Available: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.floor(available).toLocaleString())"></span>
@@ -43,26 +47,24 @@
 						</p>
 					</div>
 				</template>
-				<div class="flex flex-wrap gap-2 items-center">
-					<button type="button" class="button button-sm" :disabled="busy || !budgetValid()" :processing="busy" @click="launch()">{{ __('Start') }}</button>
-					<button type="button" class="button button-sm button-outline" :disabled="busy" @click="cancel()">{{ p__('button', 'Cancel') }}</button>
-					<span class="text-xs ms-auto text-content-dimmed" x-text="modeLabel()"></span>
-					<button type="button" class="text-xs text-content-dimmed hover:text-content" x-show="!editBudget" @click="editBudget = true"
+				<div class="chat-card-actions">
+					<button type="button" class="button button-outline" :disabled="busy" @click="cancel()">{{ p__('button', 'Cancel') }}</button>
+					<button type="button" class="text-xs text-content-dimmed hover:text-content cursor-pointer" x-show="!editBudget" @click="editBudget = true"
 						x-text="{{ __('Budget: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil(Number(budget) || 0).toLocaleString())"></button>
+					<button type="button" class="button ms-auto" :disabled="busy || !budgetValid()" :processing="busy" @click="launch()">{{ __('Start') }}</button>
 				</div>
 			</div>
 		</template>
 
-		{# While actively working (and not already showing a saved answer/deliverable on reload):
-		   one calm live line, clickable for details in the right pane; Stop lives in the composer. #}
+		{# While actively working: Duet live status pill, clickable for details in the right pane; Stop lives in the composer. #}
 		<template x-if="(phase() === 'running' || (phase() === 'loading' && !(group.answer || []).some(part => (part.text || '').trim()) && !({{ ref }}.files || []).some(f => f.agent))) && !waiting()">
 			<div class="flex gap-2 items-center min-w-0" role="status" aria-live="polite" data-testid="agent-live-line">
 				<button type="button"
-					class="flex gap-2 items-center py-0.5 min-w-0 text-sm text-start text-content-dimmed hover:text-content"
+					class="duet-live-pill hover:text-content cursor-pointer transition-colors"
 					@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })">
 					<span class="flex justify-center items-center w-4 shrink-0">
 						<template x-if="!thread()?.isStopping()">
-							<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+							<i class="ti ti-terminal-2 text-sm text-duet-running" aria-hidden="true"></i>
 						</template>
 						<template x-if="thread()?.isStopping()">
 							<i class="ti ti-player-stop text-sm text-content-dimmed" aria-hidden="true"></i>
@@ -72,7 +74,7 @@
 					<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
 				</button>
 				<template x-if="queuedHref()">
-					<a class="text-xs shrink-0 text-content-dimmed hover:text-content" :href="queuedHref()">{{ __('Open') }}</a>
+					<a class="text-xs shrink-0 text-duet-link hover:underline" :href="queuedHref()">{{ __('Open') }}</a>
 				</template>
 			</div>
 		</template>
@@ -185,22 +187,20 @@
 							{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
 						</div>
 					</template>
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
-							<div class="flex gap-2.5 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main hover:border-line hover:bg-intermediate/40 transition-colors grow basis-72 max-w-[26rem] group/deliv"
+							<div class="inline-flex items-center gap-1 max-w-full group/deliv"
 								x-data="{ get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }">
-								<button type="button" class="flex gap-3 items-center min-w-0 text-start grow cursor-pointer" @click="openDeliverable(file)">
-									<span class="grid overflow-hidden place-items-center rounded-lg size-9 shrink-0 bg-intermediate/90 text-content-dimmed group-hover/deliv:text-content transition-colors">
+								<button type="button" class="duet-artifact-link" @click="openDeliverable(file)">
+									<span class="duet-artifact-thumb" aria-hidden="true">
 										<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="object-cover size-full"></template>
-										<template x-if="file.object != 'image_file'"><i class="text-lg ti" :class="deliverableType(file).icon" aria-hidden="true"></i></template>
+										<template x-if="file.object != 'image_file'"><i class="text-[11px] ti" :class="deliverableType(file).icon"></i></template>
 									</span>
-									<span class="min-w-0">
-										<span class="block text-[13.5px] font-medium truncate text-content" x-text="file.name"></span>
-										<span class="block text-xs text-content-dimmed truncate" x-text="[deliverableType(file).label, file.version ? {{ __('Version :number')|json_encode|e('html_attr') }}.replace(':number', file.version) : null].filter(Boolean).join(' · ')"></span>
-									</span>
+									<span class="duet-artifact-link-title truncate" x-text="file.name"></span>
+									<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="[deliverableType(file).label, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · ')"></span>
 								</button>
 								<div class="relative shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
-									<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-intermediate hover:text-content transition-colors cursor-pointer" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
+									<button type="button" class="flex justify-center items-center rounded-md size-6 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-sm ti ti-dots" aria-hidden="true"></i></button>
 									<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 										<ul>
 											<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>

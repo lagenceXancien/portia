@@ -10,7 +10,7 @@
 #}
 <template x-if="isAnswerable({{ ref }})">
 	<div x-data="connectorApproval({{ ref }}.id, group.part)"
-		class="chat-card focus:outline-none" data-testid="connector-approval-card"
+		class="duet-ask-card chat-card focus:outline-none" data-testid="connector-approval-card"
 		@keydown.escape.prevent.stop="dismiss()"
 		tabindex="-1"
 		x-ref="card">

@@ -1,0 +1,79 @@
+{#
+  Claude Duet status ring SVG primitive (20x20 viewBox, r=7.25, stroke-width=1.5).
+
+  Usage:
+    Static:  {% include "snippets/icons/duet-status-ring.twig" with { status: 'waiting', size: 20 } only %}
+    Alpine:  {% include "snippets/icons/duet-status-ring.twig" with { status_expr: 'row.status', size: 20 } only %}
+
+  Supported statuses: 'running' | 'waiting' | 'review' | 'done' | 'blocked'
+#}
+{% set ring_size = size|default(20) %}
+{% set ring_class = class|default('') %}
+
+{% if status_expr is defined and status_expr %}
+	<span class="inline-flex items-center justify-center shrink-0 {{ ring_class }}" style="width: {{ ring_size }}px; height: {{ ring_size }}px;" aria-hidden="true">
+		<svg viewBox="0 0 20 20" width="{{ ring_size }}" height="{{ ring_size }}" fill="none" class="block overflow-visible">
+			{# Running: blue dashed rotating ring #}
+			<g x-show="({{ status_expr }}) === 'running'" class="text-duet-running">
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="10 36" class="duet-ring-spin"></circle>
+			</g>
+			{# Waiting (À vous / Réponse requise): amber open progress ring #}
+			<g x-show="({{ status_expr }}) === 'waiting'" class="text-duet-waiting">
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.68 1" transform="rotate(-90 10 10)"></circle>
+			</g>
+			{# Review (À vérifier / Prêt): green open progress ring #}
+			<g x-show="({{ status_expr }}) === 'review'" class="text-duet-review">
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.842 1" transform="rotate(-90 10 10)"></circle>
+			</g>
+			{# Done (Résolue): crisp checkmark inside subtle ring #}
+			<g x-show="({{ status_expr }}) === 'done'" class="text-content-dimmed">
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.32"></circle>
+				<path d="M7.2 10.2L9.1 12.1L13.1 8.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+			</g>
+			{# Blocked / failed: failure ring with exclamation mark #}
+			<g x-show="({{ status_expr }}) === 'blocked'" class="text-failure">
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.30"></circle>
+				<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.55 1" transform="rotate(-90 10 10)"></circle>
+				<path d="M10 6.8V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+				<circle cx="10" cy="13" r="0.85" fill="currentColor"></circle>
+			</g>
+		</svg>
+	</span>
+{% else %}
+	{% set s = status|default('running') %}
+	<span class="inline-flex items-center justify-center shrink-0 {{ ring_class }}" style="width: {{ ring_size }}px; height: {{ ring_size }}px;" aria-hidden="true">
+		<svg viewBox="0 0 20 20" width="{{ ring_size }}" height="{{ ring_size }}" fill="none" class="block overflow-visible">
+			{% if s == 'running' %}
+				<g class="text-duet-running">
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="10 36" class="duet-ring-spin"></circle>
+				</g>
+			{% elseif s == 'waiting' %}
+				<g class="text-duet-waiting">
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.68 1" transform="rotate(-90 10 10)"></circle>
+				</g>
+			{% elseif s == 'review' %}
+				<g class="text-duet-review">
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.22"></circle>
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.842 1" transform="rotate(-90 10 10)"></circle>
+				</g>
+			{% elseif s == 'blocked' %}
+				<g class="text-failure">
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.30"></circle>
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" pathLength="1" stroke-dasharray="0.55 1" transform="rotate(-90 10 10)"></circle>
+					<path d="M10 6.8V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+					<circle cx="10" cy="13" r="0.85" fill="currentColor"></circle>
+				</g>
+			{% else %}
+				<g class="text-content-dimmed">
+					<circle cx="10" cy="10" r="7.25" stroke="currentColor" stroke-width="1.5" opacity="0.32"></circle>
+					<path d="M7.2 10.2L9.1 12.1L13.1 8.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+				</g>
+			{% endif %}
+		</svg>
+	</span>
+{% endif %}

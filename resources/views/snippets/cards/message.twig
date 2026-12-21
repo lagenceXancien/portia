@@ -104,13 +104,19 @@
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<div class="avata-message-author font-medium text-sm" x-text="{{ ref }}.assistant?.name || ''"></div>
+				<div class="avata-message-author duet-speaker-tag">
+					<x-avatar class="size-[18px] text-[9px] rounded-full shrink-0" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+					<span class="font-medium text-content" x-text="{{ ref }}.assistant?.name || ''"></span>
+				</div>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant && {{ ref }}.speaker">
-				<div class="avata-message-author flex items-center gap-1.5 font-medium text-sm text-content" data-testid="message-agent-speaker">
-					<span x-text="{{ ref }}.speaker.name"></span>
-					<span class="text-[11px] font-normal text-content-dimmed">{{ __('Agent') }}</span>
+				<div class="avata-message-author duet-speaker-tag" data-testid="message-agent-speaker">
+					<span class="inline-flex items-center justify-center size-[18px] rounded-full bg-intermediate text-content-dimmed shrink-0" aria-hidden="true">
+						<i class="ti ti-sparkles text-[11px]"></i>
+					</span>
+					<span class="font-medium text-content" x-text="{{ ref }}.speaker.name"></span>
+					<span class="px-1.5 py-px rounded-md bg-chat-ink-5 text-[10.5px] font-medium text-content-dimmed">{{ __('Agent') }}</span>
 				</div>
 			</template>
 
@@ -121,26 +127,26 @@
 			</template>
 
 			<template x-if="editing">
-				<form @submit.prevent="edit({{ ref }}, content); editing=false" x-data="{content: {{ ref }}.content}" class="flex flex-col gap-2">
-					<div class="p-2 rounded-3xl bg-line-dimmed">
-						<div class="overflow-y-auto autogrow-textarea text-content grow font-primary bg-main rounded-2xl p-4 border border-line" :data-replicated-value="content">
-							<textarea class="block p-0 text-base bg-transparent border-none placeholder:text-content-dimmed ring-0" autocomplete="off" rows="1" required x-model="content" x-ref="content" x-init="$el.focus()"></textarea>
+				<form @submit.prevent="edit({{ ref }}, content); editing=false" x-data="{content: {{ ref }}.content}" class="flex flex-col gap-2 w-full">
+					<div class="duet-inline-edit">
+						<div class="overflow-y-auto autogrow-textarea text-content grow font-primary" :data-replicated-value="content">
+							<textarea class="block w-full p-0 text-[15px] leading-[22px] bg-transparent border-none placeholder:text-content-dimmed outline-none ring-0 resize-none" autocomplete="off" rows="1" required x-model="content" x-ref="content" x-init="$el.focus()" @keydown.escape.prevent.stop="editing=false"></textarea>
 						</div>
 					</div>
 
-					<div class="flex flex-col gap-2 px-2">
-						<p class="text-xs text-content-dimmed">
-							<i class="ti ti-info-circle translate-y-px inline-block"></i>
-							{{ __('Editing message creates a new branch. Switch between branches using the arrows.') }}
+					<div class="flex flex-wrap gap-2 items-center justify-between px-1">
+						<p class="text-[11.5px] text-content-dimmed flex items-center gap-1">
+							<i class="ti ti-info-circle text-xs shrink-0" aria-hidden="true"></i>
+							<span>{{ __('Editing message creates a new branch. Switch between branches using the arrows.') }}</span>
 						</p>
 
-						<div class="flex gap-2 items-center">
-							<button type="submit" :disabled="isProcessing" class="button button-xs">
-								{{ p__('button', 'Submit') }}
+						<div class="flex gap-1.5 items-center ms-auto">
+							<button @click="editing=false" type="button" class="button h-7 px-3 rounded-lg text-xs font-medium button-outline">
+								{{ p__('button', 'Cancel') }}
 							</button>
 
-							<button @click="editing=false" type="button" class="button button-xs button-outline">
-								{{ p__('button', 'Cancel') }}
+							<button type="submit" :disabled="isProcessing" class="button h-7 px-3 rounded-lg text-xs font-medium">
+								{{ p__('button', 'Save') }}
 							</button>
 						</div>
 					</div>
@@ -277,8 +283,11 @@
 			</template>
 
 			<template x-if="!editing && {{ ref }}.role == 'assistant' && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content && ({{ ref }}.isProcessing || {{ ref }}.status_label)">
-				<div class="py-1 text-sm text-content-dimmed" aria-live="polite">
-					<span class="truncate" :class="{{ ref }}.isProcessing ? 'shimmer' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+				<div class="py-0.5" aria-live="polite">
+					<div class="duet-live-pill">
+						<span class="duet-thinking-dot" x-show="{{ ref }}.isProcessing" aria-hidden="true"></span>
+						<span class="truncate" :class="{{ ref }}.isProcessing ? 'text-content-dimmed' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+					</div>
 				</div>
 			</template>
 
@@ -719,11 +728,18 @@
 						:key="group.type + ':' + groupIdx + ':' + (group.part?.id || group.cards?.[0]?.id || '')">
 						<div>
 							<template x-if="group.type === 'activity' && {{ ref }}.role == 'assistant' && ({{ ref }}.isProcessing || group.parts.some(p => p.type === 'tool'))">
-								<div x-data="{ expanded: false, get opens() { return group.parts.some(p => p.type === 'tool'); } }">
-									<button type="button" @click="expanded = opens && !expanded" :aria-expanded="expanded.toString()" class="flex w-full items-center gap-1 py-1 text-left text-sm text-content-dimmed hover:text-content">
-										<span class="min-w-0 truncate" :class="groupIdx === groups.length - 1 && {{ ref }}.isProcessing && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
+								<div x-data="{ expanded: false, get opens() { return group.parts.some(p => p.type === 'tool'); }, get isLive() { return groupIdx === groups.length - 1 && Boolean({{ ref }}.isProcessing); }, get activeToolPart() { return [...(group.parts || [])].reverse().find(p => p.type === 'tool') || null; } }">
+									<button type="button" @click="expanded = opens && !expanded" :aria-expanded="expanded.toString()"
+										:class="isLive ? 'duet-live-pill cursor-pointer' : 'inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-[13px] text-content-dimmed hover:text-content transition-colors cursor-pointer'">
+										<template x-if="isLive && !activeToolPart">
+											<span class="duet-thinking-dot" aria-hidden="true"></span>
+										</template>
+										<template x-if="isLive && activeToolPart">
+											<i class="ti text-sm text-duet-running shrink-0" :class="getToolIcon(activeToolPart)" aria-hidden="true"></i>
+										</template>
+										<span class="min-w-0 truncate" :class="isLive && activeToolPart && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
 
-										<i x-show="opens" class="ti ti-chevron-right shrink-0 transition-transform duration-200 inline-flex" :class="expanded && 'rotate-90'"></i>
+										<i x-show="opens" class="ti ti-chevron-right text-xs shrink-0 transition-transform duration-200 inline-flex opacity-70" :class="expanded && 'rotate-90'"></i>
 									</button>
 
 									<div class="grid transition-[grid-template-rows,margin] duration-300 ease-out" :class="expanded ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'">
@@ -863,41 +879,24 @@
 										</div>
 									</template>
 
-									<div class="flex flex-wrap gap-2" x-show="group.panel.length > 0">
+									<div class="flex flex-wrap gap-x-4 gap-y-1.5" x-show="group.panel.length > 0">
 									<template x-for="(card, cardIdx) in group.panel" :key="card.id || cardIdx">
-										{# Claude-style artifact document card: rounded-xl surface, soft icon tile,
-										   medium title, concise format · size subtitle, and clear « Open » cue.
-										   `=== true` on purpose so unresolved undefined never disables the card. #}
+										{# Claude Duet inline deliverable link: mini 19x15 page thumbnail + accent blue title, opens Split Pane Canvas. #}
 										<button type="button"
-											class="flex grow basis-72 max-w-[26rem] gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main text-start cursor-pointer hover:border-line hover:bg-intermediate/40 transition-colors disabled:cursor-default group/artifact"
+											class="duet-artifact-link group/artifact"
+											data-testid="canvas-artifact-link"
 											:disabled="card.pending === true"
 											@click="openCanvas(card)">
-											<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/artifact:text-content shrink-0 transition-colors">
-												<i class="text-lg ti" :class="[({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[card.format] || 'ti-code', card.pending && 'shimmer']" aria-hidden="true"></i>
+											<span class="duet-artifact-thumb" aria-hidden="true">
+												<i class="text-[11px] ti" :class="[({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[card.format] || 'ti-code', card.pending && 'shimmer']"></i>
 											</span>
-
-											<span class="min-w-0 grow">
-												<span class="block text-[13.5px] font-medium text-content truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></span>
-
-												<template x-if="card.pending">
-													<span class="block mt-0.5 text-xs text-content-dimmed shimmer">
-														{{ __('Writing document...') }}
-													</span>
-												</template>
-
-												<template x-if="!card.pending">
-													<span class="mt-0.5 text-xs text-content-dimmed flex items-center gap-1.5">
-														<span x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
-														<span aria-hidden="true">·</span>
-														<x-filesize :data-value="card.size"></x-filesize>
-													</span>
-												</template>
-											</span>
-
-											<span class="hidden sm:inline-flex items-center px-2.5 h-7 rounded-lg bg-intermediate/75 group-hover/artifact:bg-intermediate text-xs font-medium text-content-dimmed group-hover/artifact:text-content transition-colors shrink-0" x-show="!card.pending">
-												{{ p__('button', 'Open') }}
-											</span>
-											<i class="sm:hidden text-base ti ti-chevron-right text-content-dimmed shrink-0" x-show="!card.pending" aria-hidden="true"></i>
+											<span class="duet-artifact-link-title truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></span>
+											<template x-if="card.pending">
+												<span class="text-xs font-normal text-content-dimmed shimmer shrink-0">{{ __('Writing...') }}</span>
+											</template>
+											<template x-if="!card.pending">
+												<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
+											</template>
 										</button>
 									</template>
 									</div>
@@ -955,12 +954,11 @@
 
 							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant' && typeof isWorkflowDockedToBottom === 'function' && isWorkflowDockedToBottom({{ ref }})">
 								<button type="button"
-									class="inline-flex items-center gap-2 mt-1 px-2.5 py-1 rounded-lg bg-intermediate/55 hover:bg-intermediate text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer max-w-full"
+									class="inline-flex items-center gap-1.5 mt-1 text-sm font-medium text-duet-link hover:underline underline-offset-2 transition-colors cursor-pointer max-w-full text-start"
 									data-testid="workflow-launch-marker"
 									@click="const r = workflowLaunchMeta(group.part); if (r?.id && r?.folder_id) focusProcessRun({ runId: r.id, folderId: r.folder_id, name: r.name })">
-									<i class="ti ti-route text-xs shrink-0" aria-hidden="true"></i>
-									<span class="truncate" x-text="`{{ __('Process started: :name')|e('js') }}`.replace(':name', workflowLaunchMeta(group.part)?.name || '{{ __('Process')|e('js') }}')"></span>
-									<i class="ti ti-chevron-right text-[11px] opacity-70 shrink-0" aria-hidden="true"></i>
+									{% include "snippets/icons/duet-status-ring.twig" with { status: 'running', size: 16 } only %}
+									<span class="truncate" x-text="workflowLaunchMeta(group.part)?.name || '{{ __('Process')|e('js') }}'"></span>
 								</button>
 							</template>
 
@@ -1137,26 +1135,19 @@
 				</p>
 			</template>
 
-			{# Agent deliverables stay permanently inside the Agent's WhatsApp message at the exact
-			   chronological moment they were produced, opening in the right Claude Artifact pane. #}
+			{# Agent deliverables rendered as Duet inline accent links, opening straight in the Split Pane Canvas. #}
 			<template x-if="!editing && ({{ ref }}.deliverables || []).length > 0">
-				<div class="flex flex-wrap gap-2 mt-1" data-testid="agent-deliverables">
+				<div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-1" data-testid="agent-deliverables">
 					<template x-for="doc in ({{ ref }}.deliverables || [])" :key="doc.id">
 						<a :href="doc.href || `/app/editor/${doc.id}`"
 							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }"
-							class="flex grow basis-72 max-w-[26rem] gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main text-start cursor-pointer hover:border-line hover:bg-intermediate/40 transition-colors group/artifact"
+							class="duet-artifact-link group/artifact"
 							data-testid="agent-deliverable-card">
-							<span class="flex justify-center items-center size-9 rounded-lg bg-intermediate/90 text-content-dimmed group-hover/artifact:text-content shrink-0 transition-colors">
-								<i class="text-lg ti ti-file-text" aria-hidden="true"></i>
+							<span class="duet-artifact-thumb" aria-hidden="true">
+								<i class="text-[11px] ti ti-file-text"></i>
 							</span>
-							<span class="min-w-0 grow">
-								<span class="block text-[13.5px] font-medium text-content truncate" x-text="doc.title"></span>
-								<span class="block mt-0.5 text-xs text-content-dimmed truncate" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
-							</span>
-							<span class="hidden sm:inline-flex items-center px-2.5 h-7 rounded-lg bg-intermediate/75 group-hover/artifact:bg-intermediate text-xs font-medium text-content-dimmed group-hover/artifact:text-content transition-colors shrink-0">
-								{{ p__('button', 'Open') }}
-							</span>
-							<i class="sm:hidden text-base ti ti-chevron-right text-content-dimmed shrink-0" aria-hidden="true"></i>
+							<span class="duet-artifact-link-title truncate" x-text="doc.title"></span>
+							<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
 						</a>
 					</template>
 				</div>
@@ -1176,110 +1167,167 @@
 			</template>
 
 			{# A preset seed turn, process handoff/user-validation turn, or active interactive card is excluded:
-			   no Regenerate/Edit/model-badge noise or phantom blank gap above inline follow-up choices. #}
+			   no floating toolbar noise on receipts or active interactive cards.
+			   Stays after follow-ups.twig in DOM order (contract test) and floats in the bubble corner like Claude Duet. #}
 			<template x-if="!editing && !{{ ref }}.process_handoff && !{{ ref }}.process_user_action && !isPresetSeed({{ ref }}) && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }})) && ((!{{ ref }}.isProcessing && ({{ ref }}.content?.length > 0 || {{ ref }}.parts?.length > 0)) || {{ ref }}.silent)">
-				<div class="avata-message-footer flex gap-3 items-center min-h-5 text-xs text-content-dimmed transition-opacity duration-150"
-					:class="isLatestMessage({{ ref }}) ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100'">
+				<div class="avata-message-footer"
+					x-data="{ moreOpen: false, copied: false }"
+					:data-duet-menu-open="moreOpen ? '1' : null"
+					@click.outside="moreOpen = false"
+					@keydown.escape.window="moreOpen = false">
 					<template x-if="{{ ref }}.silent">
-						<button type="button" @click="{{ ref }}.silent = false" class="flex gap-1 items-center px-2 py-px rounded-lg border border-line-dimmed hover:border-line">
-							<i class="text-base ti ti-loader animate-[spin_5s_linear_infinite]"></i>
-							<span x-tooltip.raw="{{ __('Message will update automatically when completed') }}">
-								{{ __("Running in background") }}
-							</span>
-						</button>
-					</template>
-
-					<template x-if="!{{ ref }}.silent">
-						<div class="flex flex-wrap gap-2 items-center">
-							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
-							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
-								<i class="text-[17px] leading-none ti ti-copy"></i>
-							</button>
-
-							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
-								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
-									<i class="text-[17px] leading-none ti ti-refresh"></i>
-								</button>
-							</template>
-
-							<template x-if="{{ ref }}.role == 'user' && (!{{ ref }}.files || {{ ref }}.files.length === 0)">
-								<button type="button" @click="editing=true" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Edit') }}" x-tooltip.raw="{{ __('Edit') }}">
-									<i class="text-[17px] leading-none ti ti-pencil"></i>
-								</button>
-							</template>
-
-							<template x-if="{{ ref }}.role == 'assistant'">
-								<button type="button" @click="showOptions({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Change model') }}" x-tooltip.raw="{{ __('Change model') }}">
-									<i class="text-[17px] leading-none ti ti-sparkles"></i>
-								</button>
-							</template>
-
-							{# Avatawork's actions on an answer, in the same shape. #}
-							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
-								<span class="contents">
-									<button type="button" @click="openMessageInEditor({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Open in editor') }}" x-tooltip.raw="{{ __('Open in editor') }}">
-										<i class="text-[17px] leading-none ti ti-file-text-spark"></i>
-									</button>
-
-									<template x-if="selectedWorkFolderId">
-										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
-											<i class="text-[17px] leading-none ti ti-database-plus"></i>
-										</button>
-									</template>
-
-									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
-									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
-										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
-											<i class="text-[17px] leading-none ti ti-folder-plus"></i>
-										</button>
-									</template>
-
-									{# The floating panel writes into its host module's field
-									   (`apply` comes from brainstormWidget); the editor side
-									   chat inserts into, or replaces, the document selection. #}
-									<template x-if="brainstorm">
-										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="flex gap-1 items-center transition-all hover:text-content" :class="applyText ? 'button button-xs button-outline' : ''" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'" x-tooltip="applyText ? '' : '{{ __('Use this text')|e('js') }}'">
-											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-[17px] leading-none ti-arrow-bar-to-down'"></i>
-											<span x-show="applyText" x-text="applyText"></span>
-										</button>
-									</template>
-
-									<template x-if="embedded && !brainstorm">
-										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-insert-assistant', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantInsertLabel()">
-											<i class="text-[17px] leading-none ti ti-table-plus"></i>
-										</button>
-									</template>
-
-									<template x-if="embedded && !brainstorm">
-										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-replace-selection', { detail: { content: messagePlainText({{ ref }}) } }))" class="transition-all hover:text-content" x-tooltip="assistantReplaceLabel()">
-											<i class="text-[17px] leading-none ti ti-replace"></i>
-										</button>
-									</template>
+						<div class="mt-1 flex items-center text-xs text-content-dimmed">
+							<button type="button" @click="{{ ref }}.silent = false" class="duet-live-pill hover:text-content cursor-pointer">
+								<i class="text-sm ti ti-loader animate-[spin_5s_linear_infinite]"></i>
+								<span x-tooltip.raw="{{ __('Message will update automatically when completed') }}">
+									{{ __("Running in background") }}
 								</span>
-							</template>
+							</button>
 						</div>
 					</template>
 
 					<template x-if="!{{ ref }}.silent">
-						<div class="avata-message-meta hidden md:flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
-							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
-								<span class="flex gap-1 items-center">
-									<i class="text-base ti ti-cpu"></i>
+						<div class="contents">
+							{# Embedded Brainstorm / Editor direct quick-apply controls stay immediately reachable below the bubble. #}
+							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && (brainstorm || embedded)">
+								<div class="flex flex-wrap gap-1.5 items-center mt-1 text-xs">
+									<template x-if="brainstorm">
+										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="button button-xs button-outline" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'">
+											<i class="ti" :class="applyText ? 'ti-refresh' : 'ti-arrow-bar-to-down'"></i>
+											<span x-text="applyText || '{{ __('Use this text')|e('js') }}'"></span>
+										</button>
+									</template>
 
-									<span x-text="findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model"></span>
-								</span>
+									<template x-if="embedded && !brainstorm">
+										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-insert-assistant', { detail: { content: messagePlainText({{ ref }}) } }))" class="button button-xs button-outline" x-tooltip="assistantInsertLabel()">
+											<i class="ti ti-table-plus"></i>
+											<span x-text="assistantInsertLabel()"></span>
+										</button>
+									</template>
+
+									<template x-if="embedded && !brainstorm">
+										<button type="button" @click="window.dispatchEvent(new CustomEvent('editor-replace-selection', { detail: { content: messagePlainText({{ ref }}) } }))" class="button button-xs button-outline" x-tooltip="assistantReplaceLabel()">
+											<i class="ti ti-replace"></i>
+											<span x-text="assistantReplaceLabel()"></span>
+										</button>
+									</template>
+								</div>
 							</template>
 
-							<template x-if="({{ ref }}.content || '').trim().length > 0">
-								<span class="flex gap-1 items-center">
-									{% set count %}
-									<span x-text="({{ ref }}.content || '').length"></span>
-									{% endset %}
+							{# Claude Duet floating corner toolbar pill (appears on hover/focus or while menu is open, only on messages with text content). #}
+							<div class="duet-floating-actions"
+								data-testid="duet-floating-actions"
+								x-show="messagePlainText({{ ref }}).trim().length > 0"
+								:class="moreOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none group-hover/message:opacity-100 group-hover/message:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'">
+								<template x-if="{{ ref }}.role == 'assistant'">
+									<button type="button"
+										class="duet-floating-btn"
+										data-testid="duet-msg-copy"
+										@click="copy({{ ref }}); copied = true; setTimeout(() => copied = false, 1500)"
+										aria-label="{{ __('Copy') }}"
+										x-tooltip.raw="{{ __('Copy') }}">
+										<i class="ti text-[15px] leading-none" :class="copied ? 'ti-check text-success' : 'ti-copy'" aria-hidden="true"></i>
+									</button>
+								</template>
 
-									<i class="text-base ti ti-square-rounded-letter-t"></i>
-									{{ __(":count chars", {':count': count})|raw }}
-								</span>
-							</template>
+								<button type="button"
+									class="duet-floating-btn"
+									data-testid="duet-msg-reply"
+									x-show="typeof replyToMessage === 'function' && messagePlainText({{ ref }}).trim().length > 0"
+									@click="replyToMessage({{ ref }})"
+									aria-label="{{ p__('button', 'Reply') }}"
+									x-tooltip.raw="{{ p__('button', 'Reply') }}">
+									<i class="ti ti-corner-up-left text-[15px] leading-none" aria-hidden="true"></i>
+								</button>
+
+								<div class="relative">
+									<button type="button"
+										class="duet-floating-btn"
+										:class="moreOpen && 'bg-chat-ink-7 text-content'"
+										data-testid="duet-msg-more"
+										:aria-expanded="moreOpen.toString()"
+										aria-label="{{ p__('label', 'Options') }}"
+										x-tooltip.raw="{{ p__('label', 'Options') }}"
+										@click.stop="moreOpen = !moreOpen">
+										<i class="ti ti-dots text-[15px] leading-none" aria-hidden="true"></i>
+									</button>
+
+									<div class="duet-floating-menu" x-show="moreOpen" x-cloak @click.stop>
+										<ul class="flex flex-col gap-0.5">
+											<template x-if="{{ ref }}.role == 'user' && (!{{ ref }}.files || {{ ref }}.files.length === 0)">
+												<li>
+													<button type="button" class="duet-menu-item" data-testid="duet-msg-edit" :disabled="hasActiveGeneration" @click="moreOpen = false; editing = true">
+														<i class="ti ti-pencil" aria-hidden="true"></i>
+														<span>{{ __('Edit') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'user'">
+												<li>
+													<button type="button" class="duet-menu-item" @click="copy({{ ref }}); moreOpen = false">
+														<i class="ti ti-copy" aria-hidden="true"></i>
+														<span>{{ __('Copy') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
+												<li>
+													<button type="button" class="duet-menu-item" :disabled="hasActiveGeneration" @click="moreOpen = false; regenerate({{ ref }})">
+														<i class="ti ti-refresh" aria-hidden="true"></i>
+														<span>{{ __('Regenerate') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'assistant'">
+												<li>
+													<button type="button" class="duet-menu-item" @click="moreOpen = false; showOptions({{ ref }})">
+														<i class="ti ti-sparkles" aria-hidden="true"></i>
+														<span>{{ __('Change model') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0">
+												<li>
+													<button type="button" class="duet-menu-item" @click="moreOpen = false; openMessageInEditor({{ ref }})">
+														<i class="ti ti-file-text-spark" aria-hidden="true"></i>
+														<span>{{ __('Open in editor') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && selectedWorkFolderId">
+												<li>
+													<button type="button" class="duet-menu-item" @click="moreOpen = false; openMemorySaveModal({{ ref }})">
+														<i class="ti ti-database-plus" aria-hidden="true"></i>
+														<span>{{ __('Keep for the project') }}</span>
+													</button>
+												</li>
+											</template>
+
+											<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && !selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
+												<li>
+													<button type="button" class="duet-menu-item" data-testid="message-file-in-project" @click="moreOpen = false; openWorkFolderPicker()">
+														<i class="ti ti-folder-plus" aria-hidden="true"></i>
+														<span>{{ __('File in a project…') }}</span>
+													</button>
+												</li>
+											</template>
+										</ul>
+
+										<div class="avata-message-meta mt-1 pt-1.5 px-2.5 pb-1 border-t border-line-dimmed flex items-center justify-between gap-2 text-[11px] text-content-dimmed"
+											x-show="({{ ref }}.role == 'assistant' && {{ ref }}.model) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
+											<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
+												<span class="truncate" x-text="findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model"></span>
+											</template>
+											<span class="shrink-0 ms-auto tabular-nums" x-show="typeof formatMessageTime === 'function' && formatMessageTime({{ ref }})" x-text="typeof formatMessageTime === 'function' ? formatMessageTime({{ ref }}) : ''"></span>
+										</div>
+									</div>
+								</div>
+							</div>
 						</div>
 					</template>
 				</div>

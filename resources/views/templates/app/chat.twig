@@ -111,7 +111,7 @@ chat(
 {% block title p__('title', 'Chat')|title %}
 
 {% block head %}
-	{% include "/snippets/head.twig" with {ref: 'conversation', head: {fade: true}} %}
+	{% include "/snippets/head.twig" with {ref: 'conversation', head: head|merge({fade: true})} %}
 {% endblock %}
 
 {% block sidebar %}
@@ -138,65 +138,95 @@ chat(
 {% endblock %}
 
 {% block template %}
-	<div class="flex flex-col gap-4 grow">
-		<div class="relative" :class="conversation ? '' : 'flex justify-center md:mt-auto md:mb-6'">
+	<div class="flex flex-col gap-4 grow duet-chat" :style="workFolder?.color ? `--duet-project-tint: ${workFolder.color}` : ''">
+		<div class="relative">
 			<template x-if="!conversation">
-				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state">
-					{# What waits and what runs moved to the Projects page (23/11): the Chat's welcome is only for doing. #}
-					<template x-if="true">
-					<div class="flex flex-col gap-6">
-					<template x-if="assistant?.avatar">
-						<x-avatar :src="assistant.avatar" class="mx-auto size-16 private-grey"></x-avatar>
-					</template>
-
-					{# Chat V2 (23/11): no blue gradient tile (out of the DNA, cut under the head bar on a phone). An
-					   assistant without a picture gets a line icon on a neutral tile; the Chat itself greets the person. #}
-					<template x-if="assistant && !assistant.avatar">
-						<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-message-dots"></i></span>
-					</template>
-
-					<div class="flex flex-col gap-2 items-center">
+				<div class="flex flex-col gap-5 mt-3 sm:mt-5 w-full min-w-0 text-start" data-testid="chat-empty-state">
+					{# Claude Duet Home Briefing bubble: calm left-aligned grey surface at the top of the thread,
+					   with live awaiting items as clickable accent links and the 44px composer anchored at bottom. #}
+					<div class="flex flex-col gap-3 w-full max-w-[38rem] rounded-[16px] bg-(--duet-bubble-assistant) px-5 py-4 text-start" data-testid="duet-briefing-bubble">
 						<template x-if="assistant">
-							<div class="flex flex-col gap-1.5 items-center">
-								<h1 class="heading-editorial" x-text="assistant.name"></h1>
-								<p class="text-sm text-content-dimmed max-w-md" x-text="assistant.description"></p>
+							<div class="flex items-start gap-3">
+								<template x-if="assistant?.avatar">
+									<x-avatar :src="assistant.avatar" class="size-10 shrink-0 private-grey"></x-avatar>
+								</template>
+								<template x-if="!assistant?.avatar">
+									<span class="grid place-items-center rounded-[12px] size-10 shrink-0 bg-(--duet-popover) text-content-dimmed"><i class="text-xl ti ti-message-dots"></i></span>
+								</template>
+								<div class="flex flex-col gap-1 min-w-0">
+									<h1 class="font-primary text-[15px] font-semibold text-content leading-snug" x-text="assistant.name"></h1>
+									<p class="text-[14px] leading-relaxed text-content/85" x-text="assistant.description"></p>
+								</div>
 							</div>
 						</template>
 
 						<template x-if="!assistant">
-							<div class="flex flex-col gap-1.5 items-center">
-								<h1 class="heading-editorial">{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
-								<p class="text-sm text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
+							<div class="flex flex-col gap-2.5">
+								<h1 class="font-primary text-[15px] font-semibold text-content tracking-[-0.01em]">{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
+
+								<p class="text-[14.5px] leading-[22px] text-content/90"
+									x-show="!($store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) > 0)">
+									{{ __('What are we moving forward today?') }}
+								</p>
+
+								<template x-if="$store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) > 0">
+									<div class="flex flex-col gap-2.5" data-testid="duet-briefing-waiting">
+										<p class="text-[14.5px] leading-[22px] text-content/90"
+											x-text="(($store.waiting.agents.length + $store.waiting.tasks.length) === 1) ? '{{ __('One item awaits your attention today:')|e('js') }}' : '{{ __(':count items await your attention today:')|e('js') }}'.replace(':count', $store.waiting.agents.length + $store.waiting.tasks.length)"></p>
+
+										<ul class="flex flex-col gap-2.5 m-0 p-0 list-none">
+											<template x-for="agent in ($store.waiting.agents || []).slice(0, 2)" :key="'b-ag-' + agent.id">
+												<li class="flex flex-col gap-0.5 ps-1">
+													<a :href="agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`"
+														class="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-duet-link hover:underline underline-offset-2 w-fit max-w-full">
+														{% include "snippets/icons/duet-status-ring.twig" with { status: 'waiting', size: 16 } only %}
+														<span class="truncate" x-text="agent.prompt?.split('\n')[0]?.trim() || agent.agent_label || '{{ __('Agent')|e('js') }}'"></span>
+													</a>
+													<p class="text-[13.5px] leading-[20px] text-content/80 ps-5.5 line-clamp-2" x-text="[agent.asks || agent.agent_label, agent.folder].filter(Boolean).join(' · ')"></p>
+												</li>
+											</template>
+											<template x-for="task in ($store.waiting.tasks || []).slice(0, Math.max(0, 3 - Math.min(2, ($store.waiting.agents || []).length)))" :key="'b-tk-' + task.id">
+												<li class="flex flex-col gap-0.5 ps-1">
+													<button type="button"
+														class="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-duet-link hover:underline underline-offset-2 w-fit max-w-full text-start cursor-pointer"
+														@click="window.dispatchEvent(new CustomEvent('task-open', { detail: { id: task.id, task, returnPane: 'work' } }))">
+														{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "task.metadata?.process_kind === 'incident' ? 'blocked' : 'waiting'", size: 16 } only %}
+														<span class="truncate" x-text="task.title"></span>
+													</button>
+													<p class="text-[13.5px] leading-[20px] text-content/80 ps-5.5 truncate" x-text="$store.waiting.meta(task)"></p>
+												</li>
+											</template>
+										</ul>
+									</div>
+								</template>
 							</div>
 						</template>
 
-						{# The Agents' faces and the tools to connect left the empty Chat (23/11): a page for doing. #}
 						{% include "/snippets/private-note.twig" %}
 					</div>
-					</div>
-					</template>
 
-					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
+					{# « Automatique la prochaine fois »: unified Duet ask-card when an Agent workflow can be turned into a process. #}
 					<template x-if="!assistant && !$store.privateMode?.active">
 						<div x-init="$store.processSheet?.loadOffer()">
 							<template x-if="$store.processSheet?.automateOffer">
-								{# Read from the left like any card (08/12): the home's centred text made it three alignments. #}
-								<div class="flex flex-col gap-3 p-4 w-full max-w-xl text-start box" data-testid="automate-offer">
-									<div class="flex gap-3 items-start">
-										<i class="text-xl ti ti-bolt text-content-dimmed"></i>
+								<div class="duet-ask-card text-start" data-testid="automate-offer">
+									<div class="flex gap-2.5 items-start">
+										<span class="grid place-items-center size-7 rounded-lg bg-(--duet-card-inset) text-content-dimmed shrink-0 mt-0.5">
+											<i class="text-base ti ti-bolt" aria-hidden="true"></i>
+										</span>
 										<div class="flex flex-col gap-2 min-w-0 text-sm grow">
-											<span class="font-medium" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
-											<ul class="flex flex-col gap-1 text-content-dimmed">
+											<span class="chat-card-title" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
+											<ul class="duet-ask-inset flex flex-col gap-1.5 m-0 list-none text-content">
 												<template x-for="(what, index) in $store.processSheet.automateOffer.did" :key="index">
-													<li class="flex gap-2 items-start"><i class="mt-0.5 ti ti-check text-success"></i><span x-text="what"></span></li>
+													<li class="flex gap-2 items-start"><i class="mt-0.5 ti ti-check text-duet-review shrink-0" aria-hidden="true"></i><span x-text="what"></span></li>
 												</template>
 											</ul>
-											<span>{{ __('Make it happen on its own next time?') }}</span>
+											<span class="text-[13px] text-content-dimmed">{{ __('Make it happen on its own next time?') }}</span>
 										</div>
 									</div>
-									<div class="flex gap-2 justify-end">
-										<button type="button" class="button button-sm button-outline" @click="$store.processSheet.answerOffer()">{{ p__('button', 'Not now') }}</button>
-										<button type="button" class="button button-sm" data-testid="automate-offer-yes"
+									<div class="chat-card-actions">
+										<button type="button" class="button button-outline" @click="$store.processSheet.answerOffer()">{{ p__('button', 'Not now') }}</button>
+										<button type="button" class="button" data-testid="automate-offer-yes"
 											@click="prompt = $store.processSheet.offerMessage(); $store.processSheet.answerOffer(); $nextTick(() => submit())">{{ p__('button', 'Yes, make it a process') }}</button>
 									</div>
 								</div>
@@ -204,9 +234,43 @@ chat(
 						</div>
 					</template>
 
-					{# Avatawork: the accounts this assistant's tools need. Without one
-					   the assistant simply lacks the tool and answers badly for a
-					   reason nobody sees in the thread. #}
+					{# Launchable Processes (Duet Suggested tasks rows with crisp 28px Start pill, max 3 + View all). #}
+					<div class="flex flex-col gap-1.5 w-full max-w-[38rem]"
+						x-show="!assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"
+						x-cloak
+						data-testid="chat-process-chips">
+						<div class="flex items-center justify-between px-2">
+							<span class="text-xs font-medium text-content-dimmed">{{ p__('nav', 'Processes') }}</span>
+							<button type="button"
+								class="inline-flex items-center gap-0.5 text-xs font-medium text-content-dimmed hover:text-content transition-colors cursor-pointer"
+								x-show="launchableProcessesTotal > 3" x-cloak
+								@click="openProcessLauncher()"
+								data-testid="chat-process-all">
+								<span>{{ __('View all') }}</span>
+								<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
+							</button>
+						</div>
+
+						<div class="flex flex-col gap-0.5">
+							<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
+								<button type="button"
+									class="chat-pane-row w-full text-start group/proc cursor-pointer disabled:opacity-50"
+									:disabled="isProcessing"
+									@click="launchProcessInChat(proc)"
+									data-testid="chat-process-chip">
+									<span class="grid place-items-center size-7 rounded-lg bg-(--duet-card-inset) text-content-dimmed group-hover/proc:text-content transition-colors shrink-0">
+										<i class="text-sm ti ti-route" aria-hidden="true"></i>
+									</span>
+									<span class="min-w-0 grow">
+										<span class="block text-[13.5px] font-medium text-content truncate" x-text="proc.name"></span>
+										<span class="block text-[12.5px] text-content-dimmed truncate"
+											x-text="proc.description || (proc.step_count === 1 ? `{{ __('1 step')|e('js') }}` : proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
+									</span>
+									<span class="duet-pane-btn">{{ __('Start') }}</span>
+								</button>
+							</template>
+						</div>
+					</div>
 				</div>
 			</template>
 
@@ -431,64 +495,23 @@ chat(
 				</div>
 			</template>
 
-			{# Fixed Process Progression Strip docked flush above the composer bar (outside the conversation). #}
+			{# Slim Duet Process pill docked cleanly above the 44px composer (starts folded so the thread keeps full height). #}
 			<template x-if="!pendingQuestions && bottomWorkflowParts.length > 0">
 				{# Several runs in one conversation (21/12): the ones under way show; a finished one only when none is, and then the latest. #}
 				<div class="flex flex-col [&:has([data-live])_[data-past]]:hidden [&>div:not(:last-child)_[data-past]]:hidden" data-testid="workflow-bottom-dock">
 					<template x-for="docked in bottomWorkflowParts" :key="docked.key">
-						<div x-data="{ get group() { return { part: docked.part, folded: docked.key !== bottomWorkflowParts[bottomWorkflowParts.length - 1]?.key }; } }">
+						<div x-data="{ get group() { return { part: docked.part, folded: true }; } }">
 							{% include "/snippets/chat/workflow-card.twig" with { docked: true } %}
 						</div>
 					</template>
 				</div>
 			</template>
 
-			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: true} %}
-
-			{# Empty Chat: Claude-style 3-column editorial mini-cards aligned to composer width + calm header row (UX PR 5). #}
-			<div class="mt-6 flex flex-col gap-2.5"
-				x-show="!conversation && !assistant && !$store.privateMode?.active && !pendingQuestions && launchableProcesses.length > 0"
-				x-cloak
-				data-testid="chat-process-chips">
-				<div class="flex items-center justify-between px-1">
-					<span class="text-xs font-medium text-content-dimmed">{{ p__('nav', 'Processes') }}</span>
-					<button type="button"
-						class="inline-flex items-center gap-0.5 text-xs font-normal text-content-dimmed hover:text-content transition-colors cursor-pointer"
-						x-show="launchableProcessesTotal > 3" x-cloak
-						@click="openProcessLauncher()"
-						data-testid="chat-process-all">
-						<span>{{ __('View all') }}</span>
-						<i class="text-xs ti ti-chevron-right opacity-70" aria-hidden="true"></i>
-					</button>
-				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-					<template x-for="proc in launchableProcesses.slice(0, 3)" :key="proc.id">
-						<button type="button"
-							class="group/proc flex flex-col justify-between gap-2.5 p-3.5 text-start rounded-2xl border border-line-dimmed/85 bg-main hover:border-line hover:bg-intermediate/40 transition-colors cursor-pointer min-w-0 disabled:opacity-50"
-							:disabled="isProcessing"
-							@click="launchProcessInChat(proc)"
-							data-testid="chat-process-chip">
-							<div class="flex items-center justify-between gap-2 w-full">
-								<span class="grid place-items-center size-7 rounded-lg bg-intermediate/80 text-content-dimmed group-hover/proc:text-content transition-colors shrink-0">
-									<i class="text-sm ti ti-route" aria-hidden="true"></i>
-								</span>
-								<i class="text-sm ti ti-arrow-up-right text-content-dimmed opacity-0 group-hover/proc:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
-							</div>
-							<div class="flex flex-col gap-0.5 min-w-0">
-								<span class="text-[13px] font-medium text-content leading-snug line-clamp-2" x-text="proc.name"></span>
-								<span class="text-xs text-content-dimmed truncate"
-									x-text="proc.description || (proc.step_count === 1 ? `{{ __('1 step')|e('js') }}` : proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
-							</div>
-						</button>
-					</template>
-				</div>
-			</div>
+			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities, autofocus: true, show_disclaimer: false, header_model_controls: true, hide_folder_line: true} %}
 
 			{% include "/snippets/library/work-folder-link-modal.twig" %}
 		</div>
 	</div>
-	<div class="hidden min-h-0 md:block grow basis-0 max-h-[30vh]" x-show="!conversation" aria-hidden="true"></div>
 
 	{# One selection popover for the page: the Canvas panel and every document
 	   rendered in the thread raise the same one. #}

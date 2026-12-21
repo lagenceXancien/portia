@@ -10,14 +10,14 @@
 <div class="hidden min-h-0 flex-col group-data-[key=task]/sidebar:flex grow" data-pane="task" data-testid="task-pane" x-data="taskPane">
 	<div class="flex gap-2 items-center px-4 h-head shrink-0 border-b border-line-dimmed">
 		<template x-if="returnPane">
-			<button type="button" class="inline-flex gap-1 items-center text-xs shrink-0 text-content-dimmed hover:text-content cursor-pointer"
+			<button type="button" class="inline-flex gap-1 items-center h-7 -ms-1.5 px-1.5 rounded-lg text-xs font-medium shrink-0 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer"
 				@click="back()" data-testid="task-pane-back">
 				<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
 				<span>{{ __('Back') }}</span>
 			</button>
 		</template>
 		<i class="text-lg ti" :class="operationalAlert ? 'ti-alert-triangle text-failure' : (agentMission ? 'ti-sparkles text-content-dimmed' : 'ti-square-rounded-check text-content-dimmed')" x-show="!returnPane"></i>
-		<h2 class="text-sm font-normal grow text-content-dimmed" x-show="!returnPane" x-text="operationalAlert ? `{{ __('Alert')|e('js') }}` : (agentMission ? `{{ __('Agent')|e('js') }}` : `{{ p__('heading', 'Task')|e('js') }}`)">{{ p__('heading', 'Task') }}</h2>
+		<h2 class="text-[15px] font-semibold grow text-content" x-show="!returnPane" x-text="operationalAlert ? `{{ __('Alert')|e('js') }}` : (agentMission ? `{{ __('Agent')|e('js') }}` : `{{ p__('heading', 'Task')|e('js') }}`)">{{ p__('heading', 'Task') }}</h2>
 		<span class="grow" x-show="returnPane" x-cloak></span>
 
 		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
@@ -85,7 +85,7 @@
 				<span class="text-xs text-content-dimmed" x-show="operationalAlert.meta?.failed_count > 1" x-text="`{{ __(':count failed calls')|e('js') }}`.replace(':count', operationalAlert.meta.failed_count)"></span>
 			</div>
 
-			<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate">
+			<div class="flex flex-col gap-3 duet-pane-inset">
 				<p class="text-sm text-content break-words" x-text="operationalAlert.summary"></p>
 
 				<template x-if="Array.isArray(operationalAlert.meta?.impacted_processes) && operationalAlert.meta.impacted_processes.length">
@@ -155,7 +155,7 @@
 
 			{# Budget reached: top up / continue, recharge workspace credits, open in Chat, or stop cleanly. #}
 			<template x-if="agentStatus() === 'waiting_budget'">
-				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-budget">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-agent-budget">
 					<span class="flex gap-1.5 items-center text-xs font-semibold text-failure">
 						<i class="ti ti-coins" aria-hidden="true"></i>{{ __('Budget reached') }}
 					</span>
@@ -198,7 +198,7 @@
 
 			{# Agent waiting for tool / action approval. #}
 			<template x-if="agentStatus() === 'waiting_approval'">
-				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-approval">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-agent-approval">
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
 					<template x-if="agentPendingApproval()">
 						<div class="flex flex-col gap-2.5">
@@ -228,7 +228,7 @@
 
 			{# Agent waiting for user answer. #}
 			<template x-if="agentStatus() === 'waiting_user'">
-				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate" data-testid="task-pane-agent-question">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-agent-question">
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your answer') }}</span>
 					<template x-if="agentPendingQuestion() && agentAsked.length">
 						<div class="flex flex-col gap-3">
@@ -259,7 +259,7 @@
 
 			{# Already resumed / done / cancelled. #}
 			<template x-if="!['waiting_budget', 'waiting_approval', 'waiting_user'].includes(agentStatus())">
-				<div class="flex flex-col gap-3 p-3.5 rounded-2xl bg-intermediate">
+				<div class="flex flex-col gap-3 duet-pane-inset">
 					<p class="text-sm text-content-dimmed">{{ __('This Agent is no longer waiting for you.') }}</p>
 					<a class="self-start button button-sm button-outline bg-main" :href="agentHref()" data-testid="task-pane-agent-open-chat">
 						<i class="ti ti-message"></i>{{ p__('button', 'Open in Chat') }}
@@ -338,7 +338,7 @@
 
 			{# A process waits for this answer (approval, choice, designation): given here. #}
 			<template x-if="decision() && task?.status !== 'done'">
-				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-answer">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-answer">
 					<span class="text-xs font-semibold">{{ __('Waiting for your answer') }}</span>
 
 					<template x-if="kind() === 'approval'">
@@ -506,7 +506,7 @@
 
 			{# Other process waits (08/12): event, document, meeting — always clear and actionable from My tasks. #}
 			<template x-if="kind() === 'wait' && task?.metadata?.process_wait_event && task?.status !== 'done' && task?.status !== 'cancelled'">
-				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-wait">
+				<div class="flex flex-col gap-2.5 duet-pane-inset" data-testid="task-pane-wait">
 					<span class="text-xs font-semibold">{{ __('Waiting for an event') }}</span>
 					<p class="text-sm text-content-dimmed" x-text="waitEventLabel()"></p>
 					<a class="self-start button button-sm button-outline bg-main" :href="`/app/work-folders/${task?.folder_id}`">
@@ -516,7 +516,7 @@
 			</template>
 
 			<template x-if="kind() === 'document' && task?.status !== 'done' && task?.status !== 'cancelled'">
-				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-document">
+				<div class="flex flex-col gap-2.5 duet-pane-inset" data-testid="task-pane-document">
 					<span class="text-xs font-semibold">{{ __('Waiting for a document') }}</span>
 					<p class="text-sm text-content-dimmed" x-text="task?.metadata?.process_document_id ? `{{ __('Complete the prepared document, then tick this task.')|e('js') }}` : `{{ __('Add or create the document in the project folder: this step completes automatically.')|e('js') }}`"></p>
 					<template x-if="task?.metadata?.process_document_id">
@@ -534,7 +534,7 @@
 			</template>
 
 			<template x-if="kind() === 'meeting' && task?.status !== 'done' && task?.status !== 'cancelled'">
-				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-meeting">
+				<div class="flex flex-col gap-2.5 duet-pane-inset" data-testid="task-pane-meeting">
 					<span class="text-xs font-semibold">{{ __('Waiting for a meeting') }}</span>
 					<p class="text-xs text-content-dimmed" x-show="meetingDateLabel()" x-text="`{{ __('Planned: :when')|e('js') }}`.replace(':when', meetingDateLabel())"></p>
 					<div class="flex flex-wrap gap-2">
@@ -550,7 +550,7 @@
 
 			{# A process incident (08/12): readable motif, with retry / skip buttons when the step stopped the run. #}
 			<template x-if="incident()">
-				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-incident">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-incident">
 					<span class="flex gap-1.5 items-center text-xs font-semibold text-failure">
 						<i class="ti ti-alert-triangle"></i>{{ __('Process incident') }}
 					</span>
@@ -570,7 +570,7 @@
 
 			{# « Present » step (08/12): delivered live in a meeting (date + note) OR sent via Client Presentation. #}
 			<template x-if="kind() === 'present' && task?.status !== 'done' && task?.status !== 'cancelled'">
-				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-present">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-present">
 					<span class="text-xs font-semibold">{{ __('Deliver the presentation') }}</span>
 					<div class="flex flex-col gap-1">
 						<label class="text-xs text-content-dimmed" for="task-pane-present-date">{{ p__('label', 'Meeting date') }}</label>
@@ -594,7 +594,7 @@
 
 			{# An Agent asks (17/11): its question, its answers to choose from, and room to write one's own. #}
 			<template x-if="question()">
-				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-question">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-question">
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your answer') }}</span>
 					<template x-for="(row, index) in asked" :key="index">
 						<div class="flex flex-col gap-2">
@@ -618,7 +618,7 @@
 
 			{# An Agent working alone waits for an approval (verrou 1, 07/12): what it would do and send, then the decision. #}
 			<template x-if="approval()">
-				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-approval">
+				<div class="flex flex-col gap-3 duet-pane-inset" data-testid="task-pane-approval">
 					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
 					<p class="text-sm font-medium break-words" x-text="approval().action"></p>
 					<ul class="flex flex-col gap-1 text-xs text-content-dimmed" x-show="approval().details.length">
@@ -638,7 +638,7 @@
 
 			{# A task an Agent gave (14/11): done with a few words it reads when it resumes (a name, a decision, a link). #}
 			<template x-if="task?.metadata?.agent_mission && kind() !== 'approval' && task?.status !== 'done' && task?.status !== 'cancelled'">
-				<div class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-agent-reply">
+				<div class="flex flex-col gap-2 duet-pane-inset" data-testid="task-pane-agent-reply">
 					<span class="text-xs font-semibold">{{ __('The Agent waits for this task') }}</span>
 					<label class="sr-only" for="task-pane-agent-reply">{{ __('Your answer for the Agent') }}</label>
 					<textarea id="task-pane-agent-reply" rows="2" class="input input-sm bg-main" maxlength="1000"

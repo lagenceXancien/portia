@@ -3,7 +3,7 @@
    and no interactive card is pending, between the answer and its action bar (.avata-message-footer). #}
 {% set partExpr = partExpr|default('group.part') %}
 <template x-if="followUpItems({{ partExpr }}).length > 0 && isLatestMessage({{ ref }}) && !{{ ref }}.isProcessing && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }}))">
-	<div class="chat-card-actions mt-2 max-w-2xl"
+	<div class="chat-card-actions mt-1.5 max-w-[30.25rem]"
 		data-testid="chat-follow-ups">
 		<template x-for="item in followUpItems({{ partExpr }})" :key="item.id">
 			<div class="contents">

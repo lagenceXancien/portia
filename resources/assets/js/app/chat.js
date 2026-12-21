@@ -2491,6 +2491,15 @@ ${edit.text}`;
                 this.loadLaunchableProcesses();
             }
 
+            if (!this.embedded && !this.brainstorm) {
+                this.$nextTick(() => this.maybeAutoOpenTasksPane());
+                this.$watch(() => this.bottomWorkflowParts.length, (count, prev) => {
+                    if (count > 0 && !prev) {
+                        this.maybeAutoOpenTasksPane(true);
+                    }
+                });
+            }
+
             if (this.embedded) {
                 this._onEditorAskChat = event => this.receiveEditorPrompt(event.detail || {});
                 window.addEventListener('editor-ask-chat', this._onEditorAskChat);
@@ -3929,12 +3938,31 @@ ${edit.text}`;
         },
 
         /**
-         * Chat V2 (23/11): three tabs. The former « Agents at work », « Live », « Tasks » and
-         * « Routines » are all « In progress » now; the header's « Work » button calls openPanel('work').
+         * Duet Tasks drawer: open by default on large desktop (>= 1280px) when showing the
+         * home briefing, an active process, or items awaiting the user, unless closed manually.
+         */
+        maybeAutoOpenTasksPane(forceProcess = false) {
+            if (this.embedded || this.brainstorm || typeof window === 'undefined') return;
+            if (window.innerWidth < 1280 || !window.sidebar?.hasPane?.('work') || window.sidebar.isOpen?.()) return;
+            try {
+                if (sessionStorage.getItem('duet-tasks-pane-closed') === '1') return;
+            } catch { /* private mode */ }
+            const hasWaiting = (Alpine.store('waiting')?.agents?.length || 0) > 0;
+            const shouldOpen = forceProcess || !this.conversation || this.bottomWorkflowParts.length > 0 || hasWaiting;
+            if (!shouldOpen) return;
+            this.panelTab = 'work';
+            window.sidebar.open('work');
+            this.sidebarVersion += 1;
+            this.loadPanel('work');
+        },
+
+        /**
+         * Duet Tasks drawer tabs: `work` (All), `deliverables`, `routines`, and `sources`.
          */
         openPanel(tab = 'work') {
-            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
+            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'routines' }[tab] || tab;
             this.panelTab = key;
+            try { sessionStorage.removeItem('duet-tasks-pane-closed'); } catch { /* private mode */ }
             window.sidebar?.open('work');
             this.sidebarVersion += 1;
             this.loadPanel(key);
@@ -3942,6 +3970,7 @@ ${edit.text}`;
 
         closePanel() {
             if (this.panelOpen()) {
+                try { sessionStorage.setItem('duet-tasks-pane-closed', '1'); } catch { /* private mode */ }
                 window.sidebar?.close();
                 this.sidebarVersion += 1;
             }
@@ -4289,8 +4318,7 @@ ${edit.text}`;
             if (tab === 'deliverables') {
                 return this.fetchDeliverables();
             }
-            if (tab === 'work') {
-                // Its Routines line counts them; the list folds out on demand.
+            if (tab === 'work' || tab === 'routines') {
                 return this.fetchAutomations();
             }
             return Promise.resolve();
@@ -5963,6 +5991,31 @@ ${edit.text}`;
 
             // Clear selection
             window.getSelection().removeAllRanges();
+        },
+
+        replyToMessage(message) {
+            const raw = this.messagePlainText(message).replace(/\s+/g, ' ').trim();
+            if (!raw) {
+                return;
+            }
+            this.quote = raw.length > 220 ? `${raw.slice(0, 217)}…` : raw;
+            this.$nextTick(() => {
+                this.$refs.prompt?.focus();
+            });
+        },
+
+        formatMessageTime(message) {
+            const raw = message?.created_at;
+            if (!raw) {
+                return '';
+            }
+            const date = typeof raw === 'number'
+                ? new Date(raw < 1e12 ? raw * 1000 : raw)
+                : new Date(raw);
+            if (Number.isNaN(date.getTime())) {
+                return '';
+            }
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         },
 
         regenerate(message, model = null, assistant = null) {
