@@ -55523,3 +55523,9 @@ msgstr "L’Agent a fait sa part et attend la suite"
 msgctxt "process"
 msgid "The Agent has finished, what follows is on its way"
 msgstr "L’Agent a fini, la suite arrive"
+
+msgid "This conversation"
+msgstr "Cette conversation"
+
+msgid "Another conversation"
+msgstr "Autre conversation"

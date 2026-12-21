@@ -108,6 +108,12 @@ export function agentsWaitingView() {
             return __('Did not finish');
         },
 
+        /** Whose conversation a waiting row is (21/12): one from another chat read as this chat's stale state. */
+        where(row, current) {
+            if (!row.conversation_id) { return ''; }
+            return row.conversation_id === current ? __('This conversation') : __('Another conversation');
+        },
+
         when(row) {
             const at = (row.finished_at || row.created_at) * 1000;
             return new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' });
