@@ -183,39 +183,56 @@
 							{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
 						</div>
 					</template>
-					<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+					<div class="duet-doc-grid">
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
-							<div class="inline-flex items-center gap-1 max-w-full group/deliv"
-								x-data="{ get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }">
-								<button type="button" class="duet-artifact-link" @click="openDeliverable(file)">
-									<span class="duet-artifact-thumb" aria-hidden="true">
-										<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="object-cover size-full"></template>
-										<template x-if="file.object != 'image_file'"><i class="text-[11px] ti" :class="deliverableType(file).icon"></i></template>
-									</span>
-									<span class="duet-artifact-link-title truncate" x-text="file.name"></span>
-									<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="[deliverableType(file).label, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · ')"></span>
+							<div class="duet-doc-card overflow-visible group/deliv"
+								x-data="{ menuOpen: false, get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }"
+								@click.outside="menuOpen = false">
+								<button type="button" class="duet-doc-card-trigger" @click="openDeliverable(file)">
+									<div class="duet-doc-preview rounded-t-[15px]" aria-hidden="true">
+										<template x-if="file.object == 'image_file'">
+											<img :src="file.url" alt="" class="object-cover size-full rounded-t-[10px] relative z-1">
+										</template>
+										<template x-if="file.object != 'image_file'">
+											<div class="duet-doc-sheet">
+												<div class="duet-doc-sheet-title" x-text="(file.name || '').replace(/\.(md|txt|html|docx?|pdf|csv|json)$/i, '').replace(/[-_]+/g, ' ')"></div>
+												<div class="duet-doc-sheet-excerpt" x-text="((group.answer || []).map(p => p.text || '').join(' ')).replace(/[#*`>\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 150)"></div>
+											</div>
+										</template>
+									</div>
 								</button>
-								<div class="relative shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
-									<button type="button" class="flex justify-center items-center rounded-md size-6 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-sm ti ti-dots" aria-hidden="true"></i></button>
-									<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
-										<ul>
-											<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
-											<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
-												<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
-											</template>
-											<template x-if="file.documentId && file.operations?.includes('edit') && (!file.canvasArtifactId || !$store.canvas?.isAvailable)">
-												<li><a class="menu-item" :href="`/app/editor/${file.documentId}`" @click="markOpened(file)"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit in the editor') }}</a></li>
-											</template>
-											<template x-if="file.libraryItemId && file.operations?.includes('image_studio')">
-												<li><a class="menu-item" @click="markOpened(file)" :href="`/app/imagine/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-photo" aria-hidden="true"></i>{{ __('Image Studio') }}</a></li>
-											</template>
-											<template x-if="file.libraryItemId && file.operations?.includes('video_studio')">
-												<li><a class="menu-item" @click="markOpened(file)" :href="`/app/video/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-movie" aria-hidden="true"></i>{{ __('Video Studio') }}</a></li>
-											</template>
-											<template x-if="shareable">
-												<li><button type="button" class="menu-item" @click="confirmShare(thread(), shareable)"><i class="ti ti-users" aria-hidden="true"></i>{{ __('Share in the workspace') }}</button></li>
-											</template>
-										</ul>
+								<div class="duet-doc-footer rounded-b-[15px]">
+									<button type="button" class="flex items-center gap-3 min-w-0 grow text-start cursor-pointer" @click="openDeliverable(file)">
+										<span class="duet-doc-icon" aria-hidden="true">
+											<i class="ti" :class="deliverableType(file).icon"></i>
+										</span>
+										<span class="min-w-0 grow">
+											<span class="block truncate text-[13.5px] font-semibold text-content" x-text="file.name"></span>
+											<span class="block truncate text-xs text-content-dimmed" x-text="[deliverableType(file).label, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · ')"></span>
+										</span>
+									</button>
+									<div class="relative shrink-0">
+										<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click.stop="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
+										<div class="w-60 menu menu-tr" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
+											<ul>
+												<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+												<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
+													<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
+												</template>
+												<template x-if="file.documentId && file.operations?.includes('edit') && (!file.canvasArtifactId || !$store.canvas?.isAvailable)">
+													<li><a class="menu-item" :href="`/app/editor/${file.documentId}`" @click="markOpened(file)"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit in the editor') }}</a></li>
+												</template>
+												<template x-if="file.libraryItemId && file.operations?.includes('image_studio')">
+													<li><a class="menu-item" @click="markOpened(file)" :href="`/app/imagine/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-photo" aria-hidden="true"></i>{{ __('Image Studio') }}</a></li>
+												</template>
+												<template x-if="file.libraryItemId && file.operations?.includes('video_studio')">
+													<li><a class="menu-item" @click="markOpened(file)" :href="`/app/video/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-movie" aria-hidden="true"></i>{{ __('Video Studio') }}</a></li>
+												</template>
+												<template x-if="shareable">
+													<li><button type="button" class="menu-item" @click="confirmShare(thread(), shareable)"><i class="ti ti-users" aria-hidden="true"></i>{{ __('Share in the workspace') }}</button></li>
+												</template>
+											</ul>
+										</div>
 									</div>
 								</div>
 							</div>

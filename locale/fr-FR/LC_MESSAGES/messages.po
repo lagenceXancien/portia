@@ -55573,4 +55573,8 @@ msgstr ":count autres processus en cours"
 msgid "Hide other processes"
 msgstr "Replier les autres processus"
 
+msgid "Click to open and read this document in the side panel."
+msgstr "Cliquez pour ouvrir et lire ce document dans le panneau latéral."
+
+
 

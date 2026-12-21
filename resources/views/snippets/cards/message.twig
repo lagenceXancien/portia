@@ -16,6 +16,19 @@
 	<template x-if="!{{ ref }}.timeline_event">
 	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-choice="{{ ref }}.process_user_action ? '1' : null" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
 		editing: false,
+		actionsTop: null,
+		actionsEnd: null,
+
+		alignFloatingActions() {
+			if ({{ ref }}.role !== 'assistant') return;
+			const body = $el.querySelector(':scope > .avata-message-body');
+			const bubble = body?.querySelector('.message-text');
+			if (!body || !bubble) return;
+			const bodyRect = body.getBoundingClientRect();
+			const bubbleRect = bubble.getBoundingClientRect();
+			this.actionsTop = Math.max(0, Math.round(bubbleRect.top - bodyRect.top - 10));
+			this.actionsEnd = Math.max(8, Math.round(bodyRect.right - bubbleRect.right + 8));
+		},
 
 		/* Generations no media card already draws (history written before the
 		   card existed, or a pruned tool part), so none is shown twice. */
@@ -61,7 +74,7 @@
 				index: Math.max(images.findIndex(i => i.src === file.url), 0),
 			});
 		},
-	}" :data-editing="editing ? true : null">
+	}" :data-editing="editing ? true : null" @mouseenter="alignFloatingActions()" @focusin="alignFloatingActions()">
 		<div class="avata-message-avatar sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
 				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
@@ -879,25 +892,32 @@
 										</div>
 									</template>
 
-									<div class="flex flex-wrap gap-x-4 gap-y-1.5" x-show="group.panel.length > 0">
+									<div class="duet-doc-grid" x-show="group.panel.length > 0">
 									<template x-for="(card, cardIdx) in group.panel" :key="card.id || cardIdx">
-										{# Claude Duet inline deliverable link: mini 19x15 page thumbnail + accent blue title, opens Split Pane Canvas. #}
-										<button type="button"
-											class="duet-artifact-link group/artifact"
-											data-testid="canvas-artifact-link"
-											:disabled="card.pending === true"
-											@click="openCanvas(card)">
-											<span class="duet-artifact-thumb" aria-hidden="true">
-												<i class="text-[11px] ti" :class="[({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[card.format] || 'ti-code', card.pending && 'shimmer']"></i>
-											</span>
-											<span class="duet-artifact-link-title truncate" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></span>
-											<template x-if="card.pending">
-												<span class="text-xs font-normal text-content-dimmed shimmer shrink-0">{{ __('Writing...') }}</span>
-											</template>
-											<template x-if="!card.pending">
-												<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`"></span>
-											</template>
-										</button>
+										{# Claude Duet Document Preview Card: sky-blue backdrop, stacked serif paper sheet, pastel blue icon footer. #}
+										<div class="duet-doc-card group/artifact">
+											<button type="button"
+												class="duet-doc-card-trigger"
+												data-testid="canvas-artifact-link"
+												:disabled="card.pending === true"
+												@click="openCanvas(card)">
+												<div class="duet-doc-preview" aria-hidden="true">
+													<div class="duet-doc-sheet">
+														<div class="duet-doc-sheet-title" x-text="(card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)).replace(/\.(md|txt|html|docx?)$/i, '')"></div>
+														<div class="duet-doc-sheet-excerpt" x-text="card.pending ? `{{ __('Writing...') }}` : (card.excerpt || card.summary || `{{ __('Click to open and read this document in the side panel.') }}`)"></div>
+													</div>
+												</div>
+												<div class="duet-doc-footer">
+													<span class="duet-doc-icon" aria-hidden="true">
+														<i class="ti" :class="[({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo'})[card.format] || 'ti-code', card.pending && 'shimmer']"></i>
+													</span>
+													<span class="min-w-0 grow">
+														<span class="block truncate text-[13.5px] font-semibold text-content" x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></span>
+														<span class="block truncate text-xs text-content-dimmed" x-text="card.pending ? `{{ __('Writing...') }}` : (({markdown: `{{ __('Text') }}`, html: `{{ __('Web page') }}`, svg: `{{ __('Image') }}`})[card.format] || card.language || `{{ __('Code') }}`)"></span>
+													</span>
+												</div>
+											</button>
+										</div>
 									</template>
 									</div>
 								</div>
@@ -1135,19 +1155,29 @@
 				</p>
 			</template>
 
-			{# Agent deliverables rendered as Duet inline accent links, opening straight in the Split Pane Canvas. #}
+			{# Agent deliverables rendered as Claude Duet Document Preview Cards, opening straight in Split Pane Canvas. #}
 			<template x-if="!editing && ({{ ref }}.deliverables || []).length > 0">
-				<div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-1" data-testid="agent-deliverables">
+				<div class="duet-doc-grid" data-testid="agent-deliverables">
 					<template x-for="doc in ({{ ref }}.deliverables || [])" :key="doc.id">
 						<a :href="doc.href || `/app/editor/${doc.id}`"
 							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }"
-							class="duet-artifact-link group/artifact"
+							class="duet-doc-card hover:no-underline group/artifact"
 							data-testid="agent-deliverable-card">
-							<span class="duet-artifact-thumb" aria-hidden="true">
-								<i class="text-[11px] ti ti-file-text"></i>
-							</span>
-							<span class="duet-artifact-link-title truncate" x-text="doc.title"></span>
-							<span class="text-xs font-normal text-content-dimmed shrink-0" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
+							<div class="duet-doc-preview" aria-hidden="true">
+								<div class="duet-doc-sheet">
+									<div class="duet-doc-sheet-title" x-text="(doc.title || '').replace(/\.(md|txt|html|docx?)$/i, '')"></div>
+									<div class="duet-doc-sheet-excerpt" x-text="doc.excerpt || messagePlainText({{ ref }}).replace(/\s+/g, ' ').trim().slice(0, 140)"></div>
+								</div>
+							</div>
+							<div class="duet-doc-footer">
+								<span class="duet-doc-icon" aria-hidden="true">
+									<i class="ti ti-file-text"></i>
+								</span>
+								<span class="min-w-0 grow">
+									<span class="block truncate text-[13.5px] font-semibold text-content" x-text="doc.title"></span>
+									<span class="block truncate text-xs text-content-dimmed" x-text="doc.subtitle || '{{ __('Report')|e('js') }}'"></span>
+								</span>
+							</div>
 						</a>
 					</template>
 				</div>
@@ -1214,9 +1244,11 @@
 								</div>
 							</template>
 
-							{# Claude Duet floating corner toolbar pill (appears on hover/focus or while menu is open, only on messages with text content). #}
+							{# Claude Duet floating corner toolbar pill: pinned directly to the bubble corner (assistant) or left of user bubble,
+							   with an invisible hover bridge so moving the cursor onto it never closes it. #}
 							<div class="duet-floating-actions"
 								data-testid="duet-floating-actions"
+								:style="({{ ref }}.role == 'assistant' && actionsTop !== null) ? `--duet-actions-top: ${actionsTop}px; --duet-actions-end: ${actionsEnd}px;` : ''"
 								x-show="messagePlainText({{ ref }}).trim().length > 0"
 								:class="moreOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none group-hover/message:opacity-100 group-hover/message:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'">
 								<template x-if="{{ ref }}.role == 'assistant'">

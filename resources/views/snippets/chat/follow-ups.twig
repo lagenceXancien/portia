@@ -1,11 +1,11 @@
-{# Follow-up actions (LLM-suggested, server-verified), shown as the buttons of an action card (18/12): the
-   main one in full, the others quiet. Rendered only on the latest assistant message once streaming finishes
-   and no interactive card is pending, between the answer and its action bar (.avata-message-footer). #}
+{# Follow-up actions (LLM-suggested, server-verified): quiet Duet suggestion chips, capped at 2
+   non-choice items so the thread never looks cluttered with heavy stacked buttons. Rendered only on
+   the latest assistant message once streaming finishes and no interactive card is pending. #}
 {% set partExpr = partExpr|default('group.part') %}
 <template x-if="followUpItems({{ partExpr }}).length > 0 && isLatestMessage({{ ref }}) && !{{ ref }}.isProcessing && !isAnswerable({{ ref }}) && !(typeof hasPendingAgentWork === 'function' && hasPendingAgentWork({{ ref }}))">
-	<div class="chat-card-actions mt-1.5 max-w-[30.25rem]"
+	<div class="chat-card-actions duet-follow-ups mt-2 max-w-[36rem]"
 		data-testid="chat-follow-ups">
-		<template x-for="item in followUpItems({{ partExpr }})" :key="item.id">
+		<template x-for="item in (followUpItems({{ partExpr }}).some(i => i.kind === 'process_choose') ? followUpItems({{ partExpr }}) : followUpItems({{ partExpr }}).slice(0, 2))" :key="item.id">
 			<div class="contents">
 				<template x-if="item.kind === 'link'">
 					<a :href="item.href"
