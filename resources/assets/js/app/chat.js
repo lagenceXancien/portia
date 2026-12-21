@@ -2280,7 +2280,7 @@ export function chat() {
         },
 
         showScrollButton: false,
-        scrollThreshold: 100,
+        scrollThreshold: 180,
 
         init() {
             services.forEach(service => {
@@ -3937,6 +3937,19 @@ ${edit.text}`;
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
 
+        /** Reactive check for any open right pane (Tasks, Canvas, Details, Task). */
+        anyPanelOpen() {
+            void this.sidebarVersion;
+            return Boolean(document.documentElement.dataset.sidebar);
+        },
+
+        /** Reactive check for whether the wide Split Pane Canvas is open. */
+        canvasOpen() {
+            void this.sidebarVersion;
+            return Boolean(document.documentElement.dataset.sidebar)
+                && document.getElementById('sidebar')?.dataset.key === 'canvas';
+        },
+
         /**
          * Duet Tasks drawer: open by default on large desktop (>= 1280px) when showing the
          * home briefing, an active process, or items awaiting the user, unless closed manually.
@@ -4099,15 +4112,17 @@ ${edit.text}`;
             );
         },
 
-        /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
+        /** Plain-language progress lines for the right side pane (no raw shell dump or 20-line prose walls). */
         agentStepsOf(thread) {
             if (!thread) return [];
             const parts = (thread.boundMessage?.parts || []).filter(part => part.step && part.type !== 'thinking');
             return parts.map(part => {
-                const text = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const rawText = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const isLongNote = part.type !== 'tool' && part.type !== 'instruction' && rawText.length > 160;
+                const text = isLongNote ? `${rawText.slice(0, 140).replace(/\s+\S*$/, '')}…` : rawText;
                 const rawDetail = part.type === 'tool'
                     ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n').trim()
-                    : '';
+                    : (isLongNote ? rawText : '');
                 // Skip redundant "Détails" fold when the detail merely repeats the step label.
                 const detail = rawDetail && rawDetail !== text ? rawDetail : '';
                 return {
@@ -5469,8 +5484,9 @@ ${edit.text}`;
             if (!this.contentElement) return;
 
             const { scrollHeight, scrollTop, clientHeight } = this.contentElement;
+            const scrollable = scrollHeight - clientHeight > 220;
             const atBottom = scrollHeight - scrollTop - clientHeight < this.scrollThreshold;
-            this.showScrollButton = !atBottom && !!this.conversation && this.tree.length > 0;
+            this.showScrollButton = scrollable && !atBottom && !!this.conversation && this.tree.length > 0;
         },
 
         measurePinnedBarOffset() {

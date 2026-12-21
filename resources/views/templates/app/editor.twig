@@ -826,9 +826,9 @@ conversation,
 						<div class="sticky bottom-0 z-40 mt-auto shrink-0">
 							<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
-							<div class="relative bg-main px-5 pb-3">
-								{# Only the editor owns contextEnabled/toggleContext(). #}
-								{% include "snippets/chat/composer.twig" with {show_document_context: true, studio_mode: true, composer_testid: 'editor-chat'} %}
+							<div class="relative bg-main px-5 pb-1">
+								{# Only the editor owns contextEnabled/toggleContext(); Model/Effort live in the side-chat header for Duet parity. #}
+								{% include "snippets/chat/composer.twig" with {show_document_context: true, studio_mode: true, composer_testid: 'editor-chat', header_model_controls: true, hide_folder_line: true} %}
 							</div>
 						</div>
 						{% include "snippets/chat/modals.twig" %}

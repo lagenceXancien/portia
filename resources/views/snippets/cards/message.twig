@@ -1321,7 +1321,7 @@
 										<div class="avata-message-meta mt-1 pt-1.5 px-2.5 pb-1 border-t border-line-dimmed flex items-center justify-between gap-2 text-[11px] text-content-dimmed"
 											x-show="({{ ref }}.role == 'assistant' && {{ ref }}.model) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
 											<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
-												<span class="truncate" x-text="findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model"></span>
+												<span class="truncate" x-text="{{ ref }}.model === 'agent' ? '{{ __('Agent')|e('js') }}' : (findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model)"></span>
 											</template>
 											<span class="shrink-0 ms-auto tabular-nums" x-show="typeof formatMessageTime === 'function' && formatMessageTime({{ ref }})" x-text="typeof formatMessageTime === 'function' ? formatMessageTime({{ ref }}) : ''"></span>
 										</div>

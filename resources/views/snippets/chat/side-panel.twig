@@ -1,7 +1,7 @@
 {# Claude Duet Tasks drawer (Lot 4): 48px header, pill tabs (All / Deliverables / Routines / Sources),
    20px SVG status rings, serene 55px flat rows, and drill-in views for focused Agents and Process Phases. #}
 {% set tabs = {
-	work: __('All'),
+	work: p__('tab', 'All'),
 	deliverables: __('Deliverables'),
 	routines: __('Routines'),
 	sources: __('Sources'),
@@ -10,14 +10,6 @@
 <div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed -mx-4 px-4">
 	<h2 class="text-[15px] font-semibold text-content tracking-[-0.01em]">{{ __('Tasks') }}</h2>
 	<div class="flex gap-1.5 items-center ms-auto">
-		<template x-if="agentStack.length">
-			<div class="flex gap-1 items-center">
-				<template x-for="agent in agentStack" :key="agent.id">
-					<x-avatar class="avatar-xs opacity-85" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
-						x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name"></x-avatar>
-				</template>
-			</div>
-		</template>
 		<button type="button"
 			class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-chat-ink-5 hover:text-content cursor-pointer"
 			aria-label="{{ p__('label', 'Close') }}"
@@ -84,7 +76,22 @@
 {% endmacro %}
 {% import _self as agentsUi %}
 <div class="flex flex-col gap-2.5 pb-4" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak
-	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" @task-changed.window="loaded && load()" data-testid="agents-at-work">
+	x-data="agentsAtWork" x-effect="if (panelTab === 'work' && panelOpen()) { load(); }" @task-changed.window="loaded && load()" data-testid="agents-at-work">
+	{# Crisp Duet loading skeleton while initial tasks/missions load so the drawer never appears blank. #}
+	<template x-if="!loaded">
+		<div class="flex flex-col gap-2 pt-1" aria-busy="true" data-testid="work-loading-skeleton">
+			<div class="h-3.5 w-20 rounded loading mx-2 mb-1"></div>
+			<template x-for="i in [1, 2, 3]" :key="'sk-' + i">
+				<div class="flex items-center gap-2.5 px-2.5 py-2.5">
+					<span class="size-5 rounded-full loading shrink-0"></span>
+					<span class="flex flex-col gap-1.5 grow min-w-0">
+						<span class="h-3.5 rounded loading" :class="i === 1 ? 'w-4/5' : (i === 2 ? 'w-3/5' : 'w-2/3')"></span>
+						<span class="h-2.5 w-1/2 rounded loading"></span>
+					</span>
+				</div>
+			</template>
+		</div>
+	</template>
 	<template x-if="yours().length">
 		<details open class="chat-pane-group">
 			<summary>{{ __('Your turn') }} <span class="font-normal tabular-nums" x-text="'· ' + yours().length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
@@ -267,15 +274,32 @@
 				</div>
 			</template>
 
-			{# Deliverables produced by this Agent. #}
-			<template x-for="file in (view?.thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
-				<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line transition-colors">
-					<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="w-full"></template>
-					<template x-if="file.media == 'video'"><video :src="file.url" controls playsinline preload="metadata" class="w-full"></video></template>
-					<template x-if="file.object != 'image_file' && file.media != 'video'">
-						<span class="flex gap-2.5 items-center p-2.5 text-[13px] text-duet-link hover:underline"><i class="ti ti-file-text shrink-0" aria-hidden="true"></i><span class="truncate font-medium" x-text="file.name"></span></span>
+			{# Deliverables produced by this Agent — Duet inline link style, opening straight in Split Pane Canvas. #}
+			<template x-if="(view?.thread?.boundMessage?.files || []).some(f => f.agent)">
+				<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed">
+					<template x-for="file in (view?.thread?.boundMessage?.files || []).filter(f => f.agent).slice(-3).reverse()" :key="'follow-' + file.url">
+						<div>
+							<template x-if="file.object == 'image_file'">
+								<a :href="file.url" target="_blank" class="block overflow-hidden rounded-xl border border-line-dimmed hover:border-line transition-colors">
+									<img :src="file.url" alt="" class="w-full">
+								</a>
+							</template>
+							<template x-if="file.media == 'video'">
+								<video :src="file.url" controls playsinline preload="metadata" class="w-full rounded-xl border border-line-dimmed"></video>
+							</template>
+							<template x-if="file.object != 'image_file' && file.media != 'video'">
+								<button type="button"
+									class="duet-artifact-link w-full"
+									@click="if ($store.canvas?.isAvailable && file.documentId) { $store.canvas.openDocument(file.documentId, file.name); } else if ($store.canvas?.isAvailable && file.canvasArtifactId) { openCanvas({ id: file.canvasArtifactId, title: file.name }); } else { window.open(file.url, '_blank', 'noopener'); }">
+									<span class="duet-artifact-thumb" aria-hidden="true">
+										<i class="text-[11px] ti ti-file-text"></i>
+									</span>
+									<span class="duet-artifact-link-title truncate" x-text="file.name"></span>
+								</button>
+							</template>
+						</div>
 					</template>
-				</a>
+				</div>
 			</template>
 		</div>
 	</template>
@@ -520,7 +544,20 @@
 				x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></button>
 		</article>
 	</template>
-	<div class="flex flex-col gap-2.5 items-center py-10 px-3 text-center" x-show="panelAutomationsLoaded && !panelAutomations.length">
+	{# When this conversation itself was spawned by an existing Routine, surface it here instead of claiming none exists. #}
+	<template x-if="panelAutomationsLoaded && !panelAutomations.length && conversationAgentThreads.some(t => t.mission?.routine_id)">
+		<a href="app/routines" class="chat-pane-row" data-testid="work-originating-routine">
+			<span class="grid place-items-center size-5 shrink-0" aria-hidden="true">
+				<i class="ti ti-repeat text-base text-duet-review"></i>
+			</span>
+			<div class="min-w-0 grow">
+				<p class="text-[13.5px] leading-[18px] font-medium truncate text-content" x-text="conversation?.title || '{{ __('Routine')|e('js') }}'"></p>
+				<p class="text-[12.5px] leading-[17px] mt-0.5 truncate text-duet-review font-medium">{{ __('View routine') }}</p>
+			</div>
+			<span class="duet-pane-btn">{{ __('Open') }}</span>
+		</a>
+	</template>
+	<div class="flex flex-col gap-2.5 items-center py-10 px-3 text-center" x-show="panelAutomationsLoaded && !panelAutomations.length && !conversationAgentThreads.some(t => t.mission?.routine_id)">
 		<i class="ti ti-clock-play text-2xl text-content-dimmed/70" aria-hidden="true"></i>
 		<p class="text-xs text-content-dimmed leading-relaxed max-w-[16rem]">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
 	</div>

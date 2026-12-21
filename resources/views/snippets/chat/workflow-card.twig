@@ -4,7 +4,14 @@
      opening the right Tasks/Process pane. Hairline 2px progress track along bottom edge.
    - Inline (`docked: false`): soft `.duet-ask-card` surface aligned with the conversation stream. #}
 {% set isDocked = docked|default(false) %}
-<div x-data="workflowCard(group.part, Boolean(group.folded))" :data-live="Boolean(run) && !isPast(run)" :data-past="Boolean(run) && isPast(run)" class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}" data-testid="workflow">
+<div x-data="workflowCard(group.part, Boolean(group.folded))"
+	x-effect="Boolean(run); Boolean(loading); Boolean(run && isPast(run)); $dispatch('dock-sync')"
+	:data-live="Boolean(run) && !isPast(run)"
+	:data-past="Boolean(run) && isPast(run)"
+	:data-loading="!run && loading"
+	:data-unavailable="!run && !loading"
+	class="{{ isDocked ? 'mb-2 text-xs' : 'mt-3 -ms-8 text-sm max-w-2xl w-full' }}"
+	data-testid="workflow">
 	<div class="w-full min-w-0" data-testid="workflow-card" :aria-label="run ? run.name : launchedName">
 		<template x-if="!run && loading">
 			<div class="{{ isDocked ? 'duet-process-pill px-3.5 py-2.5' : 'duet-ask-card max-w-2xl' }} flex flex-col gap-1.5">
@@ -24,7 +31,7 @@
 			<div class="{{ isDocked ? 'duet-process-pill' : 'duet-ask-card max-w-2xl p-0 gap-0 overflow-hidden' }} flex flex-col w-full"
 				data-testid="workflow-unified-card">
 				{% if isDocked %}
-					{# Slim 1-line Duet capsule: status ring + title + live/progress + Your turn toggle + Phases button #}
+					{# Slim 1-line Duet capsule: status ring + title + compact progress + Your turn toggle + Phases button #}
 					<div class="flex items-center gap-1 min-h-[40px] px-2 py-1 min-w-0">
 						<button type="button"
 							class="flex items-center gap-2 min-w-0 grow text-start rounded-lg px-1.5 py-1 hover:bg-chat-ink-5 transition-colors cursor-pointer"
@@ -32,11 +39,11 @@
 							data-testid="workflow-progress-summary">
 							<span class="flex items-center gap-2 min-w-0 grow" data-testid="workflow-speaker">
 								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
-								<span class="font-medium text-[13px] text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
-								<span class="hidden sm:inline text-xs text-content-dimmed truncate"
+								<span class="font-medium text-[13px] text-content truncate min-w-0" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+								<span class="hidden md:inline text-xs text-content-dimmed shrink-0 tabular-nums"
 									x-show="yourTurnItems(run).length > 0 || isPast(run) || !liveSummary(run)"
-									x-text="'· ' + summaryLine(run)"></span>
-								<span class="hidden sm:inline text-xs truncate"
+									x-text="`· ${progress(run).done}/${progress(run).total}`"></span>
+								<span class="hidden sm:inline text-xs truncate min-w-0"
 									x-show="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)"
 									:class="agentAsksMe(run) ? 'font-medium text-duet-waiting' : 'text-content-dimmed'"
 									data-testid="workflow-live-line"
@@ -46,7 +53,7 @@
 
 						<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
 							<button type="button"
-								class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-duet-waiting/10 hover:bg-duet-waiting/15 text-xs font-medium text-duet-waiting shrink-0 transition-colors cursor-pointer max-w-[46%]"
+								class="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-duet-waiting/10 hover:bg-duet-waiting/15 text-xs font-medium text-duet-waiting shrink-0 transition-colors cursor-pointer max-w-[40%] sm:max-w-[38%]"
 								@click="actionsOpen = !actionsOpen"
 								:aria-expanded="actionsOpen.toString()"
 								data-testid="workflow-compact-toggle">
@@ -57,19 +64,23 @@
 						</template>
 
 						<button type="button"
-							class="inline-flex items-center gap-0.5 h-7 px-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 shrink-0 transition-colors cursor-pointer"
-							:class="yourTurnItems(run).length > 0 && 'max-sm:hidden'"
+							class="inline-flex items-center gap-0.5 h-7 px-1.5 sm:px-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 shrink-0 transition-colors cursor-pointer"
+							aria-label="{{ __('Phases') }}"
+							x-tooltip.raw="{{ __('Phases') }}"
 							@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })">
-							<span>{{ __('Phases') }}</span>
-							<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
+							<span class="max-sm:sr-only">{{ __('Phases') }}</span>
+							<i class="ti ti-list-details text-sm sm:hidden" aria-hidden="true"></i>
+							<i class="ti ti-chevron-right text-xs max-sm:hidden" aria-hidden="true"></i>
 						</button>
 					</div>
 
-					<span class="block overflow-hidden h-[2px] w-full bg-line-dimmed/60" aria-hidden="true">
-						<span class="block h-full transition-all duration-300"
-							:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-duet-waiting' : 'bg-failure') : (isPast(run) ? 'bg-duet-review' : 'bg-duet-running')"
-							:style="`width: ${progress(run).percent}%`"></span>
-					</span>
+					<div class="px-3 pb-1" aria-hidden="true">
+						<span class="block overflow-hidden h-[2px] w-full rounded-full bg-line-dimmed/60">
+							<span class="block h-full rounded-full transition-all duration-300"
+								:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-duet-waiting' : 'bg-failure') : (isPast(run) ? 'bg-duet-review' : 'bg-duet-running')"
+								:style="`width: ${progress(run).percent}%`"></span>
+						</span>
+					</div>
 				{% else %}
 					<button type="button"
 						class="flex flex-col gap-2 px-4 py-3 hover:bg-chat-ink-5 w-full text-start transition-colors cursor-pointer"

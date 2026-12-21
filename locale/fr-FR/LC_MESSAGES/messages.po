@@ -55560,3 +55560,17 @@ msgstr "Un point demande votre attention aujourd’hui :"
 msgid ":count items await your attention today:"
 msgstr ":count points demandent votre attention aujourd’hui :"
 
+msgctxt "duet-task"
+msgid "Start"
+msgstr "Démarrer"
+
+msgid "1 other process running"
+msgstr "1 autre processus en cours"
+
+msgid ":count other processes running"
+msgstr ":count autres processus en cours"
+
+msgid "Hide other processes"
+msgstr "Replier les autres processus"
+
+

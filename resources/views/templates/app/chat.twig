@@ -164,8 +164,12 @@ chat(
 							<div class="flex flex-col gap-2.5">
 								<h1 class="font-primary text-[15px] font-semibold text-content tracking-[-0.01em]">{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
 
+								{# Subtle placeholder while waiting items load so the greeting never flashes then jumps. #}
+								<div class="h-5 w-60 rounded loading" x-show="!$store.waiting?.loaded" aria-hidden="true"></div>
+
 								<p class="text-[14.5px] leading-[22px] text-content/90"
-									x-show="!($store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) > 0)">
+									x-show="$store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) === 0"
+									x-cloak>
 									{{ __('What are we moving forward today?') }}
 								</p>
 
@@ -266,7 +270,7 @@ chat(
 										<span class="block text-[12.5px] text-content-dimmed truncate"
 											x-text="proc.description || (proc.step_count === 1 ? `{{ __('1 step')|e('js') }}` : proc.step_count ? `{{ __(':count steps')|e('js') }}`.replace(':count', proc.step_count) : '')"></span>
 									</span>
-									<span class="duet-pane-btn">{{ __('Start') }}</span>
+									<span class="duet-pane-btn">{{ p__('duet-task', 'Start') }}</span>
 								</button>
 							</template>
 						</div>
@@ -313,7 +317,7 @@ chat(
 						</div>
 					</template>
 
-					<div class="flex flex-col gap-3 md:gap-4 mt-4 pb-10"
+					<div class="flex flex-col gap-3 md:gap-4 mt-4 pb-14"
 						@connector-view:message.window="sendFromInterface($event.detail)">
 						<template x-for="(node, index) in tree" :key="node.children[node.index]?.id">
 							{# Le dernier échange réserve une hauteur d'écran pendant la
@@ -495,12 +499,37 @@ chat(
 				</div>
 			</template>
 
-			{# Slim Duet Process pill docked cleanly above the 44px composer (starts folded so the thread keeps full height). #}
+			{# Slim Duet Process pill docked cleanly above the 44px composer (starts folded so the thread keeps full height).
+			   When multiple live runs exist in one thread, keep only the newest expanded and fold older ones behind a 1-line toggle. #}
 			<template x-if="!pendingQuestions && bottomWorkflowParts.length > 0">
-				{# Several runs in one conversation (21/12): the ones under way show; a finished one only when none is, and then the latest. #}
-				<div class="flex flex-col [&:has([data-live])_[data-past]]:hidden [&>div:not(:last-child)_[data-past]]:hidden" data-testid="workflow-bottom-dock">
+				<div class="flex flex-col [&:has([data-live])_[data-past]]:hidden [&:has([data-live])_[data-loading]]:hidden [&:has([data-live])_[data-unavailable]]:hidden [&>div:not(:last-child)_[data-past]]:hidden"
+					:class="!showAllRuns && 'duet-dock-collapsed'"
+					data-testid="workflow-bottom-dock"
+					x-data="{
+						showAllRuns: false,
+						liveCount: 0,
+						syncLive() {
+							const items = [...this.$el.querySelectorAll('[data-dock-item]')];
+							const live = items.filter(el => el.querySelector('[data-testid=workflow][data-live]'));
+							this.liveCount = live.length;
+							items.forEach(el => el.removeAttribute('data-dock-extra'));
+							if (live.length > 1) {
+								live.slice(0, -1).forEach(el => el.setAttribute('data-dock-extra', '1'));
+							}
+						}
+					}"
+					@dock-sync="syncLive()">
+					<button type="button"
+						x-show="liveCount > 1"
+						x-cloak
+						@click="showAllRuns = !showAllRuns"
+						class="self-start inline-flex items-center gap-1.5 mb-1.5 px-2.5 h-6 rounded-full bg-chat-ink-5 hover:bg-chat-ink-7 text-[11.5px] font-medium text-content-dimmed hover:text-content transition-colors cursor-pointer"
+						data-testid="workflow-dock-more">
+						<span x-text="showAllRuns ? '{{ __('Hide other processes')|e('js') }}' : (liveCount === 2 ? '{{ __('1 other process running')|e('js') }}' : '{{ __(':count other processes running')|e('js') }}'.replace(':count', liveCount - 1))"></span>
+						<i class="ti ti-chevron-down text-xs transition-transform duration-150" :class="showAllRuns && 'rotate-180'" aria-hidden="true"></i>
+					</button>
 					<template x-for="docked in bottomWorkflowParts" :key="docked.key">
-						<div x-data="{ get group() { return { part: docked.part, folded: true }; } }">
+						<div data-dock-item x-data="{ get group() { return { part: docked.part, folded: true }; } }">
 							{% include "/snippets/chat/workflow-card.twig" with { docked: true } %}
 						</div>
 					</template>

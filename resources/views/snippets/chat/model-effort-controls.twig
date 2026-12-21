@@ -4,11 +4,15 @@
   while preserving 1-click model switching, 1-4 shortcuts, All models modal, Supercharged, and the 4-stop Effort slider.
 #}
 {% set composer_testid = composer_testid|default('chat') %}
+{% set is_compact_always = compact_always|default(false) %}
 <div class="flex gap-0.5 items-center shrink-0"
 	x-data="{
 		panel: null,
 		more: false,
 		menuMaxH: 360,
+		get isCompact() {
+			return {{ is_compact_always ? 'true' : "(typeof canvasOpen === 'function' && canvasOpen())" }};
+		},
 		placeHeaderMenu() {
 			this.menuMaxH = Math.max(200, Math.floor(window.innerHeight * 0.68));
 		}
@@ -89,14 +93,15 @@
 
 			<button type="button"
 				data-testid="{{ composer_testid }}-model-picker-open"
-				class="flex items-center gap-1 h-7 px-1.5 sm:px-2 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 min-w-0 transition-colors duration-150 cursor-pointer"
-				:class="panel === 'model' && 'bg-chat-ink-7 text-content'"
+				class="flex items-center justify-center gap-1 h-7 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 min-w-0 transition-colors duration-150 cursor-pointer"
+				:class="[panel === 'model' && 'bg-chat-ink-7 text-content', isCompact ? 'w-7 px-0' : 'px-1.5 sm:px-2']"
 				:aria-expanded="(panel === 'model').toString()"
+				:aria-label="adapter.model.name"
 				x-tooltip="adapter.model.name"
 				@click="placeHeaderMenu(); panel = panel === 'model' ? null : 'model'">
-				<i class="ti ti-cpu text-base sm:hidden" aria-hidden="true"></i>
-				<span class="truncate max-sm:sr-only sm:max-w-36" x-text="adapter.model.name"></span>
-				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 max-sm:hidden transition-transform duration-150" :class="panel === 'model' && 'rotate-180'" aria-hidden="true"></i>
+				<i class="ti ti-cpu text-base" :class="!isCompact && 'sm:hidden'" aria-hidden="true"></i>
+				<span class="truncate" :class="isCompact ? 'sr-only' : 'max-sm:sr-only sm:max-w-36'" x-text="adapter.model.name"></span>
+				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 transition-transform duration-150" :class="[panel === 'model' && 'rotate-180', isCompact ? 'hidden' : 'max-sm:hidden']" aria-hidden="true"></i>
 			</button>
 		</div>
 	</template>
@@ -154,14 +159,15 @@
 
 			<button type="button"
 				data-testid="{{ composer_testid }}-effort-toggle"
-				class="flex items-center gap-1 h-7 px-1.5 sm:px-2 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors duration-150 cursor-pointer"
-				:class="panel === 'effort' && 'bg-chat-ink-7 text-content'"
+				class="flex items-center justify-center gap-1 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors duration-150 cursor-pointer"
+				:class="[panel === 'effort' && 'bg-chat-ink-7 text-content', isCompact ? 'w-7 px-0' : 'px-1.5 sm:px-2']"
 				:aria-expanded="(panel === 'effort').toString()"
-				x-tooltip.raw="{{ __('Effort') }}"
+				:aria-label="'{{ __('Effort')|e('js') }} · ' + formatEffortLabel(reasoning)"
+				x-tooltip="'{{ __('Effort')|e('js') }} · ' + formatEffortLabel(reasoning)"
 				@click="placeHeaderMenu(); panel = panel === 'effort' ? null : 'effort'">
-				<i class="ti ti-adjustments-horizontal text-base sm:hidden" aria-hidden="true"></i>
-				<span class="max-sm:sr-only" x-text="formatEffortLabel(reasoning)"></span>
-				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 max-sm:hidden transition-transform duration-150" :class="panel === 'effort' && 'rotate-180'" aria-hidden="true"></i>
+				<i class="ti ti-adjustments-horizontal text-base" :class="!isCompact && 'sm:hidden'" aria-hidden="true"></i>
+				<span :class="isCompact ? 'sr-only' : 'max-sm:sr-only'" x-text="formatEffortLabel(reasoning)"></span>
+				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 transition-transform duration-150" :class="[panel === 'effort' && 'rotate-180', isCompact ? 'hidden' : 'max-sm:hidden']" aria-hidden="true"></i>
 			</button>
 		</div>
 	</template>

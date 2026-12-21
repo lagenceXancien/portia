@@ -116,6 +116,10 @@
   display: none;
 }
 
+.duet-chat {
+  overflow-x: clip;
+}
+
 .message {
   position: relative;
 }
@@ -360,14 +364,15 @@
   color: var(--color-content);
 }
 
-.message[data-role='assistant'] .message-text:has(table, pre) {
+.message[data-role='assistant'] .message-text:has(table, pre, .duet-table-card) {
   width: 100%;
+  max-width: 100%;
 }
 
 /* Duet floating corner hover toolbar (96x32 pill, soft elevation, zero clutter under bubbles). */
 .duet-floating-actions {
   position: absolute;
-  top: -0.875rem;
+  top: -1.125rem;
   z-index: 25;
   display: inline-flex;
   align-items: center;
@@ -385,12 +390,16 @@
   inset-inline-end: 0.5rem;
 }
 
-.message[data-role='assistant'][data-named-speaker] .duet-floating-actions {
-  top: 0.75rem;
+.message[data-role='assistant'][data-named-speaker] .duet-floating-actions,
+.message[data-role='assistant']:has([data-testid='agent-card']) .duet-floating-actions {
+  top: 0;
 }
 
 .message[data-role='user'] .duet-floating-actions {
-  inset-inline-start: 0.5rem;
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+  inset-inline-start: auto;
+  inset-inline-end: 0.25rem;
 }
 
 .duet-floating-btn {
@@ -462,8 +471,8 @@
 }
 
 .message[data-role='user'] .duet-floating-menu {
-  inset-inline-end: auto;
-  inset-inline-start: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 /* On touch/mobile viewports, keep the corner toolbar easy to reach without clipping off-screen. */
@@ -981,6 +990,10 @@ x-markdown .fade-in-word {
   &:hover {
     box-shadow: var(--duet-shadow-card-hover);
   }
+}
+
+[data-testid='workflow-bottom-dock'].duet-dock-collapsed [data-dock-extra='1'] {
+  display: none;
 }
 
 /* ---- Lot 5: Duet inline artifact links, GFM checklists & table cards ---- */

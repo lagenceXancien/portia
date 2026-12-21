@@ -57,16 +57,29 @@ export function agentsWaitingView() {
         // Chat V2 (23/11): « To do », the tasks given to me, beside the Agents; an Agent's own step is already a row above.
         todo: [],
         loaded: false,
+        loading: false,
         showAll: false,
 
         async load() {
-            const [rows, tasks] = await Promise.all([
-                api.get('/missions', { at_work: 1 }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
-                api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
-            ]);
-            this.rows = rows;
-            this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
-            this.loaded = true;
+            if (this.loading) {
+                return;
+            }
+            this.loading = true;
+            try {
+                const [rows, tasks] = await Promise.all([
+                    api.get('/missions', { at_work: 1 }, { errorHandler: false }).then((r) => r.data?.data ?? null).catch(() => null),
+                    api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data ?? null).catch(() => null),
+                ]);
+                if (Array.isArray(rows)) {
+                    this.rows = rows;
+                }
+                if (Array.isArray(tasks)) {
+                    this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
+                }
+            } finally {
+                this.loading = false;
+                this.loaded = true;
+            }
         },
 
         taskHref(task) {

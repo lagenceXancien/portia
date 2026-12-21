@@ -1,25 +1,21 @@
-{# An Agent mobilized by the Chat speaks as a peer participant in the group thread
-   (same left alignment, avatar gutter, and bold name grammar as the user and Chat),
-   with zero nested outer box and zero isolated Stop button (the composer's unified
-   Stop button handles active work). Clicking the Agent's name or calm live line
-   opens its dedicated plain-language view in the existing right side pane. #}
+{# An Agent mobilized by the Chat speaks as a peer participant in Claude Duet's
+   bubble grammar: compact micro-label directly above its soft grey bubble (`.message-text`),
+   aligned flush on the exact same left axis as Portia (no legacy side avatar gutter).
+   Clicking the Agent's name or calm live pill opens its plain-language view in the Tasks pane. #}
 <div x-data="agentCall(group.part, {{ ref }}, conversation?.id)"
 	x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)"
-	class="flex gap-2 items-start mt-4 -ms-8 text-sm" data-testid="agent-card">
-	<div class="sticky top-2 shrink-0">
-		<x-avatar class="avatar-sm" :title="agentName" :src="profile()?.avatar"></x-avatar>
-	</div>
-
-	<div class="flex flex-col gap-2 min-w-0 grow max-w-2xl">
-		{# Peer participant heading: bold clickable name (same grammar as user & Chat). #}
-		<div class="flex gap-2 items-center min-w-0" data-testid="agent-speaker">
+	class="flex flex-col gap-1.5 mt-3 first:mt-0 -ms-8 text-sm min-w-0 w-full" data-testid="agent-card">
+	<div class="flex flex-col gap-2 min-w-0 w-full">
+		{# Peer participant micro-label directly above the bubble (matches `.duet-speaker-tag`). #}
+		<div class="duet-speaker-tag" data-testid="agent-speaker">
+			<x-avatar class="size-[18px] text-[9px] rounded-full shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
 			<button type="button"
-				class="font-medium text-[15px] truncate text-start hover:underline cursor-pointer"
+				class="font-medium text-xs text-content truncate text-start hover:underline cursor-pointer"
 				@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })"
 				:aria-label="{{ __('See :name’s details')|json_encode|e('html_attr') }}.replace(':name', agentName)"
 				data-testid="agent-mention"
 				x-text="agentName"></button>
-			<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="yourTurn()" x-cloak aria-hidden="true"></span>
+			<span class="rounded-full size-[7px] shrink-0 bg-duet-waiting" x-show="yourTurn()" x-cloak aria-hidden="true"></span>
 		</div>
 
 		{# Budget confirmation required before starting the Agent — unified Duet ask-card. #}
@@ -165,10 +161,10 @@
 			<p class="text-xs text-failure" role="alert" x-text="error"></p>
 		</template>
 
-		{# Agent's own answer and deliverables, directly in the Chat flow. #}
+		{# Agent's own answer and deliverables, styled in the exact Claude Duet assistant grey bubble. #}
 		<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
 			<template x-for="part in group.answer" :key="part.id">
-				<div class="text-base content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+				<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
 					<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
 				</div>
 			</template>

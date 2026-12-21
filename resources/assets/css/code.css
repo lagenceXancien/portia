@@ -94,6 +94,15 @@ x-code {
       @apply rounded-none bg-transparent;
     }
 
+    &[wrap] .code-wrapper {
+      overflow-x: hidden;
+    }
+
+    &[wrap] code {
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+
     &[numbered] .code-wrapper {
       @apply flex items-start gap-4;
     }

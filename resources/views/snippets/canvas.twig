@@ -249,7 +249,9 @@
 			</template>
 
 			<template x-if="!artifact.media && !isProcessing && !resolvingVersion && mode === 'source'">
-				<x-code bare numbered class="block p-4 text-sm"
+				<x-code bare class="block p-4 text-sm"
+					:numbered="artifact.format === 'code' || isRenderable ? '' : null"
+					:wrap="artifact.format === 'markdown' || !artifact.format ? '' : null"
 					:language="artifact.language || sourceLanguage"
 					x-effect="$el.setContent((viewingVersion ? content : (drafts[artifact.id] ?? content)))"></x-code>
 			</template>

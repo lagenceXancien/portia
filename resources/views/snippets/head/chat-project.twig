@@ -6,7 +6,7 @@
 		<template x-if="!item && typeof openWorkFolderPicker === 'function'">
 			<button type="button"
 				data-testid="chat-project-line"
-				class="inline-flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-44 sm:max-w-52 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 cursor-pointer"
+				class="inline-flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-36 xl:max-w-48 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 cursor-pointer"
 				@click="openWorkFolderPicker()">
 				<span class="inline-flex items-center justify-center size-5 rounded-[6px] shrink-0 text-white text-[11px]"
 					:style="workFolder?.color ? `background-color: ${workFolder.color}` : 'background-color: var(--color-content-dimmed)'"
@@ -21,7 +21,7 @@
 			<a :href="`/app/work-folders/${selectedWorkFolderId}`"
 				data-prefetch
 				data-testid="chat-project-line"
-				class="inline-flex gap-1.5 items-center px-1 sm:px-1.5 h-7 min-w-0 max-w-44 sm:max-w-52 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 hover:no-underline"
+				class="inline-flex gap-1.5 items-center px-1 sm:px-1.5 h-7 min-w-0 max-w-36 xl:max-w-48 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 hover:no-underline"
 				x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', workFolder?.name || '')">
 				<span class="inline-flex items-center justify-center size-5 rounded-[6px] shrink-0 text-white text-[11px]"
 					:style="workFolder?.color ? `background-color: ${workFolder.color}` : 'background-color: var(--color-content-dimmed)'"

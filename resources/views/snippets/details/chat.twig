@@ -38,6 +38,23 @@
 						out.push({ key: 'doc:' + doc.id, kind: 'document', id: doc.id, title: doc.title || '{{ __('Report')|e('js') }}', subtitle: doc.subtitle || '{{ __('Report')|e('js') }}', href: doc.href || `/app/editor/${doc.id}` });
 					}
 				}
+				for (const file of (msg.files || []).filter(f => f?.agent)) {
+					const fkey = 'file:' + (file.documentId || file.canvasArtifactId || file.id || file.url);
+					if ((file.name || file.url) && !seen.has(fkey)) {
+						seen.add(fkey);
+						const ext = (file.extension || file.name?.split('.').pop() || '').toUpperCase();
+						out.push({
+							key: fkey,
+							kind: file.canvasArtifactId ? 'canvas' : (file.documentId ? 'document' : 'file'),
+							id: file.canvasArtifactId || file.documentId || file.id,
+							title: file.name || '{{ __('File')|e('js') }}',
+							format: file.object === 'image_file' ? 'svg' : 'markdown',
+							subtitle: [ext, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · '),
+							href: file.documentId ? `/app/editor/${file.documentId}` : file.url,
+							raw: file.canvasArtifactId ? { id: file.canvasArtifactId, title: file.name } : null,
+						});
+					}
+				}
 			}
 			return out;
 		}
@@ -49,7 +66,7 @@
 		<template x-for="entry in items" :key="entry.key">
 			<button type="button"
 				class="chat-pane-row min-h-0 py-2 px-2.5 text-start cursor-pointer"
-				@click="entry.kind === 'canvas' ? openCanvas(entry.raw) : ($store.canvas?.isAvailable ? $store.canvas.openDocument(entry.id, entry.title) : (window.location.href = entry.href))">
+				@click="entry.kind === 'canvas' ? openCanvas(entry.raw) : (entry.kind === 'document' && $store.canvas?.isAvailable ? $store.canvas.openDocument(entry.id, entry.title) : (entry.href && window.open(entry.href, entry.kind === 'file' ? '_blank' : '_self')))">
 				<span class="duet-artifact-thumb" aria-hidden="true">
 					<i class="text-[11px] ti" :class="entry.format === 'html' ? 'ti-world' : (entry.format === 'svg' ? 'ti-photo' : (entry.format === 'code' ? 'ti-code' : 'ti-file-text'))"></i>
 				</span>
@@ -74,10 +91,12 @@
 			<span class="ms-auto font-medium truncate text-content" x-text="typeof workFolderDisplayName === 'function' ? workFolderDisplayName() : ''"></span>
 		</div>
 		<template x-if="workspaceKnowledge?.enabled">
-			<div class="flex items-center gap-2 min-w-0">
-				<i class="ti ti-database-search text-sm shrink-0" :class="workspaceKnowledge.status === 'ready' ? 'text-duet-review' : 'text-content-dimmed'" aria-hidden="true"></i>
-				<span class="text-content-dimmed shrink-0">{{ __('Knowledge') }}</span>
-				<span class="ms-auto font-medium truncate text-content" x-text="workspaceKnowledge.label"></span>
+			<div class="flex flex-col gap-0.5 min-w-0">
+				<div class="flex items-center gap-2 min-w-0">
+					<i class="ti ti-database-search text-sm shrink-0" :class="workspaceKnowledge.status === 'ready' ? 'text-duet-review' : 'text-content-dimmed'" aria-hidden="true"></i>
+					<span class="text-content-dimmed shrink-0">{{ __('Knowledge') }}</span>
+				</div>
+				<span class="ps-5.5 text-xs font-medium text-content leading-snug break-words" x-text="workspaceKnowledge.label"></span>
 			</div>
 		</template>
 	</div>
