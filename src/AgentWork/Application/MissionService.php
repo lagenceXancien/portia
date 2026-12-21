@@ -480,8 +480,15 @@ final class MissionService
                 if ($waitingForMe && (!in_array($mission['status'], ['waiting_approval', 'waiting_user', 'waiting_budget'], true)
                     || $mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process')) { continue; }
                 // « Agents at work » (A.1.3): this reader's Agents, live or ended within seven days.
-                if ($atWork && ($mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process'
-                    || (!in_array($mission['status'], self::LIVE, true) && (int) ($mission['payload']['finished_at'] ?? $mission['created_at']) < time() - 7 * 86400))) { continue; }
+                // A process's Agent stays out, except while it waits for this reader (22/12):
+                // its question showed nowhere in the panel.
+                $ofProcess = ($mission['payload']['created_by_trigger'] ?? '') === 'process'
+                    && !in_array($mission['status'], ['waiting_approval', 'waiting_user'], true);
+                $endedAt = (int) ($mission['payload']['finished_at'] ?? $mission['created_at']);
+                $old = !in_array($mission['status'], self::LIVE, true) && $endedAt < time() - 7 * 86400;
+                if ($atWork && ($mission['owner_id'] !== (string) $user->getId() || $ofProcess || $old)) {
+                    continue;
+                }
                 // Le contrôle d'accès interroge la base : après les filtres, pas sur les 91 travaux de l'espace (27/09).
                 $this->access->assert($mission, $workspace, $user);
                 if ($matched++ < $offset) { continue; }
