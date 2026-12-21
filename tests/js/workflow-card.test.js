@@ -232,7 +232,7 @@ describe('an Agent that has finished (18/12)', () => {
   });
 });
 
-describe('a card docked under a later run (22/12)', () => {
+describe('a card docked under a later run (21/12)', () => {
   it('opens folded, and unfolds once it is alone again', async () => {
     mocks.get.mockReset().mockResolvedValue({ data: { runs: [run], me: 'me', processes: [] } });
     let folded = true;

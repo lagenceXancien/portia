@@ -480,7 +480,7 @@ final class MissionService
                 if ($waitingForMe && (!in_array($mission['status'], ['waiting_approval', 'waiting_user', 'waiting_budget'], true)
                     || $mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process')) { continue; }
                 // « Agents at work » (A.1.3): this reader's Agents, live or ended within seven days.
-                // A process's Agent stays out, except while it waits for this reader (22/12):
+                // A process's Agent stays out, except while it waits for this reader (21/12):
                 // its question showed nowhere in the panel.
                 $ofProcess = ($mission['payload']['created_by_trigger'] ?? '') === 'process'
                     && !in_array($mission['status'], ['waiting_approval', 'waiting_user'], true);

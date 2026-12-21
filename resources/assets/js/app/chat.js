@@ -4062,7 +4062,7 @@ ${edit.text}`;
             return docked;
         },
 
-        /** What a docked card says of its run once read (22/12): the dock shows and folds its cards from it. */
+        /** What a docked card says of its run once read (21/12): the dock shows and folds its cards from it. */
         dockReport(key, live, at) {
             const known = this.dockRuns[key];
             if (!known || known.live !== live || known.at !== at) this.dockRuns[key] = { live, at };

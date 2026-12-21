@@ -1134,7 +1134,7 @@ export const folderProcesses = (initialFolderId) => ({
  * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
 // `folded` (21/12): an earlier run's card docked under a later one opens folded, two unfolded cards hid the thread.
-// A function (22/12): the later run ends, the earlier card is alone again and unfolds.
+// A function (21/12): the later run ends, the earlier card is alone again and unfolds.
 export const workflowCard = (part, folded = false) => {
   const isFolded = () => Boolean(typeof folded === 'function' ? folded() : folded);
   let launched = null;
