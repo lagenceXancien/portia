@@ -1134,7 +1134,9 @@ export const folderProcesses = (initialFolderId) => ({
  * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
 // `folded` (21/12): an earlier run's card docked under a later one opens folded, two unfolded cards hid the thread.
+// A function (22/12): the later run ends, the earlier card is alone again and unfolds.
 export const workflowCard = (part, folded = false) => {
+  const isFolded = () => Boolean(typeof folded === 'function' ? folded() : folded);
   let launched = null;
   try {
     launched = JSON.parse(part?.result || '{}').run || null;
@@ -1148,8 +1150,9 @@ export const workflowCard = (part, folded = false) => {
     runId: launched?.id || '',
     launchedName: launched?.name || '',
     // The waiting step's gestures show at once; docked above the composer, its line can fold them.
-    actionsOpen: !folded,
+    actionsOpen: !isFolded(),
     _activeStepKey: '',
+    _wasFolded: isFolded(),
     menuOpen: false,
     timer: null,
     _onRunUpdated: null,
@@ -1173,10 +1176,11 @@ export const workflowCard = (part, folded = false) => {
       // Another step now waits: its gestures show again even if the previous ones were folded.
       const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
       // Except long forms (essai 17/12): they covered the answer being read, and are filled just as well by saying it.
-      if (activeKey !== this._activeStepKey) {
-        this.actionsOpen = !folded && !this.yourTurnItems(run).every((item) => ['ask', 'share'].includes(item.node.type) && item.step?.status !== 'blocked');
+      if (activeKey !== this._activeStepKey || isFolded() !== this._wasFolded) {
+        this.actionsOpen = !isFolded() && !this.yourTurnItems(run).every((item) => ['ask', 'share'].includes(item.node.type) && item.step?.status !== 'blocked');
       }
       this._activeStepKey = activeKey;
+      this._wasFolded = isFolded();
       const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}${s?.asking ? '?' : ''}`).sort().join(',')}`;
       if (this._lastRunSignature !== '' && sig !== this._lastRunSignature) {
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {

@@ -816,6 +816,7 @@ export function chat() {
         processingLabel,
         currentUser,
         embedded: Boolean(options.embedded),
+        dockRuns: {},
         workspaceKnowledge: {
             details: null,
             enabled: Boolean(options.workspaceKnowledgeEnabled),
@@ -4057,8 +4058,34 @@ ${edit.text}`;
 
             // Every launched run keeps its card (21/12): with only the latest docked, an earlier run still
             // under way had no card to show its progress, nudge it on after an Agent or bring its relay in.
-            // The dock itself hides the finished ones (chat.twig).
+            // dockShown() hides the finished ones.
             return docked;
+        },
+
+        /** What a docked card says of its run once read (22/12): the dock shows and folds its cards from it. */
+        dockReport(key, live, at) {
+            const known = this.dockRuns[key];
+            if (!known || known.live !== live || known.at !== at) this.dockRuns[key] = { live, at };
+        },
+
+        /** A run not read yet counts as under way: nothing flickers while the cards load. */
+        dockLive(key) {
+            return this.dockRuns[key]?.live !== false;
+        },
+
+        /** Runs under way show; with none, only the one that ended last (not the one launched last). */
+        dockShown(key) {
+            if (this.dockLive(key)) return true;
+            const keys = this.bottomWorkflowParts.map((docked) => docked.key);
+            if (keys.some((other) => this.dockLive(other))) return false;
+            const latest = keys.reduce((best, other) => ((this.dockRuns[other]?.at || 0) >= (this.dockRuns[best]?.at || 0) ? other : best));
+            return key === latest;
+        },
+
+        /** Folded under a later run still under way; alone again, it unfolds. */
+        dockFolded(key) {
+            const keys = this.bottomWorkflowParts.map((docked) => docked.key);
+            return keys.slice(keys.indexOf(key) + 1).some((other) => this.dockLive(other));
         },
 
         isWorkflowDockedToBottom(message) {
