@@ -488,12 +488,13 @@
   }
 }
 
+/* Open user dropdown RIGHTWARDS from the left-side toolbar so it never clips off the left edge of the chat column. */
 .message[data-role='user'] .duet-floating-menu {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
 }
 
-/* On touch/mobile viewports, keep the corner toolbar easy to reach without clipping off-screen. */
+/* On touch/mobile viewports (where the toolbar sits on top-right), open leftwards so it never clips off the right edge. */
 @media (max-width: 639px) {
   .message[data-role='user'] .duet-floating-menu {
     inset-inline-start: auto;
