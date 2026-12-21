@@ -1133,7 +1133,8 @@ export const folderProcesses = (initialFolderId) => ({
  * A workflow launched from the Chat (lot 11.1 of « Projets », unified UX PR 2): speaks as a peer participant with one
  * compact progress bar and only the reader's actionable steps inline; full collapsible phases live in the right pane.
  */
-export const workflowCard = (part) => {
+// `folded` (21/12): an earlier run's card docked under a later one opens folded, two unfolded cards hid the thread.
+export const workflowCard = (part, folded = false) => {
   let launched = null;
   try {
     launched = JSON.parse(part?.result || '{}').run || null;
@@ -1147,7 +1148,7 @@ export const workflowCard = (part) => {
     runId: launched?.id || '',
     launchedName: launched?.name || '',
     // The waiting step's gestures show at once; docked above the composer, its line can fold them.
-    actionsOpen: true,
+    actionsOpen: !folded,
     _activeStepKey: '',
     menuOpen: false,
     timer: null,
@@ -1173,7 +1174,7 @@ export const workflowCard = (part) => {
       const activeKey = this.yourTurnItems(run).map((item) => item.node.id).join(',');
       // Except long forms (essai 17/12): they covered the answer being read, and are filled just as well by saying it.
       if (activeKey !== this._activeStepKey) {
-        this.actionsOpen = !this.yourTurnItems(run).every((item) => ['ask', 'share'].includes(item.node.type) && item.step?.status !== 'blocked');
+        this.actionsOpen = !folded && !this.yourTurnItems(run).every((item) => ['ask', 'share'].includes(item.node.type) && item.step?.status !== 'blocked');
       }
       this._activeStepKey = activeKey;
       const sig = `${run.status}:${Object.entries(run.steps || {}).map(([k, s]) => `${k}=${s?.status || ''}${s?.asking ? '?' : ''}`).sort().join(',')}`;
