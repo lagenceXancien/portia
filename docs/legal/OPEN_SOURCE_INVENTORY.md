@@ -271,9 +271,9 @@ multi-licences, licences de données, paquets internes, licence absente.
 | symfony/yaml | v7.4.27 | production | MIT |
 | temporal/sdk | v2.17.1 | production | MIT |
 | theseer/tokenizer | 1.2.3 | développement | BSD-3-Clause |
-| twig/intl-extra | v3.26.0 | production | MIT |
+| twig/intl-extra | v3.32.0 | production | MIT |
 | twig/markdown-extra | v3.31.1 | production | MIT |
-| twig/twig | v3.31.1 | production | BSD-3-Clause |
+| twig/twig | v3.32.1 | production | BSD-3-Clause |
 | vlucas/phpdotenv | v5.8.1 | production | BSD-3-Clause |
 
 ## Paquets JavaScript (npm)
