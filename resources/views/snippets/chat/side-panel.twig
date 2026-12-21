@@ -58,7 +58,9 @@
 			<span class="block text-sm font-medium truncate text-content" x-text="title(row)"></span>
 			{# The line under the title opens on the state, in colour when it is the person's turn. #}
 			<span class="block text-[13px] leading-[17px] truncate text-content-dimmed">
-				<span class="{{ kind == 'yours' ? 'font-medium text-failure' : (kind == 'busy' ? 'font-medium text-content' : '') }}" x-text="state(row)"></span><span x-show="row.folder" x-text="' · ' + row.folder"></span>{% if kind == 'yours' %}<span x-show="where(row, conversation?.id)" x-text="' · ' + where(row, conversation?.id)"></span>{% endif %}
+				{# First on the line (21/12): at the end it was cut off by the row's width. #}
+				{% if kind == 'yours' %}<span x-show="where(row, conversation?.id)" x-text="where(row, conversation?.id) + ' · '"></span>{% endif %}
+				<span class="{{ kind == 'yours' ? 'font-medium text-failure' : (kind == 'busy' ? 'font-medium text-content' : '') }}" x-text="state(row)"></span><span x-show="row.folder" x-text="' · ' + row.folder"></span>
 			</span>
 			{% if kind == 'busy' %}
 				<span class="block overflow-hidden mt-1.5 rounded-full w-full h-0.5 bg-line-dimmed" x-show="cap(row)"><span class="block h-full bg-content" :style="`width: ${share(row)}%`"></span></span>
