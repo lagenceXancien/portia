@@ -156,7 +156,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | markbaker/matrix | 3.0.1 | production | MIT |
 | mattketmo/email-checker | v2.4.0 | production | MIT |
 | monolog/monolog | 3.9.0 | production | MIT |
-| mtdowling/jmespath.php | 2.9.2 | production | MIT |
+| mtdowling/jmespath.php | 2.11.0 | production | MIT |
 | myclabs/deep-copy | 1.13.4 | développement | MIT |
 | nesbot/carbon | 3.15.2 | production | MIT |
 | nette/php-generator | v4.2.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
