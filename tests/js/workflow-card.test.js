@@ -231,3 +231,16 @@ describe('an Agent that has finished (18/12)', () => {
     expect(mocks.post.mock.calls.filter(([url]) => url === '/processes/runs/run-9/advance')).toHaveLength(1);
   });
 });
+
+describe('a card docked under a later run (21/12)', () => {
+  it('opens folded, and unfolds once it is alone again', async () => {
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [run], me: 'me', processes: [] } });
+    let folded = true;
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) }, () => folded);
+    await card.load();
+    expect(card.actionsOpen).toBe(false);
+    folded = false;
+    await card.load();
+    expect(card.actionsOpen).toBe(true);
+  });
+});
