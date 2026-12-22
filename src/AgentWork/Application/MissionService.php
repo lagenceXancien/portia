@@ -709,6 +709,8 @@ final class MissionService
             // avec toute sa mémoire. Sinon, une tentative neuve, à qui l'on dit où retrouver ce qui est déjà produit (t25).
             $same = $idle && \AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC
                 && empty($mission['payload']['technical_restart_required'])
+                // A conversation that still holds the refused turn is refused again: a new one starts.
+                && ($mission['payload']['error'] ?? '') !== 'model_refused'
                 && MissionStore::fingerprint([$configuration['sources'], $configuration['connections']])
                     === MissionStore::fingerprint([$mission['payload']['sources'] ?? [], $mission['payload']['configuration']['connections'] ?? []]);
             $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true), ($input['wake'] ?? false) === true);
