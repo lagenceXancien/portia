@@ -40,6 +40,7 @@ final class ClaudeMissionRunnerTest extends TestCase
     private ?int $sessionBudget = null;
     private array $budgetPosts = [];
     private ?string $stopReason = null;
+    private ?array $stopDetails = null;
     private array $outputs = [];
     protected function setUp(): void
     {
@@ -62,7 +63,7 @@ final class ClaudeMissionRunnerTest extends TestCase
         $http = new MockHttpClient(function ($method, $url, $options) {
             $path = parse_url($url, PHP_URL_PATH);
             if (str_ends_with($path, '/threads')) { return new MockResponse(json_encode(['data' => $this->subagents, 'has_more' => false])); }
-            if (str_ends_with($path, '/events')) { return new MockResponse(json_encode(['data' => [...array_map(fn ($e) => $e + ['processed_at' => '2026-09-19T12:00:00Z'], $this->items), ['id' => 'idle', 'type' => 'session.status_idle', 'processed_at' => '2026-09-19T12:00:01Z', 'stop_reason' => ['type' => $this->stopReason ?? ($this->failCreate ? 'requires_action' : 'end_turn'), 'event_ids' => $this->requiredActions]]], 'next_page' => null])); }
+            if (str_ends_with($path, '/events')) { return new MockResponse(json_encode(['data' => [...array_map(fn ($e) => $e + ['processed_at' => '2026-09-19T12:00:00Z'], $this->items), ['id' => 'idle', 'type' => 'session.status_idle', 'processed_at' => '2026-09-19T12:00:01Z', 'stop_reason' => ['type' => $this->stopReason ?? ($this->failCreate ? 'requires_action' : 'end_turn'), 'event_ids' => $this->requiredActions], 'stop_details' => $this->stopDetails]], 'next_page' => null])); }
             if (str_ends_with($path, '/files')) { return new MockResponse(json_encode(['data' => $this->outputs, 'has_more' => false])); }
             if (str_ends_with($path, '/content')) { return new MockResponse('12345'); }
             if ($path === '/v1/sessions/s_1' && $method === 'POST') { $this->budgetPosts[] = json_decode($options['body'], true); return new MockResponse('{"id":"s_1"}'); }
@@ -102,6 +103,28 @@ final class ClaudeMissionRunnerTest extends TestCase
         $m = $this->store->get($m['id']);
         self::assertSame('succeeded', $m['status']);
         self::assertSame(2.5, $m['payload']['charged_credits']);
+    }
+    /**
+     * Either field can be the only sign of a refusal (Managed Agents docs, « Refusal responses »).
+     *
+     * @testWith ["refusal", null]
+     *           ["end_turn", {"type": "refusal", "category": "bio", "explanation": null}]
+     */
+    public function testATurnRefusedByTheModelEndsTheWorkSettlesItAndSaysSo(string $reason, ?array $details): void
+    {
+        $this->stopReason = $reason; $this->stopDetails = $details;
+        $this->items = [['id' => 'partial', 'type' => 'agent.message', 'content' => [['type' => 'text', 'text' => 'Début de rép']]]];
+        self::assertFalse($this->runner->tick($this->run['id']));
+        $m = $this->store->get($this->mission['id']);
+        self::assertArrayHasKey('claude_outputs_after', $m['payload'], 'the refusal ends the work: its files are collected');
+        $m['payload']['claude_outputs_after'] = time() - 1; $this->store->save($m);
+        self::assertTrue($this->runner->tick($this->run['id']));
+        $m = $this->store->get($m['id']);
+        self::assertSame(['failed', 'model_refused'], [$m['status'], $m['payload']['error']]);
+        self::assertStringContainsString('safety rules stopped this work', $m['payload']['failure_reason']);
+        self::assertSame([2.5, 'settled'], [$m['payload']['charged_credits'], $m['payload']['financial_status']]);
+        self::assertSame('refusal', $m['payload']['provider_stop_reason']['type']);
+        self::assertSame([], $this->store->list('artifact', $m['workspace_id'], $m['id']), 'a cut answer is not delivered as the result');
     }
     public function testShotsWithoutAFilmAreRemindedOnceThenTheWorkIsInterrupted(): void
     {

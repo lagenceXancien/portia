@@ -20,6 +20,16 @@ final class ClaudeMissionRunner
         return $this->locales ? $this->locales->within($reader?->getLanguage()->value, $translate) : $translate();
     }
 
+    /** Who reads the work's messages; null when the account can no longer be read. */
+    private function reader(array $mission): ?\User\Domain\Entities\UserEntity
+    {
+        try {
+            return $this->access->identities($mission, false)[1];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** Longest pass measured: 67 s over 3,170 (27/09); renewed before every provider call. */
     private const LEASE_SECONDS = 120;
     /** Said once, in its own session, to an Agent that handed back without its film (t25). */
@@ -29,6 +39,8 @@ final class ClaudeMissionRunner
     private const REVIEW = 'Avant de rendre la main : le film remis (take_id %s) n’a pas été visionné, ou il l’a été avec des défauts et pas revu. '
         . 'Regarde-le avec review_cut. S’il reste un défaut, corrige le plan, remonte, remets le nouveau film et revois-le ; '
         . 'après deux visionnages, livre en citant ce qui reste dans la note de livraison.';
+    private const REFUSED = 'The AI model’s safety rules stopped this work. What it already made is kept. '
+        . 'Rephrase your request, then start again.';
     private static float $lastBeat = 0.0;
 
     /** Signe de vie du passage en cours, s'il tourne dans une activité Temporal ; rien ailleurs (web, tests). */
@@ -187,8 +199,14 @@ final class ClaudeMissionRunner
             $mission['payload']['outcome_evaluations'] = $session['outcome_evaluations'] ?? [];
             $mission['payload']['provider_stop_reason'] = $session['stop_reason'];
             // Its turn over, the Agent waits for its takes or its render: that time is not work (t15).
-            $mission['payload'] = MissionRunner::generationWait($mission['payload'], !$stop && ($session['status'] ?? '') === 'idle'
-                && ($session['stop_reason']['type'] ?? '') === 'end_turn' && (bool) $this->media?->waiting($mission));
+            $refused = !$stop && ($session['status'] ?? '') === 'idle'
+                && ($session['stop_reason']['type'] ?? '') === 'refusal';
+            $ended = $refused || (!$stop && ($session['status'] ?? '') === 'idle'
+                && ($session['stop_reason']['type'] ?? '') === 'end_turn');
+            $mission['payload'] = MissionRunner::generationWait(
+                $mission['payload'],
+                $ended && (bool) $this->media?->waiting($mission),
+            );
             $mission = $this->store->save($mission);
             if ($stop) {
                 $this->provider->interrupt($sid, $mission['id'] . ':stop');
@@ -301,10 +319,9 @@ final class ClaudeMissionRunner
                     return $this->waiting($mission, $run, 'running');
                 }
             }
-            $terminal = $stop || ($session['status'] ?? '') === 'terminated'
-                || (($session['status'] ?? '') === 'idle' && ($session['stop_reason']['type'] ?? '') === 'end_turn');
+            $terminal = $stop || $ended || ($session['status'] ?? '') === 'terminated';
             if (!$terminal) { return $this->waiting($mission, $run, 'running'); }
-            if (!$stop && ($session['status'] ?? '') !== 'terminated') {
+            if (!$stop && !$refused && ($session['status'] ?? '') !== 'terminated') {
                 foreach ($session['outcome_evaluations'] ?? [] as $evaluation) {
                     if (!in_array($evaluation['result'] ?? '', ['satisfied', 'max_iterations_reached', 'failed', 'interrupted'], true)) { return $this->waiting($mission, $run, 'running'); }
                 }
@@ -321,7 +338,9 @@ final class ClaudeMissionRunner
             // Provider output uploads may lag the end_turn event. Keep the run alive for a second collection pass.
             if (!isset($mission['payload']['claude_outputs_after'])) {
                 $mission['payload']['claude_outputs_after'] = time() + 15;
-                if (!$stop && ($session['status'] ?? '') === 'idle' && ($session['stop_reason']['type'] ?? '') === 'end_turn') { $mission['payload']['claude_ended_at'] = time(); }
+                if ($ended) {
+                    $mission['payload']['claude_ended_at'] = time();
+                }
                 $this->store->save($mission); return $this->schedule($run);
             }
             if (time() < $mission['payload']['claude_outputs_after']) { return $this->schedule($run); }
@@ -339,6 +358,12 @@ final class ClaudeMissionRunner
                 $mission['payload']['error'] = $reported['status'] === 'blocked' ? 'agent_blocked' : 'agent_failed';
                 $mission['payload']['failure_reason'] = $reported['reason'];
                 $mission['payload']['reported_status'] = $reported['status'];
+                $mission = $this->store->save($mission);
+            }
+            if ($refused && $reported === null) {
+                $mission = $this->store->get($mission['id']);
+                $mission['payload']['error'] = 'model_refused';
+                $mission['payload']['failure_reason'] = $this->text(self::REFUSED, $this->reader($mission));
                 $mission = $this->store->save($mission);
             }
             // Des plans produits et aucun film remis : ce n'est pas « C'est fait » (t25, 30/09 : 22 plans payés, la main
@@ -376,7 +401,8 @@ final class ClaudeMissionRunner
             }
             $cost = $this->total($mission, $current);
             if ($cost === null) { throw new MissionException('usage_pending'); }
-            return $this->finish($mission, $run, $stop ? 'cancelled' : (($session['status'] ?? '') === 'terminated' || $undelivered || $reported !== null ? 'failed' : 'succeeded'), $cost);
+            $failed = ($session['status'] ?? '') === 'terminated' || $refused || $undelivered || $reported !== null;
+            return $this->finish($mission, $run, $stop ? 'cancelled' : ($failed ? 'failed' : 'succeeded'), $cost);
         } catch (\Throwable $error) {
             if ($error instanceof MissionException && $error->reason === 'mission_lease_lost') { return false; }
             // A send not yet seen in the session's history: the next pass looks again, then resends (Outbox, t19).
@@ -384,8 +410,7 @@ final class ClaudeMissionRunner
             if (isset($mission)) {
                 $mission = $this->store->get($mission['id']);
                 $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
-                $owner = null;
-                try { [, $owner] = $this->access->identities($mission, false); } catch (\Throwable) {}
+                $owner = $this->reader($mission);
                 $max = (int) $this->runtime->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
                 $tracked = MissionErrorLimit::track($mission, $reason, $max, fn (string $tpl, array $params): string => $this->text($tpl, $owner, $params));
                 $mission = $tracked['mission'];

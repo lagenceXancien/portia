@@ -41,11 +41,22 @@ final class EventHistory
         foreach ($value as $key => $item) { if (is_array($item)) { $value[$key] = self::withoutInlineData($item); } }
         return $value;
     }
+    /**
+     * A turn stopped by the model's safeguards reads `refusal`, whichever field says it: either can be
+     * the only sign, and `stop_details` may come with `end_turn`. A call that waits on us is still
+     * answered first.
+     */
     public static function stopReason(array $events): ?array
     {
         $reason = null;
         foreach ($events as $event) {
-            if (($event['type'] ?? '') === 'session.status_idle') { $reason = $event['stop_reason'] ?? null; }
+            if (($event['type'] ?? '') === 'session.status_idle') {
+                $reason = $event['stop_reason'] ?? null;
+                $refused = ($event['stop_details']['type'] ?? '') === 'refusal';
+                if ($refused && ($reason['type'] ?? '') !== 'requires_action') {
+                    $reason = ['type' => 'refusal', 'category' => $event['stop_details']['category'] ?? null];
+                }
+            }
             elseif (in_array($event['type'] ?? '', ['session.status_running', 'session.status_terminated', 'session.status_rescheduling'], true)) { $reason = null; }
         }
         return $reason;

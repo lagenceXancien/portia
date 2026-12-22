@@ -41829,6 +41829,9 @@ msgstr "Reprise du passage : ajoutez une précision pour l’Agent, puis envoyez
 msgid "Resume with a note"
 msgstr "Reprendre avec une précision"
 
+msgid "The AI model’s safety rules stopped this work. What it already made is kept. Rephrase your request, then start again."
+msgstr "Les règles de sécurité du modèle d’IA ont arrêté ce passage. Ce qu’il a déjà produit est conservé. Reformulez votre demande, puis relancez."
+
 msgid "This work stopped before handing over its film. What it made is kept: “Resume” picks up where it left off."
 msgstr "Ce passage s’est arrêté avant de remettre son film. Ce qu’il a produit est conservé : « Reprendre » repart d’où il s’était arrêté."
 

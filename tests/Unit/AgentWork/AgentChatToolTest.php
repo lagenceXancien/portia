@@ -334,7 +334,7 @@ final class AgentChatToolTest extends TestCase
         self::assertSame($accepted, $schedules->accept($proposal['id'], $this->workspace, $this->owner, 'Europe/Paris'), 'Un second clic ne crée rien.');
 
         $trigger = $this->store->get($accepted['automation']['id']);
-        $trigger['next_at'] = time() - 1; $this->store->save($trigger);
+        $firstAt = time() - 1; $trigger['next_at'] = $firstAt; $this->store->save($trigger);
         $triggers->dispatch();
 
         $mission = $this->store->list('mission', (string) $this->workspace->getId())[0];
@@ -362,7 +362,9 @@ final class AgentChatToolTest extends TestCase
         $mission['status'] = 'succeeded'; $this->store->save($mission);
         $this->store->create('artifact', $mission['workspace_id'], $mission['owner_id'], 'weekly-note',
             ['path' => 'note.md', 'document_id' => (string) $this->conversation->getId()], $mission['id'], 'done');
-        $trigger = $this->store->get($trigger['id']); $trigger['next_at'] = time() - 2; $this->store->save($trigger);
+        // Counted from the first run, not from the clock: when a second passed in between, `time() - 2` was the first
+        // run's own instant, and a schedule runs once per instant.
+        $trigger = $this->store->get($trigger['id']); $trigger['next_at'] = $firstAt - 1; $this->store->save($trigger);
         $triggers->dispatch();
         $next = $this->store->list('mission', (string) $this->workspace->getId())[0];
         self::assertNotSame($mission['id'], $next['id']);

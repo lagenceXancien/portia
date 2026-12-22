@@ -21,4 +21,13 @@ final class EventHistoryTest extends TestCase
         self::assertSame('recheck_11.png', $kept['content'][0]['text']);
         self::assertSame(['type' => 'base64', 'media_type' => 'image/png', 'data' => '', 'omitted' => true], $kept['content'][1]['source']);
     }
+
+    public function testARefusalNeverHidesACallThatWaitsOnUs(): void
+    {
+        $waiting = ['type' => 'requires_action', 'event_ids' => ['e1']];
+        $idle = ['type' => 'session.status_idle', 'stop_reason' => $waiting, 'stop_details' => ['type' => 'refusal', 'category' => null]];
+
+        self::assertSame($waiting, EventHistory::stopReason([$idle]));
+        self::assertNull(EventHistory::stopReason([['stop_reason' => ['type' => 'refusal']] + $idle, ['type' => 'session.status_running']]));
+    }
 }
