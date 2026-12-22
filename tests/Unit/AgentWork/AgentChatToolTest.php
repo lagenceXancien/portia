@@ -825,6 +825,30 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         self::assertSame(['manual', true], [$long['payload']['created_by_trigger'], $long['payload']['auto_budget']]);
 
         self::assertSame(['long', 'automatise'], array_column($tests->history($this->owner, $this->agentId), 'mode'));
+        self::assertSame([$long['payload']['conversation_id'], $alone['conversation_id']], array_column($tests->history($this->owner, $this->agentId), 'conversation_id'));
+
+        // SQLite ignores column lengths, MySQL refuses the row (22/12): the parent must fit its column.
+        $schema = new Schema();
+        AgentWorkSchema::addTo($schema);
+        $length = $schema->getTable('agent_work_record')->getColumn('parent_id')->getLength();
+        $threads = iterator_to_array($this->store->all('routine_conversation', (string) $this->workspace->getId()), false);
+        self::assertCount(2, $threads);
+        foreach ($threads as $thread) { self::assertLessThanOrEqual($length, strlen($thread['parent_id'])); }
+    }
+
+    public function testATestWhoseConversationCannotOpenStaysInTheHistory(): void
+    {
+        $items = $this->createMock(LibraryItemRepositoryInterface::class);
+        $items->method('add')->willThrowException(new \RuntimeException('conversation refused'));
+        $thread = new AutomationThread($this->store, $items, $this->createMock(EntityManagerInterface::class));
+        $tests = new \AgentWork\Application\AgentTests($this->store, $this->missions(), $this->definitions(), $thread);
+
+        $launched = $tests->launch($this->owner, $this->workspace, $this->agentId, 'Résume la semaine.', 'long', 'no-thread');
+
+        self::assertNull($launched['conversation_id']);
+        $history = $tests->history($this->owner, $this->agentId);
+        self::assertCount(1, $history);
+        self::assertSame(['long', null], [$history[0]['mode'], $history[0]['conversation_id']]);
     }
 
     private function thread(): AutomationThread
