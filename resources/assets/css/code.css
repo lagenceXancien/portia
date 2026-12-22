@@ -1,55 +1,73 @@
 @reference './index.css';
 
 x-code {
+    display: block;
+
     pre {
-      @apply border border-line-dimmed p-0.5 rounded-2xl text-sm;
+      @apply rounded-[12px] text-[13px] overflow-hidden p-0;
+      border: 1px solid var(--color-line-dimmed);
+      background-color: var(--duet-popover, var(--color-main));
     }
-    
+
     .actions {
-      @apply flex items-center gap-2 text-content-dimmed justify-between px-4 py-2 bg-line-dimmed rounded-t-[14px];
+      @apply flex items-center gap-2 text-content-dimmed justify-between px-3 py-1.5;
+      min-height: 2.125rem;
+      background-color: var(--duet-card-inset, var(--color-line-dimmed));
+      border-bottom: 1px solid var(--color-line-dimmed);
     }
-    
+
+    .action-buttons {
+      @apply flex items-center gap-1;
+    }
+
     .lang {
-      @apply uppercase pointer-events-none text-xs;
+      @apply uppercase pointer-events-none text-[11px] font-medium tracking-wide text-content-dimmed;
     }
-    
+
+    .expand,
     .copy {
-      @apply cursor-pointer hover:text-content;
+      @apply inline-flex items-center gap-1 h-6 px-2 rounded-md text-xs font-medium text-content-dimmed cursor-pointer transition-colors;
+
+      &:hover {
+        color: var(--color-content);
+        background-color: var(--color-chat-ink-7, rgba(0, 0, 0, 0.06));
+      }
+
+      i {
+        font-size: 0.875rem;
+      }
     }
-    
+
     .code-wrapper {
-      @apply overflow-x-auto p-4 bg-line-super-dimmed rounded-b-[14px];
-      
-      /* Scrollbar always exists but transparent by default */
+      @apply overflow-x-auto p-3.5;
+      background-color: var(--duet-popover, var(--color-main));
+
       &::-webkit-scrollbar {
         @apply w-2 h-2;
       }
-      
+
       &::-webkit-scrollbar-track {
         @apply bg-line-dimmed/0;
       }
-      
+
       &::-webkit-scrollbar-thumb {
         @apply bg-transparent rounded-xl transition-colors;
       }
-      
+
       &::-webkit-scrollbar-button {
         display: none;
         width: 0;
         height: 0;
       }
 
-      /* Show scrollbar on hover */
       &:hover::-webkit-scrollbar-thumb {
         @apply bg-line;
-        
+
         &:hover {
           @apply bg-content-dimmed;
         }
       }
-      
-      /* Firefox. Chrome would drop the ::-webkit-scrollbar styles above, arrows
-         included, as soon as these standard properties are set. */
+
       @supports not selector(::-webkit-scrollbar) {
         scrollbar-width: thin;
         scrollbar-color: transparent transparent;
@@ -59,24 +77,32 @@ x-code {
         }
       }
     }
-    
+
     code {
-      @apply text-left block whitespace-pre;
+      @apply text-left block whitespace-pre font-mono text-[13px] leading-[1.55];
+      background: transparent !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
     }
 
-    /* Canvas source view: the panel supplies the chrome, so the frame and the
-       header row come off and the listing fills the pane. */
+    /* Canvas source view: bare frame fills the panel cleanly. */
     &[bare] pre {
-      @apply border-0 p-0 rounded-none;
+      @apply border-0 p-0 rounded-none bg-transparent;
     }
 
     &[bare] .code-wrapper {
       @apply rounded-none bg-transparent;
     }
 
-    /* Line-number gutter. Sticky so the numbers stay put while a long line
-       scrolls horizontally underneath. Scoped to [numbered] so the inline chat
-       code blocks keep their existing single-column layout. */
+    &[wrap] .code-wrapper {
+      overflow-x: hidden;
+    }
+
+    &[wrap] code {
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+
     &[numbered] .code-wrapper {
       @apply flex items-start gap-4;
     }
@@ -84,4 +110,88 @@ x-code {
     &[numbered] .gutter {
       @apply sticky start-0 shrink-0 select-none border-0 p-0 text-end text-content-super-dimmed bg-transparent rounded-none;
     }
+}
+
+/* Duet Code Fullscreen Modal (Lot 5) */
+.duet-code-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.duet-code-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(64rem, 100%);
+  max-height: min(86dvh, 54rem);
+  border-radius: 1rem;
+  overflow: hidden;
+  background-color: var(--duet-popover, var(--color-main));
+  box-shadow: var(--duet-shadow-menu, 0 18px 48px rgba(0, 0, 0, 0.2));
+  border: 1px solid var(--color-line-dimmed);
+}
+
+.duet-code-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--duet-card-inset, var(--color-intermediate));
+  border-bottom: 1px solid var(--color-line-dimmed);
+}
+
+.duet-code-modal-lang {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-content-dimmed);
+}
+
+.duet-code-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.duet-code-modal-body {
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  background-color: var(--duet-popover, var(--color-main));
+}
+
+.duet-code-modal-pre {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: 0.84375rem;
+  line-height: 1.6;
+
+  .gutter {
+    position: sticky;
+    inset-inline-start: 0;
+    flex-shrink: 0;
+    user-select: none;
+    text-align: end;
+    color: var(--color-content-super-dimmed);
+    margin: 0;
+  }
+
+  code {
+    display: block;
+    white-space: pre;
+    text-align: left;
+    background: transparent !important;
+    padding: 0 !important;
+  }
 }

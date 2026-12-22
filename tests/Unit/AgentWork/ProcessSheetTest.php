@@ -87,4 +87,14 @@ TEXT;
         self::assertStringContainsString('- Assistant d’agence', $guide);
         self::assertStringContainsString('Types and their own settings', $guide);
     }
+
+    public function testTheAmountSaidForANewAgentIsOnTheSheetElseTheUsualOne(): void
+    {
+        $agent = ['role' => '', 'instructions' => '1. Lire.'];
+        $sheet = ProcessSheet::sheet(['text' => '[Processus : Essai]', 'new_agents' => [
+            ['name' => 'Lecteur', 'run_budget' => 300] + $agent, ['name' => 'Rédacteur'] + $agent,
+        ]]);
+
+        self::assertEquals([300.0, (float) ProcessSheet::RUN_CREDITS], array_column($sheet['new_agents'], 'run_budget'));
+    }
 }

@@ -13,7 +13,7 @@ import { refusedForGood } from './agent-thread.js';
 const WHY = () => ({
     waiting_approval: __('Waits for your approval to go on.'),
     waiting_user: __('Waits for your answer to go on.'),
-    waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+    waiting_budget: __('Its budget is not enough: add credits for it to go on.'),
 });
 
 /** What it asks to do, when the Agent said it (08/12). */
@@ -57,16 +57,29 @@ export function agentsWaitingView() {
         // Chat V2 (23/11): « To do », the tasks given to me, beside the Agents; an Agent's own step is already a row above.
         todo: [],
         loaded: false,
+        loading: false,
         showAll: false,
 
         async load() {
-            const [rows, tasks] = await Promise.all([
-                api.get('/missions', { at_work: 1 }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
-                api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
-            ]);
-            this.rows = rows;
-            this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
-            this.loaded = true;
+            if (this.loading) {
+                return;
+            }
+            this.loading = true;
+            try {
+                const [rows, tasks] = await Promise.all([
+                    api.get('/missions', { at_work: 1 }, { errorHandler: false }).then((r) => r.data?.data ?? null).catch(() => null),
+                    api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data ?? null).catch(() => null),
+                ]);
+                if (Array.isArray(rows)) {
+                    this.rows = rows;
+                }
+                if (Array.isArray(tasks)) {
+                    this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
+                }
+            } finally {
+                this.loading = false;
+                this.loaded = true;
+            }
         },
 
         taskHref(task) {

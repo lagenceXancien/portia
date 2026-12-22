@@ -10,8 +10,10 @@
 #}
 <template x-if="isAnswerable({{ ref }})">
 	<div x-data="connectorApproval({{ ref }}.id, group.part)"
-		class="chat-card focus:outline-none" data-testid="connector-approval-card"
+		class="duet-ask-card chat-card focus:outline-none" data-testid="connector-approval-card"
 		@keydown.escape.prevent.stop="dismiss()"
+		{# Its own focus is not the reader's gesture: the thread keeps following, and the whole card shows. #}
+		@focusin.self.stop
 		tabindex="-1"
 		x-ref="card">
 
@@ -59,20 +61,27 @@
 			{{ __('Only allow tools you expect the AI to use for this request. Connectors act with your account on the service they connect to.') }}
 		</p>
 
+		<p class="text-xs text-content-dimmed" x-show="lasting">
+			{{ __('“Always allow” covers every later use of this action, in all your conversations. You can go back on it in the settings of this connection.') }}
+		</p>
+		<p class="text-xs text-content-dimmed" x-show="!lasting">
+			{{ __('This can’t be undone, or gives full access to the app: you’ll be asked each time.') }}
+		</p>
+
 		<div class="chat-card-actions">
-			<button type="button" class="button button-outline button-sm" :disabled="!!isSubmitting"
+			<button type="button" class="button button-outline button-sm" :disabled="!armed || !!isSubmitting"
 				:processing="isSubmitting === 'deny'" @click="decide('deny')">
 				{% include "/snippets/spinner.twig" %}
 				{{ p__('button', 'Refuse') }}
 			</button>
 
-			<button type="button" class="button button-outline button-sm ms-auto" :disabled="!!isSubmitting"
+			<button type="button" class="button button-outline button-sm ms-auto" x-show="lasting" :disabled="!armed || !!isSubmitting"
 				:processing="isSubmitting === 'always'" @click="decide('always')">
 				{% include "/snippets/spinner.twig" %}
 				{{ p__('button', 'Always allow') }}
 			</button>
 
-			<button type="button" class="button button-sm" :disabled="!!isSubmitting"
+			<button type="button" class="button button-sm" :class="!lasting && 'ms-auto'" :disabled="!armed || !!isSubmitting"
 				:processing="isSubmitting === 'allow_once'" @click="decide('allow_once')">
 				{% include "/snippets/spinner.twig" %}
 				{{ p__('button', 'Allow') }}

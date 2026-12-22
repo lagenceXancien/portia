@@ -1,0 +1,174 @@
+{#
+  Portia Model + Effort controls styled in Claude Duet's quiet top-bar aesthetic.
+  Mounted in the Chat header on /app/chat so the bottom composer remains a pure 44px Duet capsule
+  while preserving 1-click model switching, 1-4 shortcuts, All models modal, Supercharged, and the 4-stop Effort slider.
+#}
+{% set composer_testid = composer_testid|default('chat') %}
+{% set is_compact_always = compact_always|default(false) %}
+<div class="flex gap-0.5 items-center shrink-0"
+	x-data="{
+		panel: null,
+		more: false,
+		menuMaxH: 360,
+		get isCompact() {
+			return {{ is_compact_always ? 'true' : "(typeof canvasOpen === 'function' && canvasOpen())" }};
+		},
+		placeHeaderMenu() {
+			this.menuMaxH = Math.max(200, Math.floor(window.innerHeight * 0.68));
+		}
+	}"
+	x-effect="panel !== 'model' && (more = false)"
+	@click.outside="panel = null"
+	@keydown.escape.window="panel && (panel = null)"
+	@chat-open-model-menu.window="placeHeaderMenu(); panel = 'model'; more = false">
+
+	<template x-if="adapter && !attachmentsExpanded">
+		<div class="relative min-w-0 avata-composer-popover-anchor" @keydown.window="pickFeatured($event)">
+			<div data-testid="{{ composer_testid }}-model-menu"
+				class="w-80 menu whitespace-normal overflow-visible"
+				:class="more && 'max-md:!hidden avata-narrow-more-open'"
+				:data-open="panel === 'model' ? '' : null">
+				<ul>
+					<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
+						<li>
+							<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
+								<span class="truncate" x-text="m.model.name"></span>
+								<template x-if="m.model.key === config.model">
+									<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
+								</template>
+								<span class="flex gap-2 items-center ms-auto text-content-dimmed">
+									<i class="ti ti-check text-success" x-show="adapter.model.key === m.model.key"></i>
+									<kbd class="w-3 text-xs text-end" x-text="i + 1"></kbd>
+								</span>
+							</button>
+						</li>
+					</template>
+				</ul>
+
+				<hr class="my-1 border-line-dimmed">
+				<button type="button" class="menu-item" data-testid="{{ composer_testid }}-model-more" :class="more && 'bg-intermediate'" :aria-expanded="more.toString()" @click="more = !more">
+					<span>{{ __('More models') }}</span>
+					<i class="ti ti-chevron-right ms-auto text-content-dimmed rtl:rotate-180"></i>
+				</button>
+
+				{% if capabilities|default([])|length > 0 %}
+					<template x-if="adapter.model.capabilities?.function_calling">
+						<div>
+							<hr class="my-1 border-line-dimmed">
+							<button type="button" class="menu-item" @click="panel = null; modal.open('supercharged')">
+								<span>{{ __('Supercharged') }}</span>
+								<i class="ti ti-bolt ms-auto text-content-dimmed" aria-hidden="true"></i>
+							</button>
+						</div>
+					</template>
+				{% endif %}
+			</div>
+
+			<div data-testid="{{ composer_testid }}-model-more-menu"
+				class="w-60 menu md:end-[20.25rem] overflow-y-auto whitespace-normal"
+				:style="{ maxHeight: menuMaxH + 'px' }"
+				:data-open="panel === 'model' && more ? '' : null">
+				<button type="button" class="menu-item md:hidden text-content-dimmed" @click="more = false">
+					<i class="ti ti-chevron-left rtl:rotate-180"></i>
+					<span>{{ __('Back') }}</span>
+				</button>
+				<ul>
+					<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
+						<li>
+							<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
+								<span class="truncate" x-text="m.model.name"></span>
+								<template x-if="m.model.key === config.model">
+									<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
+								</template>
+								<i class="ti ti-check ms-auto text-success" x-show="adapter.model.key === m.model.key"></i>
+							</button>
+						</li>
+					</template>
+				</ul>
+				<button type="button" class="menu-item text-content-dimmed" data-testid="{{ composer_testid }}-model-picker-all" @click="panel = null; options = null; modal.open(modalName('models'))">
+					<i class="ti ti-search" aria-hidden="true"></i>
+					<span>{{ __('All models') }}</span>
+				</button>
+			</div>
+
+			<button type="button"
+				data-testid="{{ composer_testid }}-model-picker-open"
+				class="flex items-center justify-center gap-1 h-7 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 min-w-0 transition-colors duration-150 cursor-pointer"
+				:class="[panel === 'model' && 'bg-chat-ink-7 text-content', isCompact ? 'w-7 px-0' : 'px-1.5 sm:px-2']"
+				:aria-expanded="(panel === 'model').toString()"
+				:aria-label="adapter.model.name"
+				x-tooltip="adapter.model.name"
+				@click="placeHeaderMenu(); panel = panel === 'model' ? null : 'model'">
+				<i class="ti ti-cpu text-base" :class="!isCompact && 'sm:hidden'" aria-hidden="true"></i>
+				<span class="truncate" :class="isCompact ? 'sr-only' : 'max-sm:sr-only sm:max-w-36'" x-text="adapter.model.name"></span>
+				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 transition-transform duration-150" :class="[panel === 'model' && 'rotate-180', isCompact ? 'hidden' : 'max-sm:hidden']" aria-hidden="true"></i>
+			</button>
+		</div>
+	</template>
+
+	<template x-if="adapter && !attachmentsExpanded && effortStops(adapter.model).length > 1">
+		<div class="relative shrink-0 avata-composer-popover-anchor">
+			<div data-testid="{{ composer_testid }}-effort-menu"
+				class="w-72 menu whitespace-normal"
+				:data-open="panel === 'effort' ? '' : null">
+				<div class="flex flex-col gap-3 px-3 pt-2 pb-3">
+					<p class="flex gap-2 items-center">
+						<span class="text-content-dimmed">{{ __('Effort') }}</span>
+						<span class="font-semibold" x-text="formatEffortLabel(reasoning)" x-effect="reasoning; riseIn($el)"></span>
+						<i class="ti ti-help-circle ms-auto text-content-dimmed" x-tooltip.raw="{{ __('Higher effort means more thorough responses, but takes longer and uses your limits faster.') }}"></i>
+					</p>
+					<div class="flex justify-between text-xs text-content-dimmed">
+						<span>{{ p__('effort', 'Faster') }}</span>
+						<span>{{ p__('effort', 'Smarter') }}</span>
+					</div>
+					<div class="flex flex-col gap-2">
+						<div data-testid="{{ composer_testid }}-effort-slider" role="slider" tabindex="0"
+							class="relative h-8 rounded-full bg-line-dimmed cursor-grab select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-content/20"
+							x-data="{ dragging: false }" :class="dragging && 'cursor-grabbing'"
+							aria-label="{{ __('Effort') }}" aria-valuemin="0"
+							:aria-valuemax="effortStops(adapter.model).length - 1" :aria-valuenow="effortIndex()" :aria-valuetext="formatEffortLabel(reasoning)"
+							@pointerdown="dragging = true; $el.setPointerCapture($event.pointerId); effortFromPointer($event, $el)"
+							@pointermove="dragging && effortFromPointer($event, $el)"
+							@pointerup="dragging = false" @pointercancel="dragging = false"
+							@keydown.right.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? -1 : 1))"
+							@keydown.left.prevent="setEffortIndex(effortIndex() + ($el.matches(':dir(rtl)') ? 1 : -1))"
+							@keydown.up.prevent="setEffortIndex(effortIndex() + 1)" @keydown.down.prevent="setEffortIndex(effortIndex() - 1)"
+							@keydown.home.prevent="setEffortIndex(0)" @keydown.end.prevent="setEffortIndex(effortStops(adapter.model).length - 1)">
+							<span class="absolute inset-y-1 start-1 rounded-full bg-content/10 transition-[width] duration-300 ease-out"
+								:style="'width: calc(24px + (100% - 32px) * ' + effortRatio() + ')'"></span>
+							<template x-for="(stop, i) in effortStops(adapter.model)" :key="i">
+								<span class="absolute top-1/2 size-1.5 rounded-full -translate-y-1/2 -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
+									:class="i <= effortIndex() ? 'bg-content/50' : 'bg-content/20'"
+									:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (i / (effortStops(adapter.model).length - 1)) + ')'"></span>
+							</template>
+							<span class="absolute top-1 size-6 rounded-full bg-white shadow-xs ring-1 ring-black/5 transition-[inset-inline-start,transform,box-shadow] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)]"
+								:class="dragging && 'scale-110 shadow-sm'"
+								:style="'inset-inline-start: calc(4px + (100% - 32px) * ' + effortRatio() + ')'"></span>
+						</div>
+						<div class="relative h-4">
+							<template x-if="effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) >= 0">
+								<button type="button" class="absolute text-xs whitespace-nowrap -translate-x-1/2 rtl:translate-x-1/2 transition-colors duration-300"
+									:class="reasoning === recommendedEffort(adapter.model) ? 'text-content' : 'text-content-dimmed hover:text-content'"
+									@click="reasoning = recommendedEffort(adapter.model)"
+									:style="'inset-inline-start: calc(16px + (100% - 32px) * ' + (effortStops(adapter.model).indexOf(recommendedEffort(adapter.model)) / (effortStops(adapter.model).length - 1)) + ')'">{{ __('Recommended') }}</button>
+							</template>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<button type="button"
+				data-testid="{{ composer_testid }}-effort-toggle"
+				class="flex items-center justify-center gap-1 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors duration-150 cursor-pointer"
+				:class="[panel === 'effort' && 'bg-chat-ink-7 text-content', isCompact ? 'w-7 px-0' : 'px-1.5 sm:px-2']"
+				:aria-expanded="(panel === 'effort').toString()"
+				:aria-label="'{{ __('Effort')|e('js') }} · ' + formatEffortLabel(reasoning)"
+				x-tooltip="'{{ __('Effort')|e('js') }} · ' + formatEffortLabel(reasoning)"
+				@click="placeHeaderMenu(); panel = panel === 'effort' ? null : 'effort'">
+				<i class="ti ti-adjustments-horizontal text-base" :class="!isCompact && 'sm:hidden'" aria-hidden="true"></i>
+				<span :class="isCompact ? 'sr-only' : 'max-sm:sr-only'" x-text="formatEffortLabel(reasoning)"></span>
+				<i class="ti ti-chevron-down text-xs opacity-70 shrink-0 transition-transform duration-150" :class="[panel === 'effort' && 'rotate-180', isCompact ? 'hidden' : 'max-sm:hidden']" aria-hidden="true"></i>
+			</button>
+		</div>
+	</template>
+</div>

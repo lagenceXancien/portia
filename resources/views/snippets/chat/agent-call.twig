@@ -1,41 +1,41 @@
-{# An Agent mobilized by the Chat speaks as a peer participant in the group thread
-   (same left alignment, avatar gutter, and bold name grammar as the user and Chat),
-   with zero nested outer box and zero isolated Stop button (the composer's unified
-   Stop button handles active work). Clicking the Agent's name or calm live line
-   opens its dedicated plain-language view in the existing right side pane. #}
+{# An Agent mobilized by the Chat speaks as a peer participant in Claude Duet's
+   bubble grammar: compact micro-label directly above its soft grey bubble (`.message-text`),
+   aligned flush on the exact same left axis as Portia (no legacy side avatar gutter).
+   Clicking the Agent's name or calm live pill opens its plain-language view in the Tasks pane. #}
 <div x-data="agentCall(group.part, {{ ref }}, conversation?.id)"
 	x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)"
-	class="flex gap-2 items-start mt-4 -ms-8 text-sm" data-testid="agent-card">
-	<div class="sticky top-2 shrink-0">
-		<x-avatar class="avatar-sm" :title="agentName" :src="profile()?.avatar"></x-avatar>
-	</div>
-
-	<div class="flex flex-col gap-2 min-w-0 grow max-w-2xl">
-		{# Peer participant heading: bold clickable name (same grammar as user & Chat). #}
-		<div class="flex gap-2 items-center min-w-0" data-testid="agent-speaker">
+	class="flex flex-col gap-1.5 mt-3 first:mt-0 -ms-8 text-sm min-w-0 w-full" data-testid="agent-card">
+	<div class="flex flex-col gap-2 min-w-0 w-full">
+		{# Peer participant micro-label directly above the bubble (matches `.duet-speaker-tag`). #}
+		<div class="duet-speaker-tag" data-testid="agent-speaker">
+			<x-avatar class="size-[18px] text-[9px] rounded-full shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
 			<button type="button"
-				class="font-medium text-[15px] truncate text-start hover:underline cursor-pointer"
+				class="font-medium text-xs text-content truncate text-start hover:underline cursor-pointer"
 				@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })"
 				:aria-label="{{ __('See :name’s details')|json_encode|e('html_attr') }}.replace(':name', agentName)"
 				data-testid="agent-mention"
 				x-text="agentName"></button>
-			<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="yourTurn()" x-cloak aria-hidden="true"></span>
+			<span class="rounded-full size-[7px] shrink-0 bg-duet-waiting" x-show="yourTurn()" x-cloak aria-hidden="true"></span>
 		</div>
 
-		{# Budget confirmation required before starting the Agent. #}
+		{# Budget confirmation required before starting the Agent — unified Duet ask-card. #}
 		<template x-if="pending">
-			<div class="flex flex-col gap-3 box" data-density="compact" x-data="{ briefOpen: false }">
+			<div class="duet-ask-card" data-testid="agent-budget-card" x-data="{ briefOpen: false }">
+				<div class="flex items-center justify-between gap-2">
+					<span class="chat-card-title" x-text="agentName"></span>
+					<span class="text-xs text-content-dimmed" x-text="modeLabel()"></span>
+				</div>
 				<template x-if="task">
-					<p class="break-words cursor-pointer text-content-dimmed" :class="!briefOpen && 'line-clamp-3'" @click="briefOpen = !briefOpen"><span class="whitespace-pre-wrap" x-text="task.trim()"></span></p>
+					<p class="duet-ask-inset break-words cursor-pointer text-content" :class="!briefOpen && 'line-clamp-3'" @click="briefOpen = !briefOpen"><span class="whitespace-pre-wrap" x-text="task.trim()"></span></p>
 				</template>
 				<template x-if="editBudget">
-					<div>
-						<label :for="'agent-budget-' + result.preparation_id">{{ __('Maximum budget') }}</label>
-						<div class="flex gap-2 items-center mt-2">
-							<input :id="'agent-budget-' + result.preparation_id" class="w-32 input input-sm" type="number" min="0" step="any" inputmode="decimal" x-model="budget" :disabled="busy" :aria-invalid="(!budgetValid()).toString()">
+					<div class="duet-ask-inset">
+						<label class="text-xs text-content-dimmed" :for="'agent-budget-' + result.preparation_id">{{ __('Maximum budget') }}</label>
+						<div class="flex gap-2 items-center mt-1.5">
+							<input :id="'agent-budget-' + result.preparation_id" class="w-28 input input-sm h-7 bg-main" type="number" min="0" step="any" inputmode="decimal" x-model="budget" :disabled="busy" :aria-invalid="(!budgetValid()).toString()">
 							<span class="text-xs text-content-dimmed">{{ __('credits') }}</span>
 						</div>
-						<p class="mt-1 text-xs text-content-dimmed">
+						<p class="mt-1 text-[11.5px] text-content-dimmed">
 							{{ __('The Agent stops at this amount. Only what it uses is charged.') }}
 							<template x-if="available != null">
 								<span x-text="{{ __('Available: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.floor(available).toLocaleString())"></span>
@@ -43,26 +43,24 @@
 						</p>
 					</div>
 				</template>
-				<div class="flex flex-wrap gap-2 items-center">
-					<button type="button" class="button button-sm" :disabled="busy || !budgetValid()" :processing="busy" @click="launch()">{{ __('Start') }}</button>
-					<button type="button" class="button button-sm button-outline" :disabled="busy" @click="cancel()">{{ p__('button', 'Cancel') }}</button>
-					<span class="text-xs ms-auto text-content-dimmed" x-text="modeLabel()"></span>
-					<button type="button" class="text-xs text-content-dimmed hover:text-content" x-show="!editBudget" @click="editBudget = true"
+				<div class="chat-card-actions">
+					<button type="button" class="button button-outline" :disabled="busy" @click="cancel()">{{ p__('button', 'Cancel') }}</button>
+					<button type="button" class="text-xs text-content-dimmed hover:text-content cursor-pointer" x-show="!editBudget" @click="editBudget = true"
 						x-text="{{ __('Budget: :count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil(Number(budget) || 0).toLocaleString())"></button>
+					<button type="button" class="button ms-auto" :disabled="busy || !budgetValid()" :processing="busy" @click="launch()">{{ __('Start') }}</button>
 				</div>
 			</div>
 		</template>
 
-		{# While actively working (and not already showing a saved answer/deliverable on reload):
-		   one calm live line, clickable for details in the right pane; Stop lives in the composer. #}
+		{# While actively working: Duet live status pill, clickable for details in the right pane; Stop lives in the composer. #}
 		<template x-if="(phase() === 'running' || (phase() === 'loading' && !(group.answer || []).some(part => (part.text || '').trim()) && !({{ ref }}.files || []).some(f => f.agent))) && !waiting()">
 			<div class="flex gap-2 items-center min-w-0" role="status" aria-live="polite" data-testid="agent-live-line">
 				<button type="button"
-					class="flex gap-2 items-center py-0.5 min-w-0 text-sm text-start text-content-dimmed hover:text-content"
+					class="duet-live-pill hover:text-content cursor-pointer transition-colors"
 					@click="focusAgentThread(thread(), { name: agentName, avatar: profile()?.avatar })">
 					<span class="flex justify-center items-center w-4 shrink-0">
 						<template x-if="!thread()?.isStopping()">
-							<canvas is="x-orb" data-state="composing" data-size="16"></canvas>
+							<i class="ti ti-terminal-2 text-sm text-duet-running" aria-hidden="true"></i>
 						</template>
 						<template x-if="thread()?.isStopping()">
 							<i class="ti ti-player-stop text-sm text-content-dimmed" aria-hidden="true"></i>
@@ -72,7 +70,7 @@
 					<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
 				</button>
 				<template x-if="queuedHref()">
-					<a class="text-xs shrink-0 text-content-dimmed hover:text-content" :href="queuedHref()">{{ __('Open') }}</a>
+					<a class="text-xs shrink-0 text-duet-link hover:underline" :href="queuedHref()">{{ __('Open') }}</a>
 				</template>
 			</div>
 		</template>
@@ -163,10 +161,10 @@
 			<p class="text-xs text-failure" role="alert" x-text="error"></p>
 		</template>
 
-		{# Agent's own answer and deliverables, directly in the Chat flow. #}
+		{# Agent's own answer and deliverables, styled in the exact Claude Duet assistant grey bubble. #}
 		<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
 			<template x-for="part in group.answer" :key="part.id">
-				<div class="text-base content selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+				<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
 					<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
 				</div>
 			</template>
@@ -185,41 +183,56 @@
 							{% include "snippets/audio.twig" with {src: 'file.url', download: true} %}
 						</div>
 					</template>
-					<div class="flex flex-wrap gap-2">
+					<div class="duet-doc-grid">
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
-							<div class="flex gap-2.5 items-center px-3 py-2.5 rounded-xl border border-line-dimmed bg-main hover:border-line hover:bg-intermediate/40 transition-colors grow basis-72 max-w-[26rem] group/deliv"
-								x-data="{ get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }">
-								<button type="button" class="flex gap-3 items-center min-w-0 text-start grow cursor-pointer" @click="openDeliverable(file)">
-									<span class="grid overflow-hidden place-items-center rounded-lg size-9 shrink-0 bg-intermediate/90 text-content-dimmed group-hover/deliv:text-content transition-colors">
-										<template x-if="file.object == 'image_file'"><img :src="file.url" alt="" class="object-cover size-full"></template>
-										<template x-if="file.object != 'image_file'"><i class="text-lg ti" :class="deliverableType(file).icon" aria-hidden="true"></i></template>
-									</span>
-									<span class="min-w-0">
-										<span class="block text-[13.5px] font-medium truncate text-content" x-text="file.name"></span>
-										<span class="block text-xs text-content-dimmed truncate" x-text="[deliverableType(file).label, file.version ? {{ __('Version :number')|json_encode|e('html_attr') }}.replace(':number', file.version) : null].filter(Boolean).join(' · ')"></span>
-									</span>
+							<div class="duet-doc-card overflow-visible group/deliv"
+								x-data="{ menuOpen: false, get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }"
+								@click.outside="menuOpen = false">
+								<button type="button" class="duet-doc-card-trigger" @click="openDeliverable(file)">
+									<div class="duet-doc-preview rounded-t-[15px]" aria-hidden="true">
+										<template x-if="file.object == 'image_file'">
+											<img :src="file.url" alt="" class="object-cover size-full rounded-t-[10px] relative z-1">
+										</template>
+										<template x-if="file.object != 'image_file'">
+											<div class="duet-doc-sheet">
+												<div class="duet-doc-sheet-title" x-text="(file.name || '').replace(/\.(md|txt|html|docx?|pdf|csv|json)$/i, '').replace(/[-_]+/g, ' ')"></div>
+												<div class="duet-doc-sheet-excerpt" x-text="((group.answer || []).map(p => p.text || '').join(' ')).replace(/[#*`>\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 150)"></div>
+											</div>
+										</template>
+									</div>
 								</button>
-								<div class="relative shrink-0" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
-									<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-intermediate hover:text-content transition-colors cursor-pointer" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
-									<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
-										<ul>
-											<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
-											<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
-												<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
-											</template>
-											<template x-if="file.documentId && file.operations?.includes('edit') && (!file.canvasArtifactId || !$store.canvas?.isAvailable)">
-												<li><a class="menu-item" :href="`/app/editor/${file.documentId}`" @click="markOpened(file)"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit in the editor') }}</a></li>
-											</template>
-											<template x-if="file.libraryItemId && file.operations?.includes('image_studio')">
-												<li><a class="menu-item" @click="markOpened(file)" :href="`/app/imagine/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-photo" aria-hidden="true"></i>{{ __('Image Studio') }}</a></li>
-											</template>
-											<template x-if="file.libraryItemId && file.operations?.includes('video_studio')">
-												<li><a class="menu-item" @click="markOpened(file)" :href="`/app/video/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-movie" aria-hidden="true"></i>{{ __('Video Studio') }}</a></li>
-											</template>
-											<template x-if="shareable">
-												<li><button type="button" class="menu-item" @click="confirmShare(thread(), shareable)"><i class="ti ti-users" aria-hidden="true"></i>{{ __('Share in the workspace') }}</button></li>
-											</template>
-										</ul>
+								<div class="duet-doc-footer rounded-b-[15px]">
+									<button type="button" class="flex items-center gap-3 min-w-0 grow text-start cursor-pointer" @click="openDeliverable(file)">
+										<span class="duet-doc-icon" aria-hidden="true">
+											<i class="ti" :class="deliverableType(file).icon"></i>
+										</span>
+										<span class="min-w-0 grow">
+											<span class="block truncate text-[13.5px] font-semibold text-content" x-text="file.name"></span>
+											<span class="block truncate text-xs text-content-dimmed" x-text="[deliverableType(file).label, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · ')"></span>
+										</span>
+									</button>
+									<div class="relative shrink-0">
+										<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click.stop="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
+										<div class="w-60 menu menu-tr" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
+											<ul>
+												<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+												<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
+													<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
+												</template>
+												<template x-if="file.documentId && file.operations?.includes('edit') && (!file.canvasArtifactId || !$store.canvas?.isAvailable)">
+													<li><a class="menu-item" :href="`/app/editor/${file.documentId}`" @click="markOpened(file)"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit in the editor') }}</a></li>
+												</template>
+												<template x-if="file.libraryItemId && file.operations?.includes('image_studio')">
+													<li><a class="menu-item" @click="markOpened(file)" :href="`/app/imagine/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-photo" aria-hidden="true"></i>{{ __('Image Studio') }}</a></li>
+												</template>
+												<template x-if="file.libraryItemId && file.operations?.includes('video_studio')">
+													<li><a class="menu-item" @click="markOpened(file)" :href="`/app/video/${encodeURIComponent(file.libraryItemId)}?return=${encodeURIComponent(conversation?.id || '')}`"><i class="ti ti-movie" aria-hidden="true"></i>{{ __('Video Studio') }}</a></li>
+												</template>
+												<template x-if="shareable">
+													<li><button type="button" class="menu-item" @click="confirmShare(thread(), shareable)"><i class="ti ti-users" aria-hidden="true"></i>{{ __('Share in the workspace') }}</button></li>
+												</template>
+											</ul>
+										</div>
 									</div>
 								</div>
 							</div>

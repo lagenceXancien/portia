@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use Ai\Domain\ValueObjects\Model;
+use Rag\Application\Security\ApprovedKnowledgeModelPolicy;
+
 /**
  * What an Agent may open and change inside Portia (trou n°10, Yves 21/10), set by the admin on the
  * Agent's sheet: five domains, each closed, read only, open, or open with an approval before any change.
@@ -28,16 +31,43 @@ final class PortiaAccess
     /** @var array<string,string> */
     private array $levels;
     private bool $workspaceSearch;
+    /** The documents are closed by the model, not by the sheet: the person must know what to change. */
+    public readonly bool $modelRefused;
 
-    public function __construct(?array $settings = null)
+    /**
+     * @param array<string,mixed>|null $settings an Agent's sheet
+     * @param array<string,mixed>|null $configuration the configuration copied onto a work: its own sheet, with
+     *     the documents closed when its model, or the one of a specialist or an advisor it works with, may not
+     *     read internal documents. What the person joined to the request stays readable, as in the Chat.
+     */
+    public function __construct(?array $settings = null, ?array $configuration = null)
     {
-        $settings ??= [];
+        $sheet = $configuration['portia_access'] ?? null;
+        $settings ??= is_array($sheet) ? $sheet : [];
+        $this->modelRefused = $configuration !== null && !$this->modelsReadDocuments($configuration);
         $this->levels = [];
         foreach (self::DOMAINS as $domain) {
             $level = $settings[$domain] ?? self::WRITE;
             $this->levels[$domain] = in_array($level, self::LEVELS, true) ? $level : self::WRITE;
         }
+        if ($this->modelRefused) {
+            $this->levels['documents'] = self::NONE;
+        }
         $this->workspaceSearch = ($settings['documents_scope'] ?? 'workspace') !== 'folder';
+    }
+
+    /** @param array<string,mixed> $configuration */
+    private function modelsReadDocuments(array $configuration): bool
+    {
+        $policy = new ApprovedKnowledgeModelPolicy();
+        $team = array_column($configuration['profile']['anthropic']['agents'] ?? [], 'model');
+        foreach ([(string) ($configuration['model'] ?? ''), ...$team] as $model) {
+            if (!$policy->allows(new Model((string) $model))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return array<string,string> the setting as it is kept on the Agent's sheet and on each work */
@@ -54,6 +84,10 @@ final class PortiaAccess
             return true;
         }
         [$domain, $writes] = $reach;
+        // The folder's index quotes its documents.
+        if (($tool['handler'] ?? '') === 'folder_context' && $this->closes('documents')) {
+            return false;
+        }
         $level = $this->levels[$domain];
 
         return $level !== self::NONE && (!$writes || $level !== self::READ);

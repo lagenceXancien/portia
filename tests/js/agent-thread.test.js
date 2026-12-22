@@ -819,9 +819,9 @@ describe('agent turn inside the conversation', () => {
         expect(fields.map(f => `${f.key} = ${f.value}`)).toEqual([
             'target = Dossier Dupont',
             'Title = Recette',
-            'blocks 1 · type = phase',
+            'blocks 1 · Type = phase',
             'blocks 1 · Title = Recette agent',
-            'blocks 2 · type = task',
+            'blocks 2 · Type = task',
             'blocks 2 · Title = Contrôler le coût',
         ]);
     });

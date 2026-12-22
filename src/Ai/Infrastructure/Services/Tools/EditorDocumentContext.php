@@ -12,6 +12,7 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\ValueObjects\Model;
 use Billing\Domain\ValueObjects\CreditCount;
 use Override;
 use Presentation\AccessControls\LibraryItemAccessControl;
@@ -22,7 +23,7 @@ use stdClass;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-class EditorDocumentContext extends AbstractTool implements ToolInterface
+class EditorDocumentContext extends AbstractTool implements MessageContextToolInterface
 {
     public const LOOKUP_KEY = 'editor_document_context';
 
@@ -89,6 +90,30 @@ class EditorDocumentContext extends AbstractTool implements ToolInterface
         . 'being made can be placed at once: the page shows it when it is ready.';
 
     #[Override]
+    public function isAvailableForModel(MessageEntity $message, Model $model): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function callForMessage(
+        MessageEntity $message,
+        Model $model,
+        ?VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        $conversation = $message->getConversation();
+
+        return $this->answer(
+            $conversation,
+            $conversation->getWorkspace(),
+            $message->getUser() ?? $conversation->getUser(),
+            $model,
+        );
+    }
+
+    /** Without a known model, the one that may read the least. */
+    #[Override]
     public function call(
         ConversationEntity $conversation,
         WorkspaceEntity $workspace,
@@ -96,8 +121,15 @@ class EditorDocumentContext extends AbstractTool implements ToolInterface
         ?VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
-        unset($assistant, $params);
+        return $this->answer($conversation, $workspace, $user, new Model());
+    }
 
+    private function answer(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        Model $model,
+    ): CallResponse {
         if ($conversation->getMeta('editor_document_context_enabled') === false) {
             return $this->response(['enabled' => false, 'content' => null]);
         }
@@ -120,7 +152,11 @@ class EditorDocumentContext extends AbstractTool implements ToolInterface
             return $this->response(['error' => 'The linked editor document could not be found.']);
         }
 
-        return $this->response($this->contextFor($item, $workspace, $user));
+        return $this->response((new InternalDocumentText())->forModel(
+            $conversation,
+            $model,
+            $this->contextFor($item, $workspace, $user),
+        ));
     }
 
     /**

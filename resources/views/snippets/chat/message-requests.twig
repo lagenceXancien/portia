@@ -7,24 +7,33 @@
    An approval uses a calm Claude-like bordered card: compact metadata rows first,
    rendered collapsible Markdown preview for long content, and clean Refuser / Autoriser footer. #}
 <template x-if="messageController({{ ref }})?.answeredQuestions().length">
-	<div class="max-w-2xl text-sm" x-data="{ expanded: false }">
-		<button type="button" class="flex gap-1 items-center py-1 text-left text-content-dimmed hover:text-content transition-colors cursor-pointer" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
-			<span>{{ __('Questions') }}</span>
-			<i class="inline-flex ti ti-chevron-right transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
-		</button>
-		<div x-show="expanded" x-cloak class="flex flex-col gap-2.5 mt-1.5 px-4 py-3 w-full rounded-xl border border-line-dimmed bg-main">
-			<template x-for="row in messageController({{ ref }}).answeredQuestions()" :key="row.id">
+	<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, get rows() { return messageController({{ ref }}).answeredQuestions() || []; }, get receipt() { const answers = this.rows.map(r => r.answer).filter(Boolean); return answers.length ? answers.join(' · ') : ''; } }">
+		<div class="flex flex-wrap items-center gap-2">
+			<span class="duet-resolved-pill">
+				<i class="ti ti-check text-sm text-duet-review shrink-0" aria-hidden="true"></i>
+				<span>{{ __('Questions') }}</span>
+			</span>
+			<button type="button" class="inline-flex gap-1 items-center px-2 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
+				<span>{{ __('See the details') }}</span>
+				<i class="inline-flex ti ti-chevron-right text-xs transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
+			</button>
+		</div>
+		<div x-show="expanded" x-cloak class="duet-ask-inset flex flex-col gap-2 max-w-[30.25rem]">
+			<template x-for="row in rows" :key="row.id">
 				<div>
-					<div class="font-medium text-content" x-text="row.question"></div>
-					<div class="text-content-dimmed" x-text="row.answer"></div>
+					<div class="text-xs font-medium text-content" x-text="row.question"></div>
+					<div class="text-xs text-content-dimmed" x-text="row.answer"></div>
 				</div>
 			</template>
 		</div>
+		<template x-if="receipt">
+			<div class="duet-choice-receipt w-full" x-text="'{{ __('You chose')|e('js') }} ' + receipt"></div>
+		</template>
 	</div>
 </template>
 
 <template x-for="request in messageRequests({{ ref }})" :key="request.id">
-	<div class="max-w-2xl text-sm">
+	<div class="w-full max-w-[30.25rem] text-sm">
 		<template x-if="request.type === 'questions' && messageController({{ ref }}).canAnswer()">
 			<div x-data="{ dismissed: false, group: { part: agentQuestionPart({{ ref }}, request.operations) }, isAnswerable() { return !this.dismissed; } }"
 				@questions:submit.stop="respondToMessage({{ ref }}, request, { answers: $event.detail.payload.answers })"
@@ -32,27 +41,24 @@
 				{# Son plan avant de produire : étapes, modèles, coût estimé ;
 				   les points de validation se cochent dans les questions juste en dessous. #}
 				<template x-if="request.operations.some(o => o.arguments?.plan?.steps?.length)">
-					<div class="flex flex-col mb-3 rounded-2xl border border-line-dimmed bg-main overflow-hidden" x-data="{ get steps() { return request.operations.find(o => o.arguments?.plan?.steps?.length).arguments.plan.steps; },
+					<div class="duet-ask-card mb-3 gap-2.5" x-data="{ get steps() { return request.operations.find(o => o.arguments?.plan?.steps?.length).arguments.plan.steps; },
 						credits(count) { return {{ __(':count credits')|json_encode|e('html_attr') }}.replace(':count', Math.ceil(Number(count) || 0).toLocaleString()); } }">
-						<div class="px-4 py-2.5 border-b border-line-dimmed/60 bg-intermediate/25 text-xs font-medium text-content-dimmed">
-							{{ __('The plan') }}
+						<div class="flex items-center justify-between gap-2">
+							<span class="chat-card-title">{{ __('The plan') }}</span>
+							<span class="text-xs font-medium tabular-nums text-content-dimmed" x-text="'≈ ' + credits(steps.reduce((sum, step) => sum + (Number(step.credits) || 0), 0))"></span>
 						</div>
-						<ol class="flex flex-col gap-1.5 px-4 py-3">
+						<ol class="duet-ask-inset flex flex-col gap-1.5">
 							<template x-for="(step, index) in steps" :key="index">
-								<li class="flex gap-3 items-baseline">
+								<li class="flex gap-2.5 items-baseline">
 									<span class="w-4 text-xs tabular-nums shrink-0 text-content-dimmed" x-text="index + 1"></span>
 									<span class="min-w-0 grow">
-										<span class="text-content" x-text="step.title"></span>
+										<span class="text-content font-medium" x-text="step.title"></span>
 										<span class="text-xs text-content-dimmed" x-text="[step.count > 1 ? '× ' + step.count : '', String(step.model || '').split('/').pop()].filter(Boolean).join(' · ')"></span>
 									</span>
 									<span class="text-xs tabular-nums shrink-0 text-content-dimmed" x-text="credits(step.credits)"></span>
 								</li>
 							</template>
 						</ol>
-						<div class="flex gap-3 justify-between items-baseline px-4 py-2.5 text-xs font-medium border-t border-line-dimmed/60 bg-intermediate/15">
-							<span class="text-content-dimmed">{{ __('Estimated total') }}</span>
-							<span class="tabular-nums text-content" x-text="'≈ ' + credits(steps.reduce((sum, step) => sum + (Number(step.credits) || 0), 0))"></span>
-						</div>
 					</div>
 				</template>
 				{% include "snippets/cards/questions.twig" with { ref: ref } %}
@@ -66,7 +72,7 @@
 		</template>
 
 		<template x-if="request.type === 'approval'">
-			<div class="chat-card p-0! gap-0!"
+			<div class="duet-ask-card chat-card p-0! gap-0!"
 				data-testid="agent-approval-card"
 				x-data="{ reason: '', refusing: false, menuOpen: false, editing: false, fields: [], cost: null, costTimer: null, estimating: false,
 				get opFields() { return messageController({{ ref }})?.operationFields(request.operation) || []; },
@@ -146,7 +152,7 @@
 				<template x-if="!editing && !messageController({{ ref }}).operationTechnical(request.operation) && opFields.length > 0">
 					<div class="flex flex-col gap-3 px-4 py-3.5">
 						<template x-if="shortFields.length > 0">
-							<dl class="grid grid-cols-[minmax(5.5rem,auto)_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+							<dl class="duet-ask-inset grid grid-cols-[minmax(5.5rem,auto)_1fr] gap-x-4 gap-y-1.5 text-[13px]">
 								<template x-for="field in shortFields" :key="field.id">
 									<div class="contents">
 										<dt class="text-xs text-content-dimmed leading-5 truncate" x-text="field.key"></dt>
@@ -247,9 +253,9 @@
 
 {# « Allow all » (17/11), under the cards: read from top to bottom, then allow them all; each card still opens on its own. #}
 <template x-if="messageController({{ ref }})?.canAnswer() && messageController({{ ref }}).pendingApprovals().length > 1">
-	<div class="flex flex-wrap gap-3 justify-between items-center px-4 py-2.5 max-w-2xl text-sm rounded-2xl border border-line-dimmed bg-main" data-testid="allow-all-requests">
-		<span class="text-content-dimmed" x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
-		<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
+	<div class="duet-ask-card flex-row! flex-wrap gap-3 justify-between items-center py-2.5! text-sm" data-testid="allow-all-requests">
+		<span class="text-content-dimmed text-[13px]" x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
+		<button type="button" class="button" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
 			x-text="'{{ p__('button', 'Allow the :count')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
 	</div>
 </template>

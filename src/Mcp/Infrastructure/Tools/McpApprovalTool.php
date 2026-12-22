@@ -9,6 +9,7 @@ use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\CallResponse;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\LastingApproval;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Mcp\Domain\ValueObjects\Permission;
 use Override;
@@ -80,6 +81,11 @@ final class McpApprovalTool extends McpTool implements InteractiveToolInterface
                     . 'Do not try it again; continue without it, or ask the user '
                     . 'what they would like instead.',
             ];
+        }
+
+        $lasting = (new LastingApproval())->allows((string) $this->tool->getRemoteName()->value, $call->params);
+        if ($decision === self::ALLOW_ALWAYS && !$lasting) {
+            $decision = self::ALLOW_ONCE;
         }
 
         if ($decision === self::ALLOW_ALWAYS) {

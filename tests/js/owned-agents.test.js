@@ -115,6 +115,12 @@ describe('making an Agent in the chat (14/11)', () => {
         expect(pane.actions.map((tool) => tool.label)).toEqual(['Lire']);
         expect(pane.level('library').icon).toBe('ti-circle-check');
         expect(pane.budgetMissing).toBe(true);
+        // « 300 par passage », said in the chat, is on the sheet already (audit 22/12).
+        pane.sheet.run_budget = 300;
+        await pane.prepare();
+        expect([pane.draft.run_budget, pane.budgetMissing]).toEqual([300, false]);
+        delete pane.sheet.run_budget;
+        await pane.prepare();
         await pane.make();
         expect(api.post).not.toHaveBeenCalled();
 

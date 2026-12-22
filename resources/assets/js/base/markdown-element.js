@@ -7,6 +7,30 @@ import { markdownToHtml } from "../app/markdown";
 import { renderCitations, stripTrailingSourceList } from "../app/citations";
 import morphdom from 'morphdom';
 
+// Delegated copy handler for Duet Markdown table cards (wired once globally).
+if (typeof document !== 'undefined' && !document.__duetTableCopyWired) {
+    document.__duetTableCopyWired = true;
+    document.addEventListener('click', (event) => {
+        const btn = event.target?.closest?.('[data-duet-copy-table]');
+        if (!btn) return;
+        const table = btn.closest('.duet-table-card')?.querySelector('table');
+        if (!table) return;
+        const rows = [...table.querySelectorAll('tr')].map((tr) =>
+            [...tr.querySelectorAll('th, td')].map((cell) => (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim()).join('\t')
+        );
+        const tsv = rows.join('\n');
+        navigator.clipboard?.writeText(tsv).then(() => {
+            btn.dataset.copied = '1';
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = 'ti ti-check';
+            setTimeout(() => {
+                delete btn.dataset.copied;
+                if (icon) icon.className = 'ti ti-copy';
+            }, 1600);
+        }).catch(() => {});
+    });
+}
+
 /**
  * Stable per-element footnote namespace.
  *

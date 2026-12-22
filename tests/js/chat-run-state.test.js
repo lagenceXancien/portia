@@ -687,6 +687,21 @@ describe('the chat actions kept in place while scrolling', () => {
     });
 });
 
+it('keeps following when a tall card lands, and stops when the reader goes up', () => {
+    const instance = chatWith([]);
+    const el = instance.contentElement = { scrollHeight: 2782, clientHeight: 695, scrollTop: 2087 };
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(true);
+    // The card adds 333 px while the thread still glides: the scroll event finds a gap nobody made.
+    el.scrollHeight = 3115;
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(true);
+    // Same thread, moved up: the reader's own gesture.
+    el.scrollTop = 1500;
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(false);
+});
+
 it('adds what an automation wrote to the open conversation, without reloading it', async () => {
     const instance = chatWith([persisted('u1', 'user'), persisted('a1', 'assistant', 'u1')]);
     const automation = [persisted('u2', 'user', 'a1'), persisted('a2', 'assistant', 'u2')];
@@ -803,4 +818,23 @@ describe('a process that moves while the chat writes (essai 17/12)', () => {
         expect(instance.workFolder).toMatchObject({ id: 'p9', name: 'Savana' });
         expect(instance.conversation.meta.work_folder_id).toBe('p9');
     });
+});
+
+it('sends a precision to an Agent asking several questions without answering any of them', async () => {
+    const instance = chatWith([persisted('agent-answer', 'assistant')]);
+    const operation = { id: 'q1', arguments: { question: 'Ton ?', options: ['Sobre'], more_questions: [{ question: 'Public ?', options: ['Direction'] }] } };
+    const thread = { missionId: 'm1', pendingQuestions: () => [operation], isRunning: () => true, canSteer: () => true, canAnswer: () => true,
+        executionStatus: () => 'waiting_user', answer: vi.fn(), command: vi.fn().mockResolvedValue(true) };
+    instance.messageController = () => thread;
+    instance.composerRoute = 'agent';
+    instance.prompt = 'Le client est pressé';
+    await instance.submit();
+    expect(thread.answer).not.toHaveBeenCalled();
+    expect(thread.command).toHaveBeenCalledWith('message', { text: 'Le client est pressé' }, { idempotencyKey: expect.any(String) });
+
+    // A single question is still answered by the words typed.
+    delete operation.arguments.more_questions;
+    instance.prompt = 'Sobre, plutôt';
+    await instance.submit();
+    expect(thread.answer).toHaveBeenCalledWith(operation, [], 'Sobre, plutôt', []);
 });

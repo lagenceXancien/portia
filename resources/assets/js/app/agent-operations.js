@@ -64,6 +64,7 @@ const KEY_LABELS = {
     url: () => __('Link'), link: () => __('Link'), href: () => __('Link'),
     query: () => __('Search'), search: () => __('Search'),
     due_date: () => __('Due date'), deadline: () => __('Due date'), due_at: () => __('Due date'),
+    start_date: () => p__('label', 'Start date'), end_date: () => p__('label', 'End date'),
     assignee: () => __('Assignee'), assignee_name: () => __('Assignee'),
     priority: () => p__('label', 'Priority'), status: () => p__('label', 'Status'),
     tags: () => __('Tags'), visibility: () => __('Visibility'),
@@ -107,12 +108,46 @@ const readableValue = (key, value) => {
 // Des identifiants de prises : leur nombre dit ce qu'il faut, pas leurs numéros.
 const COUNTED_KEYS = new Set(['frames', 'images', 'take_ids', 'start_image_id']);
 
+// « deleteFile », « delete-file » and « DELETE_FILE » name the same action.
+const wordsOf = name => String(name || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+
+const VERBS = { GET: 'read', POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };
+/**
+ * A call handed over as « method, path, body » by a generic tool, in what it means: what it does, on what, with
+ * which fields. Null for any other call.
+ */
+export function webCall(args) {
+    const entries = Object.entries(args || {});
+    const method = entries.find(([, value]) => typeof value === 'string' && VERBS[value.trim().toUpperCase()]);
+    const path = entries.find(([key, value]) => typeof value === 'string' && /^(path|chemin|url|endpoint|route)$/i.test(key));
+    if (!method || !path) return null;
+    const body = entries.find(([key]) => /^(body|corps|data|json|payload)$/i.test(key));
+    let fields = body?.[1] ?? {};
+    if (typeof fields === 'string') { try { fields = JSON.parse(fields); } catch { fields = { content: fields }; } }
+    if (typeof fields !== 'object' || fields === null) fields = { content: fields };
+    const rest = entries.filter(entry => ![method, path, body].includes(entry));
+    // « /api/projects/019f… » bears on « projects ».
+    const target = path[1].replace(/^https?:\/\/[^/]+/, '').split('?')[0].split('/')
+        .filter(part => part && !/^(api|v\d+)$/i.test(part) && !/\d/.test(part)).join(' ').replace(/[_-]+/g, ' ');
+    return { verb: VERBS[method[1].trim().toUpperCase()], target, fields: { ...Object.fromEntries(rest), ...fields } };
+}
+
+// Kept in step with LastingApproval.php, which refuses « always » for these whatever the page sends.
+const IRREVERSIBLE = ['delete', 'trash', 'remove', 'destroy', 'purge', 'send', 'forward', 'reply', 'publish', 'pay'];
+export function lastingAllowed(name, args = null) {
+    return !wordsOf(name).some(word => IRREVERSIBLE.includes(word))
+        && !Object.values(args || {}).some(value => typeof value === 'string' && VERBS[value.trim().toUpperCase()]);
+}
+
 /**
  * What a connected app's action does, from its name, when only that tells (essai 17/12: a draft asked for approval
  * under « What it will send »). Null when the name does not say.
  */
-export function appActionSentence(name) {
-    const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+export function appActionSentence(name, args = null) {
+    const call = webCall(args);
+    if (call?.verb === 'read') return __('Allow reading this?');
+    // A generic tool says nothing by its name: the call does.
+    const words = call ? [call.verb, ...wordsOf(call.target)] : wordsOf(name);
     const has = (...any) => any.some(word => words.includes(word));
     if (has('delete', 'trash', 'remove')) return __('Allow a deletion?');
     if (has('send', 'forward') || (has('reply') && !has('draft'))) return __('Allow sending this message?');
@@ -122,8 +157,33 @@ export function appActionSentence(name) {
     return null;
 }
 
+// The words other software builds its field names from; the ones above already have theirs.
+const WORD_LABELS = {
+    client: () => __('Client'), customer: () => __('Client'), contact: () => __('Contact'), referent: () => p__('label', 'Referent'),
+    profile: () => p__('heading', 'Profile'), company: () => __('Company'), user: () => __('User'), member: () => __('Member'),
+    owner: () => __('Owner'), team: () => __('Team'), workspace: () => __('Workspace'), agent: () => __('Agent'),
+    email: () => p__('label', 'Email'), mail: () => p__('label', 'Email'), phone: () => p__('label', 'Phone'), address: () => __('Address'),
+    country: () => p__('label', 'Country'), city: () => p__('label', 'City'), language: () => p__('label', 'Language'),
+    website: () => p__('label', 'Website'), date: () => __('Date'), end: () => __('End'), task: () => __('Task'),
+    document: () => __('Document'), file: () => __('File'), image: () => __('Image'), meeting: () => __('Meeting'),
+    event: () => p__('label', 'Event'), comment: () => __('Comment'), step: () => __('Step'), template: () => p__('label', 'Template'),
+    type: () => __('Type'), category: () => __('Category'), color: () => __('Color'), reference: () => __('Reference'),
+    summary: () => __('Summary'), amount: () => p__('label', 'Amount'), price: () => p__('label', 'Price'), currency: () => p__('label', 'Currency'),
+};
+const wordLabel = word => [word, word.replace(/s$/, '')].map(w => KEY_LABELS[w]?.() || WORD_LABELS[w]?.()).find(Boolean);
+
+/**
+ * A field in words, however the other software spells it: « clientReferentEmail » reads « Email (client, referent) »,
+ * the thing first, so that it holds in any language.
+ */
 export function readableKey(key) {
-    return KEY_LABELS[key]?.() || String(key).replaceAll('_', ' ');
+    const words = String(key).replace(/([a-z\d])([A-Z])/g, '$1_$2').split(/[_\s-]+/).filter(Boolean).map(word => word.toLowerCase());
+    const known = KEY_LABELS[key]?.() || KEY_LABELS[words.join('_')]?.();
+    if (known) return known;
+    const labels = words.map(wordLabel);
+    if (!labels.length || labels.includes(undefined)) return words.join(' ');
+    const thing = labels.pop();
+    return labels.length ? `${thing} (${labels.map(label => label.toLowerCase()).join(', ')})` : thing;
 }
 
 // Ce qui sert à la machine et ne dit rien à la personne qui autorise.
@@ -224,7 +284,9 @@ export function operationFields(operation) {
         rows.push({ key: path, value: readableValue(key, value) });
     };
 
-    walk(operation.arguments || {}, '');
+    const call = webCall(operation.arguments);
+    if (call?.target) rows.push({ key: __('Item'), value: readableKey(call.target) });
+    walk(call ? call.fields : operation.arguments || {}, '');
 
     const isLong = (value) => value.length > 120 || value.includes('\n');
     const first = FIRST_KEYS.map(readableKey);

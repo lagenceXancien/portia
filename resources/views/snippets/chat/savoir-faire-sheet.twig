@@ -1,18 +1,17 @@
-{# The sheet of a savoir-faire the chat wrote (savoir_faire_sheet, lot 7, 15/11): what it will be, then « See the sheet »,
-   which opens it whole in the right pane (savoir-faire-pane.twig). Same frame as the Agent's sheet (agent-sheet.twig). #}
-<div x-data="savoirFaireCard(group.part)" class="box flex flex-col gap-3 text-sm max-w-2xl" data-density="compact" data-testid="savoir-faire-card">
+{# The sheet of a savoir-faire the chat wrote — unified onto Claude Duet's `duet-ask-card` shell. #}
+<div x-data="savoirFaireCard(group.part)" class="duet-ask-card text-sm" data-testid="savoir-faire-card">
 	<template x-if="sheet">
-		<div class="flex flex-col gap-3">
-			<div class="flex gap-3 items-center min-w-0">
-				<span class="grid place-items-center size-7 rounded-lg shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+		<div class="flex flex-col gap-2.5">
+			<div class="flex gap-2.5 items-center min-w-0">
+				<span class="grid place-items-center size-8 rounded-lg shrink-0 bg-chat-ink-5 text-content-dimmed" aria-hidden="true">
 					<i class="ti ti-book-2 text-base"></i>
 				</span>
-				<p class="font-semibold truncate min-w-0 grow" x-text="sheet.name || '{{ p__('heading', 'New savoir-faire')|e('js') }}'"></p>
+				<p class="chat-card-title truncate min-w-0 grow" x-text="sheet.name || '{{ p__('heading', 'New savoir-faire')|e('js') }}'"></p>
 			</div>
-			<p class="text-content-dimmed line-clamp-3" x-show="sheet.when" x-text="sheet.when"></p>
-			<div class="flex flex-wrap gap-2 items-center">
-				<button type="button" class="button button-sm" @click="open()" data-testid="savoir-faire-review">{{ __('See the sheet') }}</button>
+			<p class="duet-ask-inset text-content-dimmed line-clamp-3" x-show="sheet.when" x-text="sheet.when"></p>
+			<div class="chat-card-actions justify-between">
 				<span class="text-xs text-content-dimmed">{{ __('Nothing is made before you review it. Ask here for any change.') }}</span>
+				<button type="button" class="button ms-auto" @click="open()" data-testid="savoir-faire-review">{{ __('See the sheet') }}</button>
 			</div>
 		</div>
 	</template>

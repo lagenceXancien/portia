@@ -1,7 +1,8 @@
 'use strict';
 
 import Alpine from 'alpinejs';
-import { appActionSentence, operationFields } from './agent-operations.js';
+import { __ } from '../base/translate';
+import { appActionSentence, lastingAllowed, operationFields } from './agent-operations.js';
 
 /**
  * The card the user answers when the model wants to use a connector tool
@@ -22,11 +23,14 @@ export function connectorApproval() {
         messageId,
         part,
         isSubmitting: false,
+        // The card may land under a click meant for what was there: nothing is taken during its first second.
+        armed: false,
 
         init() {
             // The composer is hidden while this is up; focus lands here so
             // Escape works straight away.
-            this.$nextTick(() => this.$refs.card?.focus());
+            this.$nextTick(() => this.$refs.card?.focus({ preventScroll: true }));
+            setTimeout(() => { this.armed = true; }, 1000);
         },
 
         /** What the call would send, as label/value rows: never JSON. */
@@ -34,9 +38,21 @@ export function connectorApproval() {
             return operationFields({ arguments: this.part.params || {} });
         },
 
-        /** What allowing it does, when the action's name tells. */
+        /** The action's own name: the key of a personal connector's tool is generated and says nothing. */
+        get actionName() {
+            return this.config.connectorTools?.[this.part.name]?.action || this.part.name;
+        },
+
+        /** What allowing it does, always in words: from the call itself, else from the tool's name. */
         get action() {
-            return String(this.part.name).startsWith('composio__') ? appActionSentence(this.part.name) : null;
+            const tool = this.config.connectorTools?.[this.part.name];
+            return appActionSentence(this.actionName, this.part.params)
+                || (tool ? __('Allow “:action” in :app?').replace(':action', tool.name).replace(':app', tool.connector) : null);
+        },
+
+        /** « Always allow » is not offered for what cannot be undone; the server holds the same rule. */
+        get lasting() {
+            return lastingAllowed(this.actionName, this.part.params);
         },
 
         /**
@@ -50,7 +66,7 @@ export function connectorApproval() {
 
         /** "allow_once", "always" or "deny". */
         decide(decision) {
-            if (this.isSubmitting) {
+            if (this.isSubmitting || !this.armed) {
                 return;
             }
 
@@ -67,7 +83,7 @@ export function connectorApproval() {
          * is generated, so the user takes the next turn in their own words.
          */
         dismiss() {
-            if (this.isSubmitting) {
+            if (this.isSubmitting || !this.armed) {
                 return;
             }
 
