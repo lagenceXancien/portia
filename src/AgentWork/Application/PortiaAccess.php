@@ -31,37 +31,33 @@ final class PortiaAccess
     /** @var array<string,string> */
     private array $levels;
     private bool $workspaceSearch;
+    /** The documents are closed by the model, not by the sheet: the person must know what to change. */
+    public readonly bool $modelRefused;
 
-    public function __construct(?array $settings = null)
+    /**
+     * @param array<string,mixed>|null $settings an Agent's sheet
+     * @param array<string,mixed>|null $configuration the configuration copied onto a work: its own sheet, with
+     *     the documents closed when its model, or the one of a specialist or an advisor it works with, may not
+     *     read internal documents. What the person joined to the request stays readable, as in the Chat.
+     */
+    public function __construct(?array $settings = null, ?array $configuration = null)
     {
-        $settings ??= [];
+        $sheet = $configuration['portia_access'] ?? null;
+        $settings ??= is_array($sheet) ? $sheet : [];
+        $this->modelRefused = $configuration !== null && !$this->modelsReadDocuments($configuration);
         $this->levels = [];
         foreach (self::DOMAINS as $domain) {
             $level = $settings[$domain] ?? self::WRITE;
             $this->levels[$domain] = in_array($level, self::LEVELS, true) ? $level : self::WRITE;
         }
+        if ($this->modelRefused) {
+            $this->levels['documents'] = self::NONE;
+        }
         $this->workspaceSearch = ($settings['documents_scope'] ?? 'workspace') !== 'folder';
     }
 
-    /**
-     * The access of a work: its Agent's sheet, with the documents closed when its model, or the one of a
-     * specialist or an advisor it works with, may not read internal documents (22/12: the list held for the
-     * Chat and the knowledge search only). What the person joined to the request stays readable, as in the Chat.
-     *
-     * @param array<string,mixed> $configuration the configuration copied onto the work
-     */
-    public static function of(array $configuration): self
-    {
-        $settings = $configuration['portia_access'] ?? null;
-        $settings = is_array($settings) ? $settings : [];
-
-        return new self(self::modelReadsDocuments($configuration)
-            ? $settings
-            : ['documents' => self::NONE] + $settings);
-    }
-
     /** @param array<string,mixed> $configuration */
-    public static function modelReadsDocuments(array $configuration): bool
+    private function modelsReadDocuments(array $configuration): bool
     {
         $policy = new ApprovedKnowledgeModelPolicy();
         $team = array_column($configuration['profile']['anthropic']['agents'] ?? [], 'model');

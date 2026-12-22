@@ -14,12 +14,12 @@ final class MissionKnowledge
     {
         // The chat refuses internal documents to a model outside the allowed
         // list; an Agent must not be the way around it.
-        $configuration = $mission['payload']['configuration'] ?? [];
-        if (!PortiaAccess::modelReadsDocuments($configuration)) {
+        $access = new PortiaAccess(configuration: $mission['payload']['configuration'] ?? []);
+        if ($access->modelRefused) {
             throw new MissionException('knowledge_model_not_approved', 403);
         }
         [$workspace, $user] = $this->access->identities($mission);
-        $workspaceWide = PortiaAccess::of($configuration)->searchesWorkspace();
+        $workspaceWide = $access->searchesWorkspace();
         $result = $this->knowledge->search($user, $workspace, $query, 12, $folder, workspaceFallback: $workspaceWide);
         $fresh = $this->store->get($mission['id']);
         $sources = [];
