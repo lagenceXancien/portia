@@ -1429,7 +1429,7 @@ export function agentThread() {
       return {
         waiting_approval: __('Waits for your approval to go on.'),
         waiting_user: __('Waits for your answer to go on.'),
-        waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+        waiting_budget: __('Its budget is not enough: add credits for it to go on.'),
       }[this.phase()] || '';
     },
 

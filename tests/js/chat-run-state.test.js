@@ -687,6 +687,21 @@ describe('the chat actions kept in place while scrolling', () => {
     });
 });
 
+it('keeps following when a tall card lands, and stops when the reader goes up', () => {
+    const instance = chatWith([]);
+    const el = instance.contentElement = { scrollHeight: 2782, clientHeight: 695, scrollTop: 2087 };
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(true);
+    // The card adds 333 px while the thread still glides: the scroll event finds a gap nobody made.
+    el.scrollHeight = 3115;
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(true);
+    // Same thread, moved up: the reader's own gesture.
+    el.scrollTop = 1500;
+    instance.followAfterScroll();
+    expect(instance._followBottom).toBe(false);
+});
+
 it('adds what an automation wrote to the open conversation, without reloading it', async () => {
     const instance = chatWith([persisted('u1', 'user'), persisted('a1', 'assistant', 'u1')]);
     const automation = [persisted('u2', 'user', 'a1'), persisted('a2', 'assistant', 'u2')];

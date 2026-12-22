@@ -52893,8 +52893,8 @@ msgstr "Attend votre accord pour continuer."
 msgid "Waits for your answer to go on."
 msgstr "Attend votre réponse pour continuer."
 
-msgid "Has used its whole budget: add credits for it to go on."
-msgstr "A utilisé tout son budget : ajoutez des crédits pour qu’il continue."
+msgid "Its budget is not enough: add credits for it to go on."
+msgstr "Son budget ne suffit pas : ajoutez des crédits pour qu’il continue."
 
 msgid ":agent needs your approval"
 msgstr ":agent attend votre accord"

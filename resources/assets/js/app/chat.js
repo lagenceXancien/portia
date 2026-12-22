@@ -2299,14 +2299,7 @@ export function chat() {
             // remonté lire n'est jamais déplacé.
             this._followBottom = true;
             this._onContentScroll = () => {
-                const el = this.contentElement;
-                if (el) {
-                    // Back at the bottom resumes following, far from it stops it; in between
-                    // a pause stays a pause, or each small wheel step was pulled back down.
-                    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-                    if (gap < 8) this._followBottom = true;
-                    else if (gap >= 120) this._followBottom = false;
-                }
+                this.followAfterScroll();
                 this.updateScrollButton();
             };
             this.contentElement?.addEventListener('scroll', this._onContentScroll, { passive: true });
@@ -5536,6 +5529,20 @@ ${edit.text}`;
 
         getScrollOffset() {
             return 16;
+        },
+
+        followAfterScroll() {
+            const el = this.contentElement;
+            if (!el) return;
+            // Back at the bottom resumes following, far from it stops it; in between
+            // a pause stays a pause, or each small wheel step was pulled back down.
+            const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+            // A tall card added while the thread still glides leaves a gap nobody made: only a move over
+            // an unchanged thread is the reader's (recette 22/12: an approval card kept its buttons hidden).
+            const grew = el.scrollHeight !== this._followedHeight;
+            this._followedHeight = el.scrollHeight;
+            if (gap < 8) this._followBottom = true;
+            else if (gap >= 120 && !grew) this._followBottom = false;
         },
 
         scrollToMessage(messageId, behavior = 'smooth') {
