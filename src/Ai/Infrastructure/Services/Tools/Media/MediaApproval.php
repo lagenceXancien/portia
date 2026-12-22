@@ -52,13 +52,19 @@ final class MediaApproval
     /**
      * The tool's answer instead of the creation, while the person has not
      * agreed to a price above the threshold; null when it may be made.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) StudioBrief reads the conversation, without state
      */
     public function ask(ConversationEntity $conversation, float $price, ?array $params, string $what): ?CallResponse
     {
         $limit = is_numeric($this->threshold) ? (float) $this->threshold : self::DEFAULT_THRESHOLD;
         $confirmed = in_array($params['confirmed'] ?? false, [true, 'true'], true);
 
-        if ($price <= $limit || ($confirmed && $this->agreed($conversation, $price)) || StudioBrief::ofConversation($conversation, $what) !== null) {
+        if (
+            $price <= $limit
+            || ($confirmed && $this->agreed($conversation, $price))
+            || StudioBrief::ofConversation($conversation, $what) !== null
+        ) {
             return null;
         }
 

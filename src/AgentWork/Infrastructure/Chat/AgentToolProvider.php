@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
-use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads, SpokenBudget};
-use AgentWork\Application\PortiaAccess;
+use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\{PortiaAccess, SpokenBudget};
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
@@ -297,7 +297,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         }
         $sources = $this->withEarlierWork($sources, $message, $workspace, $user);
         // The limit the person wrote holds even when nobody passed it on.
-        $params['budget_credits'] ??= SpokenBudget::in((string) $message->getContent()->value);
+        $params['budget_credits'] ??= (new SpokenBudget())->read((string) $message->getContent()->value);
         // Une reprise du même tour ne crée pas une seconde proposition.
         $key = 'chat:' . $message->getId() . ':' . substr(hash('sha256', $agentId . "\n" . $task), 0, 16);
 
@@ -371,7 +371,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 
         $conversation = $message->getConversation();
         $folder = $conversation->getMeta('work_folder_id');
-        $params['budget_credits'] ??= SpokenBudget::in((string) $message->getContent()->value);
+        $params['budget_credits'] ??= (new SpokenBudget())->read((string) $message->getContent()->value);
         $key = 'chat-schedule:' . $message->getId() . ':' . substr(hash('sha256', json_encode($params) ?: ''), 0, 16);
         try {
             $proposal = $this->schedules->propose($workspace, $user, [

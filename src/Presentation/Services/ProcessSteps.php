@@ -1378,9 +1378,11 @@ class ProcessSteps
                 // A folder put in a team opens to its people: whoever reads the thread is told (audit 22/12).
                 $gained = (int) ($step['gained'] ?? 0);
 
+                $team = [':team' => (string) ($step['team'] ?? '')];
+
                 return $gained === 0 ? $said : $said . ' · ' . (!empty($step['gained_all'])
-                    ? __('Put in :team: the whole workspace gains access', [':team' => (string) ($step['team'] ?? '')])
-                    : __('Put in :team: :count people of this team gain access', [':team' => (string) ($step['team'] ?? ''), ':count' => $gained]));
+                    ? __('Put in :team: the whole workspace gains access', $team)
+                    : __('Put in :team: :count people of this team gain access', $team + [':count' => $gained]));
             }
             if (in_array($type, ['if', 'check'], true)) {
                 $cleanLabel = trim((string) preg_replace('/\{([^{}\n]{1,60})\}/u', '$1', $label));
@@ -1415,7 +1417,8 @@ class ProcessSteps
         $type = (string) ($node['type'] ?? '');
         if ($type === 'approval' && !empty($step['has_mail'])) {
             try {
-                $sent = !empty(((array) $this->tasks->ofId(new Id((string) ($step['task_id'] ?? '')))->getMetadata())['process_mail_sent']);
+                $task = $this->tasks->ofId(new Id((string) ($step['task_id'] ?? '')));
+                $sent = !empty(((array) $task->getMetadata())['process_mail_sent']);
             } catch (Throwable) {
                 $sent = false;
             }

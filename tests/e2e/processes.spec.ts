@@ -23,6 +23,13 @@ const openProcesses = async (page: Page) => {
   await page.getByTestId('workflow-card').first().waitFor({ timeout: 30000 });
 };
 
+// Docked above the composer, the card is one folded line (18/12): « Your turn » unfolds the waiting step's gestures.
+const openYourTurn = async (page: Page) => {
+  const run = page.getByTestId('workflow').first();
+  await run.getByTestId('workflow-compact-toggle').and(page.locator('[aria-expanded="false"]')).click({ timeout: 30000 });
+  await run.getByTestId('workflow-step-yours').first().waitFor();
+};
+
 // « My tasks » (UX PR 4, 09/12): a row opens its task in the pane on the right, where it is answered.
 const openMine = async (page: Page, label: string, name: string) => {
   const row = page.getByTestId('my-tasks-row').filter({ hasText: label }).filter({ hasText: name });
@@ -92,7 +99,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'project' });
   await launchWorkflow(page, baseURL, client.id, name);
   const run = page.getByTestId('workflow').first();
-  await expect(run.getByText('Rédiger la proposition').first()).toBeVisible({ timeout: 30000 });
+  await expect(run.getByTestId('workflow-compact-toggle')).toContainText('Rédiger la proposition', { timeout: 30000 });
   await expect(run).toContainText('À vous, pour le');
   await page.screenshot({ path: 'test-results/processes/3-lance.png', fullPage: true });
 
@@ -103,6 +110,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   // The approval: a refusal needs a reason and loops back to the task.
   await page.reload();
   await openProcesses(page);
+  await openYourTurn(page);
   await expect(run.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/4-validation.png', fullPage: true });
   await run.getByPlaceholder('Raison (obligatoire pour refuser)').fill('Le budget manque');
@@ -191,6 +199,7 @@ test('A choice is answered with one button per answer, and the process follows t
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
+  await openYourTurn(page);
   await expect(run.getByRole('button', { name: 'Corporate' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/12-choix-dossier.png', fullPage: true });
   await run.getByRole('button', { name: 'Pas de suite' }).click();
@@ -600,6 +609,7 @@ test('The client answer received outside Portia is noted in the folder', async (
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
+  await openYourTurn(page);
   await expect(run).toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
   await run.getByPlaceholder('Note (facultatif)').fill('Trop cher, au téléphone');
   await run.screenshot({ path: 'test-results/processes/42-avis-hors-portia.png' });
@@ -671,6 +681,7 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   await phases.getByRole('button', { name: 'Demander cette étape' }).click();
   await expect(phases).toContainText('Demandée', { timeout: 30000 });
   await phases.screenshot({ path: 'test-results/processes/49-facultatif-dossier.png' });
+  await openYourTurn(page);
   await run.getByRole('button', { name: 'Passer cette étape' }).first().click();
   await expect(phases).toContainText('Passée par', { timeout: 30000 });
   await expect(run.getByRole('button', { name: 'Passer cette étape' })).toHaveCount(0);
@@ -1036,6 +1047,7 @@ test('A Document block made from an Editor model opens it from the folder', asyn
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
+  await openYourTurn(page);
   const open = run.getByRole('link', { name: 'Ouvrir le document' });
   await expect(open).toBeVisible({ timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/63-document-modele-dossier.png' });
@@ -1154,6 +1166,8 @@ test('A form to fill waits folded, and what follows tasks handed out may start w
   await page.screenshot({ path: 'test-results/processes/41-repartir-sans-attendre.png' });
   await step.locator('button.button').last().click();
 
+  await expect(toggle).toContainText('Présenter au client', { timeout: 30000 });
+  await openYourTurn(page);
   const present = run.getByRole('button', { name: 'Présentée en réunion' });
   await expect(present).toBeVisible({ timeout: 30000 });
   await expect(present).toBeDisabled();

@@ -11,9 +11,9 @@ final class LastingApprovalTest extends TestCase
 {
     public function testWhatCannotBeUndoneIsApprovedEachTime(): void
     {
-        self::assertFalse(LastingApproval::allowed('GMAIL_SEND_EMAIL'));
-        self::assertFalse(LastingApproval::allowed('deleteFile'));
-        self::assertFalse(LastingApproval::allowed('call_api', ['methode' => 'POST', 'chemin' => '/api/projects']));
-        self::assertTrue(LastingApproval::allowed('GMAIL_CREATE_EMAIL_DRAFT', ['subject' => 'Bonjour']));
+        self::assertFalse((new LastingApproval())->allows('GMAIL_SEND_EMAIL'));
+        self::assertFalse((new LastingApproval())->allows('deleteFile'));
+        self::assertFalse((new LastingApproval())->allows('call_api', ['methode' => 'POST', 'chemin' => '/api/projects']));
+        self::assertTrue((new LastingApproval())->allows('GMAIL_CREATE_EMAIL_DRAFT', ['subject' => 'Bonjour']));
     }
 }

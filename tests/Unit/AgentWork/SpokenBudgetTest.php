@@ -12,7 +12,7 @@ final class SpokenBudgetTest extends TestCase
     /** @dataProvider texts */
     public function testTheLimitAPersonWroteIsReadAndNothingElseIs(string $text, ?float $expected): void
     {
-        self::assertSame($expected, SpokenBudget::in($text));
+        self::assertSame($expected, (new SpokenBudget())->read($text));
     }
 
     public static function texts(): array

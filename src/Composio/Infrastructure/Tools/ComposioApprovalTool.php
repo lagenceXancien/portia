@@ -23,6 +23,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * that writes, left at "ask". The turn parks on it and the chat shows the
  * 5.1 connector card -- Allow once, Always allow, Deny -- exactly as for a
  * connector tool. The call made is the one the card showed.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the tool contract alone brings most of these types
  */
 final class ComposioApprovalTool implements InteractiveToolInterface
 {
@@ -98,7 +100,8 @@ final class ComposioApprovalTool implements InteractiveToolInterface
             ];
         }
 
-        if ($decision === self::ALLOW_ALWAYS && !LastingApproval::allowed($this->action->getSlug(), $call->params)) {
+        $lasting = (new LastingApproval())->allows($this->action->getSlug(), $call->params);
+        if ($decision === self::ALLOW_ALWAYS && !$lasting) {
             $decision = self::ALLOW_ONCE;
         }
 

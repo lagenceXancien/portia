@@ -40,6 +40,8 @@
 							<span class="flex items-center gap-2 min-w-0 grow" data-testid="workflow-speaker">
 								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
 								<span class="font-medium text-[13px] text-content truncate min-w-0" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
+								{# Over: said in words, the ring alone is read by no screen reader. #}
+								<span class="text-xs text-content-dimmed shrink-0" x-show="isPast(run)" x-text="'· ' + runLabel(run)"></span>
 								<span class="hidden md:inline text-xs text-content-dimmed shrink-0 tabular-nums"
 									x-show="yourTurnItems(run).length > 0 || isPast(run) || !liveSummary(run)"
 									x-text="`· ${progress(run).done}/${progress(run).total}`"></span>

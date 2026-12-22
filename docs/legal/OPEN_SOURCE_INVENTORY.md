@@ -502,7 +502,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | detectincognitojs | 1.6.2 | production | MIT |
 | electron-to-chromium | 1.5.451 | développement | ISC |
 | enhanced-resolve | 5.21.6 | développement | MIT |
-| entities | 8.1.0 | développement | BSD-2-Clause |
+| entities | 9.0.0 | développement | BSD-2-Clause |
 | es-module-lexer | 2.3.2 | développement | MIT |
 | esbuild | 0.25.12 | développement | MIT |
 | escalade | 3.2.0 | développement | MIT |
@@ -553,7 +553,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | node-releases | 2.0.58 | développement | MIT |
 | obug | 2.2.1 | développement | MIT |
 | orderedmap | 2.1.1 | production | MIT |
-| parse5 | 8.0.1 | développement | MIT |
+| parse5 | 8.1.1 | développement | MIT |
 | pathe | 2.0.3 | développement | MIT |
 | picocolors | 1.1.1 | développement | ISC |
 | picomatch | 2.3.2 | développement | MIT |

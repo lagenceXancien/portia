@@ -83,7 +83,8 @@ final class McpApprovalTool extends McpTool implements InteractiveToolInterface
             ];
         }
 
-        if ($decision === self::ALLOW_ALWAYS && !LastingApproval::allowed((string) $this->tool->getRemoteName()->value, $call->params)) {
+        $lasting = (new LastingApproval())->allows((string) $this->tool->getRemoteName()->value, $call->params);
+        if ($decision === self::ALLOW_ALWAYS && !$lasting) {
             $decision = self::ALLOW_ONCE;
         }
 

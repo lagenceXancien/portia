@@ -5,7 +5,7 @@
 	<template x-if="proposal?.status === 'declined' || proposal?.status === 'cancelled'">
 		<div class="flex flex-col gap-1.5 w-full">
 			<div class="duet-resolved-pill">
-				<span x-text="(proposal?.label || agentName) + ' — ' + (state() || '{{ __('Not turned on')|e('js') }}')"></span>
+				<span x-text="(proposal?.label || agentName) + ' — ' + (state() || '{{ p__('routine', 'Not turned on')|e('js') }}')"></span>
 			</div>
 			<div class="duet-choice-receipt w-full">
 				{{ __('You chose') }} {{ p__('button', 'Don’t turn on') }}

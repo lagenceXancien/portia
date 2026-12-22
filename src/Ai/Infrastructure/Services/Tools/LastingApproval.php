@@ -12,10 +12,12 @@ namespace Ai\Infrastructure\Services\Tools;
 final class LastingApproval
 {
     /** Kept in step with IRREVERSIBLE in agent-operations.js, which hides the button. */
-    private const IRREVERSIBLE = ['delete', 'trash', 'remove', 'destroy', 'purge', 'send', 'forward', 'reply', 'publish', 'pay'];
+    private const IRREVERSIBLE = [
+        'delete', 'trash', 'remove', 'destroy', 'purge', 'send', 'forward', 'reply', 'publish', 'pay',
+    ];
 
     /** @param array<string,mixed>|null $params the arguments of the call being approved */
-    public static function allowed(string $action, ?array $params = null): bool
+    public function allows(string $action, ?array $params = null): bool
     {
         // « deleteFile », « delete-file » and « DELETE_FILE » name the same action.
         $words = preg_split('/[^a-z]+/', strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1 $2', $action))) ?: [];
