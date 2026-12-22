@@ -12,6 +12,7 @@ use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Model;
 use Billing\Domain\ValueObjects\CreditCount;
 use Override;
 use Shared\Domain\ValueObjects\Id;
@@ -24,7 +25,7 @@ use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderBrandKit;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-class WorkFolderContext extends AbstractTool implements ToolInterface
+class WorkFolderContext extends AbstractTool implements MessageContextToolInterface
 {
     public const LOOKUP_KEY = 'work_folder_context';
 
@@ -120,6 +121,31 @@ class WorkFolderContext extends AbstractTool implements ToolInterface
     }
 
     #[Override]
+    public function isAvailableForModel(MessageEntity $message, Model $model): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function callForMessage(
+        MessageEntity $message,
+        Model $model,
+        ?\Ai\Domain\Embedding\VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        $conversation = $message->getConversation();
+
+        return $this->answer(
+            $conversation,
+            $conversation->getWorkspace(),
+            $message->getUser() ?? $conversation->getUser(),
+            $model,
+            $params,
+        );
+    }
+
+    /** Without a known model, the one that may read the least. */
+    #[Override]
     public function call(
         ConversationEntity $conversation,
         WorkspaceEntity $workspace,
@@ -127,8 +153,17 @@ class WorkFolderContext extends AbstractTool implements ToolInterface
         ?\Ai\Domain\Embedding\VectorSearchContextInterface $assistant = null,
         ?array $params = null,
     ): CallResponse {
-        unset($assistant);
+        return $this->answer($conversation, $workspace, $user, new Model(), $params);
+    }
 
+    /** @param null|array<string,mixed> $params */
+    private function answer(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        Model $model,
+        ?array $params,
+    ): CallResponse {
         $folderId = $conversation->getMeta('work_folder_id');
 
         if (!is_string($folderId) || trim($folderId) === '') {
@@ -151,7 +186,7 @@ class WorkFolderContext extends AbstractTool implements ToolInterface
         $retrieval = $this->retrieval->retrieve($folder, $query, $budgetTokens);
         $relevant = array_slice($retrieval->blocks, 0, $topN);
 
-        return $this->response([
+        return $this->response((new InternalDocumentText())->forModel($conversation, $model, [
             'work_folder_id' => (string) $folder->getId(),
             'work_folder_name' => $folder->getName(),
             'work_folder_type' => $folder->getType()->value,
@@ -166,7 +201,7 @@ class WorkFolderContext extends AbstractTool implements ToolInterface
                 'budget_tokens' => $retrieval->budgetTokens,
                 'index_status' => $retrieval->indexStatus,
             ],
-        ], $retrieval->cost);
+        ]), $retrieval->cost);
     }
 
     /**

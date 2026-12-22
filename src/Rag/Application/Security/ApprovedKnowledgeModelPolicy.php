@@ -9,6 +9,9 @@ use Ai\Domain\ValueObjects\Model;
 /** Keeps internal documents away from models that were not explicitly approved. */
 final readonly class ApprovedKnowledgeModelPolicy
 {
+    /** On a conversation whose answers were given the text of a project's documents. */
+    public const DOCUMENTS_READ_META = 'internal_documents_read';
+
     public function allows(Model $model): bool
     {
         $configured = array_values(array_filter(array_map(
