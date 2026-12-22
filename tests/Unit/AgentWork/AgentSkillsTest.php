@@ -50,7 +50,11 @@ final class AgentSkillsTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'zip');
         $zip = new \ZipArchive(); $zip->open($path, \ZipArchive::OVERWRITE);
-        foreach ($files as $name => $content) { $zip->addFromString($name, $content); }
+        foreach ($files as $name => $content) {
+            $zip->addFromString($name, $content);
+            // The same files make the same bytes, even a second later.
+            $zip->setMtimeName($name, 1000000000);
+        }
         $zip->close();
         $bytes = file_get_contents($path); unlink($path);
         return $bytes;
