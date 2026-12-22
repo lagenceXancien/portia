@@ -124,7 +124,7 @@ final class ComposioToolProviderTest extends TestCase
         $this->assertInstanceOf(ComposioTool::class, $tools['composio__gmail_send_email']);
     }
 
-    public function testADeniedCallIsNotMadeAndAlwaysIsRemembered(): void
+    public function testADeniedCallIsNotMadeAndAlwaysIsRememberedOnlyForWhatCanBeUndone(): void
     {
         $tools = $this->tools(toolkits: ['gmail' => ['mode' => 'write']], planTools: ['composio' => true, 'composio_write' => true]);
         $approval = $tools['composio__gmail_send_email'];
@@ -140,7 +140,21 @@ final class ComposioToolProviderTest extends TestCase
 
         $allowed = $approval->normalizeAnswer($conversation, $call, ['decision' => 'always']);
         $this->assertTrue($allowed['approved']);
-        $this->assertSame(ComposioConnectionEntity::ALWAYS, $connection->permission('GMAIL_SEND_EMAIL', false));
+        // A message sent cannot be taken back: allowed once, asked again next time (audit 22/12).
+        $this->assertSame('allow_once', $allowed['decision']);
+        $this->assertSame(ComposioConnectionEntity::ASK, $connection->permission('GMAIL_SEND_EMAIL', false));
+
+        $drafts = $this->tools(
+            actions: [['slug' => 'GMAIL_CREATE_EMAIL_DRAFT', 'description' => 'Drafts mail.']],
+            toolkits: ['gmail' => ['mode' => 'write']],
+            planTools: ['composio' => true, 'composio_write' => true],
+        )['composio__gmail_create_email_draft'];
+        $connection = (new \ReflectionProperty($drafts, 'connection'))->getValue($drafts);
+        $conversation = $this->createMock(\Ai\Domain\Entities\ConversationEntity::class);
+        $conversation->method('getUser')->willReturn($connection->getUser());
+        $conversation->method('getWorkspace')->willReturn($connection->getWorkspace());
+        $drafts->normalizeAnswer($conversation, $call, ['decision' => 'always']);
+        $this->assertSame(ComposioConnectionEntity::ALWAYS, $connection->permission('GMAIL_CREATE_EMAIL_DRAFT', false));
     }
 
     /** An approved action resumes the turn outside the agent loop: it is billed there (11/10). */

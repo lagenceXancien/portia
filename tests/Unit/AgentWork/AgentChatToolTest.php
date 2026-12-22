@@ -255,6 +255,13 @@ final class AgentChatToolTest extends TestCase
         $mission = $this->store->get($capped['mission_id'], (string) $this->workspace->getId());
         self::assertFalse($mission['payload']['auto_budget']);
         self::assertEquals(30.0, $mission['payload']['credit_cap']);
+
+        // The limit written by the person holds even when it was not passed on (audit 22/12).
+        $said = $this->message('Résume ce fil, 2 crédits maximum.', ['authorization_mode' => AuthorizationMode::MANUAL]);
+        $written = $this->provider()->run($said, ['agent_id' => $this->agentId, 'task' => 'Résumé.']);
+        $mission = $this->store->get($written['mission_id'], (string) $this->workspace->getId());
+        self::assertFalse($mission['payload']['auto_budget']);
+        self::assertEquals(2.0, $mission['payload']['credit_cap']);
     }
 
     public function testTheStudioSettingsChosenInTheChatTravelWithTheWork(): void

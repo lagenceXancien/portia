@@ -86,11 +86,10 @@
 					{% endif %}
 				</div>
 
-				{# Quick actions: at most four, those the item really has — the same
-				   ones as the head bar's menu, one click away. #}
-				<div class="grid grid-cols-3 gap-1.5">
+				{# Quick actions: share row evenly when several exist, or sit cleanly as a sleek horizontal button when solo. #}
+				<div class="flex flex-wrap gap-1.5">
 					<template x-if="item.output_file?.url">
-						<a :href="item.output_file.url" target="_blank" download class="flex flex-col gap-1.5 items-center px-1 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
+						<a :href="item.output_file.url" target="_blank" download class="flex flex-1 min-w-[6.5rem] flex-col gap-1.5 items-center justify-center px-2 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
 							<i class="text-[17px] ti ti-download"></i>
 							<span>{{ p__('button', 'Download') }}</span>
 						</a>
@@ -98,15 +97,15 @@
 
 					{% if option.features.video.is_enabled|default(false) %}
 						<template x-if="item.object === 'image' && item.output_file">
-							<a :href="`app/video?image=${item.id}`" class="flex flex-col gap-1.5 items-center px-1 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
+							<a :href="`app/video?image=${item.id}`" class="flex flex-1 min-w-[6.5rem] flex-col gap-1.5 items-center justify-center px-2 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
 								<i class="text-[17px] ti ti-video-plus"></i>
 								<span>{{ p__('button', 'Animate into video') }}</span>
 							</a>
 						</template>
 					{% endif %}
 
-					<button type="button" class="flex flex-col gap-1.5 items-center px-1 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center" @click="openInNewTab(item)">
-						<i class="text-[17px] ti ti-arrow-up-right"></i>
+					<button type="button" class="flex flex-1 min-w-[6.5rem] items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center cursor-pointer" @click="openInNewTab(item)">
+						<i class="text-[15px] ti ti-arrow-up-right shrink-0" aria-hidden="true"></i>
 						<span>{{ p__('button', 'Open in new tab') }}</span>
 					</button>
 				</div>

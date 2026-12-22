@@ -166,6 +166,8 @@ export function markdownToHtml(text, animate = false, scope = '') {
     let elem = document.createElement('div');
     elem.innerHTML = html;
     sanitizeRenderedMarkdown(elem);
+    enhanceTaskLists(elem);
+    enhanceTables(elem);
     scopeFootnotes(elem, scope);
     labelFootnoteBackrefs(elem);
 
@@ -327,6 +329,72 @@ function labelFootnoteBackrefs(root) {
                 backref.textContent = '↩' + position;
             }
         });
+    });
+}
+
+/**
+ * Render GFM task list items (`- [ ]` / `- [x]`) as clean Duet checkboxes
+ * without emitting raw `<input>` tags (which sanitizer strips).
+ */
+function enhanceTaskLists(root) {
+    root.querySelectorAll('li').forEach((li) => {
+        const target = li.firstElementChild?.tagName === 'P' ? li.firstElementChild : li;
+        const first = target.firstChild;
+        if (!first || first.nodeType !== Node.TEXT_NODE) return;
+        const match = first.textContent.match(/^\s*\[([ xX])\]\s+/);
+        if (!match) return;
+        const checked = match[1].toLowerCase() === 'x';
+        first.textContent = first.textContent.slice(match[0].length);
+        li.classList.add('duet-task-item');
+        if (checked) li.classList.add('is-checked');
+        const ul = li.parentElement;
+        if (ul && (ul.tagName === 'UL' || ul.tagName === 'OL')) {
+            ul.classList.add('duet-task-list');
+        }
+        const box = document.createElement('span');
+        box.className = 'duet-checkbox';
+        box.setAttribute('role', 'checkbox');
+        box.setAttribute('aria-checked', checked ? 'true' : 'false');
+        if (checked) {
+            box.innerHTML = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" aria-hidden="true"><path d="M2.5 6.2L5 8.6L9.6 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+        target.insertBefore(box, first);
+    });
+}
+
+/**
+ * Wrap Markdown tables in Duet's calm card surface with a top bar ("Table" + "Copy")
+ * and horizontal scroll wrapper so wide tables never break mobile or chat layout.
+ */
+function enhanceTables(root) {
+    root.querySelectorAll('table').forEach((table) => {
+        if (table.closest('.duet-table-card')) return;
+        const card = document.createElement('div');
+        card.className = 'duet-table-card';
+
+        const bar = document.createElement('div');
+        bar.className = 'duet-table-bar';
+
+        const label = document.createElement('span');
+        label.className = 'duet-table-label';
+        label.textContent = __('Table');
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'duet-table-copy';
+        copyBtn.setAttribute('data-duet-copy-table', '1');
+        copyBtn.innerHTML = `<i class="ti ti-copy" aria-hidden="true"></i><span>${__('Copy')}</span>`;
+
+        bar.appendChild(label);
+        bar.appendChild(copyBtn);
+
+        const scroll = document.createElement('div');
+        scroll.className = 'duet-table-scroll';
+
+        table.parentNode.insertBefore(card, table);
+        scroll.appendChild(table);
+        card.appendChild(bar);
+        card.appendChild(scroll);
     });
 }
 

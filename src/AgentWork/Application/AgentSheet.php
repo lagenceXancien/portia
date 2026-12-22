@@ -34,6 +34,7 @@ How to write the sheet, then call agent_sheet again with the whole of it each ti
 - connectors: only those its steps need (Outlook, Drive…). Its actions in Portia need no choosing: it has them all.
 - portia_access: folders, library, documents, media, pages, each none, read, ask (a person approves each change)
   or write. This is where approvals are set.
+- run_budget: the most one run may spend, in credits, when the person gave an amount; leave it out otherwise.
 - automation: true only when it works alone, on a schedule or with nobody in front of the screen.
 - An Agent finds, reads and changes anything in Portia the person who launches it can (folders, tasks, notes,
   documents, processes, meetings…), within its portia_access, plus its connectors. A folder chosen at
@@ -81,6 +82,13 @@ GUIDE;
             'gestures_ask' => $among($data['gestures_ask'] ?? [], $gestures),
             'portia_access' => $access + ['documents_scope' => 'workspace'],
             'automation' => ($data['automation'] ?? false) === true,
+            'run_budget' => self::budget($data['run_budget'] ?? null),
         ];
+    }
+
+    /** An amount of credits as a sheet gives it; null when it gives none. */
+    public static function budget(mixed $value): ?float
+    {
+        return is_numeric($value) && (float) $value > 0 ? min(1000000.0, (float) $value) : null;
     }
 }

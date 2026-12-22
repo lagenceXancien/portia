@@ -28,12 +28,14 @@ export function questions() {
         isSubmitting: false,
 
         init() {
-            this.answers = this.items.map(() => ({ selected: [], other: null }));
+            this.answers = this.items.map((question) => {
+                const options = Array.isArray(question?.options) ? question.options : [];
+                const recommended = !question?.multiple
+                    ? options.find((opt) => opt?.recommended === true && opt?.label)
+                    : null;
+                return { selected: recommended ? [recommended.label] : [], other: null };
+            });
             this.syncOther();
-
-            // The composer is hidden while this is up, so focus has to land
-            // somewhere or the keyboard shortcuts below are unreachable.
-            this.$nextTick(() => this.focusCurrent());
         },
 
         focusCurrent() {
@@ -80,6 +82,14 @@ export function questions() {
 
         get isFreeTextOnly() {
             return this.effectiveOptions.length === 0;
+        },
+
+        get hasDescriptions() {
+            return this.effectiveOptions.some((opt) => Boolean(opt?.description && String(opt.description).trim()));
+        },
+
+        get usePillLayout() {
+            return !this.hasDescriptions && this.effectiveOptions.length > 0 && this.effectiveOptions.length <= 5;
         },
 
         isSelected(i) {

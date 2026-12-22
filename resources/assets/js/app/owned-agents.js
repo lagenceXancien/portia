@@ -95,7 +95,7 @@ export function sketched(sheet, scratch) {
     return {
         id: null, key: crypto.randomUUID(), template_id: '', copy_of: '',
         name: sheet.name || '', role: sheet.role || '', usage: sheet.usage || '', instructions: sheet.instructions || '',
-        automation: sheet.automation === true, max_credits: '', status: true,
+        automation: sheet.automation === true, max_credits: sheet.run_budget ?? '', status: true,
         ...scratchOf({ ...sheet, connector_actions: {} }, scratch),
     };
 }
@@ -361,7 +361,6 @@ export function agentSheetPane() {
             const made = this.existing(this.sheet);
             this.made = made ? { id: made.id, name: made.name, already: true } : null;
             this.draft = this.sheet ? sketched(this.sheet, this.scratch) : null;
-            if (this.draft) this.draft.run_budget = '';
         },
 
         get model() { return this.scratch.models.find((model) => model.id === this.draft?.model) || null; },
@@ -390,7 +389,7 @@ export function agentSheetPane() {
                 this.saving = false;
             }
         },
-        editOnPage() { openOnPage(this.sheet); },
+        editOnPage() { openOnPage({ ...this.sheet, run_budget: this.draft?.run_budget || null }); },
     };
 }
 

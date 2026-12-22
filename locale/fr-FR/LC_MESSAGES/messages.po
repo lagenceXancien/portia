@@ -52893,8 +52893,8 @@ msgstr "Attend votre accord pour continuer."
 msgid "Waits for your answer to go on."
 msgstr "Attend votre réponse pour continuer."
 
-msgid "Has used its whole budget: add credits for it to go on."
-msgstr "A utilisé tout son budget : ajoutez des crédits pour qu’il continue."
+msgid "Its budget is not enough: add credits for it to go on."
+msgstr "Son budget ne suffit pas : ajoutez des crédits pour qu’il continue."
 
 msgid ":agent needs your approval"
 msgstr ":agent attend votre accord"
@@ -55529,3 +55529,90 @@ msgstr "Cette conversation"
 
 msgid "Another conversation"
 msgstr "Autre conversation"
+
+msgid "Back to tasks"
+msgstr "Retour aux tâches"
+
+msgid "You chose"
+msgstr "Vous avez choisi"
+
+msgid "Replying to:"
+msgstr "Réponse à :"
+
+msgid "Reply to this message"
+msgstr "Répondre à ce message"
+
+msgid "Response needed"
+msgstr "Réponse requise"
+
+msgid "Created here"
+msgstr "Contenus créés ici"
+
+msgid "1 waiting for you"
+msgstr "1 vous attend"
+
+msgid ":count waiting for you"
+msgstr ":count vous attendent"
+
+msgid "One item awaits your attention today:"
+msgstr "Un point demande votre attention aujourd’hui :"
+
+msgid ":count items await your attention today:"
+msgstr ":count points demandent votre attention aujourd’hui :"
+
+msgctxt "duet-task"
+msgid "Start"
+msgstr "Démarrer"
+
+msgid "1 other process running"
+msgstr "1 autre processus en cours"
+
+msgid ":count other processes running"
+msgstr ":count autres processus en cours"
+
+msgid "Hide other processes"
+msgstr "Replier les autres processus"
+
+msgid "Click to open and read this document in the side panel."
+msgstr "Cliquez pour ouvrir et lire ce document dans le panneau latéral."
+
+msgid "Allow reading this?"
+msgstr "Autoriser cette lecture ?"
+
+msgid "Allow “:action” in :app?"
+msgstr "Autoriser « :action » dans :app ?"
+
+msgid "“Always allow” covers every later use of this action, in all your conversations. You can go back on it in the settings of this connection."
+msgstr "« Toujours autoriser » vaut pour toutes les prochaines utilisations de cette action, dans toutes vos conversations. Vous pouvez revenir dessus dans les réglages de cette connexion."
+
+msgid "This can’t be undone, or gives full access to the app: you’ll be asked each time."
+msgstr "Cette action ne s’annule pas, ou donne un accès complet à l’application : votre accord sera demandé à chaque fois."
+
+msgid ":count credits a run"
+msgstr ":count crédits par passage"
+
+msgid "Each new Agent works alone on its steps, up to the amount shown. You can change it on its sheet."
+msgstr "Chaque nouvel Agent travaille seul sur ses étapes, jusqu’au montant indiqué. Vous pouvez le changer sur sa fiche."
+
+msgid "The savoir-faire is shared with the whole workspace: everyone can read it, and their Agents can use it."
+msgstr "Le savoir-faire est partagé avec tout l’espace : chacun peut le lire, et ses Agents peuvent s’en servir."
+
+msgid "The process “:name” is finished. What was put in it is in :folder."
+msgstr "Le processus « :name » est terminé. Ce qui y a été déposé se trouve dans :folder."
+
+msgid "Put in :team: the whole workspace gains access"
+msgstr "Rangé dans :team : tout l’espace gagne l’accès"
+
+msgid "Put in :team: :count people of this team gain access"
+msgstr "Rangé dans :team : personnes de cette équipe qui gagnent l’accès : :count"
+
+msgid "Kept for the Agent: it reads it once its questions are answered."
+msgstr "Gardé pour l’Agent : il le lira quand ses questions auront une réponse."
+
+msgctxt "label"
+msgid "Referent"
+msgstr "Référent"
+
+msgctxt "label"
+msgid "End date"
+msgstr "Date de fin"

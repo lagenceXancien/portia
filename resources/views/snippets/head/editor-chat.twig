@@ -1,8 +1,10 @@
-{# Quiet right-side action for the document's side chat (Claude split-view pattern):
-   open the full conversation in Chat, without noisy credit counters or duplicate Share / "…" chrome. #}
+{# Quiet right-side controls for the document's side chat (Duet split-view parity):
+   compact Model + Effort icon pills + "Open in Chat" arrow, freeing the bottom composer to stay a pure 44px capsule. #}
+{% include "snippets/chat/model-effort-controls.twig" with { composer_testid: 'editor-chat', compact_always: true } %}
+
 <template x-if="item?.id">
 	<a :href="`app/chat/${item.id}`"
-		class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content"
+		class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-chat-ink-5 hover:text-content"
 		aria-label="{{ p__('button', 'Open in Chat') }}"
 		x-tooltip.raw="{{ p__('button', 'Open in Chat') }}">
 		<i class="text-[17px] ti ti-arrow-up-right" aria-hidden="true"></i>

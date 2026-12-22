@@ -78,6 +78,22 @@
     color-scheme: light;
     --scrollbar-thumb: rgba(63, 66, 70, 0.28);
     --scrollbar-thumb-hover: rgba(63, 66, 70, 0.44);
+
+    /* Claude Duet chat tokens (Light) — scoped to Chat & Work surfaces */
+    --duet-canvas: #ffffff;
+    --duet-bubble-assistant: #f4f4f4;
+    --duet-bubble-user: color-mix(in srgb, #e6eefc 88%, var(--duet-project-tint, #e6eefc) 12%);
+    --duet-popover: #ffffff;
+    --duet-card-inset: #f6f6f6;
+    --duet-link: #2563eb;
+    --duet-status-running: #2563eb;
+    --duet-status-waiting: #b45309;
+    --duet-status-review: #16a34a;
+    --duet-status-thinking: #d97757;
+    --duet-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    --duet-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    --duet-shadow-float: 0 2px 8px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    --duet-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
   }
 
   :root[data-mode="dark"] {
@@ -140,5 +156,21 @@
     color-scheme: dark;
     --scrollbar-thumb: rgba(222, 220, 209, 0.38);
     --scrollbar-thumb-hover: rgba(222, 220, 209, 0.54);
+
+    /* Claude Duet chat tokens (Dark) */
+    --duet-canvas: #262624;
+    --duet-bubble-assistant: #30302e;
+    --duet-bubble-user: color-mix(in srgb, #2d3748 84%, var(--duet-project-tint, #3b4f73) 16%);
+    --duet-popover: #2c2c2a;
+    --duet-card-inset: #252523;
+    --duet-link: #60a5fa;
+    --duet-status-running: #60a5fa;
+    --duet-status-waiting: #f59e0b;
+    --duet-status-review: #4ade80;
+    --duet-status-thinking: #e88d6d;
+    --duet-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+    --duet-shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    --duet-shadow-float: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    --duet-focus-ring: 0 0 0 2px #262624, 0 0 0 4px #60a5fa;
   }
 </style>

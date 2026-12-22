@@ -203,12 +203,15 @@
 					<h4>{{ __('Made with it') }}</h4>
 					<ul class="flex flex-col gap-2 text-sm">
 						<template x-for="agent in s.sheet.new_agents" :key="agent.name">
-							<li class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span></li>
+							<li class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span><span class="ms-auto text-xs text-content-dimmed" x-show="agent.run_budget" x-text="'{{ __(':count credits a run')|e('js') }}'.replace(':count', Number(agent.run_budget).toLocaleString())"></span></li>
 						</template>
 						<li class="flex gap-2 items-center" x-show="s.sheet.savoir_faire"><i class="ti ti-book-2 text-content-dimmed"></i><span x-text="'{{ __('Savoir-faire :name')|e('js') }}'.replace(':name', s.sheet.savoir_faire?.name || '')"></span></li>
 					</ul>
+					<ul class="info" x-show="s.sheet.savoir_faire">
+						<li>{{ __('The savoir-faire is shared with the whole workspace: everyone can read it, and their Agents can use it.') }}</li>
+					</ul>
 					<ul class="info" x-show="s.sheet.new_agents.length">
-						<li>{{ __('Each new Agent works alone on its steps, up to :credits credits a run. You can change it on its sheet.', {':credits': '1 000'}) }}</li>
+						<li>{{ __('Each new Agent works alone on its steps, up to the amount shown. You can change it on its sheet.') }}</li>
 					</ul>
 				</div>
 			</template>

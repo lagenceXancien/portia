@@ -112,7 +112,8 @@ How to write the sheet, then call process_sheet again with the whole of it each 
   [Validation] right after it shows the mail to the person, who corrects and sends it. Never add a step that sends.
 - new_agents: one entry for each Agent named in a block that is not in the list below: name (exactly as in
   the block), role (one or two words), instructions (its whole job as numbered steps, 100 to 400 words, in the
-  person's language). Reuse an Agent of the list whenever one fits.
+  person's language), run_budget (the most one run may spend, in credits, when the person gave an amount).
+  Reuse an Agent of the list whenever one fits.
 - savoir_faire: only when the person gave a method or procedure: name, when (one sentence), steps.
 - process_id: only to change a process that exists, quoted in the conversation with its id: text is then that
   whole process with the change asked, nothing else changed; leave it out for a new process.
@@ -131,6 +132,7 @@ GUIDE . self::TAGS;
     /**
      * The sheet kept to what can be made, with what the pane shows: the start, the steps in order, who does each.
      *
+     * @SuppressWarnings(PHPMD.StaticAccess) the sheets are pure helpers, without state
      * @param list<string> $agents the names of the Agents that already work alone here
      * @return array<string,mixed>
      */
@@ -146,7 +148,9 @@ GUIDE . self::TAGS;
                 continue;
             }
             $known[] = ProcessTags::plain($name);
-            $new[] = ['name' => $name, 'role' => mb_substr(trim((string) ($agent['role'] ?? '')), 0, 40), 'instructions' => $instructions];
+            $new[] = ['name' => $name, 'role' => mb_substr(trim((string) ($agent['role'] ?? '')), 0, 40),
+                'instructions' => $instructions,
+                'run_budget' => AgentSheet::budget($agent['run_budget'] ?? null) ?? (float) self::RUN_CREDITS];
         }
         $method = is_array($data['savoir_faire'] ?? null) ? SavoirFaire::sheet($data['savoir_faire'] + ['shared' => true]) : null;
         $read = ProcessTags::read($text);
@@ -210,7 +214,7 @@ GUIDE . self::TAGS;
                 $saved = $this->agents->saveForWorkspace($user, $workspace, [
                     'name' => $agent['name'], 'role' => $agent['role'], 'usage' => '', 'instructions' => $agent['instructions'],
                     'model' => $model, 'status' => true,
-                    'automation' => ['enabled' => true, 'max_credits' => self::RUN_CREDITS],
+                    'automation' => ['enabled' => true, 'max_credits' => $agent['run_budget']],
                 ], $key . ':agent:' . $index);
                 $made[] = ['id' => (string) $saved['id'], 'name' => $agent['name']];
             }

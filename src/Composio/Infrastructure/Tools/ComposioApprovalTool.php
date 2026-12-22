@@ -12,6 +12,7 @@ use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\CallResponse;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\LastingApproval;
 use Composio\Domain\Entities\ComposioConnectionEntity;
 use Override;
 use User\Domain\Entities\UserEntity;
@@ -22,6 +23,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * that writes, left at "ask". The turn parks on it and the chat shows the
  * 5.1 connector card -- Allow once, Always allow, Deny -- exactly as for a
  * connector tool. The call made is the one the card showed.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the tool contract alone brings most of these types
  */
 final class ComposioApprovalTool implements InteractiveToolInterface
 {
@@ -95,6 +98,11 @@ final class ComposioApprovalTool implements InteractiveToolInterface
                 'message' => 'The person declined this call, so it was not made. '
                     . 'Do not try it again; continue without it, or ask them what they would like instead.',
             ];
+        }
+
+        $lasting = (new LastingApproval())->allows($this->action->getSlug(), $call->params);
+        if ($decision === self::ALLOW_ALWAYS && !$lasting) {
+            $decision = self::ALLOW_ONCE;
         }
 
         if ($decision === self::ALLOW_ALWAYS) {

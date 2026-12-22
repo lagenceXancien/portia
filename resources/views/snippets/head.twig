@@ -168,9 +168,9 @@
 				</template>
 
 				{# Claude-style icon-only Share (`28x28`) when head.share_label is enabled;
-				   tucks away into the inline "…" menu when a split side panel is open so the bar stays uncluttered. #}
+				   tucks away into the inline "…" menu whenever any right pane (Tasks, Canvas, Details) is open. #}
 				{% if head_config.share_label|default(false) %}
-					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary && (typeof panelOpen !== \'function\' || !panelOpen())' : 'false' }}">
+					<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary && (typeof anyPanelOpen === \'function\' ? !anyPanelOpen() : (typeof panelOpen !== \'function\' || !panelOpen()))' : 'false' }}">
 						<button type="button"
 							class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:text-content hover:bg-intermediate cursor-pointer"
 							aria-label="{{ p__('label', 'Share') }}"

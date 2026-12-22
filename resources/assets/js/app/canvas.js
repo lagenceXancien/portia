@@ -417,6 +417,9 @@ export function canvasView() {
         /** Set when Canvas collapsed the left nav, so closing can undo it. */
         collapsedNav: false,
 
+        /** Previous right-drawer pane (e.g. 'work' or 'task') to return to on Back. */
+        returnPane: null,
+
         /**
          * Document bodies, keyed `id:version`. Inline cards render the text
          * itself, which the tool result deliberately does not carry, so it is
@@ -474,6 +477,28 @@ export function canvasView() {
             return sidebar.hasPane('canvas');
         },
 
+        rememberReturnPane() {
+            const current = sidebar.isOpen?.() ? sidebar.key : null;
+            if (current && current !== 'canvas') {
+                this.returnPane = current;
+            }
+        },
+
+        get canBackToTasks() {
+            return Boolean(this.returnPane || sidebar.hasPane?.('work'));
+        },
+
+        backToTasks() {
+            const target = this.returnPane || (sidebar.hasPane?.('work') ? 'work' : null);
+            this.returnPane = null;
+            this.restoreNav();
+            if (target) {
+                sidebar.open(target);
+            } else {
+                sidebar.close?.();
+            }
+        },
+
         /**
          * @param artifact the document, as ArtifactResource serializes it
          * @param version  the revision to show. A card in the conversation is
@@ -486,6 +511,7 @@ export function canvasView() {
                 return;
             }
 
+            this.rememberReturnPane();
             this.artifact = artifact;
             this.requestedVersion = version;
             this.isProcessing = false;
@@ -501,6 +527,7 @@ export function canvasView() {
          * away rather than after the document lands.
          */
         openPending(title) {
+            this.rememberReturnPane();
             this.artifact = { title: title || '', format: 'markdown' };
             this.isProcessing = true;
             this.collapseNav();
@@ -511,6 +538,7 @@ export function canvasView() {
         /** Preview an Agent image or video in the same right-hand chat pane. */
         openMedia(file) {
             if (!this.isAvailable || !['image', 'video'].includes(file?.kind) || !file?.url) return;
+            this.rememberReturnPane();
             this.artifact = { title: file.name || file.path?.split('/').pop() || '', format: file.kind,
                 media: { kind: file.kind, url: file.previewUrl || file.url }, version: 1 };
             this.requestedVersion = null;
@@ -554,6 +582,7 @@ export function canvasView() {
         },
 
         close() {
+            this.returnPane = null;
             sidebar.close();
             this.restoreNav();
         },
@@ -1008,6 +1037,14 @@ export function canvasView() {
 
         get hasVersions() {
             return (this.artifact?.version || 1) > 1;
+        },
+
+        get canBackToTasks() {
+            return this.$store.canvas.canBackToTasks;
+        },
+
+        backToTasks() {
+            this.$store.canvas.backToTasks();
         },
 
         close() {

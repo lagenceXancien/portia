@@ -1,166 +1,168 @@
 {#
-	Clarifying questions the model asked mid-turn.
+	Clarifying questions the model asked mid-turn — styled as Claude Duet's unified ask-card.
 
 	Two states, both driven by the tool part in `group.part`:
-
-	- `call` with no result — the interactive card, answered in place inside the
-	  assistant message.
-	- a result — a static Q -> A summary, which is also what an old conversation
-	  renders on reload. A round the user dismissed collapses to one line.
-
-	`ref` is the JS expression naming the message, as everywhere else in
-	cards/message.twig.
+	- `call` with no result — interactive 484px popover card, 1 question at a time client-side
+	  (horizontal clickable pills for concise choices, press rows when options have descriptions),
+	  while keeping the 44px composer always visible below.
+	- a result — compact Duet grey resolved pill + quiet centered receipt ("Vous avez choisi …")
+	  + discreet "See details" toggle expanding the full Q -> A summary.
 #}
 
-{# Pending: the user still has to answer. Only the last message on the visible
-   branch is answerable — an older pending card belongs to a branch the user
-   navigated away from, and answering it would resume the wrong turn. #}
+{# Pending: the user still has to answer. #}
 <template x-if="!group.part.result && isAnswerable({{ ref }})">
 	<div x-data="questions({{ ref }}.id, group.part)"
-		class="rounded-2xl border border-line-dimmed bg-main p-4 flex flex-col gap-3.5 w-full max-w-2xl focus:outline-none"
+		class="duet-ask-card focus:outline-none"
+		data-testid="duet-questions-card"
 		@keydown.escape.prevent.stop="dismiss()"
+		@focusin.self.stop
 		@keydown.stop="onKey($event)"
 		tabindex="-1"
 		x-ref="card">
 
-		<div class="flex flex-col gap-0.5">
-			{# The pager sits on the question's own line, so the preamble is a
-			   sibling below rather than a second line inside the left column —
-			   otherwise the controls would centre against a two-line block on
-			   the first question and a one-line block on every other. #}
-			<div class="flex gap-2 items-center">
-				<div class="min-w-0 text-[14.5px] font-medium text-content leading-snug grow" x-text="current.question"></div>
+		<div class="flex flex-col gap-1">
+			<div class="flex gap-2 items-start">
+				<div class="min-w-0 chat-card-title grow" x-text="current.question"></div>
 
 				<div class="flex gap-1 items-center shrink-0 text-content-dimmed">
 					<template x-if="total > 1">
-						<div class="flex gap-1 items-center">
-							<button type="button" class="p-1 disabled:opacity-30" :disabled="index === 0"
-								@click="prev()" x-tooltip.raw="{{ __('Previous question') }}">
-								<i class="ti ti-chevron-left"></i>
+						<div class="flex gap-0.5 items-center">
+							<button type="button" class="flex size-6 items-center justify-center rounded-md hover:bg-chat-ink-5 hover:text-content disabled:opacity-30 cursor-pointer transition-colors" :disabled="index === 0"
+								@click="prev()" x-tooltip.raw="{{ __('Previous question') }}" aria-label="{{ __('Previous question') }}">
+								<i class="ti ti-chevron-left text-sm"></i>
 							</button>
 
-							<span class="text-xs tabular-nums" x-text="pagerLabel"></span>
+							<span class="text-xs tabular-nums px-1" x-text="pagerLabel"></span>
 
-							<button type="button" class="p-1 disabled:opacity-30" :disabled="index === total - 1"
-								@click="next()" x-tooltip.raw="{{ __('Next question') }}">
-								<i class="ti ti-chevron-right"></i>
+							<button type="button" class="flex size-6 items-center justify-center rounded-md hover:bg-chat-ink-5 hover:text-content disabled:opacity-30 cursor-pointer transition-colors" :disabled="index === total - 1"
+								@click="next()" x-tooltip.raw="{{ __('Next question') }}" aria-label="{{ __('Next question') }}">
+								<i class="ti ti-chevron-right text-sm"></i>
 							</button>
 						</div>
 					</template>
 
-					<button type="button" class="p-1 hover:text-content" @click="dismiss()"
-						x-tooltip.raw="{{ __('Close and reply in your own words') }}">
-						<i class="ti ti-x"></i>
+					<button type="button" class="flex size-6 items-center justify-center rounded-md hover:bg-chat-ink-5 hover:text-content cursor-pointer transition-colors" @click="dismiss()"
+						x-tooltip.raw="{{ __('Close and reply in your own words') }}" aria-label="{{ p__('label', 'Close') }}">
+						<i class="ti ti-x text-sm"></i>
 					</button>
 				</div>
 			</div>
 
 			<template x-if="index === 0 && preamble">
-				<div class="text-sm text-content-dimmed" x-text="preamble"></div>
+				<div class="chat-card-text" x-text="preamble"></div>
 			</template>
 		</div>
 
-		<div class="flex flex-col gap-1.5">
-			{# Keyed by question, not just index: the list's identity changes
-			   every time the pager moves, and reusing a row's <input> across
-			   two different questions carries its checked state with it. #}
-			<template x-for="(option, i) in effectiveOptions" :key="current.id + ':' + i">
-				<label class="flex gap-3 items-start px-3.5 py-2.5 font-normal rounded-xl border cursor-pointer transition-colors"
-					:class="isSelected(i) ? 'border-line bg-intermediate/75' : 'border-line-dimmed hover:border-line hover:bg-intermediate/35'">
+		{# Horizontal Duet pill chips when options are concise (no descriptions, <= 5 choices). #}
+		<template x-if="usePillLayout">
+			<div class="flex flex-wrap gap-1.5" role="radiogroup">
+				<template x-for="(option, i) in effectiveOptions" :key="current.id + ':pill:' + i">
+					<label class="duet-option-pill" :data-selected="isSelected(i) ? '1' : null">
+						<input type="checkbox" class="hidden" :checked="isSelected(i)" @change="select(i)">
+						<span x-text="option.label"></span>
+						<template x-if="option.recommended">
+							<span class="text-[11px] font-normal opacity-75">· {{ __('Recommended') }}</span>
+						</template>
+						<i x-show="isSelected(i)" class="ti ti-check text-xs shrink-0" aria-hidden="true"></i>
+					</label>
+				</template>
+			</div>
+		</template>
 
-					{# A real input so the row stays keyboard- and
-					   screen-reader-addressable, but the icon is driven from
-					   Alpine rather than `peer`: the login form can use
-					   peer-checked because its icons are direct siblings of the
-					   input, and here they are not. Same visual language —
-					   outline becomes filled-check — in content colour.
+		{# Vertical Duet option press rows when options have descriptions or > 5 choices. #}
+		<template x-if="!usePillLayout && effectiveOptions.length > 0">
+			<div class="flex flex-col gap-1.5" role="radiogroup">
+				<template x-for="(option, i) in effectiveOptions" :key="current.id + ':row:' + i">
+					<label class="duet-option-row" :data-selected="isSelected(i) ? '1' : null">
+						<input type="checkbox" class="hidden" :checked="isSelected(i)" @change="select(i)">
 
-					   Whether several answers may stand at once is the model's
-					   call, so the shape follows `multiple`: squares check,
-					   circles pick. #}
-					<input type="checkbox" class="hidden" :checked="isSelected(i)" @change="select(i)">
+						<span class="min-w-0 grow">
+							<span class="flex flex-wrap gap-1.5 items-center">
+								<span class="font-medium text-content" x-text="option.label"></span>
+								<template x-if="option.recommended">
+									<span class="px-1.5 py-px rounded-md bg-chat-ink-5 text-[11px] font-medium text-duet-link">{{ __('Recommended') }}</span>
+								</template>
+							</span>
 
-					<span class="mt-0.5 w-4 text-xs shrink-0 text-content-dimmed tabular-nums" x-text="i + 1"></span>
-
-					<span class="min-w-0 grow">
-						<span class="flex flex-wrap gap-2 items-center">
-							<span class="text-sm" x-text="option.label"></span>
-							{# The one the agent would pick (e16). #}
-							<template x-if="option.recommended">
-								<span class="badge badge-success">{{ __('Recommended') }}</span>
+							<template x-if="option.description">
+								<span class="block mt-0.5 text-xs text-content-dimmed" x-text="option.description"></span>
 							</template>
 						</span>
 
-						<template x-if="option.description">
-							<span class="block text-xs text-content-dimmed" x-text="option.description"></span>
-						</template>
-					</span>
+						<i class="text-base ti shrink-0 mt-0.5" :class="[
+							current.multiple
+								? (isSelected(i) ? 'ti-square-rounded-check-filled text-duet-link' : 'ti-square-rounded text-content-dimmed')
+								: (isSelected(i) ? 'ti-circle-check-filled text-duet-link' : 'ti-circle text-content-dimmed')
+						]" aria-hidden="true"></i>
+					</label>
+				</template>
+			</div>
+		</template>
 
-					<i class="text-xl ti shrink-0" :class="[
-						current.multiple
-							? (isSelected(i) ? 'ti-square-rounded-check-filled' : 'ti-square-rounded')
-							: (isSelected(i) ? 'ti-circle-check-filled' : 'ti-circle'),
-						isSelected(i) ? 'text-content' : 'text-content-dimmed'
-					]"></i>
-				</label>
-			</template>
+		{# Free-text input when open-ended or allow_other is enabled. #}
+		<template x-if="current.allow_other || isFreeTextOnly">
+			<label data-testid="questions-free-text"
+				class="duet-ask-inset flex gap-2 items-center cursor-text transition-shadow focus-within:ring-1 focus-within:ring-duet-link/50">
+				<i class="ti ti-pencil text-xs shrink-0 text-content-dimmed" aria-hidden="true"></i>
 
-			{# Offered when the model said the options are not exhaustive, or as
-			   the primary direct input when the question is open-ended (no choices). #}
-			<template x-if="current.allow_other || isFreeTextOnly">
-				<label data-testid="questions-free-text"
-					class="flex gap-3 items-center px-3.5 py-2.5 font-normal rounded-xl border cursor-text transition-colors"
-					:class="other.trim() ? 'border-line bg-intermediate/60' : 'border-line-dimmed hover:border-line focus-within:border-line'">
-					<i class="ti ti-pencil w-4 text-xs shrink-0 text-content-dimmed" aria-hidden="true"></i>
+				<input type="text" x-ref="freeTextInput" x-model="other" @input="onOtherInput($event.target.value)"
+					class="block p-0 w-full min-w-0 text-[13.5px] bg-transparent border-none grow outline-none focus:ring-0 placeholder:text-content-dimmed text-content"
+					:placeholder="isFreeTextOnly ? {{ __('Your answer...')|json_encode|e('html_attr') }} : {{ __('Something else...')|json_encode|e('html_attr') }}">
+			</label>
+		</template>
 
-					<input type="text" x-ref="freeTextInput" x-model="other" @input="onOtherInput($event.target.value)"
-						class="block p-0 w-full min-w-0 text-sm bg-transparent border-none grow focus:ring-0 placeholder:text-content-dimmed"
-						:placeholder="isFreeTextOnly ? {{ __('Your answer...')|json_encode|e('html_attr') }} : {{ __('Something else...')|json_encode|e('html_attr') }}">
-				</label>
-			</template>
-		</div>
-
-		<div class="flex gap-2 items-center">
-			<button type="button" class="button button-outline button-sm" @click="skip()">
+		<div class="chat-card-actions pt-0.5">
+			<button type="button" class="button button-outline" @click="skip()">
 				{{ __('Skip question') }}
 			</button>
 
-			<button type="button" class="button button-sm ms-auto" :disabled="isSubmitting"
+			<button type="button" class="button ms-auto" :disabled="isSubmitting"
 				:processing="isSubmitting" @click="advance()"
-				x-text="index === total - 1 ? `{{ __('Continue') }}` : `{{ __('Next') }}`">
+				x-text="index === total - 1 ? `{{ __('Confirm') }}` : `{{ __('Next') }}`">
 			</button>
 		</div>
 	</div>
 </template>
 
-{# Answered. A pending card on a branch the user navigated away from renders
-   nothing at all — there is no answer to show and answering it would resume the
-   wrong turn. #}
+{# Answered: Duet compact grey resolved pill + quiet centered receipt + discreet details toggle. #}
 <template x-if="group.part.result">
-	<div>
-		{# Dismissed rounds get one line, not a list of every question marked
-		   "Skipped" — the user said they did not want to answer, and repeating
-		   the questions back at them is just clutter. #}
+	<div class="flex flex-col gap-1.5 w-full">
 		<template x-if="isDeclined(group.part)">
-			<div class="text-sm text-content-dimmed">
-				{{ __('Asked for details — you replied directly instead') }}
+			<div class="flex flex-col gap-1.5 w-full">
+				<div class="duet-resolved-pill text-content-dimmed">
+					<span>{{ __('Asked for details — you replied directly instead') }}</span>
+				</div>
 			</div>
 		</template>
 
 		<template x-if="!isDeclined(group.part)">
-			<div class="max-w-2xl text-sm" x-data="{ expanded: false }">
-				<button type="button" class="flex gap-1 items-center py-1 text-left text-content-dimmed hover:text-content" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
-					<span>{{ __('Questions') }}</span>
-					<i class="inline-flex ti ti-chevron-right transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
-				</button>
-				<div x-show="expanded" x-cloak class="flex flex-col gap-2.5 mt-1.5 px-4 py-3 w-full rounded-xl border border-line-dimmed bg-main">
-					<template x-for="(row, i) in summarize(group.part)" :key="i">
+			<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, get rows() { return summarize(group.part) || []; }, get receipt() { const answers = this.rows.map(r => r.answer).filter(Boolean); return answers.length ? answers.join(' · ') : ''; } }">
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="duet-resolved-pill">
+						<i class="ti ti-check text-sm text-duet-review shrink-0" aria-hidden="true"></i>
+						<span>{{ __('Questions') }}</span>
+					</span>
+					<button type="button"
+						class="inline-flex gap-1 items-center px-2 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer"
+						:aria-expanded="expanded.toString()"
+						@click="expanded = !expanded">
+						<span>{{ __('See the details') }}</span>
+						<i class="inline-flex ti ti-chevron-right text-xs transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
+					</button>
+				</div>
+
+				<div x-show="expanded" x-cloak class="duet-ask-inset flex flex-col gap-2 max-w-[30.25rem]">
+					<template x-for="(row, i) in rows" :key="i">
 						<div>
-							<div class="font-medium" x-text="row.question"></div>
-							<div class="text-content-dimmed" x-text="row.answer"></div>
+							<div class="text-xs font-medium text-content" x-text="row.question"></div>
+							<div class="text-xs text-content-dimmed" x-text="row.answer"></div>
 						</div>
 					</template>
 				</div>
+
+				<template x-if="receipt">
+					<div class="duet-choice-receipt w-full" x-text="'{{ __('You chose')|e('js') }} ' + receipt"></div>
+				</template>
 			</div>
 		</template>
 	</div>

@@ -1048,7 +1048,8 @@ export function chat() {
                 this.saveQueue();
                 if (await thread.command('message', { text: item.text }, { idempotencyKey: item.commandKey })) {
                     this.queue = this.queue.filter(row => row !== item);
-                    toast.success(__('Sent to the Agent.'));
+                    toast.success(thread.pendingQuestions?.().length
+                        ? __('Kept for the Agent: it reads it once its questions are answered.') : __('Sent to the Agent.'));
                 } else if (thread.errorCode === 'create_new_mission_for_completed_work') {
                     // The Agent crossed the finish line during the request. A
                     // fresh chat turn is the only truthful destination now.
@@ -2280,7 +2281,7 @@ export function chat() {
         },
 
         showScrollButton: false,
-        scrollThreshold: 100,
+        scrollThreshold: 180,
 
         init() {
             services.forEach(service => {
@@ -2298,14 +2299,7 @@ export function chat() {
             // remonté lire n'est jamais déplacé.
             this._followBottom = true;
             this._onContentScroll = () => {
-                const el = this.contentElement;
-                if (el) {
-                    // Back at the bottom resumes following, far from it stops it; in between
-                    // a pause stays a pause, or each small wheel step was pulled back down.
-                    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-                    if (gap < 8) this._followBottom = true;
-                    else if (gap >= 120) this._followBottom = false;
-                }
+                this.followAfterScroll();
                 this.updateScrollButton();
             };
             this.contentElement?.addEventListener('scroll', this._onContentScroll, { passive: true });
@@ -2379,6 +2373,8 @@ export function chat() {
                 this._onProcessThreadSync = () => this.refreshProcessThread();
                 window.addEventListener('process-run-updated', this._onProcessThreadSync);
                 window.addEventListener('process-thread-sync', this._onProcessThreadSync);
+                // Back to this page: the browser shows it as it was left.
+                window.addEventListener('avatawork:bfcache-restored', this._onProcessThreadSync);
                 this._onTaskChangedSync = event => {
                     if (event?.detail?.task?.metadata?.process_run) {
                         setTimeout(() => this.refreshProcessThread(), 180);
@@ -2452,6 +2448,10 @@ export function chat() {
             if (conversation) {
                 this.select(conversation);
                 setTimeout(() => this.scrollToBottom(), 500);
+                // Opened with Back, the page and the conversation in it may be the browser's kept copy.
+                if (!this.embedded && !this.brainstorm && globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') {
+                    this.refreshProcessThread();
+                }
 
                 if (autostart) {
                     const seed = this.getLastMessage();
@@ -2489,6 +2489,15 @@ ${edit.text}`;
 
             if (!this.embedded && !this.brainstorm && !this.handoffPrefix && !Alpine.store('privateMode')?.active) {
                 this.loadLaunchableProcesses();
+            }
+
+            if (!this.embedded && !this.brainstorm) {
+                this.$nextTick(() => this.maybeAutoOpenTasksPane());
+                this.$watch(() => this.bottomWorkflowParts.length, (count, prev) => {
+                    if (count > 0 && !prev) {
+                        this.maybeAutoOpenTasksPane(true);
+                    }
+                });
             }
 
             if (this.embedded) {
@@ -2660,6 +2669,7 @@ ${edit.text}`;
             if (this._onProcessThreadSync) {
                 window.removeEventListener('process-run-updated', this._onProcessThreadSync);
                 window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+                window.removeEventListener('avatawork:bfcache-restored', this._onProcessThreadSync);
             }
             if (this._onTaskChangedSync) {
                 window.removeEventListener('task-changed', this._onTaskChangedSync);
@@ -3604,6 +3614,8 @@ ${edit.text}`;
             if (previousConversationId && previousConversationId !== conversation?.id) {
                 this.focusedProcess = null;
             }
+            // Another conversation opens on its last message, whatever stopped the one before from following.
+            if (previousConversationId !== conversation?.id) this._followBottom = true;
 
             this.map = new Map();
             this.conversation.messages.forEach(message => {
@@ -3814,6 +3826,11 @@ ${edit.text}`;
             }
 
             if (msg.role === 'user') {
+                // Put after lines a process wrote meanwhile: shown where it was typed, and those lines read right after.
+                if (merged.parent_id && this.map && !this.map.has(merged.parent_id)) {
+                    merged.parent_id = temp.parent_id;
+                    this._processThreadStale = true;
+                }
                 run.userAccepted = true;
                 run.userTempId = null;
                 run.userMessageId = merged.id;
@@ -3928,13 +3945,45 @@ ${edit.text}`;
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
 
+        /** Reactive check for any open right pane (Tasks, Canvas, Details, Task). */
+        anyPanelOpen() {
+            void this.sidebarVersion;
+            return Boolean(document.documentElement.dataset.sidebar);
+        },
+
+        /** Reactive check for whether the wide Split Pane Canvas is open. */
+        canvasOpen() {
+            void this.sidebarVersion;
+            return Boolean(document.documentElement.dataset.sidebar)
+                && document.getElementById('sidebar')?.dataset.key === 'canvas';
+        },
+
         /**
-         * Chat V2 (23/11): three tabs. The former « Agents at work », « Live », « Tasks » and
-         * « Routines » are all « In progress » now; the header's « Work » button calls openPanel('work').
+         * Duet Tasks drawer: open by default on large desktop (>= 1280px) when showing the
+         * home briefing, an active process, or items awaiting the user, unless closed manually.
+         */
+        maybeAutoOpenTasksPane(forceProcess = false) {
+            if (this.embedded || this.brainstorm || typeof window === 'undefined') return;
+            if (window.innerWidth < 1280 || !window.sidebar?.hasPane?.('work') || window.sidebar.isOpen?.()) return;
+            try {
+                if (sessionStorage.getItem('duet-tasks-pane-closed') === '1') return;
+            } catch { /* private mode */ }
+            const hasWaiting = (Alpine.store('waiting')?.agents?.length || 0) > 0;
+            const shouldOpen = forceProcess || !this.conversation || this.bottomWorkflowParts.length > 0 || hasWaiting;
+            if (!shouldOpen) return;
+            this.panelTab = 'work';
+            window.sidebar.open('work');
+            this.sidebarVersion += 1;
+            this.loadPanel('work');
+        },
+
+        /**
+         * Duet Tasks drawer tabs: `work` (All), `deliverables`, `routines`, and `sources`.
          */
         openPanel(tab = 'work') {
-            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
+            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'routines' }[tab] || tab;
             this.panelTab = key;
+            try { sessionStorage.removeItem('duet-tasks-pane-closed'); } catch { /* private mode */ }
             window.sidebar?.open('work');
             this.sidebarVersion += 1;
             this.loadPanel(key);
@@ -3942,6 +3991,7 @@ ${edit.text}`;
 
         closePanel() {
             if (this.panelOpen()) {
+                try { sessionStorage.setItem('duet-tasks-pane-closed', '1'); } catch { /* private mode */ }
                 window.sidebar?.close();
                 this.sidebarVersion += 1;
             }
@@ -4070,15 +4120,17 @@ ${edit.text}`;
             );
         },
 
-        /** Plain-language progress lines for the right side pane (no raw shell dump by default). */
+        /** Plain-language progress lines for the right side pane (no raw shell dump or 20-line prose walls). */
         agentStepsOf(thread) {
             if (!thread) return [];
             const parts = (thread.boundMessage?.parts || []).filter(part => part.step && part.type !== 'thinking');
             return parts.map(part => {
-                const text = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const rawText = part.type === 'tool' ? (part.label || __('Working')) : String(part.text || '').replace(/\*\*|`/g, '').trim();
+                const isLongNote = part.type !== 'tool' && part.type !== 'instruction' && rawText.length > 160;
+                const text = isLongNote ? `${rawText.slice(0, 140).replace(/\s+\S*$/, '')}…` : rawText;
                 const rawDetail = part.type === 'tool'
                     ? [part.command, typeof part.output === 'string' ? part.output : ''].filter(Boolean).join('\n\n').trim()
-                    : '';
+                    : (isLongNote ? rawText : '');
                 // Skip redundant "Détails" fold when the detail merely repeats the step label.
                 const detail = rawDetail && rawDetail !== text ? rawDetail : '';
                 return {
@@ -4289,8 +4341,7 @@ ${edit.text}`;
             if (tab === 'deliverables') {
                 return this.fetchDeliverables();
             }
-            if (tab === 'work') {
-                // Its Routines line counts them; the list folds out on demand.
+            if (tab === 'work' || tab === 'routines') {
                 return this.fetchAutomations();
             }
             return Promise.resolve();
@@ -4378,7 +4429,8 @@ ${edit.text}`;
                 return;
             }
             this._processThreadStale = false;
-            this._refreshingProcessThread = true;
+            let read;
+            this._refreshingProcessThread = new Promise(resolve => { read = resolve; });
             try {
                 const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
                 if (this.conversation?.id !== id || this.hasActiveGeneration || !Array.isArray(loaded?.messages)) {
@@ -4388,6 +4440,8 @@ ${edit.text}`;
                 if (!fresh.length) {
                     return;
                 }
+                // The server may have put a sent message after lines this page had not read yet.
+                loaded.messages.forEach(message => { const held = this.map.get(message.id); if (held) held.parent_id = message.parent_id; });
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
@@ -4395,7 +4449,8 @@ ${edit.text}`;
             } catch {
                 // Next run event or poll will retry quietly.
             } finally {
-                this._refreshingProcessThread = false;
+                this._refreshingProcessThread = null;
+                read();
                 this.catchUpProcessThread();
             }
         },
@@ -4740,22 +4795,22 @@ ${edit.text}`;
                 const threads = this.activeAgentThreads;
                 // The latest question is the one on screen (essai 17/12).
                 const asking = threads.findLast(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
-                if (asking) {
-                    // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
+                const questions = asking?.pendingQuestions() || [];
+                // One question: the words typed answer it, as a reply typed under Claude's questions does. Several: no one
+                // knows which they answer, and copied under each they answered all of them at once (audit 22/12).
+                if (questions.length === 1 && !questions[0].arguments?.more_questions?.length) {
                     const text = this.prompt.trim();
-                    const [operation] = asking.pendingQuestions();
-                    const more = (operation.arguments?.more_questions || []).map(() => ({ selected: [], text }));
                     this.prompt = '';
                     this.sendingAgentMessage = true;
                     try {
-                        await asking.answer(operation, [], text, more);
+                        await asking.answer(questions[0], [], text, []);
                     } finally {
                         this.sendingAgentMessage = false;
                     }
                     if (asking.error) this.prompt = text;
                     return;
                 }
-                const thread = threads[0];
+                const thread = asking || threads[0];
                 if (!thread) return;
                 this.sendingAgentMessage = true;
                 try {
@@ -4821,9 +4876,11 @@ ${edit.text}`;
             }
 
             // A process writes in the conversation on its own: this message follows what it last said, seen or not.
-            if (this.bottomWorkflowParts.length) {
+            if (this.bottomWorkflowParts.length || this.queuedChatItemId) {
                 this._syncingBeforeSend = true;
                 try {
+                    // Already being read: that reading may be older than the last line.
+                    await this._refreshingProcessThread;
                     await this.refreshProcessThread();
                 } finally {
                     this._syncingBeforeSend = false;
@@ -5441,8 +5498,9 @@ ${edit.text}`;
             if (!this.contentElement) return;
 
             const { scrollHeight, scrollTop, clientHeight } = this.contentElement;
+            const scrollable = scrollHeight - clientHeight > 220;
             const atBottom = scrollHeight - scrollTop - clientHeight < this.scrollThreshold;
-            this.showScrollButton = !atBottom && !!this.conversation && this.tree.length > 0;
+            this.showScrollButton = scrollable && !atBottom && !!this.conversation && this.tree.length > 0;
         },
 
         measurePinnedBarOffset() {
@@ -5471,6 +5529,20 @@ ${edit.text}`;
 
         getScrollOffset() {
             return 16;
+        },
+
+        followAfterScroll() {
+            const el = this.contentElement;
+            if (!el) return;
+            // Back at the bottom resumes following, far from it stops it; in between
+            // a pause stays a pause, or each small wheel step was pulled back down.
+            const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+            // A tall card added while the thread still glides leaves a gap nobody made: only a move over
+            // an unchanged thread is the reader's (recette 22/12: an approval card kept its buttons hidden).
+            const grew = el.scrollHeight !== this._followedHeight;
+            this._followedHeight = el.scrollHeight;
+            if (gap < 8) this._followBottom = true;
+            else if (gap >= 120 && !grew) this._followBottom = false;
         },
 
         scrollToMessage(messageId, behavior = 'smooth') {
@@ -5963,6 +6035,31 @@ ${edit.text}`;
 
             // Clear selection
             window.getSelection().removeAllRanges();
+        },
+
+        replyToMessage(message) {
+            const raw = this.messagePlainText(message).replace(/\s+/g, ' ').trim();
+            if (!raw) {
+                return;
+            }
+            this.quote = raw.length > 220 ? `${raw.slice(0, 217)}…` : raw;
+            this.$nextTick(() => {
+                this.$refs.prompt?.focus();
+            });
+        },
+
+        formatMessageTime(message) {
+            const raw = message?.created_at;
+            if (!raw) {
+                return '';
+            }
+            const date = typeof raw === 'number'
+                ? new Date(raw < 1e12 ? raw * 1000 : raw)
+                : new Date(raw);
+            if (Number.isNaN(date.getTime())) {
+                return '';
+            }
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         },
 
         regenerate(message, model = null, assistant = null) {

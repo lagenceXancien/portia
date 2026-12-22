@@ -1,11 +1,48 @@
-{# The project a conversation lives in (mockup « Chat », lot 2 of « Projets »): « Promo de Noël › » before its title,
-   as the Editor's page shows its folder. #}
-<template x-if="item && selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
+{# Claude Duet channel-badge style Project indicator in Chat header:
+   colored rounded square badge + project name when assigned (clickable to switch before starting, or navigate to project),
+   or a discreet Project picker trigger when unassigned. #}
+<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
 	<div class="flex gap-1 items-center min-w-0 shrink" data-testid="chat-project-crumb">
-		<a :href="`/app/work-folders/${selectedWorkFolderId}`"
-			class="flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-48 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content hover:no-underline">
-			<span class="truncate" x-text="workFolder.name"></span>
-		</a>
-		<span class="text-content-dimmed/45 select-none shrink-0" aria-hidden="true">/</span>
+		<template x-if="!item && typeof openWorkFolderPicker === 'function'">
+			<button type="button"
+				data-testid="chat-project-line"
+				class="inline-flex gap-1.5 items-center px-1.5 h-7 min-w-0 max-w-36 xl:max-w-48 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 cursor-pointer"
+				@click="openWorkFolderPicker()">
+				<span class="inline-flex items-center justify-center size-5 rounded-[6px] shrink-0 text-white text-[11px]"
+					:style="workFolder?.color ? `background-color: ${workFolder.color}` : 'background-color: var(--color-content-dimmed)'"
+					aria-hidden="true">
+					<i class="ti ti-folder text-xs"></i>
+				</span>
+				<span class="truncate" x-text="workFolder.name"></span>
+				<i class="ti ti-chevron-down text-xs opacity-60 shrink-0" aria-hidden="true"></i>
+			</button>
+		</template>
+		<template x-if="item || typeof openWorkFolderPicker !== 'function'">
+			<a :href="`/app/work-folders/${selectedWorkFolderId}`"
+				data-prefetch
+				data-testid="chat-project-line"
+				class="inline-flex gap-1.5 items-center px-1 sm:px-1.5 h-7 min-w-0 max-w-36 xl:max-w-48 text-sm font-medium rounded-lg transition-colors text-content hover:bg-chat-ink-5 hover:no-underline"
+				x-tooltip="({{ __('Everything this conversation makes is filed in « :name ».')|json_encode|e('html_attr') }}).replace(':name', workFolder?.name || '')">
+				<span class="inline-flex items-center justify-center size-5 rounded-[6px] shrink-0 text-white text-[11px]"
+					:style="workFolder?.color ? `background-color: ${workFolder.color}` : 'background-color: var(--color-content-dimmed)'"
+					aria-hidden="true">
+					<i class="ti ti-folder text-xs"></i>
+				</span>
+				<span class="truncate max-sm:hidden" x-text="workFolder.name"></span>
+			</a>
+		</template>
+		<span class="text-content-dimmed/40 select-none shrink-0 max-sm:hidden" x-show="item" aria-hidden="true">/</span>
 	</div>
+</template>
+
+<template x-if="!selectedWorkFolderId && !$store.privateMode?.active && typeof openWorkFolderPicker === 'function'">
+	<button type="button"
+		class="inline-flex gap-1.5 items-center px-2 h-7 rounded-lg text-xs font-medium text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer shrink-0"
+		data-testid="chat-project-picker"
+		@click="openWorkFolderPicker()">
+		<span class="inline-flex items-center justify-center size-4 rounded-[5px] bg-chat-ink-7 text-content-dimmed shrink-0" aria-hidden="true">
+			<i class="ti ti-folder text-[11px]"></i>
+		</span>
+		<span class="max-sm:hidden">{{ __('Project') }}</span>
+	</button>
 </template>
