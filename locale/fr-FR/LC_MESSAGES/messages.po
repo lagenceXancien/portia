@@ -55608,3 +55608,11 @@ msgstr "Rangé dans :team : personnes de cette équipe qui gagnent l’accès : 
 
 msgid "Kept for the Agent: it reads it once its questions are answered."
 msgstr "Gardé pour l’Agent : il le lira quand ses questions auront une réponse."
+
+msgctxt "label"
+msgid "Referent"
+msgstr "Référent"
+
+msgctxt "label"
+msgid "End date"
+msgstr "Date de fin"

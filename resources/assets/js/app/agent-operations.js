@@ -64,6 +64,7 @@ const KEY_LABELS = {
     url: () => __('Link'), link: () => __('Link'), href: () => __('Link'),
     query: () => __('Search'), search: () => __('Search'),
     due_date: () => __('Due date'), deadline: () => __('Due date'), due_at: () => __('Due date'),
+    start_date: () => p__('label', 'Start date'), end_date: () => p__('label', 'End date'),
     assignee: () => __('Assignee'), assignee_name: () => __('Assignee'),
     priority: () => p__('label', 'Priority'), status: () => p__('label', 'Status'),
     tags: () => __('Tags'), visibility: () => __('Visibility'),
@@ -156,8 +157,33 @@ export function appActionSentence(name, args = null) {
     return null;
 }
 
+// The words other software builds its field names from; the ones above already have theirs.
+const WORD_LABELS = {
+    client: () => __('Client'), customer: () => __('Client'), contact: () => __('Contact'), referent: () => p__('label', 'Referent'),
+    profile: () => p__('heading', 'Profile'), company: () => __('Company'), user: () => __('User'), member: () => __('Member'),
+    owner: () => __('Owner'), team: () => __('Team'), workspace: () => __('Workspace'), agent: () => __('Agent'),
+    email: () => p__('label', 'Email'), mail: () => p__('label', 'Email'), phone: () => p__('label', 'Phone'), address: () => __('Address'),
+    country: () => p__('label', 'Country'), city: () => p__('label', 'City'), language: () => p__('label', 'Language'),
+    website: () => p__('label', 'Website'), date: () => __('Date'), end: () => __('End'), task: () => __('Task'),
+    document: () => __('Document'), file: () => __('File'), image: () => __('Image'), meeting: () => __('Meeting'),
+    event: () => p__('label', 'Event'), comment: () => __('Comment'), step: () => __('Step'), template: () => p__('label', 'Template'),
+    type: () => __('Type'), category: () => __('Category'), color: () => __('Color'), reference: () => __('Reference'),
+    summary: () => __('Summary'), amount: () => p__('label', 'Amount'), price: () => p__('label', 'Price'), currency: () => p__('label', 'Currency'),
+};
+const wordLabel = word => [word, word.replace(/s$/, '')].map(w => KEY_LABELS[w]?.() || WORD_LABELS[w]?.()).find(Boolean);
+
+/**
+ * A field in words, however the other software spells it: « clientReferentEmail » reads « Email (client, referent) »,
+ * the thing first, so that it holds in any language.
+ */
 export function readableKey(key) {
-    return KEY_LABELS[key]?.() || String(key).replaceAll('_', ' ');
+    const words = String(key).replace(/([a-z\d])([A-Z])/g, '$1_$2').split(/[_\s-]+/).filter(Boolean).map(word => word.toLowerCase());
+    const known = KEY_LABELS[key]?.() || KEY_LABELS[words.join('_')]?.();
+    if (known) return known;
+    const labels = words.map(wordLabel);
+    if (!labels.length || labels.includes(undefined)) return words.join(' ');
+    const thing = labels.pop();
+    return labels.length ? `${thing} (${labels.map(label => label.toLowerCase()).join(', ')})` : thing;
 }
 
 // Ce qui sert à la machine et ne dit rien à la personne qui autorise.
@@ -259,7 +285,7 @@ export function operationFields(operation) {
     };
 
     const call = webCall(operation.arguments);
-    if (call?.target) rows.push({ key: __('Item'), value: call.target });
+    if (call?.target) rows.push({ key: __('Item'), value: readableKey(call.target) });
     walk(call ? call.fields : operation.arguments || {}, '');
 
     const isLong = (value) => value.length > 120 || value.includes('\n');

@@ -13,7 +13,13 @@ describe('a connected app asks before acting', () => {
         expect(appActionSentence('call_api', { ...generic, methode: 'DELETE' })).toBe('Allow a deletion?');
         expect(appActionSentence('call_api', { ...generic, methode: 'GET' })).toBe('Allow reading this?');
         const rows = operationFields({ arguments: generic }).map(row => [row.key, row.value]);
-        expect(rows).toEqual([['Item', 'projects'], ['Name', 'Maison Horizon']]);
+        expect(rows).toEqual([['Item', 'Project'], ['Name', 'Maison Horizon']]);
+    });
+
+    it('says a field in words, however the other software spells it', () => {
+        const fields = { clientProfile: { name: 'Maison Horizon' }, clientReferentEmail: 'a@example.com', dueDate: 'vendredi', aspect_ratio: '1:1', vatRate: 18 };
+        expect(operationFields({ arguments: fields }).map(row => row.key))
+            .toEqual(['Profile (client) · Name', 'Email (client, referent)', 'Due date', 'Format', 'vat rate']);
     });
 
     it('never offers « always » for what cannot be undone, nor for a tool that can do everything', () => {
