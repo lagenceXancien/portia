@@ -804,3 +804,22 @@ describe('a process that moves while the chat writes (essai 17/12)', () => {
         expect(instance.conversation.meta.work_folder_id).toBe('p9');
     });
 });
+
+it('sends a precision to an Agent asking several questions without answering any of them', async () => {
+    const instance = chatWith([persisted('agent-answer', 'assistant')]);
+    const operation = { id: 'q1', arguments: { question: 'Ton ?', options: ['Sobre'], more_questions: [{ question: 'Public ?', options: ['Direction'] }] } };
+    const thread = { missionId: 'm1', pendingQuestions: () => [operation], isRunning: () => true, canSteer: () => true, canAnswer: () => true,
+        executionStatus: () => 'waiting_user', answer: vi.fn(), command: vi.fn().mockResolvedValue(true) };
+    instance.messageController = () => thread;
+    instance.composerRoute = 'agent';
+    instance.prompt = 'Le client est pressé';
+    await instance.submit();
+    expect(thread.answer).not.toHaveBeenCalled();
+    expect(thread.command).toHaveBeenCalledWith('message', { text: 'Le client est pressé' }, { idempotencyKey: expect.any(String) });
+
+    // A single question is still answered by the words typed.
+    delete operation.arguments.more_questions;
+    instance.prompt = 'Sobre, plutôt';
+    await instance.submit();
+    expect(thread.answer).toHaveBeenCalledWith(operation, [], 'Sobre, plutôt', []);
+});

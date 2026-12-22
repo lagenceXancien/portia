@@ -51,6 +51,7 @@ final class AgentSheetTool implements ToolInterface
                         'tools' => $list, 'connectors' => $list, 'gestures' => $list, 'gestures_ask' => $list,
                         'portia_access' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
                         'automation' => ['type' => 'boolean'],
+                        'run_budget' => ['type' => 'number', 'description' => 'The most one run may spend, in credits, when the person gave an amount.'],
                     ],
                 ],
             ],

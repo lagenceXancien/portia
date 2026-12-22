@@ -15,6 +15,7 @@
 		class="duet-ask-card focus:outline-none"
 		data-testid="duet-questions-card"
 		@keydown.escape.prevent.stop="dismiss()"
+		@focusin.self.stop
 		@keydown.stop="onKey($event)"
 		tabindex="-1"
 		x-ref="card">

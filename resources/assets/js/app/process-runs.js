@@ -1047,7 +1047,9 @@ export const folderProcesses = (initialFolderId) => ({
     if (item.node.type === 'folder') {
       const opened = step.folder_name ? __('Folder opened: :name', { ':name': step.folder_name }) : '';
       const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
-      const team = step.team ? __('Put in :team', { ':team': step.team }) : '';
+      const opens = step.gained_all ? __('Put in :team: the whole workspace gains access', { ':team': step.team })
+        : __('Put in :team: :count people of this team gain access', { ':team': step.team, ':count': step.gained });
+      const team = step.team ? (step.gained ? opens : __('Put in :team', { ':team': step.team })) : '';
       return [opened, made, team].filter(Boolean).join(' · ') || p__('process', 'Done');
     }
     // No answer in time (08/11): the way written for it.

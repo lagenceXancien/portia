@@ -1048,7 +1048,8 @@ export function chat() {
                 this.saveQueue();
                 if (await thread.command('message', { text: item.text }, { idempotencyKey: item.commandKey })) {
                     this.queue = this.queue.filter(row => row !== item);
-                    toast.success(__('Sent to the Agent.'));
+                    toast.success(thread.pendingQuestions?.().length
+                        ? __('Kept for the Agent: it reads it once its questions are answered.') : __('Sent to the Agent.'));
                 } else if (thread.errorCode === 'create_new_mission_for_completed_work') {
                     // The Agent crossed the finish line during the request. A
                     // fresh chat turn is the only truthful destination now.
@@ -2379,6 +2380,8 @@ export function chat() {
                 this._onProcessThreadSync = () => this.refreshProcessThread();
                 window.addEventListener('process-run-updated', this._onProcessThreadSync);
                 window.addEventListener('process-thread-sync', this._onProcessThreadSync);
+                // Back to this page: the browser shows it as it was left.
+                window.addEventListener('avatawork:bfcache-restored', this._onProcessThreadSync);
                 this._onTaskChangedSync = event => {
                     if (event?.detail?.task?.metadata?.process_run) {
                         setTimeout(() => this.refreshProcessThread(), 180);
@@ -2452,6 +2455,10 @@ export function chat() {
             if (conversation) {
                 this.select(conversation);
                 setTimeout(() => this.scrollToBottom(), 500);
+                // Opened with Back, the page and the conversation in it may be the browser's kept copy.
+                if (!this.embedded && !this.brainstorm && globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') {
+                    this.refreshProcessThread();
+                }
 
                 if (autostart) {
                     const seed = this.getLastMessage();
@@ -2669,6 +2676,7 @@ ${edit.text}`;
             if (this._onProcessThreadSync) {
                 window.removeEventListener('process-run-updated', this._onProcessThreadSync);
                 window.removeEventListener('process-thread-sync', this._onProcessThreadSync);
+                window.removeEventListener('avatawork:bfcache-restored', this._onProcessThreadSync);
             }
             if (this._onTaskChangedSync) {
                 window.removeEventListener('task-changed', this._onTaskChangedSync);
@@ -3613,6 +3621,8 @@ ${edit.text}`;
             if (previousConversationId && previousConversationId !== conversation?.id) {
                 this.focusedProcess = null;
             }
+            // Another conversation opens on its last message, whatever stopped the one before from following.
+            if (previousConversationId !== conversation?.id) this._followBottom = true;
 
             this.map = new Map();
             this.conversation.messages.forEach(message => {
@@ -3823,6 +3833,11 @@ ${edit.text}`;
             }
 
             if (msg.role === 'user') {
+                // Put after lines a process wrote meanwhile: shown where it was typed, and those lines read right after.
+                if (merged.parent_id && this.map && !this.map.has(merged.parent_id)) {
+                    merged.parent_id = temp.parent_id;
+                    this._processThreadStale = true;
+                }
                 run.userAccepted = true;
                 run.userTempId = null;
                 run.userMessageId = merged.id;
@@ -4421,7 +4436,8 @@ ${edit.text}`;
                 return;
             }
             this._processThreadStale = false;
-            this._refreshingProcessThread = true;
+            let read;
+            this._refreshingProcessThread = new Promise(resolve => { read = resolve; });
             try {
                 const loaded = (await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' })).data;
                 if (this.conversation?.id !== id || this.hasActiveGeneration || !Array.isArray(loaded?.messages)) {
@@ -4431,6 +4447,8 @@ ${edit.text}`;
                 if (!fresh.length) {
                     return;
                 }
+                // The server may have put a sent message after lines this page had not read yet.
+                loaded.messages.forEach(message => { const held = this.map.get(message.id); if (held) held.parent_id = message.parent_id; });
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
@@ -4438,7 +4456,8 @@ ${edit.text}`;
             } catch {
                 // Next run event or poll will retry quietly.
             } finally {
-                this._refreshingProcessThread = false;
+                this._refreshingProcessThread = null;
+                read();
                 this.catchUpProcessThread();
             }
         },
@@ -4783,22 +4802,22 @@ ${edit.text}`;
                 const threads = this.activeAgentThreads;
                 // The latest question is the one on screen (essai 17/12).
                 const asking = threads.findLast(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
-                if (asking) {
-                    // The words typed answer the Agent's questions, as a reply typed under Claude's questions does.
+                const questions = asking?.pendingQuestions() || [];
+                // One question: the words typed answer it, as a reply typed under Claude's questions does. Several: no one
+                // knows which they answer, and copied under each they answered all of them at once (audit 22/12).
+                if (questions.length === 1 && !questions[0].arguments?.more_questions?.length) {
                     const text = this.prompt.trim();
-                    const [operation] = asking.pendingQuestions();
-                    const more = (operation.arguments?.more_questions || []).map(() => ({ selected: [], text }));
                     this.prompt = '';
                     this.sendingAgentMessage = true;
                     try {
-                        await asking.answer(operation, [], text, more);
+                        await asking.answer(questions[0], [], text, []);
                     } finally {
                         this.sendingAgentMessage = false;
                     }
                     if (asking.error) this.prompt = text;
                     return;
                 }
-                const thread = threads[0];
+                const thread = asking || threads[0];
                 if (!thread) return;
                 this.sendingAgentMessage = true;
                 try {
@@ -4864,9 +4883,11 @@ ${edit.text}`;
             }
 
             // A process writes in the conversation on its own: this message follows what it last said, seen or not.
-            if (this.bottomWorkflowParts.length) {
+            if (this.bottomWorkflowParts.length || this.queuedChatItemId) {
                 this._syncingBeforeSend = true;
                 try {
+                    // Already being read: that reading may be older than the last line.
+                    await this._refreshingProcessThread;
                     await this.refreshProcessThread();
                 } finally {
                     this._syncingBeforeSend = false;

@@ -946,6 +946,18 @@ class ProcessRuns
             return $confirm ? [$helperItem, $openTaskItem(false)] : [$openTaskItem(true), $helperItem];
         };
 
+        $lastStep = [];
+        foreach ($newlyCompleted as $entry) {
+            $doneId = is_array($entry) ? (string) ($entry['node'] ?? '') : '';
+            if (($steps[$doneId]['status'] ?? '') === 'done' && is_array($nodes[$doneId] ?? null)) {
+                $lastStep = ['last_step' => [
+                    'label' => trim((string) (ProcessSteps::filled($nodes[$doneId], $answers)['label'] ?? '')),
+                    'ended' => $this->steps->ending($nodes[$doneId], $steps[$doneId]),
+                    'answer' => (string) ($entry['port'] ?? ''),
+                ]];
+            }
+        }
+
         // 1. Chronological log of automatic silent steps & freshly completed Agent steps from THIS advance.
         $bundledHumanNode = null;
         foreach ($newlyCompleted as $entry) {
@@ -1086,14 +1098,22 @@ class ProcessRuns
         // 2. Process completion, blocked Agent inquiries, or newly active human steps.
         if ($previousStatus !== 'done' && $run['status'] === 'done' && !isset($known['done'])) {
             $mark('done');
+            $ticked = [];
+            foreach ($steps as $nodeId => $step) {
+                $done = is_array($step) && ($step['status'] ?? '') === 'done' && is_array($nodes[$nodeId] ?? null);
+                if ($done && $this->steps->ending($nodes[$nodeId], $step) === 'ticked') {
+                    $ticked[] = trim((string) (ProcessSteps::filled($nodes[$nodeId], $answers)['label'] ?? ''));
+                }
+            }
             $composed = $this->threads->composeColleagueHandoff($conversationId, [
                 'event' => 'process_done',
                 'speaker' => 'Portia',
                 'project' => $folderName,
                 'process' => $runName,
-            ], $launcher);
+                'steps_only_ticked' => $ticked,
+            ] + $lastStep, $launcher);
             $fallback = $this->steps->localized($launcher, static fn (): string => __(
-                'The process “:name” is finished! Everything produced is saved in :folder.',
+                'The process “:name” is finished. What was put in it is in :folder.',
                 [':name' => $runName, ':folder' => $folderName],
             ));
             $messagesToPost[] = [
@@ -1205,7 +1225,7 @@ class ProcessRuns
                                 'process' => $runName,
                                 'step_label' => $label,
                                 'options' => $options,
-                            ], $launcher);
+                            ] + $lastStep, $launcher);
                             $fallback = $this->steps->localized($launcher, static fn (): string => __(
                                 'Your turn: “:step”',
                                 [':step' => $label],
@@ -1222,7 +1242,7 @@ class ProcessRuns
                                 'speaker' => 'Portia',
                                 'project' => $folderName,
                                 'process' => $runName,
-                            ] + $buildHumanStepContext((string) $nodeId, $node, $step), $launcher);
+                            ] + $buildHumanStepContext((string) $nodeId, $node, $step) + $lastStep, $launcher);
                             $fallback = $this->steps->buildThreadHandoffText($run, $rawNode, $taskFolder, $launcher);
                             $messagesToPost[] = [
                                 'text' => $composed['message'] ?? $fallback,

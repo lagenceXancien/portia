@@ -230,7 +230,7 @@ class ChatView extends AppView implements
      * key. The keys of every connection are included, not only usable
      * ones: past conversations still show calls made through them.
      *
-     * @return array<string,array{name:string,connector:string,icon:?string}>
+     * @return array<string,array{name:string,action:string,connector:string,icon:?string}>
      */
     private function connectorTools(WorkspaceEntity $ws, UserEntity $user): array
     {
@@ -243,6 +243,8 @@ class ChatView extends AppView implements
             foreach ($connection->getTools() as $tool) {
                 $tools[$tool->getToolKey()->value] = [
                     'name' => $tool->getLabel(),
+                    // What it does, in words the approval card reads: the label may be in any language.
+                    'action' => (string) $tool->getRemoteName()->value,
                     'connector' => (string) $connector->getName()->value,
                     'icon' => $connector->getIconUrl()->value,
                 ];

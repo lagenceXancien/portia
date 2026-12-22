@@ -65,6 +65,7 @@
 
 			<template x-if="proposal?.status === 'active'">
 				<div class="flex flex-col gap-2.5">
+					<p class="flex gap-2 items-start text-xs text-alert" role="note"><i class="mt-0.5 ti ti-alert-triangle" aria-hidden="true"></i>{{ __('The Agent works without asking you during runs, including when its tools write or send something.') }}</p>
 					<p class="text-xs text-content-dimmed">{{ __('It will work without you. Each run opens its own conversation, which you’ll find in Routines along with its settings.') }}</p>
 					<div class="chat-card-actions">
 						<button type="button" class="button button-outline" :disabled="busy" @click="decide('decline')">{{ p__('button', 'Don’t turn on') }}</button>

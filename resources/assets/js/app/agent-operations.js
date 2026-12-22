@@ -107,12 +107,46 @@ const readableValue = (key, value) => {
 // Des identifiants de prises : leur nombre dit ce qu'il faut, pas leurs numéros.
 const COUNTED_KEYS = new Set(['frames', 'images', 'take_ids', 'start_image_id']);
 
+// « deleteFile », « delete-file » and « DELETE_FILE » name the same action.
+const wordsOf = name => String(name || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+
+const VERBS = { GET: 'read', POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };
+/**
+ * A call handed over as « method, path, body » by a generic tool, in what it means: what it does, on what, with
+ * which fields. Null for any other call.
+ */
+export function webCall(args) {
+    const entries = Object.entries(args || {});
+    const method = entries.find(([, value]) => typeof value === 'string' && VERBS[value.trim().toUpperCase()]);
+    const path = entries.find(([key, value]) => typeof value === 'string' && /^(path|chemin|url|endpoint|route)$/i.test(key));
+    if (!method || !path) return null;
+    const body = entries.find(([key]) => /^(body|corps|data|json|payload)$/i.test(key));
+    let fields = body?.[1] ?? {};
+    if (typeof fields === 'string') { try { fields = JSON.parse(fields); } catch { fields = { content: fields }; } }
+    if (typeof fields !== 'object' || fields === null) fields = { content: fields };
+    const rest = entries.filter(entry => ![method, path, body].includes(entry));
+    // « /api/projects/019f… » bears on « projects ».
+    const target = path[1].replace(/^https?:\/\/[^/]+/, '').split('?')[0].split('/')
+        .filter(part => part && !/^(api|v\d+)$/i.test(part) && !/\d/.test(part)).join(' ').replace(/[_-]+/g, ' ');
+    return { verb: VERBS[method[1].trim().toUpperCase()], target, fields: { ...Object.fromEntries(rest), ...fields } };
+}
+
+// Kept in step with LastingApproval.php, which refuses « always » for these whatever the page sends.
+const IRREVERSIBLE = ['delete', 'trash', 'remove', 'destroy', 'purge', 'send', 'forward', 'reply', 'publish', 'pay'];
+export function lastingAllowed(name, args = null) {
+    return !wordsOf(name).some(word => IRREVERSIBLE.includes(word))
+        && !Object.values(args || {}).some(value => typeof value === 'string' && VERBS[value.trim().toUpperCase()]);
+}
+
 /**
  * What a connected app's action does, from its name, when only that tells (essai 17/12: a draft asked for approval
  * under « What it will send »). Null when the name does not say.
  */
-export function appActionSentence(name) {
-    const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+export function appActionSentence(name, args = null) {
+    const call = webCall(args);
+    if (call?.verb === 'read') return __('Allow reading this?');
+    // A generic tool says nothing by its name: the call does.
+    const words = call ? [call.verb, ...wordsOf(call.target)] : wordsOf(name);
     const has = (...any) => any.some(word => words.includes(word));
     if (has('delete', 'trash', 'remove')) return __('Allow a deletion?');
     if (has('send', 'forward') || (has('reply') && !has('draft'))) return __('Allow sending this message?');
@@ -224,7 +258,9 @@ export function operationFields(operation) {
         rows.push({ key: path, value: readableValue(key, value) });
     };
 
-    walk(operation.arguments || {}, '');
+    const call = webCall(operation.arguments);
+    if (call?.target) rows.push({ key: __('Item'), value: call.target });
+    walk(call ? call.fields : operation.arguments || {}, '');
 
     const isLong = (value) => value.length > 120 || value.includes('\n');
     const first = FIRST_KEYS.map(readableKey);

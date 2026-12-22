@@ -1370,15 +1370,17 @@ class ProcessSteps
 
         $line = trim($this->notices->within($reader, static function () use ($type, $label, $step, $port): string {
             if ($type === 'folder') {
-                $subs = array_values(array_filter((array) ($step['subfolders'] ?? []), 'is_string'));
-                if ($subs !== []) {
-                    return __(':step · :count subfolders created', [
-                        ':step' => $label,
-                        ':count' => count($subs),
-                    ]);
-                }
+                $subs = array_values(array_filter((array) ($step['made'] ?? []), 'is_string'));
+                $said = $subs === [] ? $label : __(':step · :count subfolders created', [
+                    ':step' => $label,
+                    ':count' => count($subs),
+                ]);
+                // A folder put in a team opens to its people: whoever reads the thread is told (audit 22/12).
+                $gained = (int) ($step['gained'] ?? 0);
 
-                return $label;
+                return $gained === 0 ? $said : $said . ' · ' . (!empty($step['gained_all'])
+                    ? __('Put in :team: the whole workspace gains access', [':team' => (string) ($step['team'] ?? '')])
+                    : __('Put in :team: :count people of this team gain access', [':team' => (string) ($step['team'] ?? ''), ':count' => $gained]));
             }
             if (in_array($type, ['if', 'check'], true)) {
                 $cleanLabel = trim((string) preg_replace('/\{([^{}\n]{1,60})\}/u', '$1', $label));
@@ -1401,6 +1403,33 @@ class ProcessSteps
         }));
 
         return $line !== '' ? $line : null;
+    }
+
+    /**
+     * How a finished step ended, for who tells it (audit 22/12: a step ticked in one click was told as a quote sent and
+     * read): « ticked » when a person only marked it as done, « answered » when they gave an answer or a decision,
+     * « mail_sent » when Portia sent the mail, « filed » when a document is there, « done_by_portia » for the rest.
+     */
+    public function ending(array $node, array $step): string
+    {
+        $type = (string) ($node['type'] ?? '');
+        if ($type === 'approval' && !empty($step['has_mail'])) {
+            try {
+                $sent = !empty(((array) $this->tasks->ofId(new Id((string) ($step['task_id'] ?? '')))->getMetadata())['process_mail_sent']);
+            } catch (Throwable) {
+                $sent = false;
+            }
+
+            return $sent ? 'mail_sent' : 'ticked';
+        }
+
+        return match (true) {
+            !empty($step['skipped']) => 'skipped',
+            in_array($type, ['approval', 'choice', 'designate', 'client', 'ask'], true) => 'answered',
+            $type === 'document' && !empty($step['document_id']) => 'filed',
+            in_array($type, ['task', 'meeting', 'document', 'present', 'share'], true) => 'ticked',
+            default => 'done_by_portia',
+        };
     }
 
     public function nextStepLabel(array $run, string $nodeId): string

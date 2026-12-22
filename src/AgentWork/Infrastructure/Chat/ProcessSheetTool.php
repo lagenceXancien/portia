@@ -50,6 +50,7 @@ final class ProcessSheetTool implements ToolInterface
                         'process_id' => ['type' => 'string', 'description' => 'Only to change a process that exists: its id, as quoted.'],
                         'new_agents' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                             'name' => ['type' => 'string'], 'role' => ['type' => 'string'], 'instructions' => ['type' => 'string'],
+                            'run_budget' => ['type' => 'number', 'description' => 'The most one run of its step may spend, in credits, when the person gave an amount.'],
                         ]]],
                         'savoir_faire' => ['type' => 'object', 'properties' => [
                             'name' => ['type' => 'string'], 'when' => ['type' => 'string'], 'steps' => ['type' => 'string'],

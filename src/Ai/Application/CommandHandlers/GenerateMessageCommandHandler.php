@@ -221,6 +221,26 @@ class GenerateMessageCommandHandler
     }
 
     /**
+     * A process writes in the conversation while a message waits to leave: sent from a page that had not read those
+     * lines, it opened a second branch (« 1 / 2 ») and hid them (audit 22/12). When only a process wrote after the
+     * parent, the message follows what it last said. A message edited on purpose keeps its own branch.
+     */
+    public static function afterProcessMessages(ConversationEntity $conversation, MessageEntity $parent): MessageEntity
+    {
+        $last = $conversation->getLastMessage();
+        for ($message = $last; $message !== null; $message = $message->getParent()) {
+            if ($message->getId()->equals($parent->getId())) {
+                return $last;
+            }
+            if (!$message->hasMeta('process_handoff') && !$message->hasMeta('process_user_action')) {
+                break;
+            }
+        }
+
+        return $parent;
+    }
+
+    /**
      * t26 (02/10): the chat said an Agent was taking the work but never called it, and the person waited for
      * nothing. When an answer announces a named Agent without a call_agent in the same turn, the handover it
      * announced is made here, with the person's request.
@@ -653,6 +673,10 @@ class GenerateMessageCommandHandler
         }
 
         $parent = $cmd->parent ? $conversation->findMessage($cmd->parent) : null;
+        $written = $cmd->prompt || $cmd->files || $cmd->recording || ($cmd->comments && !$cmd->comments->isEmpty());
+        if ($parent !== null && $cmd->answers === null && $written) {
+            $parent = self::afterProcessMessages($conversation, $parent);
+        }
         $assistant = null;
         $cost = new CreditCount(0);
         $createdUserMessage = false;

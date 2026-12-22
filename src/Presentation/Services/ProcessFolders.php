@@ -30,7 +30,7 @@ class ProcessFolders
     }
 
     /**
-     * @return array{made: list<string>, team?: string, folder_id?: string, folder_name?: string} what the step keeps;
+     * @return array{made: list<string>, team?: string, gained?: int, gained_all?: bool, folder_id?: string, folder_name?: string} what the step keeps;
      *     « folder_id » is the folder the run opened, where it goes on
      */
     public function apply(array $config, WorkFolderEntity $folder, UserEntity $launcher): array
@@ -43,8 +43,7 @@ class ProcessFolders
             + ($opened === null ? [] : ['folder_id' => (string) $opened->getId(), 'folder_name' => $opened->getName()]);
         $team = trim((string) ($config['team'] ?? ''));
         if ($team !== '') {
-            $this->putIn($team, $folder, $launcher);
-            $kept['team'] = $team;
+            $kept += ['team' => $team] + $this->putIn($team, $folder, $launcher);
         }
 
         return $kept;
@@ -99,7 +98,8 @@ class ProcessFolders
         return $made;
     }
 
-    private function putIn(string $name, WorkFolderEntity $folder, UserEntity $launcher): void
+    /** @return array{gained?: int, gained_all?: bool} who gains access by it, when someone does */
+    private function putIn(string $name, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $team = null;
         $found = $this->folders->filterByWorkspace($folder->getWorkspace())->filterByType(WorkFolderType::TEAM)
@@ -114,7 +114,7 @@ class ProcessFolders
             throw new RuntimeException('team_missing');
         }
         if ($folder->getParent()?->getId()->equals($team->getId())) {
-            return;
+            return [];
         }
         try {
             $preview = $this->moves->preview($launcher, $folder, $team);
@@ -122,5 +122,9 @@ class ProcessFolders
         } catch (DomainException) {
             throw new RuntimeException('team_refused');
         }
+        $gained = (array) ($preview['gained'] ?? []);
+
+        return $gained === [] ? [] : ['gained' => count($gained)]
+            + (in_array('WORKSPACE', array_column($gained, 'principal_type'), true) ? ['gained_all' => true] : []);
     }
 }
