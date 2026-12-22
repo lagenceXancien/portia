@@ -59,15 +59,17 @@ final class AgentTests
         $input['prompt'] .= MissionTriggers::SUMMARY_REQUEST;
         $mission = $this->missions->create($workspace, $user, $input, 'agent-test:' . $agentId . ':' . $key, $mode === 'automatise' ? 'agent_test' : 'manual');
 
-        // The history row comes first: the work is accepted and will be charged, whatever happens to its conversation.
+        // The history row comes first: the work is accepted and will be charged,
+        // whatever happens to its conversation.
         $this->store->create(self::KIND, self::SCOPE, (string) $user->getId(), 'agent-test:' . $mission['id'],
-            ['agent_id' => $agentId, 'mode' => $mode, 'prompt' => mb_substr($prompt, 0, 500), 'mission_id' => $mission['id'],
-                'workspace_id' => (string) $workspace->getId()], $agentId, 'done');
+            ['agent_id' => $agentId, 'mode' => $mode, 'prompt' => mb_substr($prompt, 0, 500),
+                'mission_id' => $mission['id'], 'workspace_id' => (string) $workspace->getId()], $agentId, 'done');
 
         $conversation = null;
         if ($this->thread) {
             // The bare Agent id: it becomes a parent_id, a column of 36 characters.
-            $trigger = ['id' => $agentId, 'workspace_id' => (string) $workspace->getId(), 'owner_id' => (string) $user->getId(),
+            $trigger = ['id' => $agentId, 'workspace_id' => (string) $workspace->getId(),
+                'owner_id' => (string) $user->getId(),
                 'payload' => ['label' => 'Essai · ' . $definition['definition']['name'], 'timezone' => 'UTC', 'mission' => ['prompt' => $prompt]]];
             try {
                 $conversation = $this->thread->open($trigger, $workspace, $user, 'agent-test:' . $mission['id']);
@@ -75,7 +77,9 @@ final class AgentTests
                 $mission['payload']['conversation_id'] = $conversation;
                 $mission = $this->store->save($mission);
                 $this->thread->announce($trigger, $mission);
-            } catch (\Throwable $error) { error_log('agent test conversation: ' . $error->getMessage()); }
+            } catch (\Throwable $error) {
+                error_log('agent test conversation: ' . $error->getMessage());
+            }
         }
 
         return ['mission_id' => $mission['id'], 'conversation_id' => $conversation, 'cap' => $cap];
