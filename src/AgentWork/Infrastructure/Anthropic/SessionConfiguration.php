@@ -85,9 +85,9 @@ final class SessionConfiguration
     /** The workspace's savoir-faire the person who launched the work may read, unless the sheet closes documents (lot 7, 15/11). */
     private function savoirFaireFor(array $mission): string
     {
-        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        $configuration = $mission['payload']['configuration'] ?? [];
         if ($this->savoirFaire === null || $this->access === null
-            || (new \AgentWork\Application\PortiaAccess(is_array($settings) ? $settings : null))->closes('documents')) {
+            || (new \AgentWork\Application\PortiaAccess(configuration: $configuration))->closes('documents')) {
             return '';
         }
         try {
