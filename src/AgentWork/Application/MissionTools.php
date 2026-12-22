@@ -875,6 +875,22 @@ final class MissionTools implements MissionToolRegistryInterface
         if (in_array($tool['handler'], ['render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
         return $tool;
     }
+    /**
+     * The page and its task, without the texts of the project's other documents.
+     *
+     * @param array<string,mixed> $read
+     * @return array<string,mixed>
+     */
+    private static function pageOnly(array $read): array
+    {
+        unset($read['work_folder_context']);
+        foreach ($read['work_folder_task']['attached_objects']['items'] ?? [] as $index => $item) {
+            unset($read['work_folder_task']['attached_objects']['items'][$index]['content_excerpt']);
+        }
+
+        return $read;
+    }
+
     /** Whether the Agent's sheet, as copied onto this work, lets it use this tool (trou n°10). */
     private function isOpen(array $mission, string $name): bool
     {
@@ -964,7 +980,11 @@ final class MissionTools implements MissionToolRegistryInterface
                 throw new MissionException('page_not_found', 404, 'La page n’existe plus : dis-le sans rien écrire ailleurs.');
             }
             if ($name === self::PAGE_READ) {
-                return ['output' => json_encode($this->pageContext->contextFor($page, $workspace, $user), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+                $read = $this->pageContext->contextFor($page, $workspace, $user);
+                if (PortiaAccess::of($mission['payload']['configuration'] ?? [])->closes('documents')) {
+                    $read = self::pageOnly($read);
+                }
+                return ['output' => json_encode($read, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
             }
             try {
                 // Signed by the Routine, or as the Agent's writing when the page's chat asked for it.

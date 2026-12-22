@@ -95,4 +95,25 @@ final class AgentDocumentModelsTest extends TestCase
         self::assertSame('{"data":[{"object":"document","id":"d1","title":"Budget","closed":true},'
             . '{"object":"preset","title":"Note","params":{}}]}', $plain->invoke(null, $json, true));
     }
+
+    public function testAPageIsReadWithoutTheTextsOfTheProjectsDocuments(): void
+    {
+        $read = (new \ReflectionMethod(MissionTools::class, 'pageOnly'))->invoke(null, [
+            'title' => 'Weekly',
+            'blocks' => [['markdown' => 'Hello']],
+            'work_folder_task' => ['title' => 'Write', 'attached_objects' => ['count' => 1, 'items' => [
+                ['title' => 'Budget', 'content_excerpt' => 'SECRET'],
+            ]]],
+            'work_folder_context' => ['links' => [['content_excerpt' => 'SECRET']]],
+        ]);
+        self::assertSame([
+            'title' => 'Weekly',
+            'blocks' => [['markdown' => 'Hello']],
+            'work_folder_task' => ['title' => 'Write', 'attached_objects' => ['count' => 1, 'items' => [
+                ['title' => 'Budget'],
+            ]]],
+        ], $read);
+        self::assertSame(['title' => 'Alone'], (new \ReflectionMethod(MissionTools::class, 'pageOnly'))
+            ->invoke(null, ['title' => 'Alone']));
+    }
 }
