@@ -414,7 +414,8 @@ PROMPT;
 
     private function conversationUsesKnowledge(ConversationEntity $conversation): bool
     {
-        if ($conversation->getMeta('ax_brain_knowledge_used') === true) {
+        if ($conversation->getMeta('ax_brain_knowledge_used') === true
+            || $conversation->getMeta(ApprovedKnowledgeModelPolicy::DOCUMENTS_READ_META) === true) {
             return true;
         }
 

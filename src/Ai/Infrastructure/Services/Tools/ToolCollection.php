@@ -651,7 +651,7 @@ class ToolCollection implements IteratorAggregate
             }
 
             $seen[$key] = true;
-            $split = $this->splitInstructionForMessage($key, $tool, $message);
+            $split = $this->splitInstructionForMessage($key, $tool, $message, $model ?? $message->getModel());
             foreach ($split->staticInstructions as $block) {
                 if (trim($block) !== '') {
                     $static[] = $block;
@@ -748,12 +748,13 @@ class ToolCollection implements IteratorAggregate
         string $key,
         ToolInterface $tool,
         MessageEntity $message,
+        Model $model,
     ): SystemContextSplit {
         if (
             $key === WorkFolderContext::LOOKUP_KEY
             && $this->hasWorkFolderContext($message)
         ) {
-            return $this->splitWorkFolderContextInstruction($message, $tool);
+            return $this->splitWorkFolderContextInstruction($message, $tool, $model);
         }
 
         if ($key === GetMemory::LOOKUP_KEY) {
@@ -764,7 +765,7 @@ class ToolCollection implements IteratorAggregate
             $key === EditorDocumentContext::LOOKUP_KEY
             && $this->hasEditorDocumentContext($message)
         ) {
-            return $this->splitEditorDocumentContextInstruction($message, $tool);
+            return $this->splitEditorDocumentContextInstruction($message, $tool, $model);
         }
 
         if (
@@ -829,20 +830,38 @@ class ToolCollection implements IteratorAggregate
             . 'one.';
     }
 
+    /** @param array<string,mixed> $params */
+    private static function callWithModel(
+        ToolInterface $tool,
+        MessageEntity $message,
+        Model $model,
+        array $params,
+    ): CallResponse {
+        return $tool instanceof MessageContextToolInterface
+            ? $tool->callForMessage($message, $model, $message->getAssistant(), $params)
+            : $tool->call(
+                $message->getConversation(),
+                $message->getConversation()->getWorkspace(),
+                $message->getUser() ?? $message->getConversation()->getUser(),
+                $message->getAssistant(),
+                $params,
+            );
+    }
+
     private function splitWorkFolderContextInstruction(
         MessageEntity $message,
-        ToolInterface $tool
+        ToolInterface $tool,
+        Model $model,
     ): SystemContextSplit {
         // With the message: « Style du projet » rides on it (lot 8 of « Projets »).
         $base = $tool->getSystemInstructions($message);
         $static = $base !== null && trim($base) !== '' ? [$base] : [];
 
         try {
-            $response = $tool->call(
-                $message->getConversation(),
-                $message->getConversation()->getWorkspace(),
-                $message->getUser() ?? $message->getConversation()->getUser(),
-                $message->getAssistant(),
+            $response = self::callWithModel(
+                $tool,
+                $message,
+                $model,
                 [
                     'query' => $message->getContent()->value,
                     'top_n' => 8,
@@ -984,17 +1003,17 @@ class ToolCollection implements IteratorAggregate
 
     private function splitEditorDocumentContextInstruction(
         MessageEntity $message,
-        ToolInterface $tool
+        ToolInterface $tool,
+        Model $model,
     ): SystemContextSplit {
         $base = $tool->getSystemInstructions();
         $static = $base !== null && trim($base) !== '' ? [$base] : [];
 
         try {
-            $response = $tool->call(
-                $message->getConversation(),
-                $message->getConversation()->getWorkspace(),
-                $message->getUser() ?? $message->getConversation()->getUser(),
-                $message->getAssistant(),
+            $response = self::callWithModel(
+                $tool,
+                $message,
+                $model,
                 [
                     'query' => $message->getContent()->value,
                 ],

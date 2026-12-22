@@ -111,7 +111,10 @@ PROMPT;
         }
 
         $usesKnowledge = $this->conversationUsesKnowledge($conversation);
-        $model = $this->resolveModel($usesKnowledge, $leaf->getModel());
+        $model = $this->resolveModel(
+            $usesKnowledge || $conversation->getMeta(ApprovedKnowledgeModelPolicy::DOCUMENTS_READ_META) === true,
+            $leaf->getModel(),
+        );
         if ($model === null) {
             return null;
         }

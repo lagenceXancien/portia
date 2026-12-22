@@ -937,6 +937,26 @@ SQL);
         self::assertSame('Crée-moi un Agent qui applique cette procédure de relance…', GenerateMessageCommandHandler::ownTitle($conversation));
     }
 
+    public function testAConversationThatReadAProjectsDocumentsCannotGoOnWithAnUnapprovedModel(): void
+    {
+        $previous = $_ENV['INTERNAL_KNOWLEDGE_MODELS'] ?? null;
+        $_ENV['INTERNAL_KNOWLEDGE_MODELS'] = 'approved-knowledge-model';
+        try {
+            [$user, $workspace] = Fixtures::userAndWorkspace();
+            $conversation = Fixtures::conversation($workspace, $user);
+            $conversation->addMeta(\Rag\Application\Security\ApprovedKnowledgeModelPolicy::DOCUMENTS_READ_META, true);
+            $factory = $this->createMock(AiServiceFactoryInterface::class);
+            $factory->expects(self::never())->method('create');
+            $cmd = new GenerateMessageCommand($workspace, $user, $conversation, 'unapproved-model');
+            $cmd->setPrompt('Summarize the previous answer');
+            $this->expectException(\Ai\Domain\Exceptions\KnowledgeModelNotApprovedException::class);
+            iterator_to_array($this->handler($factory)->handle($cmd), false);
+        } finally {
+            if ($previous === null) { unset($_ENV['INTERNAL_KNOWLEDGE_MODELS']); }
+            else { $_ENV['INTERNAL_KNOWLEDGE_MODELS'] = $previous; }
+        }
+    }
+
     public function testKnowledgeHistoryCannotBeSentToAnUnapprovedModel(): void
     {
         $previous = $_ENV['INTERNAL_KNOWLEDGE_MODELS'] ?? null;
