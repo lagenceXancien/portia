@@ -144,7 +144,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | kint-php/kint | 5.1.1 | développement | MIT |
 | kornrunner/blurhash | v1.2.2 | production | MIT |
 | laminas/laminas-diactoros | 3.9.1 | production | BSD-3-Clause |
-| league/commonmark | 2.10.13 | production | BSD-3-Clause |
+| league/commonmark | 2.11.1 | production | BSD-3-Clause |
 | league/config | v1.2.0 | production | BSD-3-Clause |
 | league/flysystem | 3.36.0 | production | MIT |
 | league/flysystem-aws-s3-v3 | 3.35.2 | production | MIT |
