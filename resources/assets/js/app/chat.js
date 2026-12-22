@@ -691,6 +691,8 @@ export function chat() {
         studioMode: null,
         studioServices: {},
         studioLoading: false,
+        /** The Studio settings chosen on another page, for the one message they came with. */
+        handedStudio: null,
 
         async setStudioMode(kind) {
             if (!kind || kind === this.studioMode) {
@@ -2641,10 +2643,16 @@ ${edit.text}`;
             }
         },
 
-        resumeHandoff(payload) {
+        async resumeHandoff(payload) {
             if (!payload) {
                 return;
             }
+
+            // The approval mode only leaves with the message once the Agents are known.
+            if (payload.choices?.selectedAgentId && !this.agents.length) {
+                await this.loadAgents();
+            }
+            Object.assign(this, payload.choices || {});
 
             if (payload.workFolderId) {
                 this.workFolderId = payload.workFolderId;
@@ -4983,7 +4991,8 @@ ${edit.text}`;
                 data.append('library_item_ids[]', item.id);
             }
 
-            const brief = this.studioBrief();
+            const brief = this.handedStudio || this.studioBrief();
+            this.handedStudio = null;
             if (brief) {
                 data.append('studio', JSON.stringify(brief));
             }
@@ -4992,7 +5001,7 @@ ${edit.text}`;
         },
 
         async handOff(model) {
-            if (!this.prompt && !this.files.length) {
+            if (!this.prompt && !this.files.length && !this.libraryAttachments.length) {
                 return;
             }
             const prompt = [this.handoffPrefix, this.prompt || ''].filter(Boolean).join(' ');
@@ -5006,6 +5015,16 @@ ${edit.text}`;
                 reasoning: JSON.parse(JSON.stringify(this.reasoning ?? false)),
                 workFolderId,
                 files: this.files.map(file => Alpine.raw(file)),
+                // Every other choice of this composer: the Agent picked on a project's page was dropped here, and the
+                // chat answered in its place (22/12). Plain copies: the browser refuses to store Alpine's proxies.
+                choices: JSON.parse(JSON.stringify({
+                    selectedAgentId: this.selectedAgentId,
+                    agentMode: this.agentMode,
+                    agentPlanning: this.agentPlanning,
+                    assistant: this.assistant,
+                    libraryAttachments: this.libraryAttachments,
+                    handedStudio: this.studioBrief(),
+                })),
             });
 
             const target = new URL('/app/chat', window.location.origin);
