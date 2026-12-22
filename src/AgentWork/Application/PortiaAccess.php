@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use Ai\Domain\ValueObjects\Model;
+use Rag\Application\Security\ApprovedKnowledgeModelPolicy;
+
 /**
  * What an Agent may open and change inside Portia (trou n°10, Yves 21/10), set by the admin on the
  * Agent's sheet: five domains, each closed, read only, open, or open with an approval before any change.
@@ -40,6 +43,37 @@ final class PortiaAccess
         $this->workspaceSearch = ($settings['documents_scope'] ?? 'workspace') !== 'folder';
     }
 
+    /**
+     * The access of a work: its Agent's sheet, with the documents closed when its model, or the one of a
+     * specialist or an advisor it works with, may not read internal documents (22/12: the list held for the
+     * Chat and the knowledge search only). What the person joined to the request stays readable, as in the Chat.
+     *
+     * @param array<string,mixed> $configuration the configuration copied onto the work
+     */
+    public static function of(array $configuration): self
+    {
+        $settings = $configuration['portia_access'] ?? null;
+        $settings = is_array($settings) ? $settings : [];
+
+        return new self(self::modelReadsDocuments($configuration)
+            ? $settings
+            : ['documents' => self::NONE] + $settings);
+    }
+
+    /** @param array<string,mixed> $configuration */
+    public static function modelReadsDocuments(array $configuration): bool
+    {
+        $policy = new ApprovedKnowledgeModelPolicy();
+        $team = array_column($configuration['profile']['anthropic']['agents'] ?? [], 'model');
+        foreach ([(string) ($configuration['model'] ?? ''), ...$team] as $model) {
+            if (!$policy->allows(new Model((string) $model))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @return array<string,string> the setting as it is kept on the Agent's sheet and on each work */
     public function toArray(): array
     {
@@ -54,6 +88,10 @@ final class PortiaAccess
             return true;
         }
         [$domain, $writes] = $reach;
+        // The folder's index quotes its documents.
+        if (($tool['handler'] ?? '') === 'folder_context' && $this->closes('documents')) {
+            return false;
+        }
         $level = $this->levels[$domain];
 
         return $level !== self::NONE && (!$writes || $level !== self::READ);

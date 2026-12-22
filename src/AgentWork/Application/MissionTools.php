@@ -121,11 +121,11 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($rule === 'closed') {
             return 'Cette modification ne passe jamais par un Agent (espace, membres, Agents et droits, connecteurs, purge), ou l\'adresse n\'est pas une adresse de Portia. Ne cherche pas d\'autre chemin : dis à la personne de le faire elle-même.';
         }
-        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
         $level = ($domain = self::domainOf($path)) === null ? PortiaAccess::WRITE
-            : ((new PortiaAccess(is_array($settings) ? $settings : null))->toArray()[$domain] ?? PortiaAccess::WRITE);
+            : (PortiaAccess::of($mission['payload']['configuration'] ?? [])->toArray()[$domain] ?? PortiaAccess::WRITE);
         if ($level === PortiaAccess::NONE || $level === PortiaAccess::READ) {
-            return 'La fiche de cet Agent ne lui permet pas de modifier cette partie de Portia. Dis-le au lieu de chercher un autre chemin.';
+            return self::closedReason($mission, $domain)
+                ?? 'La fiche de cet Agent ne lui permet pas de modifier cette partie de Portia. Dis-le au lieu de chercher un autre chemin.';
         }
         if ($name === self::WRITE && ($rule === 'sensitive' || $level === PortiaAccess::ASK)) {
             return 'Cette modification demande toujours l\'accord de la personne : refais-la avec ' . self::CONFIRM . ', mêmes arguments.';
@@ -195,16 +195,39 @@ final class MissionTools implements MissionToolRegistryInterface
     }
 
     /** Accents as letters, not é: the Agent copied the escapes into what the person read (15/11). */
-    private static function plain(string $json): string
+    private static function plain(string $json, bool $withoutDocuments = false): string
     {
         $data = json_decode($json);
+        if ($withoutDocuments) { $data = self::withoutDocuments($data); }
         return $data === null ? $json : json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /** The search and the library answer with whole documents whatever their address: closed, only their title shows. */
+    private static function withoutDocuments(mixed $data): mixed
+    {
+        if (is_object($data) && ($data->object ?? null) === 'document') {
+            return ['object' => 'document', 'id' => $data->id ?? null, 'title' => $data->title ?? null, 'closed' => true];
+        }
+        if (!is_object($data) && !is_array($data)) { return $data; }
+        foreach ($data as $key => $value) {
+            if (is_object($data)) { $data->$key = self::withoutDocuments($value); } else { $data[$key] = self::withoutDocuments($value); }
+        }
+        return $data;
+    }
+
+    /** Why the documents are closed when it is the model, not the sheet: the person must know what to change. */
+    private static function closedReason(array $mission, ?string $domain): ?string
+    {
+        return $domain === 'documents' && !PortiaAccess::modelReadsDocuments($mission['payload']['configuration'] ?? [])
+            ? 'Le modèle de cet Agent n\'est pas autorisé à lire les documents internes : seul un administrateur peut l\'autoriser. '
+                . 'Dis-le à la personne au lieu de chercher un autre chemin. Tu peux lire ce qu\'elle joint elle-même à sa demande.'
+            : null;
     }
 
     /** @return array{output:string,credits:float} */
     private function door(array $mission, string $name, array $arguments, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
     {
-        $levels = (new PortiaAccess(is_array($mission['payload']['configuration']['portia_access'] ?? null) ? $mission['payload']['configuration']['portia_access'] : null));
+        $levels = PortiaAccess::of($mission['payload']['configuration'] ?? []);
         if ($name === self::FIND) {
             // What the Agent's sheet closed is not even shown.
             $found = array_values(array_filter($this->portia->find((string) ($arguments['query'] ?? ''), ['get', 'post', 'put', 'patch', 'delete'], 60),
@@ -220,13 +243,19 @@ final class MissionTools implements MissionToolRegistryInterface
                 is_array($arguments['body'] ?? null) ? $arguments['body'] : [], [\Presentation\Services\PortiaApi::AGENT => (string) $mission['id']]);
             // The route's own answer, success or refusal: the Agent reads which fields were wrong and corrects.
             return ['output' => json_encode(['status' => $answer['status'], 'ok' => $answer['status'] < 300,
-                'answer' => mb_substr(self::plain((string) $answer['body']), 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+                'answer' => mb_substr(self::plain((string) $answer['body'], $levels->closes('documents')), 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
         if (!\Presentation\Services\PortiaApi::allowed($path)) {
             throw new MissionException('portia_address_refused', 422, 'path doit être une adresse sous /api/ donnée par find_in_portia, accolades remplacées.');
         }
         if (($domain = self::domainOf($path)) !== null && $levels->closes($domain)) {
-            throw new MissionException('tool_not_allowed', 403, 'La fiche de cet Agent ferme cette partie de Portia. Dis-le au lieu de chercher un autre chemin.');
+            throw new MissionException('tool_not_allowed', 403, self::closedReason($mission, $domain)
+                ?? 'La fiche de cet Agent ferme cette partie de Portia. Dis-le au lieu de chercher un autre chemin.');
+        }
+        // A folder's context quotes its documents.
+        if ($levels->closes('documents') && preg_match('#^/api/work-folders/[^/]+/context/?$#', $path) === 1) {
+            throw new MissionException('tool_not_allowed', 403, self::closedReason($mission, 'documents')
+                ?? 'La fiche de cet Agent ferme les documents. Dis-le au lieu de chercher un autre chemin.');
         }
         $query = is_array($arguments['query'] ?? null) ? $arguments['query'] : [];
         $answer = $this->portia->get($path, $query, \Presentation\Services\PortiaApi::as($user, $workspace));
@@ -242,7 +271,7 @@ final class MissionTools implements MissionToolRegistryInterface
                 throw new MissionException('portia_read_not_shared', 403, 'Ce travail est partagé et cette donnée n\'est pas visible de la même façon par chacun : elle reste fermée. Dis-le.');
             }
         }
-        $body = self::plain($answer['body']);
+        $body = self::plain($answer['body'], $levels->closes('documents'));
         // ponytail: a long answer is cut, not paged; the Agent narrows it with query (limit, filters).
         return ['output' => strlen($body) > 60000 ? substr($body, 0, 60000) . "\n[coupé : resserre la demande avec query]" : $body, 'credits' => 0.0];
     }
@@ -850,10 +879,9 @@ final class MissionTools implements MissionToolRegistryInterface
     private function isOpen(array $mission, string $name): bool
     {
         $configuration = $mission['payload']['configuration'];
-        $settings = $configuration['portia_access'] ?? null;
         $published = $configuration['profile']['tools'][$name] ?? [];
 
-        return (new PortiaAccess(is_array($settings) ? $settings : null))->allows($name, $published);
+        return PortiaAccess::of($configuration)->allows($name, $published);
     }
 
     private function assertOpen(array $mission, string $name): void

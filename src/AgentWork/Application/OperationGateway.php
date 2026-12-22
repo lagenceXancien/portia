@@ -281,8 +281,7 @@ final class OperationGateway
      */
     private function portiaApproval(array $mission, array $operation, string $name, array $definition): ?array
     {
-        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
-        $access = new PortiaAccess(is_array($settings) ? $settings : null);
+        $access = PortiaAccess::of($mission['payload']['configuration'] ?? []);
         $settled = $operation['payload']['approved_by'] !== null
             || ($operation['payload']['user_preauthorized'] ?? false) === true;
         if ($settled || !$access->asks($name, $definition)) {
