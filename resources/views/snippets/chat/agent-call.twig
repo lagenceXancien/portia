@@ -67,6 +67,7 @@
 						</template>
 					</span>
 					<span class="min-w-0 truncate" :class="!thread()?.isStopping() && 'shimmer'" x-text="phase() === 'loading' ? activity(group.steps) : liveActivity()"></span>
+					{% include "/snippets/chat/waited.twig" with { watch: "phase() === 'loading' ? activity(group.steps) : liveActivity()" } %}
 					<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
 				</button>
 				<template x-if="queuedHref()">
@@ -130,9 +131,9 @@
 		<template x-if="waiting() && (!yourTurn() || phase() === 'waiting_budget')">
 			<div class="flex flex-wrap gap-2 items-center">
 				<p class="text-content-dimmed" x-text="stateLine() || (agentName + ' ' + headline())"></p>
-				{# Only show inline button when the composer budget bar is not already offering "Ajouter". #}
-				<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget() || budgetBannerDismissed?.[missionId])">
-					<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits() === 'raise' && (budgetBannerDismissed[missionId] = true)">{{ __('Add credits') }}</button>
+				{# A signed budget is raised by the field below or on the strip: a second button did nothing (audit 22/12). #}
+				<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget())">
+					<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits()">{{ __('Add credits') }}</button>
 				</template>
 			</div>
 		</template>
@@ -196,7 +197,7 @@
 										<template x-if="file.object != 'image_file'">
 											<div class="duet-doc-sheet">
 												<div class="duet-doc-sheet-title" x-text="(file.name || '').replace(/\.(md|txt|html|docx?|pdf|csv|json)$/i, '').replace(/[-_]+/g, ' ')"></div>
-												<div class="duet-doc-sheet-excerpt" x-text="((group.answer || []).map(p => p.text || '').join(' ')).replace(/[#*`>\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 150)"></div>
+												<div class="duet-doc-sheet-excerpt" x-text="file.excerpt || ''"></div>
 											</div>
 										</template>
 									</div>
@@ -239,6 +240,15 @@
 						</template>
 					</div>
 				</div>
+			</template>
+
+			{# What it wrote in the project along the way (a note, a document): one click opens it (audit 22/12). #}
+			<template x-for="doc in (thread()?.writtenDocuments() || [])" :key="'written-' + doc.id">
+				<a :href="`/app/editor/${doc.id}`" class="duet-ask-card flex-row gap-2.5 items-center hover:no-underline" data-testid="agent-written-document"
+					@click="if ($store.canvas?.isAvailable && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }">
+					<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-file-text"></i></span>
+					<span class="min-w-0 truncate chat-card-title" x-text="doc.title"></span>
+				</a>
 			</template>
 
 			{# Quiet fallback only if an Agent finished silently with neither reply text nor deliverables nor a plan card. #}

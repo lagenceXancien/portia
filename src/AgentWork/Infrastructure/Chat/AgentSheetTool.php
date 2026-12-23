@@ -86,7 +86,8 @@ final class AgentSheetTool implements ToolInterface
             }
         }
 
-        return self::answer(['status' => 'prepared', 'sheet' => AgentSheet::sheet($sheet, $models, $connectors)]);
+        return self::answer(['status' => 'prepared', 'sheet' => AgentSheet::sheet($sheet, $models, $connectors),
+            'next' => 'The person reads the whole sheet beside the chat. Answer in one or two sentences: what you chose for them, and what is left for them to decide. Never list its content again.']);
     }
 
     public function getSystemInstructions(?MessageEntity $message = null): ?string

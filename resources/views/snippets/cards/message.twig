@@ -37,6 +37,12 @@
 			return ({{ ref }}.items || []).filter(i => i?.id && ['image', 'video', 'composition', 'speech'].includes(i.object));
 		},
 
+		/** What was attached; not the file of an image the answer already shows as its card (audit 22/12). */
+		get attachedFiles() {
+			const shown = {{ ref }}.role === 'assistant' ? ({{ ref }}.items || []).map(i => i?.output_file?.id).filter(Boolean) : [];
+			return ({{ ref }}.files || []).filter(f => !f.agent && !shown.includes(f.id));
+		},
+
 		get unclaimedItems() {
 			const claimed = new Set(
 				({{ ref }}.parts || [])
@@ -211,9 +217,9 @@
 
 			{# Les livrables d'un Agent se lisent dans son bloc de travail.
 			   Claude-style message attachments: crisp image previews + compact rounded-xl file tiles. #}
-			<template x-if="!editing && ({{ ref }}.files || []).some(f => !f.agent)">
+			<template x-if="!editing && attachedFiles.length > 0">
 				<div class="flex flex-wrap gap-2" :class="{{ ref }}.role == 'user' && 'justify-end'">
-					<template x-for="file in {{ ref }}.files.filter(f => !f.agent)" :key="file.url">
+					<template x-for="file in attachedFiles" :key="file.url">
 						<div class="max-w-full">
 							{# Attached image: clean direct thumbnail preview (like Claude), not a cramped text box. #}
 							<template x-if="file.object == 'image_file'">
@@ -300,6 +306,7 @@
 					<div class="duet-live-pill">
 						<span class="duet-thinking-dot" x-show="{{ ref }}.isProcessing" aria-hidden="true"></span>
 						<span class="truncate" :class="{{ ref }}.isProcessing ? 'text-content-dimmed' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+						<template x-if="{{ ref }}.isProcessing">{% include "/snippets/chat/waited.twig" with { watch: ref ~ '.status_label' } %}</template>
 					</div>
 				</div>
 			</template>
@@ -751,6 +758,7 @@
 											<i class="ti text-sm text-duet-running shrink-0" :class="getToolIcon(activeToolPart)" aria-hidden="true"></i>
 										</template>
 										<span class="min-w-0 truncate" :class="isLive && activeToolPart && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
+										<template x-if="isLive">{% include "/snippets/chat/waited.twig" with { watch: 'getGroupSummary(group, true)' } %}</template>
 
 										<i x-show="opens" class="ti ti-chevron-right text-xs shrink-0 transition-transform duration-200 inline-flex opacity-70" :class="expanded && 'rotate-90'"></i>
 									</button>
@@ -1166,7 +1174,7 @@
 							<div class="duet-doc-preview" aria-hidden="true">
 								<div class="duet-doc-sheet">
 									<div class="duet-doc-sheet-title" x-text="(doc.title || '').replace(/\.(md|txt|html|docx?)$/i, '')"></div>
-									<div class="duet-doc-sheet-excerpt" x-text="doc.excerpt || messagePlainText({{ ref }}).replace(/\s+/g, ' ').trim().slice(0, 140)"></div>
+									<div class="duet-doc-sheet-excerpt" x-text="doc.excerpt || ''"></div>
 								</div>
 							</div>
 							<div class="duet-doc-footer">

@@ -40,8 +40,9 @@
 				}
 				for (const file of (msg.files || []).filter(f => f?.agent)) {
 					const fkey = 'file:' + (file.documentId || file.canvasArtifactId || file.id || file.url);
-					if ((file.name || file.url) && !seen.has(fkey)) {
+					if ((file.name || file.url) && !seen.has(fkey) && !seen.has('doc:' + file.documentId)) {
 						seen.add(fkey);
+						if (file.documentId) seen.add('doc:' + file.documentId);
 						const ext = (file.extension || file.name?.split('.').pop() || '').toUpperCase();
 						out.push({
 							key: fkey,

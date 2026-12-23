@@ -17,7 +17,7 @@
 		{# Le bandeau du composeur porte déjà « Ajouter » : ici seulement s'il a été fermé (le doublon, recette 26/09). #}
 		<template x-if="work.exhausted() && !work.outOfCredits() && work.signedBudget() && work.canSteer() && budgetBannerDismissed?.[work.missionId]">
 			<div class="grid gap-2">
-				<p class="text-content-dimmed">{{ __('The budget set for this work has been reached. It only resumes if you raise it.') }}</p>
+				<p class="text-content-dimmed">{{ __('It only resumes if you raise its budget.') }}</p>
 				<label :for="'agent-extra-' + work.missionId">{{ __('Credits to add') }}</label>
 				<div class="flex flex-wrap gap-2 items-center">
 					<input :id="'agent-extra-' + work.missionId" class="input input-sm w-32" type="number" min="0" step="any" inputmode="decimal" x-model="work.extraBudget" :disabled="work.busy">

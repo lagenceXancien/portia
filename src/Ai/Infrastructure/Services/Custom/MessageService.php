@@ -203,6 +203,7 @@ class MessageService extends AbstractBaseService implements
         $suspended = null;
         while ($continue) {
             $wroteText = false;
+            $written = '';
             $calls = [];
             $isReasoning = false;
             $reasoningContent = '';
@@ -282,6 +283,7 @@ class MessageService extends AbstractBaseService implements
                                     yield new ReasoningDeltaPart($token, 0);
                                 } else {
                                     $wroteText = $wroteText || trim($token) !== '';
+                                    $written .= $token;
                                     yield new TextDeltaPart($token);
                                 }
                             }
@@ -397,7 +399,8 @@ class MessageService extends AbstractBaseService implements
                 $body['messages'][] = $this->createAssistantToolMessage(
                     $calls,
                     $reasoningContent,
-                    $reasoningDetails
+                    $reasoningDetails,
+                    $written
                 );
             }
 
@@ -1207,11 +1210,13 @@ class MessageService extends AbstractBaseService implements
     private function createAssistantToolMessage(
         array $calls,
         string $reasoningContent,
-        array $reasoningDetails
+        array $reasoningDetails,
+        string $written = ''
     ): array {
         $message = [
             'role' => 'assistant',
-            'content' => null,
+            // What it already told the person: without it, the next round told it all again (audit 22/12).
+            'content' => trim($written) !== '' ? $written : null,
             'tool_calls' => $calls,
         ];
 

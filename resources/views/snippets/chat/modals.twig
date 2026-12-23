@@ -344,21 +344,6 @@
 	{% include "snippets/supercharged.twig" %}
 {% endif %}
 
-{# Arrêter un Agent se confirme (Atoms, 26/09), dans la modale V5. #}
-<modal-element :name="modalName('agent-stop')">
-	<div class="flex flex-col gap-6 modal">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl">{{ __('Stop this work?') }}</h2>
-			{% include "/snippets/modal-close.twig" %}
-		</div>
-		<p class="text-sm text-content-dimmed">{{ __('The Agent stops where it is. What it has already delivered stays in the conversation, and you can resume later.') }}</p>
-		<div class="flex flex-wrap-reverse gap-2 items-center">
-			<button type="button" class="grow button button-outline" @click="modal.close(); stoppingThread = null">{{ __('Keep working') }}</button>
-			<button type="button" class="grow button button-failure" :disabled="stoppingThread?.busy" @click="stopConfirmed()">{{ __('Stop') }}</button>
-		</div>
-	</div>
-</modal-element>
-
 {# Partager un livrable d'Agent : depuis le menu « … » de sa carte, après relecture (26/09). #}
 <modal-element :name="modalName('agent-share')">
 	<template x-if="sharing">

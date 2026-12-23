@@ -18,7 +18,8 @@ final class MissionActivity implements MissionActivityInterface
     {
         if ($this->tick($runId)) { return 0; }
         $run = $this->store->get($runId);
-        return self::delayFor((string) ($this->store->get($run['parent_id'])['status'] ?? ''), $pollSeconds);
+        $mission = $this->store->get($run['parent_id']);
+        return self::delayFor((string) ($mission['status'] ?? ''), $pollSeconds, time() - (int) ($mission['payload']['waiting_since'] ?? 0));
     }
 
     /**
@@ -45,13 +46,15 @@ final class MissionActivity implements MissionActivityInterface
     /**
      * A job waiting for credits can wait for days; one waiting for a person
      * must still pick up the answer quickly (recette 26/09: jobs parked since
-     * the day before, polled every 5 s, saturated the worker).
+     * the day before, polled every 5 s, saturated the worker). Just stopped by its
+     * budget, someone is likely in front of it: 15 minutes at full pace (audit 22/12,
+     * 45 s « waiting for its turn » after the credits were added).
      */
-    public static function delayFor(string $status, int $pollSeconds): int
+    public static function delayFor(string $status, int $pollSeconds, int $waited = PHP_INT_MAX): int
     {
         $poll = max(1, $pollSeconds);
         return match ($status) {
-            'waiting_budget' => max(60, $poll),
+            'waiting_budget' => $waited < 900 ? $poll : max(60, $poll),
             'waiting_user', 'waiting_approval' => max(10, $poll),
             default => $poll,
         };

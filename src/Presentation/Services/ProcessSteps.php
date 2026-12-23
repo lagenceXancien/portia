@@ -1188,6 +1188,7 @@ class ProcessSteps
             'title' => $resolvedTitle,
             'subtitle' => $tr('Report'),
             'href' => '/app/editor/' . $docId,
+            'excerpt' => self::truncateAtWord($plain, 160),
         ]];
         foreach ($extraDeliverables as $extraId => $card) {
             if ($extraId !== $docId) {

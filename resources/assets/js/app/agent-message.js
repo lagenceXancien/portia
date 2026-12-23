@@ -188,6 +188,7 @@ export function agentMessageFiles(artifacts = []) {
         name: artifact.path?.split('/').pop() || '',
         extension: artifact.path?.split('.').pop() || '',
         documentId: artifact.document_id || null,
+        ...(artifact.excerpt ? { excerpt: artifact.excerpt } : {}),
         canvasArtifactId: artifact.canvas_artifact_id || null,
         canvasVersion: artifact.canvas_version || null,
         libraryItemId: artifact.library_item_id || null,

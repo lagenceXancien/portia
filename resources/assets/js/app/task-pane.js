@@ -22,6 +22,7 @@ import { __, p__ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
 import { operationFields } from './agent-operations.js';
+import { runMovesOn } from './process-moves.js';
 
 /** The kinds of process step a person answers rather than ticks. */
 export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access', 'share', 'ask'];
@@ -186,6 +187,7 @@ export async function answerStep(task, action, extra = {}) {
         return false;
     }
 
+    if (!task.metadata.agent_mission) runMovesOn(task.metadata.process_run, task.folder_id);
     try {
         // An approval an Agent asked for is answered on the task itself (14/11).
         await (task.metadata.agent_mission
@@ -576,6 +578,7 @@ export function taskPaneView() {
                 return;
             }
             this.saved = body;
+            if (payload.status === 'done' && this.task.status !== 'done') runMovesOn(this.task.metadata?.process_run, this.task.folder_id);
 
             try {
                 const response = await api.patch(`/work-folder-tasks/${this.task.id}`, payload);

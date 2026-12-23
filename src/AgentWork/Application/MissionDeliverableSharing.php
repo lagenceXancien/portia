@@ -61,6 +61,13 @@ final class MissionDeliverableSharing
             return ['status' => 'shared', 'document_id' => (string) $document->getId()];
         });
     }
+    /** The first words of a document, for its card: its own, not its author's message (audit 22/12). */
+    public static function excerpt(string $content): string
+    {
+        $plain = preg_replace(['/^[\s|:-]+$/m', '/[#*`>\[\]|]+/', '/\s+/u'], ['', ' ', ' '], strip_tags(mb_substr($content, 0, 4000)));
+        return mb_substr(trim((string) $plain), 0, 160);
+    }
+
     public function view(array $artifact, UserEntity $user): array
     {
         $payload = $artifact['payload'] + ['id' => $artifact['id']];
@@ -85,6 +92,7 @@ final class MissionDeliverableSharing
             return ['id' => $artifact['id'], 'status' => 'restricted', 'review_required' => true];
         }
         $payload['share_fingerprint'] = $document->missionShareFingerprint();
+        $payload['excerpt'] = self::excerpt((string) ($document->getContent()->value ?? ''));
         if (!empty($payload['canvas_artifact_id'])) {
             $canvas = $this->em->find(\Ai\Domain\Entities\ArtifactEntity::class, new Id($payload['canvas_artifact_id']));
             if (!$canvas || !$this->library->isGranted(Permission::LIBRARY_ITEM_READ, $user, $canvas)) {

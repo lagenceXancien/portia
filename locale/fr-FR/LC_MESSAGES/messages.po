@@ -55619,3 +55619,22 @@ msgstr "Référent"
 msgctxt "label"
 msgid "End date"
 msgstr "Date de fin"
+
+msgid "Add at least :count credits."
+msgstr "Ajoutez au moins :count crédits."
+
+msgid ":name can’t start: its budget is too small."
+msgstr ":name ne peut pas commencer : son budget est trop petit."
+
+msgid "It only resumes if you raise its budget."
+msgstr "Il ne reprend que si vous augmentez son budget."
+
+msgid "Portia is finishing its answer: send again in a moment."
+msgstr "Portia termine sa réponse : renvoyez dans un instant."
+
+msgid "See the latest version"
+msgstr "Voir la dernière version"
+
+msgctxt "sheet"
+msgid "Not now"
+msgstr "Pas maintenant"

@@ -1,6 +1,7 @@
 import api from './agent-api.js';
 import { __ } from '../base/translate.js';
 import sidebar from '../base/sidebar.js';
+import { opensAlone } from './chat-sheets.js';
 import { resizablePanel } from '../base/panel-resize.js';
 
 /** What the server refused, in plain words. */
@@ -275,17 +276,17 @@ export const ACCESS_LEVELS = {
  * pane. The first time a card shows, the pane opens by itself (Yves: « dès que l'agent propose des configs la barre
  * de droite s'ouvre »). The chat never makes the Agent itself.
  */
-export function agentSheetCard(part) {
+export function agentSheetCard(part, live = true) {
     let result = null;
     try { result = JSON.parse(part?.result || 'null'); } catch (_) { result = null; }
     return {
         sheet: result?.status === 'prepared' ? result.sheet : null,
         reason: result?.status === 'unavailable' ? __('No AI model of your plan can run an Agent yet: an administrator sets it up.') : '',
         init() {
-            if (this.sheet) this.$store.agentSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
+            if (this.sheet && opensAlone(live)) this.$store.agentSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
         },
-        open() {
-            if (!this.$store.agentSheet?.show(this.sheet)) openOnPage(this.sheet);
+        open(sheet = this.sheet) {
+            if (!this.$store.agentSheet?.show(sheet)) openOnPage(sheet);
         },
         /** Its connectors by name (« Google Drive, Outlook »), as the pane shows them; the code until the pane has loaded. */
         get connectorNames() {

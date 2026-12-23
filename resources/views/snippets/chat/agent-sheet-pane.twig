@@ -126,6 +126,7 @@
 						<span>{{ p__('button', 'Make the Agent') }}</span>
 					</button>
 					<button type="button" class="w-full button button-outline" @click="s.editOnPage()">{{ __('Edit in detail') }}</button>
+					<button type="button" class="w-full button button-outline" @click="window.sidebar?.close()">{{ p__('sheet', 'Not now') }}</button>
 					<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
 				</form>
 			</x-form>

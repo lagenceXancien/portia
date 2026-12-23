@@ -2306,6 +2306,41 @@ final class ProcessesTest extends TestCase
         self::assertSame('Confirmer : 360', $offered[0]['label']);
     }
 
+    /** The Agent's own card holds its answer: only Portia speaks after it, once, with no copy of its files (audit 22/12). */
+    public function testAfterAnAgentOnlyPortiaSaysWhatFollows(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $agentDone = false;
+        $steps->method('outcome')->willReturnCallback(
+            static function (array $node) use (&$agentDone): ?string {
+                return $node['type'] === 'start' || ($agentDone && $node['id'] === 'read') ? 'next' : null;
+            },
+        );
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'agent' ? ['mission_id' => 'mission-1'] : ['task_id' => 'task-1']);
+        $steps->expects(self::never())->method('missionReport');
+        $drawing = ['name' => 'Brief', 'nodes' => [
+            self::node('start', 'start'), self::node('read', 'agent', ['agent_id' => 'a', 'prompt' => 'Lis le brief.']),
+            self::node('team', 'task'), self::node('end', 'end'),
+        ], 'edges' => [
+            ['from' => 'start', 'to' => 'read'], ['from' => 'read', 'to' => 'team'], ['from' => 'team', 'to' => 'end'],
+        ]];
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), $drawing);
+        $threads->expects(self::once())->method('agentCard');
+        $said = [];
+        $threads->method('note')->willReturnCallback(
+            static function (string $id, string $text, array $followUps = [], array $deliverables = [], ?array $speaker = null) use (&$said): void {
+                $said[] = [$deliverables, $speaker];
+            },
+        );
+
+        $run = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+        $agentDone = true;
+        $runs->advance($run);
+
+        self::assertSame([[[], null]], $said);
+    }
+
     /** Someone who did not launch a process follows it in a conversation of their own, made once (20/11). */
     public function testWhoeverDidNotLaunchFollowsInTheirOwnConversation(): void
     {

@@ -61,7 +61,8 @@ final class SavoirFaireSheetTool implements ToolInterface
             return new CallResponse(SavoirFaire::guide(), new CreditCount(0));
         }
 
-        return new CallResponse((string) json_encode(['status' => 'prepared', 'sheet' => SavoirFaire::sheet($sheet)],
+        return new CallResponse((string) json_encode(['status' => 'prepared', 'sheet' => SavoirFaire::sheet($sheet),
+            'next' => 'The person reads the whole sheet beside the chat. Answer in one or two sentences: what you chose for them, and what is left for them to decide. Never list its content again.'],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
     }
 

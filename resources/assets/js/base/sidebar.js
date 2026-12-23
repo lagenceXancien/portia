@@ -19,6 +19,7 @@
  * preference survives, and the panel comes back on the next tool page.
  */
 import { screenKey } from './screen-key.js';
+import { keepPlace } from './keep-place.js';
 
 export class SidebarController {
     constructor() {
@@ -78,21 +79,25 @@ export class SidebarController {
             return;
         }
 
-        document.documentElement.dataset.sidebar = true;
-        this.sidebar.dataset.key = key;
-        this.reflectResizable(key);
+        keepPlace(() => {
+            document.documentElement.dataset.sidebar = true;
+            this.sidebar.dataset.key = key;
+            this.reflectResizable(key);
+        });
         localStorage.setItem(screenKey('sidebar'), key);
 
         this.announce();
     }
 
     close() {
-        delete document.documentElement.dataset.sidebar;
+        keepPlace(() => {
+            delete document.documentElement.dataset.sidebar;
 
-        if (this.sidebar) {
-            delete this.sidebar.dataset.key;
-            delete this.sidebar.dataset.resizable;
-        }
+            if (this.sidebar) {
+                delete this.sidebar.dataset.key;
+                delete this.sidebar.dataset.resizable;
+            }
+        });
 
         localStorage.removeItem(screenKey('sidebar'));
 

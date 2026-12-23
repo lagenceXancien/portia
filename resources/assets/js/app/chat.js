@@ -25,6 +25,7 @@ import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
+import { laterSheet } from './chat-sheets.js';
 import { dayBreakLabel } from './day-break.js';
 import { personalNames } from './projects-list.js';
 import {
@@ -583,21 +584,6 @@ export function chat() {
             this.$nextTick(() => this.$refs.prompt?.focus());
         },
 
-        /** Stopping an Agent is confirmed first, in a V5 modal. */
-        stoppingThread: null,
-
-        confirmStop(thread) {
-            this.stoppingThread = thread;
-            window.modal.open(this.modalName('agent-stop'));
-        },
-
-        async stopConfirmed() {
-            const thread = this.stoppingThread;
-            window.modal.close();
-            this.stoppingThread = null;
-            await thread?.stop();
-        },
-
         acceptPlan(detail) {
             this.agentPlanning = false;
             this.agentMode = null;
@@ -910,7 +896,7 @@ export function chat() {
             );
         },
 
-        /** Unified Stop handler: cancels the Chat stream when generating, otherwise confirms stopping the active Agent. */
+        /** Unified Stop handler: cancels the Chat stream when generating, otherwise stops the active Agent. */
         stopActiveWork() {
             if (this.hasActiveGeneration) {
                 return this.stopAllGenerations();
@@ -919,7 +905,8 @@ export function chat() {
             const thread = candidates.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
                 || candidates[0];
             if (thread) {
-                this.confirmStop(thread);
+                // No window first (audit 22/12): « Resume » undoes it, and the work could end behind the question.
+                thread.stop();
             }
         },
 
@@ -954,7 +941,9 @@ export function chat() {
             } catch { /* private mode */ }
         },
 
-        restoreQueue() {
+        restoreQueue(was = null) {
+            // A new conversation just got its real id: what was queued during its first answer is still waiting.
+            if (String(was || '').startsWith('tmp-') && this.queue.length) { this.saveQueue(); return; }
             const id = this.conversation?.id;
             let stored = [];
             try { stored = id ? JSON.parse(localStorage.getItem('chat-queue:' + id) || '[]') : []; } catch { stored = []; }
@@ -1854,6 +1843,8 @@ export function chat() {
                     return this.getReasoningSummary(last);
                 }
                 if (['tool', 'tool_call'].includes(last.type)) {
+                    // Done, but the answer still works: never the past tense on a line that says « now » (audit 22/12).
+                    if (last.result != null) return this.thinkingLabel;
                     return this.getToolLabel(last, isProcessing);
                 }
                 return this.processingLabel;
@@ -1886,7 +1877,7 @@ export function chat() {
                 preparing: __('Preparing the response...'),
                 context: __('Reading the context...'),
                 compacting: __('Summarizing earlier conversation...'),
-                model: __('Connecting to the model...'),
+                model: this.thinkingLabel,
                 reasoning: this.thinkingLabel,
                 tool: __('Checking tools...'),
                 writing: __('Writing the response...'),
@@ -2307,11 +2298,12 @@ export function chat() {
             this.contentElement?.addEventListener('scroll', this._onContentScroll, { passive: true });
             // Qui agit dans le fil (menu d'une carte d'accord, champ à modifier) n'est plus suivi : le minuteur
             // redescendait le fil chaque seconde et le clic tombait à côté (recette 27/09). Redescendre en bas le reprend.
-            this._pauseFollow = () => { this._followBottom = false; };
+            // Writing under the thread is not acting in it: the answer went on out of sight (audit 22/12).
+            this._pauseFollow = event => { if (!this.$refs.dock?.contains(event?.target)) this._followBottom = false; };
             this.contentElement?.addEventListener('pointerdown', this._pauseFollow, { passive: true });
             this.contentElement?.addEventListener('focusin', this._pauseFollow);
             // Going up with a wheel or a trackpad is reading: the thread stops following at the first step.
-            this.contentElement?.addEventListener('wheel', event => { if (event.deltaY < 0) this._pauseFollow(); }, { passive: true });
+            this.contentElement?.addEventListener('wheel', event => { if (event.deltaY < 0) this._followBottom = false; }, { passive: true });
             // A composer hosted on another page (Veille) has no thread there: the page is not
             // a conversation to keep at its bottom, it opened at its foot and could not be scrolled (01/10).
             if (this.contentElement && typeof MutationObserver === 'function' && !this.handoff) {
@@ -2414,8 +2406,8 @@ export function chat() {
             // While an Agent works, the next message waits for it by default (as in Atoms).
             // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
             this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
-            this.$watch('conversation?.id', () => {
-                this.restoreQueue();
+            this.$watch('conversation?.id', (id, was) => {
+                this.restoreQueue(was);
                 // The first message of a new conversation is sent: its draft is not the next new conversation's.
                 try { if (!this.prompt) sessionStorage.removeItem('chat-draft:new'); } catch { /* private mode */ }
                 this.restoreDraft();
@@ -4267,7 +4259,15 @@ ${edit.text}`;
 
         openMention(event, message) {
             const link = event.target.closest?.('a[href^="#open:"]');
-            if (!link) return;
+            if (!link) {
+                // A document named in a sentence opens beside the thread, as its card does; Ctrl still opens a tab.
+                const doc = event.target.closest?.('a[href*="/app/editor/"]');
+                const id = doc?.getAttribute('href').match(/\/app\/editor\/([0-9a-f-]{36})(?:[?#].*)?$/i)?.[1];
+                if (!id || event.ctrlKey || event.metaKey || event.shiftKey || !this.$store?.canvas?.isAvailable) return;
+                event.preventDefault();
+                this.$store.canvas.openDocument(id, doc.textContent.trim());
+                return;
+            }
             event.preventDefault();
             const target = link.getAttribute('href').slice('#open:'.length);
             if (target === 'agent') {
@@ -4412,10 +4412,11 @@ ${edit.text}`;
                 if (!fresh.length) {
                     return;
                 }
+                const atEnd = this.readsAtEnd;
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
-                this.$nextTick(() => this.scrollToBottom());
+                if (atEnd) this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // La prochaine vérification réessaiera.
             }
@@ -4450,10 +4451,13 @@ ${edit.text}`;
                 }
                 // The server may have put a sent message after lines this page had not read yet.
                 loaded.messages.forEach(message => { const held = this.map.get(message.id); if (held) held.parent_id = message.parent_id; });
+                const atEnd = this.readsAtEnd;
                 fresh.forEach(message => { this.conversation.messages.push(message); this.map.set(message.id, message); });
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
-                this.$nextTick(() => this.scrollToBottom());
+                // The process went on: the next message is for the chat again, not for the Agent of an earlier step.
+                if (this.selectedAgentId && !this.prompt?.trim() && fresh.some(message => message.process_handoff)) this.selectedAgentId = null;
+                if (atEnd) this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // Next run event or poll will retry quietly.
             } finally {
@@ -4529,7 +4533,7 @@ ${edit.text}`;
             }
             const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, status: null, conversationId };
             // Never force-open the right panel when an Agent starts: it opens strictly on user click.
-            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status)) {
+            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status) && this.readsAtEnd) {
                 this.$nextTick(() => this.scrollToBottom?.());
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
@@ -4769,6 +4773,7 @@ ${edit.text}`;
             // is silently dropped (recette 26/09). Only a chat turn waits.
             const toAgent = !this.resumingMessageId && this.composerRoute !== 'chat' && this.agentWorking;
             if (this.hasActiveGeneration && !toAgent) {
+                this.queueAfterAnswer();
                 return;
             }
 
@@ -5586,10 +5591,21 @@ ${edit.text}`;
             });
         },
 
+        /** Reading at the end of the thread: what arrives by itself may be shown. Higher up, nobody is moved. */
+        get readsAtEnd() {
+            const el = this.contentElement;
+            return !el || this._followBottom || el.scrollHeight - el.scrollTop - el.clientHeight < 300;
+        },
+
+        laterSheet(part) {
+            return laterSheet(this.conversation?.messages, part);
+        },
+
         scrollToBottom() {
             const target = this.$refs.messages || this.contentElement;
 
             if (!target) return;
+            this._followBottom = true;
 
             this.$nextTick(() => {
                 target.scrollTo({
@@ -5811,6 +5827,19 @@ ${edit.text}`;
                 });
         },
 
+        /** Sent while Portia still answers: kept, and sent by itself once it is done (audit 22/12: Enter did nothing). */
+        queueAfterAnswer() {
+            if (this.resumingMessageId || this.queueDispatching || !this.prompt?.trim()) return;
+            // Attachments do not queue, and the queue waits for a working Agent: what is meant for the chat now stays here.
+            if (this.agentWorking || this.files.length || this.recording || this.libraryAttachments?.length || this.$store?.canvas?.comments?.length) {
+                toast.show(__('Portia is finishing its answer: send again in a moment.'));
+                return;
+            }
+            this.queue.push({ id: crypto.randomUUID(), text: this.prompt.trim() });
+            this.queuePaused = false;
+            this.prompt = '';
+        },
+
         enter(e) {
             // Enter confirms a candidate in an IME (Japanese, Chinese, Korean…);
             // it is not a send. 229 is what older engines report instead.
@@ -5818,7 +5847,7 @@ ${edit.text}`;
                 return;
             }
 
-            if (e.key === 'Enter' && !e.shiftKey && !this.hasActiveGeneration && this.canSend) {
+            if (e.key === 'Enter' && !e.shiftKey && this.canSend) {
                 e.preventDefault();
                 this.submit();
             }

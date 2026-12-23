@@ -468,6 +468,32 @@ export function agentThread() {
       return this.executionStatus() === 'waiting_budget';
     },
 
+    /** Why its budget holds it, and how much is missing: too small to begin is not « all used » (audit 22/12). */
+    budgetSentence(name) {
+      const count = value => Math.ceil(Number(value) || 0).toLocaleString();
+      const spent = Number(this.mission?.committed_credits) || 0;
+      const said = spent > 0
+        ? __(':name has reached its budget: :spent of :cap credits used.').replace(':spent', count(spent)).replace(':cap', count(this.mission?.credit_cap))
+        : __(':name can’t start: its budget is too small.');
+      const missing = this.mission?.budget_missing;
+      return said.replace(':name', name) + (missing ? ' ' + __('Add at least :count credits.').replace(':count', count(missing)) : '');
+    },
+
+    /** The documents it wrote in Portia itself (a note in the project), from its own changes. */
+    writtenDocuments() {
+      const found = new Map();
+      for (const operation of this.mission?.operations || []) {
+        if (operation.status !== 'done' || !['write_in_portia', 'write_with_approval_in_portia'].includes(operation.name)) continue;
+        try {
+          const output = JSON.parse(operation.result?.output || 'null');
+          const made = typeof output?.answer === 'string' ? JSON.parse(output.answer) : output?.answer;
+          const doc = made?.data || made;
+          if (output?.ok && doc?.object === 'document' && doc.id) found.set(doc.id, { id: doc.id, title: doc.title || __('Document') });
+        } catch { /* An answer cut short names no document. */ }
+      }
+      return [...found.values()];
+    },
+
     /** Un budget signé ne grandit qu'avec l'accord de la personne, montant à l'appui. */
     signedBudget() {
       return this.mission?.auto_budget === false;
@@ -692,7 +718,8 @@ export function agentThread() {
       }
       this.stopRequested = true;
       if (await this.command('cancel', {})) {
-        this.notice = __('Stop requested.');
+        // Ended meanwhile: nothing is being stopped any more, its result is there.
+        this.notice = this.isRunning() ? __('Stop requested.') : '';
       } else {
         this.stopRequested = false;
       }
@@ -732,6 +759,7 @@ export function agentThread() {
       })) {
         this.confirmResume = false;
         this.resumePrompt = null;
+        this.stopRequested = false;
         this.notice = __('Resume prepared.');
       }
     },
@@ -786,6 +814,8 @@ export function agentThread() {
           this.clockOffset = Math.floor(Date.now() / 1000) - Number(snapshot.server_now);
         }
         this.mission = snapshot;
+        // The stop asked for is over with the run it stopped: resumed, it said « Stopping… » for 40 seconds (audit 22/12).
+        if (!this.isRunning()) this.stopRequested = false;
         this.tick();
         await history;
         if (Object.keys(this.pendingKeys).length && Date.now() - this.lastReceiptCheck > 15000) {
@@ -1429,7 +1459,7 @@ export function agentThread() {
       return {
         waiting_approval: __('Waits for your approval to go on.'),
         waiting_user: __('Waits for your answer to go on.'),
-        waiting_budget: __('Its budget is not enough: add credits for it to go on.'),
+        waiting_budget: thread?.mission && !thread.outOfCredits() ? thread.budgetSentence(this.agentName) : __('Its budget is not enough: add credits for it to go on.'),
       }[this.phase()] || '';
     },
 

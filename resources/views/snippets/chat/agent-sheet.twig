@@ -1,5 +1,5 @@
 {# The sheet of an Agent the chat wrote — unified onto Claude Duet's `duet-ask-card` shell. #}
-<div x-data="agentSheetCard(group.part)" class="duet-ask-card text-sm" data-testid="agent-sheet-card">
+<div x-data="agentSheetCard(group.part, {{ ref }}.isProcessing)" class="duet-ask-card text-sm" data-testid="agent-sheet-card">
 	<template x-if="sheet">
 		<div class="flex flex-col gap-2.5">
 			<div class="flex gap-2.5 items-center min-w-0">
@@ -29,7 +29,7 @@
 			</template>
 			<div class="chat-card-actions justify-between">
 				<span class="text-xs text-content-dimmed">{{ __('Nothing is made before you review it. Ask here for any change.') }}</span>
-				<button type="button" class="button ms-auto" @click="open()" data-testid="agent-sheet-review">{{ __('See the sheet') }}</button>
+				<button type="button" class="button ms-auto" @click="open($data.laterSheet?.(group.part) || sheet)" data-testid="agent-sheet-review" x-text="$data.laterSheet?.(group.part) ? '{{ __('See the latest version')|e('js') }}' : '{{ __('See the sheet')|e('js') }}'"></button>
 			</div>
 		</div>
 	</template>

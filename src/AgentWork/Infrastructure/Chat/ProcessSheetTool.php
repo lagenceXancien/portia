@@ -83,7 +83,8 @@ final class ProcessSheetTool implements ToolInterface
         // What the reader could not take: the model fixes it before the person sees a sheet that would not make.
         $status = $read['name'] === '' || $read['steps'] === [] || $wrong !== [] ? 'incomplete' : 'prepared';
 
-        return new CallResponse((string) json_encode(['status' => $status, 'sheet' => $read],
+        return new CallResponse((string) json_encode(['status' => $status, 'sheet' => $read]
+            + ($status === 'prepared' ? ['next' => 'The person reads the whole sheet beside the chat. Answer in one or two sentences: what you chose for them, and what is left for them to decide. Never list its content again.'] : []),
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
     }
 

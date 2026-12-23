@@ -4,6 +4,7 @@ import api from './api';
 import { confirmWindow } from '../base/confirm';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
+import { runMovesOn } from './process-moves.js';
 
 /**
  * Parses and executes server-verified dynamic follow-up actions proposed by the LLM
@@ -81,6 +82,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_adapt' && item.run_id && item.action) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(`/processes/runs/${item.run_id}/${item.action}`, { node: item.node_id || '' }, { errorHandler: false });
                     window.dispatchEvent(new CustomEvent('process-run-updated', {
@@ -97,6 +99,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_choose' && item.run_id && item.node_id && Number.isInteger(Number(item.option))) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/choose`,
@@ -117,6 +120,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_designate' && item.run_id && item.node_id && item.person_id) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/designate`,
@@ -137,6 +141,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_client' && item.run_id && item.node_id && item.answer) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/client`,
@@ -157,6 +162,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_approve' && item.run_id && item.node_id) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/approve`,

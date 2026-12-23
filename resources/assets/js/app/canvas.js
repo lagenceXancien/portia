@@ -30,6 +30,9 @@ const MIN_PANEL = 360;
  */
 const MIN_CHAT = 520;
 
+/** The same floor once the person asks for the document to be enlarged: at 520 it gained 43 px (audit 22/12). */
+const MIN_CHAT_ENLARGED = 360;
+
 /** The left nav's own width (w-64 in sections/aside.twig). */
 const NAV_WIDTH = 256;
 
@@ -491,12 +494,12 @@ export function canvasView() {
         backToTasks() {
             const target = this.returnPane || (sidebar.hasPane?.('work') ? 'work' : null);
             this.returnPane = null;
-            this.restoreNav();
             if (target) {
                 sidebar.open(target);
             } else {
                 sidebar.close?.();
             }
+            this.restoreNav();
         },
 
         /**
@@ -516,9 +519,9 @@ export function canvasView() {
             this.requestedVersion = version;
             this.isProcessing = false;
             this.rememberBody(artifact);
-            this.collapseNav();
-
+            // The panel first: it takes the place to hold before the column moves.
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /**
@@ -530,9 +533,9 @@ export function canvasView() {
             this.rememberReturnPane();
             this.artifact = { title: title || '', format: 'markdown' };
             this.isProcessing = true;
-            this.collapseNav();
-
+            // The panel first: it takes the place to hold before the column moves.
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /** Preview an Agent image or video in the same right-hand chat pane. */
@@ -543,8 +546,8 @@ export function canvasView() {
                 media: { kind: file.kind, url: file.previewUrl || file.url }, version: 1 };
             this.requestedVersion = null;
             this.isProcessing = false;
-            this.collapseNav();
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /**
@@ -1185,6 +1188,8 @@ export function canvasView() {
 
         toggleExpand() {
             this.expanded = !this.expanded;
+            this.enlarged = this.expanded;
+            if (this.enlarged) this.collapseNav();
 
             // Expanded means "as wide as the chat column can spare", which
             // setWidth clamps — not the whole window.
@@ -1265,7 +1270,7 @@ export function canvasView() {
 
             return Math.max(
                 MIN_PANEL,
-                window.innerWidth - MIN_CHAT - (navOpen ? NAV_WIDTH : 0)
+                window.innerWidth - (this.enlarged ? MIN_CHAT_ENLARGED : MIN_CHAT) - (navOpen ? NAV_WIDTH : 0)
             );
         },
 

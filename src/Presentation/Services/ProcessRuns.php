@@ -545,6 +545,11 @@ class ProcessRuns
         $was = $run['status'];
         $run['status'] = self::status($run);
         $newlyCompleted = array_slice((array) ($run['payload']['history'] ?? []), $historyCountBefore);
+        // The step is noted before its message is written, which takes seconds: the banner kept asking for what was
+        // just done (audit 22/12, 5.5 s on average).
+        if ($newlyCompleted !== [] && $run['status'] === 'active') {
+            $run = $this->store->save($run);
+        }
         $run = $this->postThreadHandoff($run, $taskFolder, $launcher, $was, $initialLaunch, $newlyCompleted);
         $run = $this->showAgents($run);
         $run['next_at'] = time() + 60;
@@ -1004,6 +1009,11 @@ class ProcessRuns
             // with a natural colleague message + localized Claude Artifact deliverable card!
             if ($doneType === 'agent' && !empty($doneStep['mission_id'])) {
                 $mark($doneKey);
+                // Its own card already holds its answer and its files (audit 22/12): signed a second time, the Agent gave
+                // two opinions and every document came twice. What follows is said once, by Portia, below.
+                if (isset($known['agent:' . $doneStep['mission_id']])) {
+                    continue;
+                }
                 $report = $this->steps->missionReport($workspaceId, (string) $doneStep['mission_id'], $launcher);
                 if ($report !== null) {
                     $agentSpeaker = ['name' => $report['agent_name'], 'role' => 'agent'];

@@ -107,6 +107,23 @@ final class MessageResourceToolPartsTest extends TestCase
         self::assertFalse($method->invoke($resource, $image, []));
     }
 
+    /** An image the answer made shows once, as its card (audit 22/12). */
+    public function testAnImageTheAnswerMadeIsNotAlsoAnAttachment(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $message = Fixtures::assistantMessage($conversation, Fixtures::userMessage($conversation, $user, 'Une image'));
+        $image = new ImageEntity($workspace, $user, new Model('openai/gpt-image-2'));
+        $image->setOutputFile($this->createImageFile());
+        $message->addLibraryItem($image);
+        $message->addFile($image->getOutputFile());
+
+        $data = (new MessageResource($message))->jsonSerialize();
+
+        self::assertCount(1, $data['items']);
+        self::assertSame([], $data['files']);
+    }
+
     public function testResourceFallsBackToLegacyContentWhenPartsAreEmpty(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

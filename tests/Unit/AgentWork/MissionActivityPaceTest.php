@@ -11,6 +11,9 @@ final class MissionActivityPaceTest extends TestCase
         self::assertSame(10, MissionActivity::delayFor('waiting_user', 5));
         self::assertSame(10, MissionActivity::delayFor('waiting_approval', 5));
         self::assertSame(60, MissionActivity::delayFor('waiting_budget', 5));
+        // Just stopped: the credits someone adds now are picked up at once (audit 22/12).
+        self::assertSame(5, MissionActivity::delayFor('waiting_budget', 5, 30));
+        self::assertSame(60, MissionActivity::delayFor('waiting_budget', 5, 3600));
         self::assertSame(1, MissionActivity::delayFor('queued', 0));
     }
 
