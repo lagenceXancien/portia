@@ -479,7 +479,7 @@ export function canvasView() {
 
         rememberReturnPane() {
             const current = sidebar.isOpen?.() ? sidebar.key : null;
-            if (current && current !== 'canvas') {
+            if (current !== 'canvas') {
                 this.returnPane = current;
             }
         },
@@ -581,8 +581,12 @@ export function canvasView() {
             }
         },
 
+        /** Closing a document opened from a pane (the Tasks panel, a task) gives that pane back. */
         close() {
-            this.returnPane = null;
+            if (this.returnPane) {
+                this.backToTasks();
+                return;
+            }
             sidebar.close();
             this.restoreNav();
         },

@@ -9,6 +9,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { __ } from '../base/translate';
 import { refusedForGood } from './agent-thread.js';
+import { awaitsMe, isLate } from './task-pane.js';
 
 const WHY = () => ({
     waiting_approval: __('Waits for your approval to go on.'),
@@ -59,6 +60,20 @@ export function agentsWaitingView() {
         loaded: false,
         loading: false,
         showAll: false,
+        showAllTodo: false,
+        timer: null,
+
+        init() {
+            // Only an Agent at work changes the list by itself; the rest is told by an event (audit 22/12).
+            this.timer = setInterval(() => {
+                const shown = window.sidebar?.isOpen?.('work') && document.visibilityState === 'visible';
+                if (shown && this.busy().length) { this.load(); }
+            }, 30000);
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+        },
 
         async load() {
             if (this.loading) {
@@ -74,7 +89,10 @@ export function agentsWaitingView() {
                     this.rows = rows;
                 }
                 if (Array.isArray(tasks)) {
-                    this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
+                    // An Agent's own step is already a row above; one of a process has only its task.
+                    const listed = new Set(this.rows.map((row) => row.id));
+                    this.todo = tasks.filter((task) => !task.metadata?.agent_mission
+                        || (awaitsMe(task) && !listed.has(task.metadata.agent_mission)));
                 }
             } finally {
                 this.loading = false;
@@ -91,6 +109,23 @@ export function agentsWaitingView() {
             const due = task.due_at ? __('due :date').replace(':date', new Date(task.due_at * 1000)
                 .toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' })) : '';
             return [task.folder_name, due].filter(Boolean).join(' · ');
+        },
+
+        late: (task) => isLate(task),
+        awaits: (task) => awaitsMe(task),
+
+        /**
+         * The steps of the processes followed in this conversation (`runs`, their ids) come first, then what waits
+         * for an answer, then the rest; in each, the late ones, the dated ones, then the others.
+         */
+        tasksOf(group, runs = []) {
+            const groupOf = (task) => (runs.includes(task.metadata?.process_run) ? 'here' : (awaitsMe(task) ? 'yours' : 'todo'));
+            return this.todo.filter((task) => groupOf(task) === group)
+                .sort((left, right) => (left.due_at || Infinity) - (right.due_at || Infinity) || 0);
+        },
+
+        waitingIn(here, conversation) {
+            return this.yours().filter((row) => Boolean(conversation && row.conversation_id === conversation) === here);
         },
 
         yours() { return this.rows.filter((row) => WAITING.includes(row.status)); },
@@ -139,6 +174,14 @@ export function agentsWaitingView() {
         /** A cap only when the person signed one: an automatic slice is no limit to show. */
         cap(row) {
             return !row.auto_budget && Number(row.credit_cap) > 0 ? Math.round(Number(row.credit_cap)) : null;
+        },
+
+        /** « 77 credits »: a number alone said nothing. */
+        creditsText(row) {
+            const cap = this.cap(row);
+            return cap
+                ? __(':spent credits of :cap').replace(':spent', this.credits(row)).replace(':cap', cap)
+                : __(':count credits').replace(':count', this.credits(row));
         },
 
         share(row) {

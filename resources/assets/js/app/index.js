@@ -370,7 +370,7 @@ async function bootstrap() {
     // What waits for me (lot 11.3 of « Projets »): the Chat's home and the sidebar's count read it.
     Alpine.store('waiting', waitingStore());
     // The sidebar's count follows a task answered anywhere: pane, list or Chat (11/12).
-    window.addEventListener('task-changed', () => Alpine.store('waiting').load());
+    ['task-changed', 'process-run-updated'].forEach((name) => window.addEventListener(name, () => Alpine.store('waiting').load()));
     Alpine.store('processSheet', processSheetPane());
     // The project a Studio files its creations in (lot 2 of « Projets »).
     Alpine.store('studioProject', studioProjectStore());

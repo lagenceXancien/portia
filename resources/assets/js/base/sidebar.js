@@ -153,7 +153,8 @@ if (typeof document !== 'undefined') {
             initial: 420,
             side: 'end',
             free: () => 480 + (document.documentElement.dataset.collapsed ? 0 : (document.getElementById('nav-sidebar')?.getBoundingClientRect().width || 256)),
-            active: () => sc.isOpen('work'),
+            // A task opened from the list keeps the list's width (audit 22/12).
+            active: () => sc.isOpen('work') || sc.isOpen('task'),
         });
     }
 }

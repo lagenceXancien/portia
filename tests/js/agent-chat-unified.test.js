@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({ data: vi.fn(), post: vi.fn(), get: vi.fn(), st
 vi.mock('alpinejs', () => ({ default: { data: mocks.data, store: mocks.store } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { post: mocks.post, get: mocks.get } }));
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { post: mocks.post, get: mocks.get } }));
-vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text, p__: (_ctx, text) => text }));
+vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text, p__: (_ctx, text) => text, noop__: text => text }));
+vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { success() {}, error() {} } }));
 
 import { agentThread } from '../../resources/assets/js/app/agent-thread.js';
 import * as agentMessage from '../../resources/assets/js/app/agent-message.js';
@@ -260,6 +261,16 @@ describe('UX PR 1 — Unified WhatsApp-style Chat & Agents', () => {
 
             const normal = { id: 'm2', status: 'running', agent_label: 'Nouveau prospect', prompt: 'Dans Outlook, crée un dossier.' };
             expect(list.title(normal)).toBe('Dans Outlook, crée un dossier.');
+            expect(list.creditsText({ charged_credits: 0, credit_cap: 0 })).toContain('credits');
+
+            // This conversation's process first, then what waits for an answer, then the rest; the late ones lead (22/12).
+            list.todo = [
+                { id: 'later', due_at: 200, metadata: {} }, { id: 'none', metadata: {} }, { id: 'late', due_at: 100, metadata: {} },
+                { id: 'pick', metadata: { process_run: 'r2', process_node: 'n', process_kind: 'approval' } },
+                { id: 'step', metadata: { process_run: 'r1', process_node: 'n', process_kind: 'task' } },
+            ];
+            const ids = group => list.tasksOf(group, ['r1']).map(task => task.id);
+            expect([ids('here'), ids('yours'), ids('todo')]).toEqual([['step'], ['pick'], ['late', 'later', 'none']]);
         });
     });
 });

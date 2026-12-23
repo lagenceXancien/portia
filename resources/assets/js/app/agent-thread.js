@@ -6,6 +6,14 @@ import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
 
+/** What a finished work took: its duration, then its cost. */
+export function missionTotals(mission) {
+  const spent = mission.charged_credits ?? mission.observed_credits;
+  const seconds = mission.finished_at ? mission.finished_at - mission.created_at : null;
+  const duration = seconds > 0 ? (seconds < 60 ? __(':count s').replace(':count', seconds) : __(':count min').replace(':count', Math.round(seconds / 60))) : '';
+  return [duration, spent != null && spent > 0 ? __(':count credits').replace(':count', Math.ceil(spent).toLocaleString()) : ''].filter(Boolean).join(' · ');
+}
+
 /**
  * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
  * while it started. An engine or worker briefly away is not one: the server tries again by itself.
@@ -1369,10 +1377,7 @@ export function agentThread() {
       if (thread.isRunning() || this.waiting()) {
         return [creations, mission.committed_credits > 0 ? credits(mission.committed_credits) : ''].filter(Boolean).join(' · ');
       }
-      const spent = mission.charged_credits ?? mission.observed_credits;
-      const seconds = mission.finished_at ? mission.finished_at - mission.created_at : null;
-      const duration = seconds > 0 ? (seconds < 60 ? __(':count s').replace(':count', seconds) : __(':count min').replace(':count', Math.round(seconds / 60))) : '';
-      return [creations, duration, spent != null && spent > 0 ? credits(spent) : ''].filter(Boolean).join(' · ');
+      return [creations, missionTotals(mission)].filter(Boolean).join(' · ');
     },
 
     unavailableReason() {

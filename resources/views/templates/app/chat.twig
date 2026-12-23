@@ -134,7 +134,7 @@ chat(
 	{% include "snippets/chat/agent-sheet-pane.twig" %}
 	{% include "snippets/chat/savoir-faire-pane.twig" %}
 	{% include "snippets/chat/process-sheet-pane.twig" %}
-	{% include "/snippets/task-pane.twig" %}
+	{% include "/snippets/task-pane.twig" with { resizable: true } %}
 {% endblock %}
 
 {% block template %}
@@ -168,15 +168,15 @@ chat(
 								<div class="h-5 w-60 rounded loading" x-show="!$store.waiting?.loaded" aria-hidden="true"></div>
 
 								<p class="text-[14.5px] leading-[22px] text-content/90"
-									x-show="$store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) === 0"
+									x-show="$store.waiting?.loaded && $store.waiting?.attention() === 0"
 									x-cloak>
 									{{ __('What are we moving forward today?') }}
 								</p>
 
-								<template x-if="$store.waiting?.loaded && (($store.waiting?.agents?.length || 0) + ($store.waiting?.tasks?.length || 0)) > 0">
+								<template x-if="$store.waiting?.loaded && $store.waiting?.attention() > 0">
 									<div class="flex flex-col gap-2.5" data-testid="duet-briefing-waiting">
 										<p class="text-[14.5px] leading-[22px] text-content/90"
-											x-text="(($store.waiting.agents.length + $store.waiting.tasks.length) === 1) ? '{{ __('One item awaits your attention today:')|e('js') }}' : '{{ __(':count items await your attention today:')|e('js') }}'.replace(':count', $store.waiting.agents.length + $store.waiting.tasks.length)"></p>
+											x-text="($store.waiting.attention() === 1) ? '{{ __('One item awaits your attention today:')|e('js') }}' : '{{ __(':count items await your attention today:')|e('js') }}'.replace(':count', $store.waiting.attention())"></p>
 
 										<ul class="flex flex-col gap-2.5 m-0 p-0 list-none">
 											<template x-for="agent in ($store.waiting.agents || []).slice(0, 2)" :key="'b-ag-' + agent.id">
