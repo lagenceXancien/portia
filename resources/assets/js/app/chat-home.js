@@ -2,7 +2,7 @@
 
 import api from './api';
 import { __ } from '../base/translate';
-import { answerStep, isDecision, isIncident, isQuestion, processKind } from './task-pane.js';
+import { answerStep, awaitsMe, isQuestion, processKind } from './task-pane.js';
 import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
 
 /** The steps of a run in reading order, as its card reads them. */
@@ -46,7 +46,9 @@ export function waitingStore() {
                 ]);
                 this.agents = agents;
                 this.alerts = alerts;
-                this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || isIncident(task) || ['share', 'ask'].includes(processKind(task)));
+                // An Agent that waits is one thing to answer, not its row and its task.
+                const waiting = new Set(agents.map((agent) => agent.id));
+                this.tasks = tasks.filter((task) => awaitsMe(task) && !waiting.has(task.metadata?.agent_mission));
                 this.runs = mine.runs || [];
                 this.runsTotal = Number(mine.total ?? this.runs.length);
                 this.blockedCount = Number(mine.blocked_count ?? this.runs.filter((run) => run.status === 'blocked').length);
@@ -79,6 +81,11 @@ export function waitingStore() {
 
         count() {
             return this.tasks.length + this.clientWaits().length;
+        },
+
+        /** What the home, the Chat's header and its Tasks panel all count (audit 22/12: 1 here, 29 there). */
+        attention() {
+            return this.agents.length + this.tasks.length;
         },
 
         /** The navigation's number on « Mes tâches », where all of it is settled now (A.1.2-3): tasks, Agents and alerts. */

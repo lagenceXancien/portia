@@ -6,7 +6,9 @@ namespace Tests\Unit\Presentation;
 
 use AgentWork\Application\MissionWaits;
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\ValueObjects\Title;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
@@ -84,6 +86,25 @@ final class ProcessAgentWaitTest extends TestCase
         ]];
 
         self::assertSame(['process_report_id' => 'answer'], $steps->reportBefore($run), 'its written answer, not the file it rendered');
+
+        // Audit 22/12: whoever rereads, sends or checks sees every document so far, the latest first, deleted ones aside.
+        $library = $this->createMock(LibraryItemRepositoryInterface::class);
+        $library->method('ofId')->willReturnCallback(function (object $id): DocumentEntity {
+            if ((string) $id->getValue() === '00000000-0000-0000-0000-00000000000f') {
+                throw new \Ai\Domain\Exceptions\LibraryItemNotFoundException($id);
+            }
+            $document = $this->createMock(DocumentEntity::class);
+            $document->method('getTitle')->willReturn(new Title('Devis ' . substr((string) $id->getValue(), -1)));
+
+            return $document;
+        });
+        (new \ReflectionProperty($steps, 'documents'))->setValue($steps, $library);
+        $made = $run;
+        $made['payload']['history'] = [['node' => 'd1'], ['node' => 'd2'], ['node' => 'gone'], ['node' => 'd1']];
+        foreach (['d1' => '1', 'd2' => '2', 'gone' => 'f'] as $one => $last) {
+            $made['payload']['steps'][$one] = ['document_id' => '00000000-0000-0000-0000-00000000000' . $last];
+        }
+        self::assertSame(['Devis 1', 'Devis 2'], array_column($steps->documentsSoFar($made), 'title'));
 
         $run['payload']['steps']['t2'] = ['task_id' => 'later'];
         $run['payload']['history'][] = ['node' => 't2', 'port' => 'next'];

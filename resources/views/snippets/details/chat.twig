@@ -15,65 +15,20 @@
 {# Duet "Created here" deliverables section: lists Canvas artifacts & Agent reports created in this thread. #}
 <div class="flex flex-col gap-2"
 	data-testid="details-created-here"
-	x-data="{
-		get items() {
-			const seen = new Set();
-			const out = [];
-			for (const msg of (conversation?.messages || [])) {
-				for (const part of (msg.parts || [])) {
-					if ((part.type === 'tool' || part.type === 'tool_call') && (part.name === 'canvas_create' || part.name === 'canvas_update')) {
-						try {
-							const data = typeof part.result === 'string' ? JSON.parse(part.result) : part.result;
-							const id = data?.id || part.params?.id;
-							if (id && !seen.has('art:' + id)) {
-								seen.add('art:' + id);
-								out.push({ key: 'art:' + id, kind: 'canvas', id, title: data?.title || part.params?.title || '{{ __('Untitled document')|e('js') }}', format: data?.format || part.params?.format || 'markdown', raw: { ...data, id } });
-							}
-						} catch {}
-					}
-				}
-				for (const doc of (msg.deliverables || [])) {
-					if (doc?.id && !seen.has('doc:' + doc.id)) {
-						seen.add('doc:' + doc.id);
-						out.push({ key: 'doc:' + doc.id, kind: 'document', id: doc.id, title: doc.title || '{{ __('Report')|e('js') }}', subtitle: doc.subtitle || '{{ __('Report')|e('js') }}', href: doc.href || `/app/editor/${doc.id}` });
-					}
-				}
-				for (const file of (msg.files || []).filter(f => f?.agent)) {
-					const fkey = 'file:' + (file.documentId || file.canvasArtifactId || file.id || file.url);
-					if ((file.name || file.url) && !seen.has(fkey) && !seen.has('doc:' + file.documentId)) {
-						seen.add(fkey);
-						if (file.documentId) seen.add('doc:' + file.documentId);
-						const ext = (file.extension || file.name?.split('.').pop() || '').toUpperCase();
-						out.push({
-							key: fkey,
-							kind: file.canvasArtifactId ? 'canvas' : (file.documentId ? 'document' : 'file'),
-							id: file.canvasArtifactId || file.documentId || file.id,
-							title: file.name || '{{ __('File')|e('js') }}',
-							format: file.object === 'image_file' ? 'svg' : 'markdown',
-							subtitle: [ext, file.version ? ('v' + file.version) : null].filter(Boolean).join(' · '),
-							href: file.documentId ? `/app/editor/${file.documentId}` : file.url,
-							raw: file.canvasArtifactId ? { id: file.canvasArtifactId, title: file.name } : null,
-						});
-					}
-				}
-			}
-			return out;
-		}
-	}"
-	x-show="items.length > 0"
+	x-show="createdHere.length > 0"
 	x-cloak>
 	<h4 class="text-xs font-medium text-content-dimmed">{{ __('Created here') }}</h4>
 	<div class="flex flex-col gap-1">
-		<template x-for="entry in items" :key="entry.key">
+		<template x-for="entry in createdHere" :key="entry.key">
 			<button type="button"
 				class="chat-pane-row min-h-0 py-2 px-2.5 text-start cursor-pointer"
-				@click="entry.kind === 'canvas' ? openCanvas(entry.raw) : (entry.kind === 'document' && $store.canvas?.isAvailable ? $store.canvas.openDocument(entry.id, entry.title) : (entry.href && window.open(entry.href, entry.kind === 'file' ? '_blank' : '_self')))">
+				@click="openCreated(entry)">
 				<span class="duet-artifact-thumb" aria-hidden="true">
 					<i class="text-[11px] ti" :class="entry.format === 'html' ? 'ti-world' : (entry.format === 'svg' ? 'ti-photo' : (entry.format === 'code' ? 'ti-code' : 'ti-file-text'))"></i>
 				</span>
 				<span class="min-w-0 grow">
 					<span class="block truncate text-[13px] font-medium text-content" x-text="entry.title"></span>
-					<span class="block truncate text-[11.5px] text-content-dimmed" x-text="entry.subtitle || entry.format"></span>
+					<span class="block truncate text-[11.5px] text-content-dimmed" x-text="entry.subtitle || (entry.media ? '' : entry.format)"></span>
 				</span>
 				<i class="ti ti-chevron-right text-xs text-content-dimmed shrink-0" aria-hidden="true"></i>
 			</button>

@@ -323,6 +323,22 @@ class ProcessSteps
         return $met ? 'yes' : 'no';
     }
 
+    /** The way an « If » not reached yet will take, once its question is answered; null while nobody answered it. */
+    public static function foreseen(array $node, array $answers): ?string
+    {
+        if (($node['type'] ?? '') !== 'if') {
+            return null;
+        }
+        foreach ($answers as $answer) {
+            $asked = ProcessTags::key((string) $answer['label']) === ProcessTags::key((string) $node['config']['question']);
+            if ($asked && trim((string) $answer['value']) !== '') {
+                return self::decided($node['config'], $answers);
+            }
+        }
+
+        return null;
+    }
+
     /** « 5 000 000 », « 6 mois », « 12,5 »: the number written first, if any. */
     private static function number(string $text): ?float
     {
@@ -1119,6 +1135,36 @@ class ProcessSteps
     }
 
     /**
+     * What the run has produced so far, the latest first (audit 22/12: a quote was approved, a mail sent and
+     * deliverables checked without seeing any): its Agents' reports and files, the documents of its steps.
+     *
+     * @return list<array{id: string, title: string}>
+     */
+    public function documentsSoFar(array $run): array
+    {
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        $found = [];
+        foreach (array_reverse((array) ($run['payload']['history'] ?? [])) as $entry) {
+            $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
+            $ids = array_filter([(string) ($step['document_id'] ?? '')]);
+            if ((string) ($step['mission_id'] ?? '') !== '') {
+                foreach ($this->store->all('artifact', (string) $run['workspace_id'], (string) $step['mission_id']) as $artifact) {
+                    $ids[] = (string) ($artifact['payload']['document_id'] ?? '');
+                }
+            }
+            foreach (array_unique(array_filter($ids)) as $id) {
+                $document = isset($found[$id]) || count($found) >= 8 ? null : $this->document($id);
+                if ($document !== null) {
+                    $title = trim((string) ($document->getTitle()->value ?? ''));
+                    $found[$id] = ['id' => $id, 'title' => $title !== '' ? $title : __('Document')];
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    /**
      * Reads the written report document & deliverables of a completed Agent mission
      * (id, title, agent_name, excerpt, colleague summary, deliverables list) so the Agent
      * can speak directly inside the Chat conversation with its Claude-style Artifact card.
@@ -1496,10 +1542,14 @@ class ProcessSteps
         $task->setAssignees($assigned)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + FolderProgress::position($run, (string) $node['id']) + $kind + $this->reportBefore($run));
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind + $this->reportBefore($run)
+            + array_filter(['process_documents' => $this->documentsSoFar($run)]));
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
+        } elseif (isset($node['config']['due_on'])) {
+            // The day picked by whoever handed the task out (audit 22/12).
+            $task->setDueAt((new DateTime())->setTimestamp((int) $node['config']['due_on']));
         } elseif ($node['config']['due_days'] > 0) {
             $falls = self::dueAt(time(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
             $task->setDueAt((new DateTime())->setTimestamp($falls));
@@ -1517,7 +1567,7 @@ class ProcessSteps
     }
 
     /**
-     * Builds a concise, unambiguous 3-part brief (Context / What is expected / Done when)
+     * Builds a concise, unambiguous 3-part brief (What is expected / Done when / Context)
      * so anyone opening a process task — from Chat or from My tasks — immediately knows
      * why it exists, what to do, and the exact Definition of Done to trigger the next step.
      */
@@ -1563,7 +1613,6 @@ class ProcessSteps
             // One fact a line (essai 16/12: a « · » run was hard to read, and the cap dropped answers).
             $lines = [];
             $bullets = array_map(static fn (string $part): string => '• ' . $part, $contextParts);
-            $lines[] = __('Context') . " :\n" . implode("\n", $bullets);
 
             $safeStep = str_replace(['« ', ' »', '«', '»'], ['“', '”', '“', '”'], $stepLabel);
             $expected = $explicit !== ''
@@ -1579,6 +1628,8 @@ class ProcessSteps
                 ? __('Once completed and noted, click “Mark as done” to automatically move on to: :next.', [':next' => $cleanNext])
                 : __('Once completed and noted, click “Mark as done” to close this step of the process.');
             $lines[] = __('Done when') . ' : ' . $doneWhen;
+            // Last (audit 22/12): a dozen facts stood before what the person has to do.
+            $lines[] = __('Context') . " :\n" . implode("\n", $bullets);
 
             return implode("\n\n", $lines);
         });

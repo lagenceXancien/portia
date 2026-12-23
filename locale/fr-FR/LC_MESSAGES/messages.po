@@ -55684,3 +55684,27 @@ msgstr "Indiquez la date de la réunion pour confirmer la présentation."
 
 msgid "Answer “:label” to go on."
 msgstr "Répondez à « :label » pour continuer."
+
+msgctxt "button"
+msgid "Answer: yes"
+msgstr "Réponse : oui"
+
+msgctxt "button"
+msgid "Answer: changes asked"
+msgstr "Réponse : changements demandés"
+
+msgctxt "button"
+msgid "Answer: no"
+msgstr "Réponse : non"
+
+msgid "Choose a valid date."
+msgstr "Choisissez une date valide."
+
+msgid "Answer: :answer"
+msgstr "Réponse : :answer"
+
+msgid "What you expect (optional)"
+msgstr "Ce que vous attendez (facultatif)"
+
+msgid "This step is over: the process went on without this task."
+msgstr "Cette étape est terminée : le processus a continué sans cette tâche."

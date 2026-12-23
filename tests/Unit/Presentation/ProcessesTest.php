@@ -616,13 +616,18 @@ final class ProcessesTest extends TestCase
         } catch (ValidationException) {
         }
         try {
+            $runs->share($run, 'split', $owner, [['title' => 'Créas', 'person' => $ownerId, 'due' => '2027-02-31']]);
+            self::fail('A day that does not exist was accepted.');
+        } catch (ValidationException) {
+        }
+        try {
             $runs->share($run, 'split', $owner, [['title' => '', 'person' => '']]);
             self::fail('Nothing was handed out.');
         } catch (ValidationException) {
         }
         $run = $runs->share($run, 'split', $owner, [
             ['title' => 'Créas', 'person' => $ownerId, 'due_days' => 3],
-            ['title' => 'Plan média', 'person' => $ownerId],
+            ['title' => 'Plan média', 'person' => $ownerId, 'due' => '2027-01-15', 'message' => 'Trois pistes, budget 2 M.'],
             ['title' => '', 'person' => ''],
         ]);
 
@@ -633,6 +638,8 @@ final class ProcessesTest extends TestCase
         self::assertSame(['Créas', 'Plan média'], array_column($shared, 'label'));
         self::assertSame('Recommandation', $shared[0]['config']['phase']);
         self::assertSame(3, $shared[0]['config']['due_days']);
+        self::assertSame('2027-01-15', date('Y-m-d', $shared[1]['config']['due_on']));
+        self::assertSame('Trois pistes, budget 2 M.', $shared[1]['config']['message']);
         self::assertSame('done', $run['payload']['steps']['split']['status']);
         self::assertSame(2, $run['payload']['steps']['split']['shared']['count']);
         self::assertSame('active', $run['payload']['steps'][$shared[0]['id']]['status']);
@@ -683,6 +690,21 @@ final class ProcessesTest extends TestCase
         self::assertArrayNotHasKey('together', $kinds);
         $added = array_values(array_filter(array_keys($run['payload']['nodes']), static fn (string $one): bool => str_starts_with($one, 'shared-')))[0];
         self::assertContains(['from' => $added, 'to' => 'end', 'port' => 'next'], $run['payload']['edges']);
+    }
+
+    /** Audit 22/12: an « If » whose question is answered is foreseen, and an answer already given is the one suggested. */
+    public function testWhatIsAlreadyAnsweredIsForeseenAndSuggested(): void
+    {
+        $if = ['id' => 'if', 'type' => 'if', 'config' => ['question' => 'Appel d’offres', 'op' => '=', 'value' => 'yes']];
+        self::assertSame('no', ProcessSteps::foreseen($if, [['label' => 'Appel d’offres', 'value' => 'no']]));
+        self::assertNull(ProcessSteps::foreseen($if, [['label' => 'Budget', 'value' => '3']]));
+        self::assertNull(ProcessSteps::foreseen(['type' => 'task', 'config' => []], []));
+
+        $answered = new \ReflectionMethod(ProcessRuns::class, 'answeredOption');
+        $options = ['Une recommandation', 'Un projet créa'];
+        self::assertSame(1, $answered->invoke(null, $options, [['label' => 'Type', 'value' => 'un projet créa']]));
+        self::assertNull($answered->invoke(null, ['Oui', 'Non'], [['label' => 'Appel d’offres', 'value' => 'oui']]));
+        self::assertNull($answered->invoke(null, $options, []));
     }
 
     public function testARoleIsThePersonTheRunDesignated(): void
@@ -2319,7 +2341,12 @@ final class ProcessesTest extends TestCase
             },
         );
         $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'agent' ? ['mission_id' => 'mission-1'] : ['task_id' => 'task-1']);
-        $steps->expects(self::never())->method('missionReport');
+        $steps->method('missionReport')->willReturn(['agent_name' => 'Awa', 'summary' => 'Brief complet.', 'deliverables' => [['id' => 'd1', 'title' => 'Note']]]);
+        $told = [];
+        $threads->method('composeColleagueHandoff')->willReturnCallback(static function (string $id, array $context) use (&$told): ?array {
+            $told[] = $context['report_summary'] ?? '';
+            return null;
+        });
         $drawing = ['name' => 'Brief', 'nodes' => [
             self::node('start', 'start'), self::node('read', 'agent', ['agent_id' => 'a', 'prompt' => 'Lis le brief.']),
             self::node('team', 'task'), self::node('end', 'end'),
@@ -2340,6 +2367,7 @@ final class ProcessesTest extends TestCase
         $runs->advance($run);
 
         self::assertSame([[[], null]], $said);
+        self::assertSame(['Brief complet.'], $told);
     }
 
     /** Someone who did not launch a process follows it in a conversation of their own, made once (20/11). */

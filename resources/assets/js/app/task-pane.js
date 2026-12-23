@@ -48,6 +48,11 @@ export function isIncident(task) {
     return processKind(task) === 'incident' && !['done', 'cancelled'].includes(task?.status);
 }
 
+/** Someone waits for my answer: a decision, an Agent's question, an incident; not a task I simply have to do. */
+export function awaitsMe(task) {
+    return isDecision(task) || isQuestion(task) || isIncident(task);
+}
+
 /**
  * Subtle nature icon shared across « My tasks » and Project « À faire » rows (UX PR 4):
  * differentiates Agents, incidents, decisions, and waits without boxes or inline buttons.
@@ -170,6 +175,9 @@ export function openTaskCard(detail) {
 }
 
 const FAILED = () => __('The request didn’t go through. Your input has been kept: you can try again.');
+
+/** A task to hand out: its name, who takes it, the day it is due and what is expected. */
+const EMPTY_SHARE = { title: '', person: '', due: '', message: '' };
 
 function todayIso() {
     const now = new Date();
@@ -338,7 +346,7 @@ export function taskPaneView() {
         reason: '',
         presentDate: '',
         reassignPerson: '',
-        shareRows: [{ title: '', person: '' }, { title: '', person: '' }],
+        shareRows: [{ ...EMPTY_SHARE }, { ...EMPTY_SHARE }],
         askValues: {},
         askMissing: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
@@ -348,6 +356,7 @@ export function taskPaneView() {
         taskMenu: null,
         menuOpen: false,
         returnPane: null,
+        telling: false,
         detailsOpen: true,
         detailsTaskId: null,
         saved: '',
@@ -355,6 +364,10 @@ export function taskPaneView() {
 
         init() {
             window.addEventListener('task-open', (event) => this.open(event.detail || {}));
+            // Its step answered, skipped or passed elsewhere (audit 22/12): the card stopped at its old buttons.
+            ['process-run-updated', 'process-thread-sync'].forEach((name) => {
+                window.addEventListener(name, (event) => this.followRun(event.detail?.runId));
+            });
             if (pending) {
                 this.open(pending);
             } else if (window.sidebar?.isOpen('task')) {
@@ -405,7 +418,7 @@ export function taskPaneView() {
             this.reason = '';
             this.presentDate = todayIso();
             this.reassignPerson = '';
-            this.shareRows = [{ title: '', person: '' }, { title: '', person: '' }];
+            this.shareRows = [{ ...EMPTY_SHARE }, { ...EMPTY_SHARE }];
             this.askValues = {};
             this.askMissing = '';
             this.agentExtraBudget = '';
@@ -491,6 +504,28 @@ export function taskPaneView() {
                     this.loading = false;
                 }
             }
+        },
+
+        /** The run of the task shown has moved: read the task again, and show it only if it closed or changed state. */
+        async followRun(runId) {
+            const task = this.task;
+            if (!runId || this.telling || task?.metadata?.process_run !== runId || ['done', 'cancelled'].includes(task.status)
+                || !window.sidebar?.isOpen('task')) {
+                return;
+            }
+            try {
+                const fresh = (await api.get(`/work-folder-tasks/${task.id}`, {}, { errorHandler: false })).data;
+                if (this.task?.id === task.id && fresh?.id === task.id && fresh.status !== this.task.status) {
+                    this.fill(fresh);
+                }
+            } catch {
+                // The card keeps what it shows.
+            }
+        },
+
+        /** A process's task closed without this person: its step was skipped or the process went on. */
+        stepOver() {
+            return this.task?.status === 'cancelled' && Boolean(this.kind());
         },
 
         fill(task) {
@@ -600,9 +635,12 @@ export function taskPaneView() {
         changed(task) {
             window.dispatchEvent(new CustomEvent('task-changed', { detail: { task } }));
             if (task?.metadata?.process_run) {
+                // Told by this card, which already shows it.
+                this.telling = true;
                 window.dispatchEvent(new CustomEvent('process-run-updated', {
                     detail: { runId: task.metadata.process_run, folderId: task.folder_id || '' },
                 }));
+                this.telling = false;
             }
         },
 
@@ -752,7 +790,7 @@ export function taskPaneView() {
             const note = this.reason.trim();
             const canRefuse = Boolean(this.task.metadata?.process_client?.can_refuse);
             const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
-            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            const finalNote = choice === 'no' && !canRefuse && !note ? p__('button', 'Answer: no') : note;
             await this.answer('client', { answer, note: finalNote });
         },
 
@@ -776,7 +814,12 @@ export function taskPaneView() {
                 return;
             }
             const tasks = (this.shareRows || [])
-                .map((row) => ({ title: String(row?.title || '').trim(), person: String(row?.person || '').trim() }))
+                .map((row) => ({
+                    title: String(row?.title || '').trim(),
+                    person: String(row?.person || '').trim(),
+                    due: String(row?.due || ''),
+                    message: String(row?.message || '').trim(),
+                }))
                 .filter((row) => row.title !== '' || row.person !== '');
             if (!tasks.length || tasks.some((row) => !row.title || !row.person)) {
                 toast.error(__('Each task needs a name and a person of the step.'));

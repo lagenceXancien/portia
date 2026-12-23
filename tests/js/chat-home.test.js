@@ -43,6 +43,13 @@ describe('what waits for me, on the Chat\'s home (lot 11.3 of « Projets »)', (
     // Launched by someone else: followed in a conversation of my own (20/11).
     expect(store.runHref({ ...store.runs[0], id: 'r2', launcher_id: 'awa' })).toBe('/app/processes/runs/r2/chat');
 
+    // One number for the home, the header and the Tasks panel; an Agent that waits counts once, not with its task too.
+    expect(store.attention()).toBe(3);
+    const answers = mocks.get.getMockImplementation();
+    mocks.get.mockImplementation((url) => (url === '/missions' ? Promise.resolve({ data: { data: [{ id: 'm1' }] } }) : answers(url)));
+    await store.load();
+    expect([store.tasks.map((one) => one.id), store.attention()]).toEqual([['approve', 'mail'], 3]);
+
     // A refusal asks for its word first, then goes.
     store.refuse(store.tasks[0]);
     expect(mocks.post).not.toHaveBeenCalled();

@@ -197,6 +197,66 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
     });
   });
 
+  it('names the phase, foresees an answered « If », and keeps blocks without a phase in the one they follow (22/12)', () => {
+    const view = processRuns.folderProcesses('');
+    view.me = 'yves';
+    const run = {
+      ...branchedRun,
+      nodes: branchedRun.nodes.map((node) => (node.id === 'check_fit' ? { ...node, config: {}, expects: 'yes' } : node)),
+      steps: { brief: { status: 'active', assignee: 'yves', task_id: 't' } },
+    };
+    const info = view.phasesInfo(run);
+    expect(info.phases.map((phase) => phase.title)).toEqual(['Cadrage', 'Proposition', 'Présentation']);
+    expect(info.onPath.map((item) => item.node.id)).not.toContain('reject_mail');
+    expect(view.phaseName(run)).toBe('Cadrage');
+    expect(view.cardLine(run)).toBe('Cadrage');
+    // What was picked is kept, « Done » forgot it.
+    expect(view.stepLabel({ node: { type: 'choice', config: { options: ['Reco', 'Projet créa'] } }, step: { status: 'done', port: 'option-1' } })).toBe('Answer: Projet créa');
+    expect(view.stepLabel({ node: { type: 'designate', config: {} }, step: { status: 'done', designated: 'Awa' } })).toBe('Assigned to Awa');
+  });
+
+  it('lists what the earlier steps produced, without the report already shown (22/12)', () => {
+    const view = processRuns.folderProcesses('');
+    const run = {
+      nodes: [{ id: 'a', type: 'agent', label: 'Devis' }, { id: 'd', type: 'document', label: 'Brief' }],
+      history: [{ node: 'd' }, { node: 'a' }],
+      steps: { a: { report: { deliverables: [{ id: 'r', title: 'Compte rendu' }, { id: 'q', title: 'Devis.docx' }] } }, d: { document_id: 'b' } },
+    };
+    expect(view.stepDocuments(run, { step: { prior_report: { id: 'r' } } }).map((one) => one.id)).toEqual(['q', 'b']);
+  });
+
+  it('reads a run at rest once a minute, and a run whose Agent works at its own rhythm (22/12)', async () => {
+    vi.useFakeTimers();
+    const rest = branchedRun;
+    const moving = { ...branchedRun, steps: { proposal: { status: 'active' } } };
+    for (const [run, reads] of [[rest, 2], [moving, 12]]) {
+      mocks.get.mockReset().mockResolvedValue({ data: { runs: [run], me: 'yves', processes: [] } });
+      const card = processRuns.workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-44', folder_id: 'folder-1' } }) });
+      card.init();
+      await vi.advanceTimersByTimeAsync(1);
+      mocks.get.mockClear();
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(mocks.get.mock.calls.length).toBe(reads);
+      card.destroy();
+    }
+    vi.useRealTimers();
+  });
+
+  it('says who an answer is awaited from instead of « Your turn », and still lets it be noted (22/12)', () => {
+    const card = processRuns.workflowCard({ result: '{}' });
+    card.me = 'yves';
+    const run = {
+      status: 'active', nodes: [{ id: 'start', type: 'start' }, { id: 'c', type: 'client', config: { from: 'le prospect' } }],
+      edges: [{ from: 'start', to: 'c' }], steps: { c: { status: 'active', assignee: 'yves', started_at: 1 } },
+    };
+    Object.assign(card, { runs: [{ ...run, id: 'r' }], runId: 'r' });
+    expect(card.waitsOutside(run)).toBe(true);
+    expect(card.yourTurnItems(run)).toHaveLength(1);
+    expect(card.actionable(card.yourTurnItems(run)[0])).toBe(true);
+    expect(card.mine(card.yourTurnItems(run)[0])).toBe(false);
+    expect(card.turnLabel(run)).toContain('le prospect');
+  });
+
   describe('linkProcessMentions (@Nom du processus clickable in Chat prose)', () => {
     it('links the launched process name as a clickable @mention without breaking markdown links', () => {
       expect(typeof agentMessage.linkProcessMentions).toBe('function');

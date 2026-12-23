@@ -26,6 +26,8 @@ import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import { processLaunchMixin } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
 import { laterSheet } from './chat-sheets.js';
+import { createdBeside, createdIn } from './chat-created.js';
+import { missionTotals } from './agent-thread.js';
 import { dayBreakLabel } from './day-break.js';
 import { personalNames } from './projects-list.js';
 import {
@@ -3616,6 +3618,7 @@ ${edit.text}`;
             this.conversation = conversation;
             if (previousConversationId && previousConversationId !== conversation?.id) {
                 this.focusedProcess = null;
+                this.processBehind = null;
             }
             // Another conversation opens on its last message, whatever stopped the one before from following.
             if (previousConversationId !== conversation?.id) this._followBottom = true;
@@ -4014,6 +4017,12 @@ ${edit.text}`;
         focusedAgentMeta: null,
         /** A process run opened from @Nom du processus or its progress summary bar. */
         focusedProcess: null,
+        /** The process whose phases were open before an Agent's sheet: « Back » returns to them. */
+        processBehind: null,
+
+        rememberProcess() {
+            this.processBehind = this.focusedProcess || (this.isAgentFocused ? this.processBehind : null);
+        },
 
         /** Whether the right Travail pane is showing a dedicated Agent detail view. */
         get isAgentFocused() {
@@ -4021,10 +4030,12 @@ ${edit.text}`;
         },
 
         clearAgentFocus() {
+            const behind = this.isAgentFocused ? this.processBehind : null;
             this.focusedStep = null;
             this.focusedThread = null;
             this.focusedAgentMeta = null;
-            this.focusedProcess = null;
+            this.focusedProcess = behind;
+            this.processBehind = null;
             this.following = false;
         },
 
@@ -4040,6 +4051,7 @@ ${edit.text}`;
         /** Clicking @AgentName or its live line opens that Agent in the existing right pane. */
         focusAgentThread(thread, meta = null) {
             if (this.embedded || !window.sidebar) return false;
+            this.rememberProcess();
             this.focusedThread = thread || null;
             this.focusedAgentMeta = meta || null;
             this.focusedStep = null;
@@ -4143,7 +4155,64 @@ ${edit.text}`;
                     running: part.type === 'tool' && part.result === null,
                     detail,
                 };
-            }).filter(row => row.text);
+            }).filter(row => row.text).reduce((rows, row) => {
+                // The same action done again in a row is one line with its count, not eight.
+                const last = rows.at(-1);
+                if (last && row.kind === 'action' && last.kind === 'action' && last.label === row.text) {
+                    last.times += 1;
+                    last.text = `${last.label} × ${last.times}`;
+                    last.running = last.running || row.running;
+                    last.detail = [last.detail, row.detail].filter(Boolean).join('\n\n');
+                    return rows;
+                }
+                return [...rows, { ...row, label: row.text, times: 1 }];
+            }, []);
+        },
+
+        /** « 4 min · 77 credits »: what a finished work took. */
+        agentTotalsOf(thread) {
+            return thread?.mission && !thread.isRunning() ? missionTotals(thread.mission) : '';
+        },
+
+        /** The documents a work left, beside the files its sheet already shows. */
+        agentDocumentsOf(thread) {
+            const message = thread?.boundMessage;
+            const seen = new Set((message?.files || []).filter(file => file.agent).map(file => file.documentId));
+            return [
+                ...(message?.deliverables || []).map(doc => ({ id: doc.id, title: doc.title })),
+                ...(thread?.mission?.artifacts || []).map(artifact => ({ id: artifact.document_id, title: artifact.path?.split('/').pop() })),
+            ].filter(doc => doc.id && !seen.has(doc.id) && seen.add(doc.id)).map(doc => ({ ...doc, title: doc.title || __('Report') }));
+        },
+
+        /** Everything this conversation created (Details), and what the « Deliverables » tab adds to the Agents' files. */
+        get createdHere() {
+            return createdIn(this.conversation?.messages);
+        },
+
+        get createdBeside() {
+            return createdBeside(this.conversation?.messages, this.panelDeliverables);
+        },
+
+        /** The processes followed in this conversation. */
+        runIds() {
+            return this.bottomWorkflowParts.map(part => part.key);
+        },
+
+        /** An Agent's row of this very conversation opens its sheet here, without reloading the page. */
+        focusRow(row) {
+            const thread = row.conversation_id && row.conversation_id === this.conversation?.id
+                && this.conversationAgentThreads.find(one => one.missionId === row.id);
+            return thread ? this.focusAgentThread(thread) : false;
+        },
+
+        openCreated(entry) {
+            const canvas = this.$store?.canvas?.isAvailable;
+            if (entry.kind === 'canvas') return this.openCanvas(entry.raw);
+            if (entry.kind === 'document' && canvas) return this.$store.canvas.openDocument(entry.id, entry.title);
+            if (canvas && ['image', 'video'].includes(entry.media)) {
+                return this.openAgentMedia({ kind: entry.media, url: entry.href, name: entry.title });
+            }
+            if (entry.href) window.open(entry.href, entry.kind === 'document' ? '_self' : '_blank');
         },
 
         /** Signed budget cap bar, kept in the right side pane instead of crowding the Chat feed. */
@@ -4339,6 +4408,7 @@ ${edit.text}`;
         /** Un outil cliqué dans le fil s'ouvre ici ; rend faux quand il n'y a pas de panneau. */
         focusAgentStep(step) {
             if (this.embedded || !window.sidebar) return false;
+            this.rememberProcess();
             this.focusedStep = step;
             this.focusedThread = null;
             this.focusedAgentMeta = null;
