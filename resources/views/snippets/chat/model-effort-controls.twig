@@ -26,7 +26,7 @@
 		<div class="relative min-w-0 avata-composer-popover-anchor" @keydown.window="pickFeatured($event)">
 			<div data-testid="{{ composer_testid }}-model-menu"
 				class="w-80 menu whitespace-normal overflow-visible"
-				:class="more && 'max-md:!hidden avata-narrow-more-open'"
+				:class="more && '!hidden avata-narrow-more-open'"
 				:data-open="panel === 'model' ? '' : null">
 				<ul>
 					<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
@@ -64,11 +64,12 @@
 				{% endif %}
 			</div>
 
+			{# In the menu's place, with « Back », at every width: beside it, it went under the left bar (23/12). #}
 			<div data-testid="{{ composer_testid }}-model-more-menu"
-				class="w-60 menu md:end-[20.25rem] overflow-y-auto whitespace-normal"
+				class="w-80 menu overflow-y-auto whitespace-normal"
 				:style="{ maxHeight: menuMaxH + 'px' }"
 				:data-open="panel === 'model' && more ? '' : null">
-				<button type="button" class="menu-item md:hidden text-content-dimmed" @click="more = false">
+				<button type="button" class="menu-item text-content-dimmed" @click="more = false">
 					<i class="ti ti-chevron-left rtl:rotate-180"></i>
 					<span>{{ __('Back') }}</span>
 				</button>
