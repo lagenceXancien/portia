@@ -324,9 +324,10 @@ try {
       let sentAt = Infinity;
       for (let attempt = 0; attempt < attempts; attempt += 1) {
         if (attempt > 0) await new Promise((wait) => setTimeout(wait, 250 * attempt));
-        await ensurePhpReady(attempt > 0, sentAt);
-        sentAt = Date.now();
         try {
+          // Inside the try (23/12): a server that crashes again while starting is one more failed attempt, not a 502.
+          await ensurePhpReady(attempt > 0, sentAt);
+          sentAt = Date.now();
           await new Promise((resolveReq, rejectReq) => {
             const upstream = httpRequest(
               {
@@ -337,10 +338,22 @@ try {
                 headers: { ...req.headers, connection: 'close' },
               },
               (upRes) => {
+                upRes.once('error', rejectReq);
+                // A read is answered once whole (23/12): PHP dying halfway sent a cut « 200 » that nothing could
+                // retry, and the screen took it for an answer. Streams still pass as they come.
+                if (['GET', 'HEAD'].includes(req.method) && !/event-stream/.test(upRes.headers['content-type'] ?? '')) {
+                  const parts = [];
+                  upRes.on('data', (part) => parts.push(part));
+                  upRes.once('end', () => {
+                    res.writeHead(upRes.statusCode ?? 502, upRes.headers);
+                    res.end(Buffer.concat(parts));
+                    resolveReq();
+                  });
+                  return;
+                }
                 res.writeHead(upRes.statusCode ?? 502, upRes.headers);
                 upRes.pipe(res);
                 upRes.once('end', resolveReq);
-                upRes.once('error', rejectReq);
               },
             );
             upstream.once('error', rejectReq);
@@ -349,13 +362,14 @@ try {
           });
           return;
         } catch (err) {
+          console.log(`E2E proxy: ${req.method} ${reqUrl.pathname} attempt ${attempt + 1} failed (${err.code ?? err.message.split('\n')[0]})`);
           if (res.headersSent || attempt === attempts - 1) throw err;
         }
       }
     } catch {
-      if (!res.headersSent) {
-        res.writeHead(502, { 'Content-Type': 'text/plain' });
-      }
+      // Already begun: cut the connection, an answer completed with these words would read as a success.
+      if (res.headersSent) { res.destroy(); return; }
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
       res.end('E2E upstream error');
     }
   });
@@ -551,7 +565,7 @@ function freePort() {
 async function waitForApplication(baseUrl, server, output) {
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
-    if (server.exitCode !== null) {
+    if (server.exitCode !== null || server.signalCode !== null) {
       throw new Error(
         `Release E2E server exited early.\n${output.join('')}`,
       );
