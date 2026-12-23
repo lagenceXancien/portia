@@ -62,7 +62,7 @@ final class WorkflowTool implements ToolInterface
             . 'action "answer_step": answers the step that waits for the person, straight from the conversation, exactly like its task\'s buttons (run_id and node_id optional when one step waits for them): '
             . 'answer "done" for a task or a meeting (« c\'est fait », « j\'ai relu », « réunion tenue »), "approve" or "refuse" (+ reason, required to refuse) for an approval, '
             . 'option_index for a choice, "yes" / "changes" / "refused" (+ reason as the note) for a client\'s answer, values (by question label) for questions to fill, person for someone to designate, '
-            . 'tasks (title, person, due_days) for work to hand out, date (YYYY-MM-DD, the day it was held) and reason as the note for a presentation; one still to come leaves the step open, so say it waits. Fill them from what the person already said here and from known_answers; ask, in one message, only for what is truly missing, never guess a date or a person. '
+            . 'tasks (title, person, due or due_days, message) for work to hand out, date (YYYY-MM-DD, the day it was held) and reason as the note for a presentation; one still to come leaves the step open, so say it waits. Fill them from what the person already said here and from known_answers; ask, in one message, only for what is truly missing, never guess a date or a person. '
             . 'Work handed out holds back what follows until every task is done: say it, and pass wait=false when the next steps can start now. A validation an Agent asked the person for (a task « … » the Agent gave them) is answered the same way: "approve" or "refuse" (+ reason), with task_id when several wait. Call it as soon as the person says, in their own words, that the step is done or gives its answer: '
             . 'never send them to a button for what they just told you. Only when the step needs something the conversation cannot carry (a mail to read before approving) does the result say to open the task. '
             . 'action "answer_agent": hands the person\'s answers to the Agent that asked (agent_questions): answers_to_agent, one per question, in order, in their words or one of its options; task_id when several Agents wait. Answer all its questions at once: ask the person first for those they did not answer. '
@@ -96,6 +96,8 @@ final class WorkflowTool implements ToolInterface
                 'tasks' => ['type' => 'array', 'description' => 'For "answer_step" on work to hand out.', 'items' => ['type' => 'object', 'properties' => [
                     'title' => ['type' => 'string'], 'person' => ['type' => 'string', 'description' => 'A name among the step\'s people.'],
                     'due_days' => ['type' => 'integer', 'description' => 'Days from today, 0 for no date.'],
+                    'due' => ['type' => 'string', 'description' => 'The day it is due when the person gave one, YYYY-MM-DD.'],
+                    'message' => ['type' => 'string', 'description' => 'The brief: what is expected, from what the person and the project say.'],
                 ], 'required' => ['title', 'person']]],
                 'wait' => ['type' => 'boolean', 'description' => 'For work handed out: false when what follows starts without waiting for these tasks.'],
                 'date' => ['type' => 'string', 'description' => 'For "answer_step" on a presentation: the day it was held, YYYY-MM-DD.'],
@@ -579,6 +581,7 @@ TXT;
             $type === ProcessTemplates::DESIGNATE => $this->runs->designate($run, $nodeId, $user, $this->personOf($run, $nodeId, (string) ($params['person'] ?? '')), $reason),
             $type === 'share' => $this->runs->share($run, $nodeId, $user, array_map(fn (array $task): array => [
                 'title' => (string) ($task['title'] ?? ''), 'due_days' => (int) ($task['due_days'] ?? 0),
+                'due' => (string) ($task['due'] ?? ''), 'message' => (string) ($task['message'] ?? ''),
                 'person' => $this->personOf($run, $nodeId, (string) ($task['person'] ?? '')),
             ], array_values(array_filter((array) ($params['tasks'] ?? []), 'is_array'))), ($params['wait'] ?? true) !== false),
             $type === 'present' => $this->runs->presentedLive($run, $nodeId, $user, (string) ($params['date'] ?? ''), $reason),

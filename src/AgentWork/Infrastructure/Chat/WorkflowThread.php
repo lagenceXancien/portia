@@ -280,7 +280,7 @@ class WorkflowThread
      * in the real recent conversation and project context. Never sounds like a canned workflow template.
      *
      * @param array<string, mixed> $context
-     * @return array{message: string, helper_label?: string, helper_prompt?: string, confirm?: bool}|null
+     * @return array{message: string, helper_label?: string, helper_prompt?: string, confirm?: bool, option?: int}|null
      */
     public function composeColleagueHandoff(string $conversationId, array $context, UserEntity $reader): ?array
     {
@@ -316,6 +316,8 @@ Voice & style rules (MANDATORY):
   first; a later message wins over an older one) shows the person already gave their decision or answer for
   `current_step_to_do_now` (often in a message about an earlier step), do not ask for it again: recall it in
   a few words and ask only whether it still holds. Then return "confirm": true.
+- When `options` are given and `known_answers` already holds one of them (an answer given at launch), do not
+  ask the question as if it were new: recall that answer and ask only whether it still holds.
 - When a step comes back after a refusal (« Refusé : … »), and Portia made what was refused, offer to redo it with that reason. Never hand the work back to the person.
 - Dates: today is given in `today`. A meeting or a deadline said for later is still to come, never done.
 - Announce only what happened. A step that opens is not a step done.
@@ -342,7 +344,10 @@ Voice & style rules (MANDATORY):
   is filed, sent or validated; the project folder holds what was put there.
 
 Return ONLY valid raw JSON (no markdown code fences):
-{"message": "...", "helper_label": "...", "helper_prompt": "...", "confirm": false}
+{"message": "...", "helper_label": "...", "helper_prompt": "...", "confirm": false, "option": null}
+- "option" (optional, ONLY when `options` is given): the 0-based index of the option that `report_summary`,
+  `known_answers` or the person's own words clearly lead to (a report that finds the brief incomplete leads to
+  « Incomplet »); null when nothing settles it.
 - "confirm" (optional): true only under the « Said ahead » rule. helper_label then names the decision itself
   (e.g. « Confirmer : 360, seul, sans prestataire ») and helper_prompt gives it as the person's own answer.
 - "message" (required): the natural teammate message.
@@ -399,6 +404,9 @@ PROMPT;
                     $result['helper_label'] = mb_substr($hLabel, 0, 90);
                     $result['helper_prompt'] = mb_substr($hPrompt, 0, 400);
                     $result['confirm'] = ($decoded['confirm'] ?? false) === true;
+                }
+                if (is_int($decoded['option'] ?? null)) {
+                    $result['option'] = $decoded['option'];
                 }
 
                 return $result;
