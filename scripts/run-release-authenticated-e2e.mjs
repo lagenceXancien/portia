@@ -243,8 +243,9 @@ try {
         'variables_order=EGPCS',
         '-d',
         'memory_limit=512M',
+        // JIT off: it crashed this server (SIGSEGV) up to 48 times a run. `enable_cli` does not reach `php -S`.
         '-d',
-        'opcache.enable_cli=0',
+        'opcache.jit_buffer_size=0',
         '-d',
         `upload_tmp_dir="${join(scratch, 'uploads').replaceAll('\\', '/')}"`,
         '-d',
