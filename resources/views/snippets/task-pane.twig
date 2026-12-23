@@ -21,7 +21,7 @@
 		<span class="grow" x-show="returnPane" x-cloak></span>
 
 		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
-		<div class="relative" @click.outside="menuOpen = false">
+		<div class="relative" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 			<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content cursor-pointer"
 				aria-label="{{ p__('label', 'More')|e('html_attr') }}"
 				@click="menuOpen = !menuOpen">
@@ -443,6 +443,7 @@
 									<template x-if="!['yesno', 'choice', 'date'].includes(question.type)">
 										<input type="text" class="input input-sm bg-main" maxlength="500" x-model="askValues[question.label]">
 									</template>
+									<p class="text-xs text-failure" role="alert" x-show="askMissing === question.label && !String(askValues[question.label] || '').trim()">{{ __('Answer this question to go on.') }}</p>
 								</div>
 							</template>
 							<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="submitAsk()" data-testid="task-pane-ask-submit">

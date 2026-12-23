@@ -1336,7 +1336,7 @@ class ProcessRuns
      *
      * @return list<array{label: string, type: string, value: string}>
      */
-    private static function answered(array $questions, array $answers, bool $byHand): array
+    private static function answered(array $questions, array $answers, bool $byHand, bool $launched = false): array
     {
         $given = [];
         foreach ($answers as $label => $value) {
@@ -1356,9 +1356,10 @@ class ProcessRuns
                 default => $value === '',
             };
             if ($byHand && $wrong) {
+                $text = $launched ? 'Answer “:label” to go on.' : 'Answer “:label” to launch the process.';
                 $message = function_exists('__')
-                    ? __('Answer “:label” to launch the process.', [':label' => $question['label']])
-                    : strtr('Answer “:label” to launch the process.', [':label' => $question['label']]);
+                    ? __($text, [':label' => $question['label']])
+                    : strtr($text, [':label' => $question['label']]);
                 throw new ValidationException($message, 'answers');
             }
             $kept[] = $question + ['value' => $value];
@@ -1781,7 +1782,7 @@ class ProcessRuns
         if ($run['status'] !== 'active' || ($node['type'] ?? '') !== 'ask' || ($step['status'] ?? '') !== 'active') {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
-        $givenAnswers = self::answered((array) $node['config']['questions'], $values, true);
+        $givenAnswers = self::answered((array) $node['config']['questions'], $values, true, true);
         $run['payload']['answers'] = self::merged(
             (array) ($run['payload']['answers'] ?? []),
             $givenAnswers,
