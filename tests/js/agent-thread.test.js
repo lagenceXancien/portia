@@ -35,6 +35,18 @@ describe('agent call card in a chat answer', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
+    // Audit 22/12: the note an Agent filed in the project had neither card nor link.
+    it('names the notes and documents the Agent wrote, and says how much a short budget misses', () => {
+        const wrote = (answer, status = 'done') => ({ name: 'write_in_portia', status, result: { output: JSON.stringify({ status: 201, ok: true, answer: JSON.stringify(answer) }) } });
+        const thread = panel();
+        thread.mission = {
+            operations: [wrote({ object: 'work_folder_item', type: 'note', id: 'n1', title: 'Questions', body: '1. Quand ?' }), wrote({ object: 'work_folder_task', id: 't1' }), wrote({ object: 'document', id: 'd1', title: 'Brief' }), wrote({ object: 'document', id: 'd2' }, 'refused')],
+            committed_credits: 0, credit_cap: 2, budget_missing: 158,
+        };
+        expect(thread.writtenDocuments()).toEqual([{ id: 'n1', title: 'Questions', body: '1. Quand ?' }, { id: 'd1', title: 'Brief' }]);
+        expect(thread.budgetSentence('Awa')).toBe('Awa can’t start: its budget is too small. Add at least 158 credits.');
+    });
+
     // Chat V2 (23/11): the calm card shows one gesture, the one the Agent waits for, and only to whom may make it.
     it('offers the gesture the Agent waits for, and only to the person who may make it', () => {
         const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });

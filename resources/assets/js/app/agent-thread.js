@@ -496,7 +496,10 @@ export function agentThread() {
           const output = JSON.parse(operation.result?.output || 'null');
           const made = typeof output?.answer === 'string' ? JSON.parse(output.answer) : output?.answer;
           const doc = made?.data || made;
-          if (output?.ok && doc?.object === 'document' && doc.id) found.set(doc.id, { id: doc.id, title: doc.title || __('Document') });
+          if (!output?.ok || !doc?.id) continue;
+          if (doc.object === 'document') found.set(doc.id, { id: doc.id, title: doc.title || __('Document') });
+          // A project's note has no page of its own: its card unfolds it where it is.
+          if (doc.object === 'work_folder_item' && doc.type === 'note') found.set(doc.id, { id: doc.id, title: doc.title || __('Note'), body: doc.body || '' });
         } catch { /* An answer cut short names no document. */ }
       }
       return [...found.values()];

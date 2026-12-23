@@ -259,11 +259,25 @@
 
 			{# What it wrote in the project along the way (a note, a document): one click opens it (audit 22/12). #}
 			<template x-for="doc in (thread()?.writtenDocuments() || [])" :key="'written-' + doc.id">
-				<a :href="`/app/editor/${doc.id}`" class="duet-ask-card flex-row gap-2.5 items-center hover:no-underline" data-testid="agent-written-document"
-					@click="if ($store.canvas?.isAvailable && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }">
-					<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-file-text"></i></span>
-					<span class="min-w-0 truncate chat-card-title" x-text="doc.title"></span>
-				</a>
+				<div>
+					<template x-if="doc.body === undefined">
+						<a :href="`/app/editor/${doc.id}`" class="duet-ask-card flex-row gap-2.5 items-center hover:no-underline" data-testid="agent-written-document"
+							@click="if ($store.canvas?.isAvailable && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }">
+							<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-file-text"></i></span>
+							<span class="min-w-0 truncate chat-card-title" x-text="doc.title"></span>
+						</a>
+					</template>
+					<template x-if="doc.body !== undefined">
+						<details class="duet-ask-card" data-testid="agent-written-note">
+							<summary class="flex gap-2.5 items-center min-w-0 cursor-pointer list-none">
+								<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-note"></i></span>
+								<span class="min-w-0 truncate grow chat-card-title" x-text="doc.title"></span>
+								<i class="ti ti-chevron-down text-content-dimmed" aria-hidden="true"></i>
+							</summary>
+							<x-markdown class="mt-3" x-effect="$el.setContent(doc.body)"></x-markdown>
+						</details>
+					</template>
+				</div>
 			</template>
 
 			{# Quiet fallback only if an Agent finished silently with neither reply text nor deliverables nor a plan card. #}
