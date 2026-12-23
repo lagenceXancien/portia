@@ -401,6 +401,22 @@
   inset-inline-end: var(--duet-actions-end, 0.5rem);
 }
 
+/* An Agent's answer inside Portia's message: its own toolbar, shown on its own bubble only. */
+.duet-agent-answer > .duet-floating-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.duet-agent-answer:is(:hover, :focus-within) > .duet-floating-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.message:has(.duet-agent-answer:hover > .duet-floating-actions) .avata-message-footer:not([data-duet-menu-open]) .duet-floating-actions {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* User bubbles (right-aligned): place toolbar cleanly to the LEFT of the bubble so it never covers text
    and stays bridged continuously via ::before. On small mobile screens, sit flush on top-right. */
 .message[data-role='user'] .duet-floating-actions {
@@ -508,6 +524,8 @@
   background-color: var(--duet-popover);
   padding: 0.75rem 1rem;
   box-shadow: var(--duet-focus-ring);
+  /* The ring is drawn outside the box, 4 px wide: the column cut it on the right. */
+  margin: 0.25rem;
 }
 
 /* Duet live status pills (pulsing terracotta thinking dot / live tool work pill). */
@@ -1349,6 +1367,12 @@ x-markdown .fade-in-word {
 .duet-table-scroll {
   overflow-x: auto;
   width: 100%;
+  scrollbar-width: thin;
+  /* A shade on the right edge as long as columns are hidden there (audit, 22/12): the plain layer moves with
+     the table and covers it once the end is reached. */
+  background:
+    linear-gradient(to left, var(--duet-popover) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-chat-ink-10), transparent) right / 1rem 100% no-repeat scroll;
 
   table {
     width: 100%;
@@ -1363,11 +1387,11 @@ x-markdown .fade-in-word {
   thead th {
     padding: 0.5rem 0.75rem !important;
     text-align: start;
+    font-family: inherit;
     font-weight: 600;
     color: var(--color-content);
-    background-color: var(--duet-popover);
     border-bottom: 1px solid var(--color-line-dimmed);
-    white-space: nowrap;
+    vertical-align: bottom;
   }
 
   tbody td {
@@ -1379,7 +1403,12 @@ x-markdown .fade-in-word {
     word-break: normal;
   }
 
-  tbody td:last-child {
+  .duet-figure {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.duet-figure {
     white-space: nowrap;
   }
 
@@ -1402,6 +1431,35 @@ x-markdown .fade-in-word {
   .duet-pane-btn,
   .duet-process-pill {
     transition: none;
+  }
+}
+
+/* Under a finger, every small control of the conversation answers on 44 px of height; it looks the same. */
+@media (pointer: coarse) {
+  .duet-floating-actions {
+    height: 2.75rem;
+  }
+
+  .duet-floating-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .duet-floating-menu .duet-menu-item {
+    min-height: 2.75rem;
+  }
+
+  :where(.duet-chat, .avata-editor-chat, #sidebar) :where(button, a):where(.size-6, .size-7, .size-8, .h-6, .h-7, .h-8, .duet-pane-btn) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: -0.125rem;
+      top: 50%;
+      height: 2.75rem;
+      transform: translateY(-50%);
+    }
   }
 }
 

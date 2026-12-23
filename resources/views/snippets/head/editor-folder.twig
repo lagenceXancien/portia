@@ -1,7 +1,8 @@
 {# The folder the page lives in (e19): « Folder › » before the title. Its menu
    lists the folder's pages, to go from one to the next, and makes a new one. #}
 <template x-if="item?.work_folder?.id">
-	<div class="flex relative gap-1 items-center min-w-0 shrink" @click.outside="$refs.folderPages.removeAttribute('data-open')" @keydown.escape.window="$refs.folderPages.removeAttribute('data-open')">
+	{# Not on a phone: there is room for one title only; the project stays in the details. #}
+	<div class="hidden sm:flex relative gap-1 items-center min-w-0 shrink" @click.outside="$refs.folderPages.removeAttribute('data-open')" @keydown.escape.window="$refs.folderPages.removeAttribute('data-open')">
 		<button type="button"
 			class="flex gap-1.5 items-center px-1.5 h-7 max-w-48 text-sm font-normal rounded-lg transition-colors text-content-dimmed hover:bg-intermediate hover:text-content cursor-pointer"
 			@click="$refs.folderPages.toggleAttribute('data-open') && loadFolderPages()"
