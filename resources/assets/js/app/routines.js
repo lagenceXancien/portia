@@ -235,6 +235,21 @@ export function routinesView() {
       }
     },
 
+    runningRoutines() { return this.agentRoutines.filter((routine) => routine.status === 'active'); },
+
+    /** Everything stops in one gesture (audit 22/12); each one resumes from its own menu. */
+    async pauseAllRoutines() {
+      if (this.routineBusy) return;
+      this.routineBusy = true;
+      const running = this.runningRoutines();
+      const done = await Promise.allSettled(running.map((routine) => agentApi.post('/missions/triggers/' + routine.id + '/pause', {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } })));
+      const failed = done.find((result) => result.status === 'rejected');
+      await this.loadAgentRoutines();
+      this.routineBusy = false;
+      if (failed) globalThis.toast?.error(friendlyError(failed.reason));
+      else globalThis.toast?.success(__('All your routines are paused.'));
+    },
+
     deleteRoutine(routine) { this.routineDeleteTarget = routine; globalThis.modal?.open('routine-delete-modal'); },
 
     /** Les Agents qu'une routine peut mobiliser : ceux que l'admin laisse travailler sans témoin. */

@@ -55635,6 +55635,13 @@ msgstr "Portia termine sa réponse : renvoyez dans un instant."
 msgid "See the latest version"
 msgstr "Voir la dernière version"
 
+msgid "All your routines are paused."
+msgstr "Toutes vos Routines sont en pause."
+
+msgctxt "button"
+msgid "Pause all"
+msgstr "Tout mettre en pause"
+
 msgctxt "sheet"
 msgid "Not now"
 msgstr "Pas maintenant"

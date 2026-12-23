@@ -23,7 +23,10 @@
 
       <div class="flex gap-4 justify-between items-center">
         <h1>{{ p__('heading', 'Routines') }}</h1>
-        <button type="button" class="button button-sm shrink-0" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+        <div class="flex gap-2 items-center">
+          <button type="button" class="button button-sm button-outline shrink-0" x-cloak x-show="routinesTab === 'mine' && runningRoutines().length > 1" :disabled="routineBusy" @click="pauseAllRoutines()"><i class="ti ti-player-pause"></i>{{ p__('button', 'Pause all') }}</button>
+          <button type="button" class="button button-sm shrink-0" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+        </div>
       </div>
 
       {# Claude's toolbar: the tabs on the left; search, filter, sort and

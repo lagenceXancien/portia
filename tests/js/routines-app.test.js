@@ -51,6 +51,16 @@ describe('routine budget advice', () => {
 });
 
 describe('routines application', () => {
+  it('pauses every running routine in one gesture, and only those', async () => {
+    mocks.get.mockResolvedValue(list([]));
+    mocks.post.mockResolvedValue({});
+    const state = component();
+    state.agentRoutines = [{ id: 'a', status: 'active' }, { id: 'b', status: 'disabled' }, { id: 'c', status: 'active' }];
+    await state.pauseAllRoutines();
+    expect(mocks.post.mock.calls.map(([path]) => path)).toEqual(['/missions/triggers/a/pause', '/missions/triggers/c/pause']);
+    expect(state.routineBusy).toBe(false);
+  });
+
   it('calls only the Agent engine, never the old watch', async () => {
     mocks.get.mockImplementation(() => Promise.resolve(list([])));
     const state = component();
