@@ -18,6 +18,8 @@ const edgePort = (edge) => edge?.port || 'next';
 
 const liveOutgoingEdges = (run, node, step, outgoing, visited = null, looped = null) => {
   if (step?.status === 'skipped') return [];
+  // An « If » still ahead whose question is already answered (audit 22/12): only the way it will take is to come.
+  if (!step?.status && node?.expects) return outgoing.filter((edge) => edgePort(edge) === node.expects);
   if (step?.status === 'done') {
     if (step.port) {
       const isContainer = ['together', 'each', 'share'].includes(node?.type);
@@ -194,8 +196,10 @@ export function liveReadingOrder(run) {
 
   // Cluster by phase in first-seen topological order so each phase stays contiguous.
   const phases = new Map();
+  let key = '';
   onPathNodes.forEach((node) => {
-    const key = (node.config?.phase || '').trim().toLowerCase();
+    // A block without a phase stays in the one it follows (audit 22/12), instead of a group of its own.
+    key = (node.config?.phase || '').trim().toLowerCase() || key;
     phases.set(key, [...(phases.get(key) || []), node]);
   });
   const orderedOnPath = [...phases.values()].flat();
@@ -229,10 +233,10 @@ export function runPhases(items, run = null) {
     const title = String(item.node?.item || item.node?.config?.phase || '').trim();
     const norm = title.toLowerCase();
     const prev = rawPhases.at(-1);
-    if (prev && prev.norm === norm) {
+    if (prev && (prev.norm === norm || (!norm && !prev.each))) {
       prev.items.push(item);
     } else {
-      rawPhases.push({ norm, title, items: [item] });
+      rawPhases.push({ norm, title, each: Boolean(item.node?.item), items: [item] });
     }
   });
 
@@ -259,7 +263,7 @@ export function runPhases(items, run = null) {
   const activeIdx = phases.findIndex((phase) => ['blocked', 'active'].includes(phase.status));
   const activePhaseIndex = activeIdx >= 0
     ? activeIdx
-    : (run?.status === 'done' && phases.length > 0 ? phases.length - 1 : 0);
+    : (run?.status === 'done' && phases.length > 0 ? phases.length - 1 : Math.max(0, phases.findIndex((phase) => phase.status !== 'done')));
 
   return {
     phases,
@@ -538,11 +542,16 @@ export const folderProcesses = (initialFolderId) => ({
     return runPhases(this.steps(run), run);
   },
 
-  /** The step waits for the person reading: said plainly, as « À vous » (screen 19). */
-  mine(item) {
+  /** The step is in the reader's hands: theirs to answer, or theirs to follow when someone outside has the answer. */
+  given(item) {
     const step = item.step;
     if (item.node?.type === 'agent' && !step?.asking) return false;
     return step?.status === 'active' && (step.assignee === this.me || (step.assignees || []).includes(this.me));
+  },
+
+  /** The step waits for the person reading: said plainly, as « À vous » (screen 19). Never an answer only a client has. */
+  mine(item) {
+    return item.node?.type !== 'client' && this.given(item);
   },
 
   dot(item) {
@@ -565,6 +574,34 @@ export const folderProcesses = (initialFolderId) => ({
     const label = this.stepLabel(item);
     const when = dueLater(item.step) ? __('Yours, due on :date', { ':date': shortDay(item.step.due_at) }) : p__('process', 'Yours, now');
     return [when, plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
+  },
+
+  /** The phase under way (audit 22/12): said instead of a step count, whose total moves with each choice. */
+  phaseName(run) {
+    if (!run || !['active', 'blocked'].includes(run.status)) return '';
+    const info = this.phasesInfo(run);
+    return info.phases[info.activePhaseIndex]?.title || '';
+  },
+
+  /** What the card in the thread says under the run's name. */
+  cardLine(run) {
+    const phase = this.phaseName(run);
+    if (!phase) return this.summaryLine(run);
+    return [run.status === 'blocked' ? this.runLabel(run) : '', phase].filter(Boolean).join(' · ');
+  },
+
+  /**
+   * What the run has produced so far, the latest first: its Agents' reports and files, its steps' documents. The
+   * report a step already shows on its own is left out.
+   */
+  stepDocuments(run, item) {
+    const seen = new Set([item?.step?.prior_report?.id]);
+    return [...(run?.history || [])].reverse().flatMap((entry) => {
+      const step = run.steps?.[entry.node];
+      const node = (run.nodes || []).find((one) => one.id === entry.node);
+      const own = step?.document_id && node ? [{ id: step.document_id, title: this.title(node) }] : [];
+      return [...(step?.report?.deliverables || []), ...own];
+    }).filter((row) => row?.id && !seen.has(row.id) && seen.add(row.id)).slice(0, 8);
   },
 
   /** Compact progress summary line for the Chat thread and right side pane. */
@@ -604,7 +641,7 @@ export const folderProcesses = (initialFolderId) => ({
   runWaitsForMe(run) {
     if (!run || run.status !== 'active') return false;
     return this.phasesInfo(run).onPath.some((item) => (
-      this.mine(item)
+      this.given(item)
       || ((item.step?.missing_access || []).length > 0 && run.launcher_id === this.me)
       || (item.node.type === 'client' && item.step?.status === 'active' && run.launcher_id === this.me)
     ));
@@ -792,7 +829,7 @@ export const folderProcesses = (initialFolderId) => ({
       const rawNote = (this.reasons[run.id + nodeId] || '').trim();
       const canRefuse = (run.edges || []).some((edge) => edge.from === nodeId && edge.port === 'refused');
       const finalAnswer = answer === 'refused' && !canRefuse ? 'no' : answer;
-      const note = answer === 'refused' && !canRefuse && !rawNote ? __('The client said no') : rawNote;
+      const note = answer === 'refused' && !canRefuse && !rawNote ? p__('button', 'Answer: no') : rawNote;
       await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer: finalAnswer, note }, { errorHandler: false });
       this.forgetAnswer(run, nodeId);
       await this.load();
@@ -1080,6 +1117,10 @@ export const folderProcesses = (initialFolderId) => ({
         ? __('Approved, noted by :name', { ':name': step.answer.by })
         : __('Changes asked, noted by :name', { ':name': step.answer.by });
     }
+    // What was answered (audit 22/12): « Done » forgot the reader's own choice.
+    const picked = item.node.type === 'choice' && item.node.config?.options?.[Number(String(step.port || '').replace('option-', ''))];
+    if (picked) return __('Answer: :answer', { ':answer': picked });
+    if (item.node.type === 'designate' && step.designated) return __('Assigned to :name', { ':name': step.designated });
     if (step.port === 'yes') return p__('process', 'Approved');
     if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
     return p__('process', 'Done');
@@ -1146,6 +1187,22 @@ export const folderProcesses = (initialFolderId) => ({
     return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000));
   },
 });
+
+// An Agent at work moves the run by itself. Any other step waits for someone, whose answer is told by an event here.
+const movesAlone = (run) => Object.entries(run.steps || {}).some(([id, step]) => step?.status === 'active' && !step.asking
+  && step.agent_state !== 'waiting' && (run.nodes || []).find((node) => node.id === id)?.type === 'agent');
+
+/** Reads a run again while the page is looked at: often while it moves alone, once a minute otherwise (audit 22/12). */
+const watchRun = (view, often) => {
+  let read = Date.now();
+  return setInterval(() => {
+    const run = view.run;
+    if (document.visibilityState !== 'visible' || !run || view.isPast(run)) return;
+    if (!movesAlone(run) && Date.now() - read < 60000) return;
+    read = Date.now();
+    view.load();
+  }, often);
+};
 
 /**
  * A workflow launched from the Chat (lot 11.1 of « Projets », unified UX PR 2): speaks as a peer participant with one
@@ -1215,9 +1272,7 @@ export const workflowCard = (part, folded = false) => {
       };
       window.addEventListener('process-run-updated', this._onRunUpdated);
       // Read again while it runs and the page is looked at: a step done elsewhere shows here.
-      this.timer = setInterval(() => {
-        if (document.visibilityState === 'visible' && this.run && !this.isPast(this.run)) this.load();
-      }, 10000);
+      this.timer = watchRun(this, 10000);
     },
 
     destroy() {
@@ -1239,12 +1294,12 @@ export const workflowCard = (part, folded = false) => {
       if (run?.status === 'blocked' && item.step?.status === 'blocked') return true;
       if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
       if ((item.step?.missing_access || []).length > 0 && run.launcher_id === this.me) return true;
-      const theirs = this.mine(item) || this.stands(run, item);
+      const theirs = this.given(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)
         // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
         || (['document', 'meeting', 'present'].includes(item.node.type) && theirs)
-        || (item.node.type === 'client' && (this.mine(item) || run.launcher_id === this.me))
+        || (item.node.type === 'client' && (this.given(item) || run.launcher_id === this.me))
         || (Boolean(item.node.config?.optional) && theirs);
     },
 
@@ -1254,7 +1309,21 @@ export const workflowCard = (part, folded = false) => {
       return this.phasesInfo(run).onPath.filter((item) => (
         this.actionable(item)
         || (run.status === 'active' && item.node.type === 'task' && this.mine(item) && Boolean(this.stepTask(item)))
-      )).sort((left, right) => Number(dueLater(left.step)) - Number(dueLater(right.step)));
+      )).sort((left, right) => (Number(left.node.type === 'client') - Number(right.node.type === 'client'))
+        || (Number(dueLater(left.step)) - Number(dueLater(right.step))));
+    },
+
+    /** Every step shown waits for someone outside: nothing to do yet but note their answer. */
+    waitsOutside(run) {
+      const items = this.yourTurnItems(run);
+      return items.length > 0 && items.every((item) => item.node.type === 'client' && item.step?.status === 'active');
+    },
+
+    /** « À vous : … », or who the answer is awaited from, since when, and the next reminder. */
+    turnLabel(run) {
+      const first = this.yourTurnItems(run)[0];
+      if (!first) return '';
+      return this.waitsOutside(run) ? this.stateLabel(first) : __('Your turn: :step', { ':step': this.title(first.node) });
     },
 
     /** Stop the process (truthfully confirms that open tasks are cancelled, without a delete trash icon). */
@@ -1301,9 +1370,7 @@ export const processSidePane = (initialTarget = null) => {
         if (event.detail?.runId === this.runId) this.load();
       };
       window.addEventListener('process-run-updated', this._onRunUpdated);
-      this.timer = setInterval(() => {
-        if (document.visibilityState === 'visible' && this.run && !this.isPast(this.run)) this.load();
-      }, 20000);
+      this.timer = watchRun(this, 20000);
     },
 
     destroy() {

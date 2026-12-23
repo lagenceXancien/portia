@@ -613,7 +613,7 @@ test('The client answer received outside Portia is noted in the folder', async (
   await expect(run).toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
   await run.getByPlaceholder('Note (facultatif)').fill('Trop cher, au téléphone');
   await run.screenshot({ path: 'test-results/processes/42-avis-hors-portia.png' });
-  await run.getByRole('button', { name: 'Le client demande des changements' }).click();
+  await run.getByRole('button', { name: 'Réponse : changements demandés' }).click();
   await expect(run).not.toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
   const phases = await openPhases(page);
   await expect(phases).toContainText('Modifications demandées, notées par', { timeout: 30000 });

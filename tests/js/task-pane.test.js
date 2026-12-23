@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { approvalOf, isDecision, isLate, isQuestion, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
 
 describe('task card (lot 1, 09/11)', () => {
@@ -182,5 +182,31 @@ describe('an approval an Agent working alone asks for (verrou 1, 07/12)', () => 
         expect(approvalOf(task)).toEqual({ action: 'HubSpot · Create contact', details: ['firstname : Awa', 'lastname : Koné'] });
         expect(questionRows(task)).toEqual([]);
         expect(approvalOf({ metadata: { agent_question: { question: 'Où ?' } } })).toBeNull();
+    });
+});
+
+describe('a task whose step ended elsewhere (audit 22/12)', async () => {
+    const { default: api } = await import('../../resources/assets/js/app/api');
+    const { default: Alpine } = await import('alpinejs');
+    const { taskPaneView } = await import('../../resources/assets/js/app/task-pane.js');
+
+    it('is read again when its run moves, and shown as over only once it closed', async () => {
+        const data = vi.spyOn(Alpine, 'data').mockImplementation(() => {});
+        taskPaneView();
+        const pane = data.mock.calls.findLast(([name]) => name === 'taskPane')[1]();
+        const task = { id: 't', status: 'todo', title: 'Kick-off', metadata: { process_run: 'r', process_node: 'n', process_kind: 'meeting' } };
+        vi.stubGlobal('sidebar', { isOpen: () => true });
+        const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { ...task } });
+        pane.fill(task);
+        pane.model.title = 'En cours de saisie';
+        await pane.followRun('other');
+        expect(get).not.toHaveBeenCalled();
+        await pane.followRun('r');
+        expect(pane.model.title).toBe('En cours de saisie');
+        get.mockResolvedValue({ data: { ...task, status: 'cancelled' } });
+        await pane.followRun('r');
+        expect([pane.task.status, pane.stepOver()]).toEqual(['cancelled', true]);
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
     });
 });
