@@ -50,6 +50,8 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      # The server's clone still points at lagenceX/, which no longer exists: GitHub
+      # then asks for a login. The public address needs none.
       - name: Déployer sur le VPS (169.58.241.95)
         shell: bash
         run: |
@@ -60,7 +62,7 @@ jobs:
             -o ServerAliveInterval=15 \
             -o ServerAliveCountMax=20 \
             "$VPS_USER@$VPS_HOST" \
-            "/usr/local/bin/deploy-portia-vps.sh '$TARGET_BRANCH'"
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/lagenceXancien/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/lagenceX/ /usr/local/bin/deploy-portia-vps.sh '$TARGET_BRANCH'"
 
       - name: Nettoyer la clé SSH
         if: ${{ always() }}
