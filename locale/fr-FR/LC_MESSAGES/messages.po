@@ -2452,11 +2452,11 @@ msgstr "Souvenez-vous de vos préférences et de l'historique des conversations"
 #: /resources/views/snippets/supercharged.twig:62
 msgctxt "heading"
 msgid "Supercharged"
-msgstr "Suralimenté"
+msgstr "Outils disponibles"
 
 #: /resources/views/snippets/supercharged.twig:70
 msgid "Supercharged models can use powerful tools to provide you with the most accurate and up-to-date responses."
-msgstr "Les modèles suralimentés peuvent utiliser des outils puissants pour vous fournir des réponses les plus précises et à jour."
+msgstr "Ces modèles peuvent se servir d’outils, comme la recherche sur le web, pour des réponses plus précises et à jour."
 
 #: /resources/views/snippets/supercharged.twig:102
 msgid "Upgrade to use this feature"
@@ -3704,7 +3704,7 @@ msgstr "Peut analyser des images"
 #: /resources/views/templates/app/models.twig:78
 #: /resources/views/templates/app/models.twig:257
 msgid "Supercharged"
-msgstr "Suralimenté"
+msgstr "Outils disponibles"
 
 #: /resources/views/snippets/admin/model.twig:79
 #: /resources/views/snippets/chat/editor-modals.twig:53
@@ -19502,7 +19502,7 @@ msgstr ""
 
 msgctxt "input-value"
 msgid "Project folder"
-msgstr "Dossier projet"
+msgstr "Projet"
 
 #: /resources/views/templates/app/work-folders.twig:375
 msgctxt "label"
@@ -25407,7 +25407,7 @@ msgstr "Mettre à niveau"
 #: resources/views/snippets/cards/artifact.twig:20
 msgctxt "label"
 msgid "Subject:"
-msgstr "Sujet :"
+msgstr "Objet :"
 
 #: resources/views/snippets/cards/artifact.twig:47
 #: resources/views/snippets/cards/media.twig:37
@@ -33565,7 +33565,7 @@ msgid "Loading folder..."
 msgstr "Chargement du dossier..."
 
 msgid "Project folder"
-msgstr "Dossier projet"
+msgstr "Projet"
 
 msgid "Select a work folder first."
 msgstr "Sélectionnez d’abord un dossier de travail."
@@ -55619,3 +55619,42 @@ msgstr "Référent"
 msgctxt "label"
 msgid "End date"
 msgstr "Date de fin"
+
+msgid "You gave no end date: the one above is Portia’s, and you can renew the Routine when it comes."
+msgstr "Vous n’avez pas donné de date de fin : celle ci-dessus vient de Portia, et vous pourrez renouveler la Routine à cette date."
+
+msgid "You gave no budget: this one is a safety limit, not a price. Change it as you like."
+msgstr "Vous n’avez pas donné de budget : celui-ci est une limite de sécurité, pas un prix. Changez-le comme vous voulez."
+
+msgid "Text copied: paste it into the message that opens."
+msgstr "Texte copié : collez-le dans le message qui s’ouvre."
+
+msgid "Open in Video Studio"
+msgstr "Ouvrir dans le Studio Vidéo"
+
+msgid "Open in Image Studio"
+msgstr "Ouvrir dans le Studio Image"
+
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+msgid "text to paste"
+msgstr "texte à coller"
+
+msgid "What was asked of the model"
+msgstr "Description envoyée au modèle"
+
+msgid "Your message will be sent again, for a new answer. The earlier one stays: the arrows under the message bring it back."
+msgstr "Votre message sera renvoyé, pour une nouvelle réponse. L’ancien reste : les flèches sous le message permettent d’y revenir."
+
+msgid "Prepares your message: nothing is sent yet"
+msgstr "Prépare votre message : rien n’est encore envoyé"
+
+msgid "Answer this question to go on."
+msgstr "Répondez à cette question pour continuer."
+
+msgid "Give the date of the meeting to confirm the presentation."
+msgstr "Indiquez la date de la réunion pour confirmer la présentation."
+
+msgid "Answer “:label” to go on."
+msgstr "Répondez à « :label » pour continuer."
