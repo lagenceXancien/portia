@@ -340,6 +340,7 @@ export function taskPaneView() {
         reassignPerson: '',
         shareRows: [{ title: '', person: '' }, { title: '', person: '' }],
         askValues: {},
+        askMissing: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
         // An Agent's questions (17/11): what the person picks and writes, per question.
@@ -406,6 +407,7 @@ export function taskPaneView() {
             this.reassignPerson = '';
             this.shareRows = [{ title: '', person: '' }, { title: '', person: '' }];
             this.askValues = {};
+            this.askMissing = '';
             this.agentExtraBudget = '';
 
             if (targetAlertId) {
@@ -785,6 +787,12 @@ export function taskPaneView() {
 
         async submitAsk() {
             if (!this.task) {
+                return;
+            }
+            // The empty question is marked where it stands: the server's refusal only shows as a floating message.
+            this.askMissing = (this.task.metadata?.process_questions || [])
+                .find((question) => !String(this.askValues[question.label] || '').trim())?.label || '';
+            if (this.askMissing) {
                 return;
             }
             await this.answer('fill', { answers: { ...(this.askValues || {}) } });

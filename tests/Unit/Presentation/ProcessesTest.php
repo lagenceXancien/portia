@@ -1503,7 +1503,8 @@ final class ProcessesTest extends TestCase
         try {
             $runs->fill($run, 'budget', $owner, []);
             self::fail('An answer is missing.');
-        } catch (ValidationException) {
+        } catch (ValidationException $missing) {
+            self::assertStringNotContainsString('launch', $missing->getMessage());
         }
         $run = $runs->fill($run, 'budget', $owner, ['budget validé' => 'yes']);
         self::assertSame([['label' => 'Budget validé', 'type' => 'yesno', 'value' => 'yes']], $run['payload']['answers']);

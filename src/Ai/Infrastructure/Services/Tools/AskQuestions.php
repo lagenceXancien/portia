@@ -86,8 +86,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                             ],
                             'question' => [
                                 'type' => 'string',
-                                'description' => 'The question, phrased in the '
-                                    . 'language of the conversation.',
+                                'description' => 'A full question ending with a question mark, in the '
+                                    . 'language of the conversation; a process\'s launch question keeps its '
+                                    . 'label. Never add the expected format, such as « (YYYY-MM-DD) ».',
                             ],
                             'multiple' => [
                                 'type' => 'boolean',
@@ -102,6 +103,13 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                                     . '"Something else" answer alongside the '
                                     . 'options. False only when the options '
                                     . 'are genuinely exhaustive.',
+                            ],
+                            'type' => [
+                                'type' => 'string',
+                                'enum' => ['text', 'date'],
+                                'description' => '"date" when the answer is a calendar day: the person picks it '
+                                    . 'in a calendar (options=[], allow_other=true) and you receive YYYY-MM-DD. '
+                                    . 'Otherwise "text" or nothing.',
                             ],
                             'options' => [
                                 'type' => 'array',
@@ -215,7 +223,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
           questions that expect a specific value (a client name, contact, URL,
           date, or free-form brief), pass "options": [] and "allow_other": true
           so the user gets a direct text field — never invent a dummy option
-          telling them to type in "Other".
+          telling them to type in "Other". When that value is a day, also set
+          "type" to "date": the field becomes a calendar, so never write the
+          expected format in the question.
         - Give an option a "description" whenever a short line adds real
           information — what picking it would mean for the result. A label like
           "Drama" explains itself and can go without; anything a user could

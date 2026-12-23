@@ -1607,6 +1607,15 @@ export function agentThread() {
       return this.result?.status === 'unavailable' ? friendlyError({ code: this.result.reason }) : '';
     },
 
+    /** The end date and the limit nobody asked for, said as such before turning on. */
+    defaultsNote() {
+      const defaults = this.result?.defaults || [];
+      return [
+        defaults.includes('until') && this.proposal?.every !== 'once' && __('You gave no end date: the one above is Portia’s, and you can renew the Routine when it comes.'),
+        defaults.includes('budget') && __('You gave no budget: this one is a safety limit, not a price. Change it as you like.'),
+      ].filter(Boolean).join(' ');
+    },
+
     budgetValid() {
       const budget = Number(this.budget);
       return Number.isFinite(budget) && budget > 0;

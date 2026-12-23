@@ -15,7 +15,7 @@
 
 	<div class="flex h-11 shrink-0 items-center gap-2.5 border-b border-line-dimmed bg-(--duet-card-inset) px-3.5">
 		{# An email leads with its subject, because that is what the reader is
-		   about to send — the title is the subject line. #}
+		   about to send. #}
 		<template x-if="isEmail">
 			<span class="shrink-0 text-xs text-content-dimmed">{{ p__('label', 'Subject:') }}</span>
 		</template>
@@ -27,7 +27,7 @@
 		</template>
 
 		<h3 class="min-w-0 truncate text-[13.5px] font-medium text-content"
-			x-text="card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h3>
+			x-text="(isEmail && mailSubject) || card.title || (card.pending ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h3>
 
 		<div class="ms-auto flex shrink-0 items-center gap-1">
 			<template x-if="card.pending">
@@ -43,7 +43,7 @@
 					{{ p__('button', 'Copy') }}
 				</button>
 
-				<div class="relative" @click.outside="menuOpen = false">
+				<div class="relative" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 					<button type="button"
 						class="button button-outline button-sm h-7 rounded-lg rounded-s-none -ms-px w-7 px-0"
 						aria-label="{{ p__('label', 'More') }}"
@@ -53,15 +53,15 @@
 
 					<ul class="menu max-w-72" :data-open="menuOpen ? true : null">
 						{# Each opens a compose window with the draft filled in;
-						   the user sends it themselves. A provider drops off
-						   the list once the draft is longer than its compose
-						   URL can carry, rather than handing over a silently
-						   truncated email. #}
+						   the user sends it themselves. A draft longer than the
+						   provider's compose URL opens with its subject, its text
+						   on the clipboard, never silently truncated. #}
 						<template x-for="target in mailTargets" :key="target.key">
 							<li>
-								<button type="button" class="menu-item w-full" @click="openMail(target.url)">
+								<button type="button" class="menu-item w-full" @click="openMail(target)">
 									<i class="ti ti-mail"></i>
 									<span x-text="target.label"></span>
+									<span class="ms-auto text-xs text-content-dimmed" x-show="target.paste">{{ __('text to paste') }}</span>
 								</button>
 							</li>
 						</template>

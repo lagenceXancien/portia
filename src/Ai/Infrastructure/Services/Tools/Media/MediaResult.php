@@ -65,7 +65,7 @@ final class MediaResult
         }
 
         $payload['message'] = $output
-            ? 'The image is shown in the conversation, under your reply. Say '
+            ? 'The image is shown in the conversation. Say '
             . 'in one line what you made. Do not restate the prompt, describe '
             . 'the image at length, or print its URL.'
             : 'The image is still being generated and will appear in the '
@@ -108,7 +108,7 @@ final class MediaResult
         }
 
         $payload['message'] = $output
-            ? 'The video is shown in the conversation, under your reply. Say '
+            ? 'The video is shown in the conversation. Say '
             . 'in one line what you made.'
             : 'The video is being generated and will appear in the '
             . 'conversation on its own when it is ready. Video takes a few '
@@ -133,7 +133,7 @@ final class MediaResult
             'voice' => $voice->getName()->value,
             'model' => $voice->getModel()->value,
             'url' => $output->getUrl()->value,
-            'message' => 'The audio is in the conversation, under your reply, '
+            'message' => 'The audio is in the conversation, '
                 . 'with a player. Say in one line what you read and in whose '
                 . 'voice. Do not print the text again -- it was just spoken -- '
                 . 'and do not offer a link.',
@@ -152,7 +152,7 @@ final class MediaResult
             'title' => $composition->getTitle()->value,
             'model' => $composition->getModel()->value,
             'url' => $composition->getOutputFile()->getUrl()->value,
-            'message' => 'The audio is in the conversation, under your reply, with a player. Say in one line '
+            'message' => 'The audio is in the conversation, with a player. Say in one line '
                 . 'what you made. Do not offer a link.',
         ]);
     }

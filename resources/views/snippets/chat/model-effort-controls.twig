@@ -19,8 +19,7 @@
 	}"
 	x-effect="panel !== 'model' && (more = false)"
 	@click.outside="panel = null"
-	@keydown.escape.window="panel && (panel = null)"
-	@chat-open-model-menu.window="placeHeaderMenu(); panel = 'model'; more = false">
+	@keydown.escape.window="panel && (panel = null)">
 
 	<template x-if="adapter && !attachmentsExpanded">
 		<div class="relative min-w-0 avata-composer-popover-anchor" @keydown.window="pickFeatured($event)">
@@ -32,7 +31,7 @@
 					<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
 						<li>
 							<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-								<span class="truncate" x-text="m.model.name"></span>
+								<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 								<template x-if="m.model.key === config.model">
 									<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 								</template>
@@ -77,7 +76,7 @@
 					<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
 						<li>
 							<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-								<span class="truncate" x-text="m.model.name"></span>
+								<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 								<template x-if="m.model.key === config.model">
 									<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 								</template>

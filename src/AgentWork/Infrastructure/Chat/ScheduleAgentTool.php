@@ -76,7 +76,8 @@ final class ScheduleAgentTool implements MessageContextToolInterface
                 ],
                 'until' => [
                     'type' => 'string',
-                    'description' => 'Optional last day, YYYY-MM-DD. Leave it out for 90 days; at most one year.',
+                    'description' => 'Only when the person gave an end: the last day, YYYY-MM-DD, at most one year. '
+                        . 'Never choose one yourself; without it, the automation runs for 90 days.',
                 ],
                 'budget_credits' => [
                     'type' => 'number',

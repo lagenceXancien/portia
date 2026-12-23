@@ -15,7 +15,7 @@
 	<div class="z-30 overflow-y-auto menu min-w-64 end-0 start-auto" x-ref="createMenu" role="menu" @click="$el.removeAttribute('data-open')">
 		{# What one creates: the first view. #}
 		<div x-show="!sub">
-			<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Create') }}</div>
+			<div class="px-2.5 pt-1.5 pb-1 text-xs font-medium text-content-dimmed">{{ p__('heading', 'Create') }}</div>
 			<ul>
 				{% for tool in project_create %}
 					<li>

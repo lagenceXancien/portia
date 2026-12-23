@@ -165,8 +165,23 @@
 		{# Agent's own answer and deliverables, styled in the exact Claude Duet assistant grey bubble. #}
 		<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
 			<template x-for="part in group.answer" :key="part.id">
-				<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
-					<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+				{# Its own toolbar: the message's one sits on Portia's bubble above and copies Portia's words (audit, 22/12). #}
+				<div class="relative duet-agent-answer" x-data="{ copied: false }">
+					<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+						<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+					</div>
+					<template x-if="(part.text || '').trim() && !{{ ref }}.isProcessing && ownText({{ ref }}).trim()">
+					<div class="duet-floating-actions" data-testid="agent-answer-actions">
+						<button type="button" class="duet-floating-btn" @click="copy({ content: part.text }); copied = true; setTimeout(() => copied = false, 1500)"
+							aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+							<i class="ti text-[15px] leading-none" :class="copied ? 'ti-check text-success' : 'ti-copy'" aria-hidden="true"></i>
+						</button>
+						<button type="button" class="duet-floating-btn" x-show="typeof replyToMessage === 'function'" @click="replyToMessage({ content: part.text })"
+							aria-label="{{ p__('button', 'Reply') }}" x-tooltip.raw="{{ p__('button', 'Reply') }}">
+							<i class="ti ti-corner-up-left text-[15px] leading-none" aria-hidden="true"></i>
+						</button>
+					</div>
+					</template>
 				</div>
 			</template>
 
@@ -188,7 +203,7 @@
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
 							<div class="duet-doc-card overflow-visible group/deliv"
 								x-data="{ menuOpen: false, get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }"
-								@click.outside="menuOpen = false">
+								@click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 								<button type="button" class="duet-doc-card-trigger" @click="openDeliverable(file)">
 									<div class="duet-doc-preview rounded-t-[15px]" aria-hidden="true">
 										<template x-if="file.object == 'image_file'">

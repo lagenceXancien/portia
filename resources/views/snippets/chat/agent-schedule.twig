@@ -39,7 +39,7 @@
 				</div>
 				<template x-if="rhythm()">
 					<div>
-						<dt class="text-content-dimmed">{{ __('Schedule') }}</dt>
+						<dt class="text-content-dimmed">{{ p__('label', 'Frequency') }}</dt>
 						<dd class="font-medium text-content mt-0.5" x-text="rhythm()"></dd>
 					</div>
 				</template>
@@ -65,6 +65,7 @@
 
 			<template x-if="proposal?.status === 'active'">
 				<div class="flex flex-col gap-2.5">
+					<p class="text-xs text-content-dimmed" x-show="defaultsNote()" x-text="defaultsNote()" data-testid="agent-schedule-defaults"></p>
 					<p class="flex gap-2 items-start text-xs text-alert" role="note"><i class="mt-0.5 ti ti-alert-triangle" aria-hidden="true"></i>{{ __('The Agent works without asking you during runs, including when its tools write or send something.') }}</p>
 					<p class="text-xs text-content-dimmed">{{ __('It will work without you. Each run opens its own conversation, which you’ll find in Routines along with its settings.') }}</p>
 					<div class="chat-card-actions">

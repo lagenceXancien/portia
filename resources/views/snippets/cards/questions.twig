@@ -5,8 +5,8 @@
 	- `call` with no result — interactive 484px popover card, 1 question at a time client-side
 	  (horizontal clickable pills for concise choices, press rows when options have descriptions),
 	  while keeping the 44px composer always visible below.
-	- a result — compact Duet grey resolved pill + quiet centered receipt ("Vous avez choisi …")
-	  + discreet "See details" toggle expanding the full Q -> A summary.
+	- a result — compact Duet grey resolved pill; one question: a quiet centered receipt ("Vous avez
+	  choisi …"); several: each question with its answer, open, since « Non · Oui » says nothing alone.
 #}
 
 {# Pending: the user still has to answer. #}
@@ -103,9 +103,9 @@
 		<template x-if="current.allow_other || isFreeTextOnly">
 			<label data-testid="questions-free-text"
 				class="duet-ask-inset flex gap-2 items-center cursor-text transition-shadow focus-within:ring-1 focus-within:ring-duet-link/50">
-				<i class="ti ti-pencil text-xs shrink-0 text-content-dimmed" aria-hidden="true"></i>
+				<i class="ti text-xs shrink-0 text-content-dimmed" :class="isDate ? 'ti-calendar' : 'ti-pencil'" aria-hidden="true"></i>
 
-				<input type="text" x-ref="freeTextInput" x-model="other" @input="onOtherInput($event.target.value)"
+				<input :type="isDate ? 'date' : 'text'" x-ref="freeTextInput" x-model="other" @input="onOtherInput($event.target.value)" :aria-label="current.question"
 					class="block p-0 w-full min-w-0 text-[13.5px] bg-transparent border-none grow outline-none focus:ring-0 placeholder:text-content-dimmed text-content"
 					:placeholder="isFreeTextOnly ? {{ __('Your answer...')|json_encode|e('html_attr') }} : {{ __('Something else...')|json_encode|e('html_attr') }}">
 			</label>
@@ -136,7 +136,7 @@
 		</template>
 
 		<template x-if="!isDeclined(group.part)">
-			<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, get rows() { return summarize(group.part) || []; }, get receipt() { const answers = this.rows.map(r => r.answer).filter(Boolean); return answers.length ? answers.join(' · ') : ''; } }">
+			<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, get rows() { return summarize(group.part) || []; }, get receipt() { return this.rows.length === 1 ? this.rows[0].answer : ''; } }" x-init="expanded = rows.length > 1">
 				<div class="flex flex-wrap items-center gap-2">
 					<span class="duet-resolved-pill">
 						<i class="ti ti-check text-sm text-duet-review shrink-0" aria-hidden="true"></i>

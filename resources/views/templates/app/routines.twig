@@ -113,13 +113,13 @@
           </div>
           <template x-if="!isFiltered">
             <div class="flex flex-col gap-6">
-              <h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-show="routineTemplates?.length">{{ p__('heading', 'Templates') }}</h3>
+              <h3 class="text-xs font-medium text-content-dimmed" x-show="routineTemplates?.length">{{ p__('heading', 'Templates') }}</h3>
               <div class="-mx-3">{{ templates_grid }}</div>
             </div>
           </template>
         </div>
 
-        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed group-data-[state=empty]/list:hidden">
+        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3.5 pb-1 text-xs font-medium text-content-dimmed group-data-[state=empty]/list:hidden">
           <div class="col-span-6 ps-[50px]">{{ p__('label', 'Routine') }}</div>
           <div class="col-span-2">{{ p__('label', 'State') }}</div>
           <div class="col-span-3">{{ p__('label', 'Next run') }}</div>

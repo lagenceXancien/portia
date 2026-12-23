@@ -815,8 +815,9 @@
     @apply inline-flex items-center gap-2 rounded-full border border-line-dimmed bg-main px-4 text-sm font-medium text-content shadow-lg shadow-content/10;
     position: fixed;
     inset-inline-end: 1rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-    z-index: 55;
+    /* Above the phone's navigation bar (sections/bottom-bar.twig, 4rem). */
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
     height: 2.75rem;
   }
 

@@ -124,9 +124,10 @@
 					</div>
 				</template>
 
-				{# The step(s) waiting for whoever reads, with their gestures (unfolded cleanly on demand). #}
+				{# The step(s) waiting for whoever reads, with their gestures (unfolded cleanly on demand).
+				   On a phone they open above the line, which stays under the thumb that folds them again. #}
 				<template x-if="actionsOpen && yourTurnItems(run).length > 0">
-					<div class="{{ isDocked ? 'max-h-[38vh] overflow-y-auto scrollbar-hairline bg-(--duet-popover)' : '' }} flex flex-col text-sm">
+					<div class="{{ isDocked ? 'max-h-[38vh] max-sm:max-h-[26vh] max-sm:order-first overflow-y-auto scrollbar-hairline bg-(--duet-popover)' : '' }} flex flex-col text-sm">
 						<template x-for="item in yourTurnItems(run)" :key="item.node.id">
 							<section class="flex flex-col gap-2.5 px-4 py-3.5 border-t border-line-dimmed" data-testid="workflow-step-yours" :aria-label="title(item.node)">
 								<div class="flex flex-wrap gap-2 items-center min-w-0">
