@@ -51,7 +51,7 @@
 						<span class="min-w-0 truncate grow" x-text="item.text" x-tooltip="item.text"></span>
 						<span class="badge badge-alert shrink-0" x-show="item.commandKey">{{ __('Agent · sending to check') }}</span>
 						<span class="badge badge-alert shrink-0" x-show="item.chatKey">{{ __('Chat · sending to check') }}</span>
-						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
+						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey" x-text="agentWorking ? '{{ __('Chat after the work')|e('js') }}' : '{{ __('Leaves after this answer')|e('js') }}'"></span>
 						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
 							<button type="button" class="{{ composer_icon_button }}" @click="sendQueuedNow(item)" :aria-label="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'" x-tooltip="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'"><i class="ti ti-corner-down-left"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="editQueued(item)" x-tooltip.raw="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>

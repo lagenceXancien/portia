@@ -55632,6 +55632,9 @@ msgstr "Il ne reprend que si vous augmentez son budget."
 msgid "Portia is finishing its answer: send again in a moment."
 msgstr "Portia termine sa réponse : renvoyez dans un instant."
 
+msgid "Leaves after this answer"
+msgstr "Partira après cette réponse"
+
 msgid "See the latest version"
 msgstr "Voir la dernière version"
 
