@@ -143,7 +143,7 @@
 			<template x-if="!recording && mentionMatches().length">
 				<div class="relative -mb-2 w-full h-0">
 					<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-						<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
+						<div class="px-2.5 pt-1.5 pb-1 text-xs font-medium text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
 						<ul>
 							<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
 								<li>
@@ -388,17 +388,6 @@
 								</button>
 							</li>
 
-							{% if header_model_controls|default(false) %}
-							<template x-if="adapter">
-								<li>
-									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-plus-model" @click="panel = null; $dispatch('chat-open-model-menu')">
-										<i class="ti ti-sparkles" aria-hidden="true"></i>
-										<span class="whitespace-nowrap">{{ __('Model') }}</span>
-										<span class="ms-auto max-w-28 text-xs truncate text-content-dimmed" x-text="adapter.model.name"></span>
-									</button>
-								</li>
-							</template>
-							{% endif %}
 						</ul>
 					</div>
 
@@ -617,7 +606,7 @@
 								<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-											<span class="truncate" x-text="m.model.name"></span>
+											<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 											<template x-if="m.model.key === config.model">
 												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 											</template>
@@ -658,7 +647,7 @@
 								<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-											<span class="truncate" x-text="m.model.name"></span>
+											<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 											<template x-if="m.model.key === config.model">
 												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 											</template>

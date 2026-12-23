@@ -6,6 +6,29 @@ import { __ } from '../base/translate.js';
 import { isInFlight, isFailed } from './item-state.js';
 
 /**
+ * A model's key read as a name: « fal-ai/bytedance/seedream/v5/lite/edit » → « Seedream 5 Lite ».
+ * The registry's own names are not sent with a generation.
+ */
+export function modelLabel(key) {
+    const parts = String(key || '').split('/').filter(Boolean);
+    const makers = ['fal-ai', 'bytedance', 'google', 'openai', 'blackforestlabs', 'openrouter'];
+
+    while (parts.length > 1 && (makers.includes(parts[0]) || (parts[0] === parts[1]))) {
+        parts.shift();
+    }
+
+    while (parts.length > 1 && /^(edit|lora|[a-z]+-to-[a-z]+)$/.test(parts.at(-1))) {
+        parts.pop();
+    }
+
+    return parts.join(' ').replace(/[-_]+/g, ' ')
+        .replace(/\bv(?=\d)/g, '')
+        .replace(/\bgpt\b/g, 'GPT')
+        .replace(/(^|\s)([a-z])/g, (_, space, letter) => space + letter.toUpperCase())
+        .trim();
+}
+
+/**
  * Polls the generations that have not finished, on behalf of every card on the
  * page.
  *
@@ -428,13 +451,18 @@ export function mediaCardView() {
             }
         },
 
+        /** « google/nano-banana-pro » read as a name: « Nano Banana Pro ». */
+        get modelName() {
+            return modelLabel(this.card?.model);
+        },
+
         get appLabel() {
             switch (this.card?.kind) {
-                case 'video': return __('Open in Video');
+                case 'video': return __('Open in Video Studio');
                 case 'speech': return __('Open in Voiceover');
                 case 'music': return __('Open in Music');
                 case 'transcription': return __('Open in Transcriber');
-                default: return __('Open in Imagine');
+                default: return __('Open in Image Studio');
             }
         },
 

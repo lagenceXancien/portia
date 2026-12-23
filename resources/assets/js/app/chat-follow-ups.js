@@ -48,7 +48,8 @@ export function followUpsMixin() {
                 if (this.isProcessing || this.hasActiveGeneration || this.canContinueConversation === false) {
                     return;
                 }
-                this.prompt = String(item.prompt || item.label || '').trim();
+                // What leaves is what the button says (audit, 22/12), older answers' hidden prompt included.
+                this.prompt = String(item.label || '').trim();
                 if (this.prompt) {
                     this.$nextTick(() => this.submit());
                 }
@@ -106,7 +107,7 @@ export function followUpsMixin() {
                     window.dispatchEvent(new CustomEvent('process-run-updated', {
                         detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
                     }));
-                    toast.success(__('Answer recorded.'));
+                    // No message: the thread shows the choice at once, and a floating one covered the head bar.
                 } catch (error) {
                     toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
                 } finally {

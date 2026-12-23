@@ -8,7 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
-import { normalizeMessageGroups, linkAgentMentions, linkProcessMentions, launchedWorkflowRun } from './agent-message.js';
+import { normalizeMessageGroups, quoteText, linkAgentMentions, linkProcessMentions, launchedWorkflowRun } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -1543,7 +1543,9 @@ export function chat() {
                 const picked = [...(answer.selected || [])];
 
                 if (answer.other) {
-                    picked.push(answer.other);
+                    picked.push(/^\d{4}-\d{2}-\d{2}$/.test(answer.other)
+                        ? new Date(`${answer.other}T12:00`).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+                        : answer.other);
                 }
 
                 return {
@@ -3114,6 +3116,7 @@ ${edit.text}`;
                     this.workFolderCreateName = '';
                     this.workFolderCreateOpen = false;
                     this.workFolders = [created, ...this.workFolders.filter((f) => f.id !== created.id)];
+                    window.dispatchEvent(new CustomEvent('work-folders-changed'));
                     await this.chooseWorkFolder(created);
                 }
             } catch (error) {
@@ -5906,8 +5909,16 @@ ${edit.text}`;
             this.recording = null;
         },
 
+        /** What Portia wrote itself, without the answer of an Agent it called, which has its own bubble and toolbar. */
+        ownText(message) {
+            return (message?.parts || [])
+                .filter(part => part.type === 'text' && !part.agent && !part.step)
+                .map(part => part.text ?? part.content ?? '')
+                .join('');
+        },
+
         copy(message) {
-            const content = this.messagePlainText(message);
+            const content = this.ownText(message).trim() ? this.ownText(message) : this.messagePlainText(message);
 
             if (navigator.clipboard?.writeText) {
                 navigator.clipboard.writeText(content)
@@ -6057,7 +6068,7 @@ ${edit.text}`;
         },
 
         replyToMessage(message) {
-            const raw = this.messagePlainText(message).replace(/\s+/g, ' ').trim();
+            const raw = quoteText(this.ownText(message)) || quoteText(this.messagePlainText(message));
             if (!raw) {
                 return;
             }

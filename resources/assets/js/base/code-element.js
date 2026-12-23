@@ -4,7 +4,7 @@ import '../../css/code.css';
 import { highlightCode, normalizeHighlightLanguage } from './highlight.js';
 import { __ } from './translate.js';
 
-function openFullscreenCodeModal(lang, code, highlighted) {
+function openFullscreenCodeModal(lang, code, highlighted, label) {
     const existing = document.getElementById('duet-code-fullscreen');
     if (existing) existing.remove();
 
@@ -14,7 +14,7 @@ function openFullscreenCodeModal(lang, code, highlighted) {
     overlay.className = 'duet-code-modal-backdrop';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', lang.toUpperCase());
+    overlay.setAttribute('aria-label', label.toUpperCase());
     overlay.dataset.testid = 'duet-code-fullscreen';
 
     overlay.innerHTML = `
@@ -36,7 +36,7 @@ function openFullscreenCodeModal(lang, code, highlighted) {
             </div>
         </div>
     `;
-    overlay.querySelector('.duet-code-modal-lang').textContent = lang;
+    overlay.querySelector('.duet-code-modal-lang').textContent = label;
 
     const close = () => {
         document.removeEventListener('keydown', onKey);
@@ -119,6 +119,8 @@ export class CodeElement extends HTMLElement {
 
     async render() {
         const lang = normalizeHighlightLanguage(this.language);
+        // HTML is highlighted by the « xml » grammar: the label keeps the language it was written in.
+        const label = this.escapeAttr(this.language);
         const code = this.code;
         const highlighted = await highlightCode(code, lang);
 
@@ -133,14 +135,14 @@ export class CodeElement extends HTMLElement {
 
         const actions = this.isBare
             ? ''
-            : `<div class="actions"><span class="lang">${lang}</span><div class="action-buttons"><button type="button" class="expand" data-duet-code-expand aria-label="${this.escapeAttr(__('Fullscreen'))}" title="${this.escapeAttr(__('Fullscreen'))}"><i class="ti ti-arrows-maximize" aria-hidden="true"></i><span>${__('Fullscreen')}</span></button><x-copy class="copy" data-copy="${this.escapeAttr(this.code)}" title="${this.escapeAttr(__('Copy'))}"><i class="ti ti-copy" aria-hidden="true"></i><span>${__('Copy')}</span></x-copy></div></div>`;
+            : `<div class="actions"><span class="lang">${label}</span><div class="action-buttons"><button type="button" class="expand" data-duet-code-expand aria-label="${this.escapeAttr(__('Fullscreen'))}" title="${this.escapeAttr(__('Fullscreen'))}"><i class="ti ti-arrows-maximize" aria-hidden="true"></i><span>${__('Fullscreen')}</span></button><x-copy class="copy" data-copy="${this.escapeAttr(this.code)}" title="${this.escapeAttr(__('Copy'))}"><i class="ti ti-copy" aria-hidden="true"></i><span>${__('Copy')}</span></x-copy></div></div>`;
 
         // Note: No indentation in template to avoid whitespace in <pre>
         this.innerHTML = `<pre>${actions}<div class="code-wrapper">${gutter}<code class="language-${lang} hljs">${highlighted}</code></div></pre>`;
 
         const expandBtn = this.querySelector('[data-duet-code-expand]');
         expandBtn?.addEventListener('click', () => {
-            openFullscreenCodeModal(lang, this.code, this._highlighted);
+            openFullscreenCodeModal(lang, this.code, this._highlighted, this.language);
         });
     }
 

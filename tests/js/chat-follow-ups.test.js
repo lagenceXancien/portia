@@ -75,9 +75,9 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(host.isLatestMessage({ id: 'm-1' })).toBe(false);
     expect(host.isLatestMessage({ id: 'm-2' })).toBe(true);
 
-    // 1. prompt -> fills prompt and submits
+    // 1. prompt -> sends what the button says, not the hidden prompt
     await host.executeFollowUp(items[0]);
-    expect(host.prompt).toBe('Rédige un WhatsApp court pour Maison Solène');
+    expect(host.prompt).toBe('Préparer un WhatsApp');
     expect(host.submit).toHaveBeenCalledTimes(1);
 
     // 2. reply -> prefills and dispatches chat-reply-step
@@ -119,7 +119,7 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     await host.executeFollowUp(items[7]);
     expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/choose', { node: 'n-4', option: 0 }, { errorHandler: false });
     expect(chooseSpy).toHaveBeenCalledTimes(1);
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('Answer recorded.');
+    expect(mocks.toastSuccess).not.toHaveBeenCalledWith('Answer recorded.');
   });
 
   it('wires follow-ups above the message footer, shows Agent report previews, and renders choice options as follow-up rows', () => {

@@ -33,7 +33,7 @@
 					{{ p__('button', 'Open') }}
 				</button>
 
-				<div class="relative" @click.outside="menuOpen = false">
+				<div class="relative" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 					<button type="button" class="button button-outline button-sm rounded-s-none -ms-px w-8 px-0" aria-label="{{ p__('label', 'More') }}" @click="menuOpen = !menuOpen">
 						<i class="ti ti-chevron-down"></i>
 					</button>
@@ -223,7 +223,7 @@
 			<template x-if="card.model">
 				<div>
 					<div class="text-sm font-medium">{{ p__('label', 'Model') }}</div>
-					<div class="text-xs uppercase text-content-dimmed" x-text="card.model"></div>
+					<div class="text-xs text-content-dimmed" x-text="modelName"></div>
 				</div>
 			</template>
 
@@ -262,7 +262,7 @@
 
 		<template x-if="card.prompt && card.kind !== 'transcription'">
 			<div>
-				<div class="text-sm font-medium">{{ p__('label', 'Prompt') }}</div>
+				<div class="text-sm font-medium">{{ __('What was asked of the model') }}</div>
 				<div class="text-sm text-content-dimmed line-clamp-3" x-text="card.prompt"></div>
 			</div>
 		</template>

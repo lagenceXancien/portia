@@ -150,7 +150,7 @@
 					<div class="flex flex-wrap gap-2 items-center justify-between px-1">
 						<p class="text-[11.5px] text-content-dimmed flex items-center gap-1">
 							<i class="ti ti-info-circle text-xs shrink-0" aria-hidden="true"></i>
-							<span>{{ __('Editing message creates a new branch. Switch between branches using the arrows.') }}</span>
+							<span>{{ __('Your message will be sent again, for a new answer. The earlier one stays: the arrows under the message bring it back.') }}</span>
 						</p>
 
 						<div class="flex gap-1.5 items-center ms-auto">
@@ -159,7 +159,7 @@
 							</button>
 
 							<button type="submit" :disabled="isProcessing" class="button h-7 px-3 rounded-lg text-xs font-medium">
-								{{ p__('button', 'Save') }}
+								{{ p__('button', 'Send again') }}
 							</button>
 						</div>
 					</div>
@@ -1218,7 +1218,7 @@
 					<template x-if="!{{ ref }}.silent">
 						<div class="contents">
 							{# Embedded Brainstorm / Editor direct quick-apply controls stay immediately reachable below the bubble. #}
-							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && (brainstorm || embedded)">
+							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && (brainstorm || (embedded && !{{ ref }}.parts?.some(p => p.name === 'editor_document_edit' && p.result)))">
 								<div class="flex flex-wrap gap-1.5 items-center mt-1 text-xs">
 									<template x-if="brainstorm">
 										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="button button-xs button-outline" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'">
@@ -1243,7 +1243,7 @@
 								</div>
 							</template>
 
-							{# Claude Duet floating corner toolbar pill: pinned directly to the bubble corner (assistant) or left of user bubble,
+							{# Claude Duet floating corner toolbar pill (an Agent's answer has its own, agent-call.twig): pinned directly to the bubble corner (assistant) or left of user bubble,
 							   with an invisible hover bridge so moving the cursor onto it never closes it. #}
 							<div class="duet-floating-actions"
 								data-testid="duet-floating-actions"
@@ -1352,9 +1352,12 @@
 										</ul>
 
 										<div class="avata-message-meta mt-1 pt-1.5 px-2.5 pb-1 border-t border-line-dimmed flex items-center justify-between gap-2 text-[11px] text-content-dimmed"
-											x-show="({{ ref }}.role == 'assistant' && {{ ref }}.model) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
+											x-show="({{ ref }}.role == 'assistant' && ({{ ref }}.model || Number({{ ref }}.cost) > 0)) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
 											<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 												<span class="truncate" x-text="{{ ref }}.model === 'agent' ? '{{ __('Agent')|e('js') }}' : (findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model)"></span>
+											</template>
+											<template x-if="{{ ref }}.role == 'assistant' && Number({{ ref }}.cost) > 0">
+												<span class="shrink-0 tabular-nums" data-testid="message-cost" x-text="`{{ __(':count credits')|e('js') }}`.replace(':count', Number({{ ref }}.cost) < 1 ? '< 1' : Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
 											</template>
 											<span class="shrink-0 ms-auto tabular-nums" x-show="typeof formatMessageTime === 'function' && formatMessageTime({{ ref }})" x-text="typeof formatMessageTime === 'function' ? formatMessageTime({{ ref }}) : ''"></span>
 										</div>
