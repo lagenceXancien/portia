@@ -316,6 +316,40 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
       expect(dispatched).toEqual([expect.objectContaining({ runId: 'run-44', folderId: 'folder-1' })]);
     });
 
+    it('asks again for a process whose read was lost on the way, and stops at a refusal', async () => {
+      vi.useFakeTimers();
+      try {
+        const target = { runId: 'run-44', folderId: 'folder-1', name: branchedRun.name };
+        for (const lost of [
+          () => mocks.get.mockRejectedValueOnce({ response: { status: 502, data: {} } }),
+          () => mocks.get.mockResolvedValueOnce({ data: {} }),
+        ]) {
+          lost();
+          const pane = processRuns.processSidePane(target);
+          await pane.load();
+          expect(pane.run).toBeNull();
+          expect(pane.loading).toBe(true);
+          await vi.advanceTimersByTimeAsync(1000);
+          expect(pane.run.id).toBe('run-44');
+          expect(pane.loading).toBe(false);
+        }
+
+        mocks.get.mockReset().mockRejectedValue({ response: { status: 404, data: {} } });
+        const refused = processRuns.processSidePane(target);
+        await refused.load();
+        expect(refused.loading).toBe(false);
+
+        mocks.get.mockReset().mockRejectedValue({ response: { status: 502, data: {} } });
+        const down = processRuns.processSidePane(target);
+        await down.load();
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(mocks.get).toHaveBeenCalledTimes(4);
+        expect(down.loading).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('exposes processSidePane Alpine component with collapsible phase toggle and target sync', async () => {
       expect(typeof processRuns.processSidePane).toBe('function');
       const pane = processRuns.processSidePane({ runId: 'run-44', folderId: 'folder-1', name: branchedRun.name });

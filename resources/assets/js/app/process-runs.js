@@ -416,6 +416,8 @@ export const folderProcesses = (initialFolderId) => ({
   reassignTo: '',
   _onTaskChanged: null,
   _onRunsOpen: null,
+  _retries: 0,
+  _retryTimer: null,
 
   init() {
     this.load();
@@ -430,6 +432,7 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   destroy() {
+    clearTimeout(this._retryTimer);
     if (this._onTaskChanged) {
       window.removeEventListener('task-changed', this._onTaskChanged);
       this._onTaskChanged = null;
@@ -640,15 +643,28 @@ export const folderProcesses = (initialFolderId) => ({
       this.loading = false;
       return;
     }
+    let again = false;
     try {
       const data = (await api.get(`/work-folders/${this.folderId}/processes`, {}, { errorHandler: false })).data;
-      this.runs = data.runs || [];
+      if (!Array.isArray(data?.runs)) throw new Error('Unreadable answer');
+      this.runs = data.runs;
       this.agents = data.agents || [];
       this.me = data.me;
+      this._retries = 0;
     } catch (error) {
+      // One read lost on the way is not a process gone: asked again before saying so, or the pane said « can no
+      // longer be read » for good (23/12). A refusal (4xx) is an answer.
+      const status = error?.response?.status || 0;
+      if (!this.runs.length && this._retries < 3 && (status < 400 || status === 429 || status >= 500)) {
+        this._retries += 1;
+        clearTimeout(this._retryTimer);
+        this._retryTimer = setTimeout(() => this.load(), 1000 * this._retries);
+        again = true;
+        return;
+      }
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
-      this.loading = false;
+      this.loading = again;
     }
   },
 
@@ -1311,6 +1327,8 @@ export const processSidePane = (initialTarget = null) => {
       this.candidates = [];
       this.reassigning = null;
       this.adding = null;
+      this.runs = [];
+      this._retries = 0;
       this.loading = true;
       this.load();
     },
