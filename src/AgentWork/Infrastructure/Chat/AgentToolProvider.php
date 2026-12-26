@@ -376,8 +376,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
                 return ['status' => 'awaiting_confirmation'] + $result;
             }
 
-            $mission = $this->preparations->launch($proposal['id'], $workspace, $user,
-                ['accepted' => true] + (isset($params['budget_credits']) ? [] : ['auto_budget' => true]), $key, $this->missions);
+            $terms = ['accepted' => true] + (isset($params['budget_credits']) ? [] : ['auto_budget' => true]);
+            $mission = $this->preparations
+                ->launch($proposal['id'], $workspace, $user, $terms, $key, $this->missions);
             return ['status' => 'started', 'mission_id' => $mission['id']] + $result;
         } catch (MissionException $error) {
             $name = array_column($agents, 'name', 'id')[$agentId];

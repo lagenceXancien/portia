@@ -251,7 +251,7 @@ const alpineComponentLoaders = [
         load: () => import('./my-tasks.js').then(({ myTasksView }) => myTasksView()),
     },
     {
-        names: ['agentsWaiting', 'agentsAtWork'],
+        names: ['agentsWaiting', 'agentsAtWork', 'stopEverything'],
         load: () => import('./agents-waiting.js').then(({ agentsWaitingView }) => agentsWaitingView()),
     },
     {

@@ -405,3 +405,9 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
     });
   });
 });
+
+it('loads every component of the Agents file by its name, on whichever page uses it', () => {
+    const source = readFileSync('resources/assets/js/app/agents-waiting.js', 'utf8');
+    const loader = readFileSync('resources/assets/js/app/index.js', 'utf8').match(/names: \[(.*)\],\s*load: \(\) => import\('\.\/agents-waiting\.js'\)/)[1];
+    for (const [, name] of source.matchAll(/Alpine\.data\('(\w+)'/g)) expect(loader).toContain(`'${name}'`);
+});
