@@ -56,7 +56,7 @@ final class MessageHistoryBuilder
         MessageEntity $message,
         ?int $maxContextTokens = null,
         ?int $maxMessages = null,
-        int $maxImages = 2,
+        ?int $maxImages = null,
         ?Model $model = null,
         ?WorkingContext $context = null,
     ): array {
@@ -66,6 +66,7 @@ final class MessageHistoryBuilder
             maxContextTokens: $maxContextTokens,
             maxMessages: $maxMessages,
         );
+        $maxImages ??= $context->images();
 
         $tokenLimit = $maxContextTokens ?? $context->budget->effectiveInputBudget;
         $inputTokensCount = 0;

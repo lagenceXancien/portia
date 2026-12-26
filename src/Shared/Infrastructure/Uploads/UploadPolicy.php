@@ -33,6 +33,15 @@ final class UploadPolicy
     public const MAX_IMAGE_PIXELS = 25_000_000;
     public const MAX_AVATAR_DIMENSION = 1024;
 
+    /** What each Office archive must hold: its main part, or the type an OpenDocument declares. */
+    private const OFFICE_PARTS = [
+        'docx' => 'word/document.xml',
+        'xlsx' => 'xl/workbook.xml',
+        'pptx' => 'ppt/presentation.xml',
+        'odt' => 'application/vnd.oasis.opendocument.text',
+        'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+    ];
+
     /** @param list<ValidatedUpload> $uploads */
     public function assertChatCollection(array $uploads): void
     {
@@ -182,6 +191,17 @@ final class UploadPolicy
             'yml' => ['application/yaml', 'text/yaml', 'text/plain'],
             'xml' => ['application/xml', 'text/xml', 'text/plain'],
         ];
+        // An Agent opens them itself; a chat model reads none of them.
+        $forAgents = [
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+            'ods' => ['application/vnd.oasis.opendocument.spreadsheet'],
+        ];
+        $forAgents = array_map(static fn (array $types): array => [
+            ...$types,
+            'application/zip',
+            'application/octet-stream',
+        ], $forAgents);
         $audio = [
             'webm' => ['audio/webm', 'video/webm', 'application/octet-stream'],
             'ogg' => ['audio/ogg', 'application/ogg'],
@@ -197,7 +217,7 @@ final class UploadPolicy
         $allowed = match ($kind) {
             // A recording too, as far as the chat's transcription tool reads it:
             // the composer offers them since V5.1 and a refusal here broke it.
-            UploadKind::CHAT => $documents + $image
+            UploadKind::CHAT => $documents + $image + $forAgents
                 + array_intersect_key($audio, array_flip(ConversationMediaCatalogue::AUDIBLE)),
             UploadKind::SOURCE => $documents,
             UploadKind::AUDIO, UploadKind::MEETING => $audio,
@@ -212,7 +232,7 @@ final class UploadPolicy
             return false;
         }
 
-        if (in_array($extension, ['docx', 'odt'], true)) {
+        if (isset(self::OFFICE_PARTS[$extension])) {
             return $this->isExpectedOfficeArchive($contents, $extension);
         }
 
@@ -229,7 +249,7 @@ final class UploadPolicy
                 $contents,
                 "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
             ),
-            'docx', 'odt' => str_starts_with($contents, "PK\x03\x04"),
+            'docx', 'odt', 'xlsx', 'pptx', 'ods' => str_starts_with($contents, "PK\x03\x04"),
             'webm' => str_starts_with($contents, "\x1A\x45\xDF\xA3"),
             'ogg' => str_starts_with($contents, 'OggS'),
             'mp3', 'mpeg', 'mpga' => str_starts_with($contents, 'ID3')
@@ -282,12 +302,11 @@ final class UploadPolicy
                     }
                 }
 
-                return $extension === 'docx'
-                    ? $zip->locateName('[Content_Types].xml') !== false
-                        && $zip->locateName('word/document.xml') !== false
-                    : $zip->locateName('mimetype') !== false
-                        && trim((string) $zip->getFromName('mimetype'))
-                            === 'application/vnd.oasis.opendocument.text';
+                $part = self::OFFICE_PARTS[$extension];
+
+                return str_starts_with($part, 'application/')
+                    ? trim((string) $zip->getFromName('mimetype')) === $part
+                    : $zip->locateName('[Content_Types].xml') !== false && $zip->locateName($part) !== false;
             } finally {
                 $zip->close();
             }

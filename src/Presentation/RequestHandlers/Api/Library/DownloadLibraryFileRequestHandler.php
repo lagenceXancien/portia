@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Library;
 
+use AgentWork\Application\MissionArtifacts;
 use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use File\Domain\Entities\AbstractFileEntity;
@@ -18,7 +21,9 @@ use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Api;
+use Presentation\Response\JsonResponse;
 use Presentation\Response\PrivateFileResponse;
+use Presentation\Services\EditorAssetAccess;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -30,13 +35,22 @@ use User\Domain\Entities\UserEntity;
         . '/[uuid:itemId]/files/[uuid:fileId]/content',
     method: RequestMethod::GET,
 )]
+#[Route(path: '/library/documents/[uuid:itemId]/files/[uuid:fileId]/text', method: RequestMethod::GET)]
 final class DownloadLibraryFileRequestHandler extends Api implements
     RequestHandlerInterface
 {
+    /** Characters of a file its page shows: its beginning, the file has the rest. */
+    private const SHOWN = 40000;
+
+    /** Bytes of a file whose words are read for its page. */
+    private const READ = 10 * 1024 * 1024;
+
     public function __construct(
         private Dispatcher $dispatcher,
         private LibraryItemAccessControl $access,
         private FileService $files,
+        private EditorAssetAccess $assets,
+        private ?DocumentReader $reader = null,
     ) {
     }
 
@@ -53,7 +67,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         if (
             !$this->matchesType(
                 $item,
-                (string) $request->getAttribute('type'),
+                (string) $request->getAttribute('type', 'documents'),
             )
         ) {
             throw new NotFoundException();
@@ -74,26 +88,60 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         if ($file === null) {
             throw new NotFoundException();
         }
+        if (str_ends_with($request->getUri()->getPath(), '/text')) {
+            return new JsonResponse(['data' => $this->words($file)]);
+        }
 
         return new PrivateFileResponse(
-            $item instanceof \Ai\Domain\Entities\DocumentEntity ? $this->files->getFileStream($file) : $this->files->getFileContents($file),
+            match (true) {
+                !$item instanceof DocumentEntity => $this->files->getFileContents($file),
+                self::says($item, $file) => $this->assets->contentFor($item, $user),
+                default => $this->files->getFileStream($file),
+            },
             self::filename($item, basename($file->getObjectKey()->value)),
         );
+    }
+
+    /** @return array{text:string,more:bool} what the file says, '' when it cannot be read */
+    private function words(AbstractFileEntity $file): array
+    {
+        $kind = pathinfo($file->getObjectKey()->value, PATHINFO_EXTENSION);
+        $text = $this->reader === null || $file->getSize()->value > self::READ
+            ? ''
+            : $this->reader->words($this->files->getFileContents($file), $kind, self::SHOWN + 1);
+
+        return ['text' => mb_substr($text, 0, self::SHOWN), 'more' => mb_strlen($text) > self::SHOWN];
+    }
+
+    /**
+     * Whether this file stands for the document's own text: an Agent's text deliverable says what it says today,
+     * the person's corrections included. Its former versions stay as they were handed over.
+     */
+    public static function says(DocumentEntity $document, AbstractFileEntity $file): bool
+    {
+        return $file === $document->getAttachment() && $document->getSourceFile() === null;
     }
 
     /**
      * La clé de stockage est en ASCII ; le titre d'un fichier déposé ou livré
      * garde son nom d'origine (« synthèse.md »). Le titre n'est repris que s'il
      * porte la même extension : un titre libre ne devient pas un nom de fichier.
+     * A text goes by its title alone (25/12): its file takes the extension back.
      */
     public static function filename(AbstractLibraryItemEntity $item, string $key): string
     {
         $title = trim((string) $item->getTitle()->value);
         $extension = strtolower(pathinfo($key, PATHINFO_EXTENSION));
 
-        return $title !== '' && $extension !== '' && strtolower(pathinfo($title, PATHINFO_EXTENSION)) === $extension
-            ? $title
-            : $key;
+        if ($title === '' || $extension === '') {
+            return $key;
+        }
+        if (strtolower(pathinfo($title, PATHINFO_EXTENSION)) === $extension) {
+            return $title;
+        }
+        $named = $title . '.' . $extension;
+
+        return strcasecmp(MissionArtifacts::objectName($named, ''), $key) === 0 ? $named : $key;
     }
 
     private function matchesType(
@@ -101,7 +149,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         string $type,
     ): bool {
         return match ($type) {
-            'documents' => $item instanceof \Ai\Domain\Entities\DocumentEntity,
+            'documents' => $item instanceof DocumentEntity,
             'conversations' => $item instanceof ConversationEntity,
             'transcriptions' => $item instanceof TranscriptionEntity,
             'isolated-voices' => $item instanceof IsolatedVoiceEntity,
@@ -119,6 +167,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
             }
         }
 
-        return null;
+        // The version before of an Agent's deliverable, still offered by the answer that handed it over.
+        return $item instanceof DocumentEntity ? $item->getFormerFiles()[$fileId] ?? null : null;
     }
 }

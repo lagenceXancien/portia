@@ -22,7 +22,7 @@ final class MissionDeliverableSharing
         $document = empty($artifact['payload']['document_id']) ? null : $this->em->find(DocumentEntity::class, new Id($artifact['payload']['document_id']));
         if (!$document || $document->hasMeta('agent_privacy_review') || !$document->getWorkspace()->getId()->equals($workspace->getId())) { throw new MissionException('artifact_not_available', 404); }
         $this->library->denyUnlessGranted(Permission::LIBRARY_ITEM_EDIT, $user, $document);
-        return $this->artifacts->ensureCanvas($mission, $artifact);
+        return $this->artifacts->ensureCanvas($mission, $artifact, $user);
     }
     /**
      * The first time a deliverable is opened, for the "deliverables opened"
@@ -64,13 +64,14 @@ final class MissionDeliverableSharing
     /** The first words of a document, for its card: its own, not its author's message (audit 22/12). */
     public static function excerpt(string $content): string
     {
-        $plain = preg_replace(['/^[\s|:-]+$/m', '/[#*`>\[\]|]+/', '/\s+/u'], ['', ' ', ' '], strip_tags(mb_substr($content, 0, 4000)));
+        $words = strip_tags(mb_substr($content, 0, 4000));
+        $plain = preg_replace(['/^[\s|:-]+$/m', '/[#*`>\[\]|]+/', '/\s+/u'], ['', ' ', ' '], $words);
         return mb_substr(trim((string) $plain), 0, 160);
     }
 
     public function view(array $artifact, UserEntity $user): array
     {
-        $payload = $artifact['payload'] + ['id' => $artifact['id']];
+        $payload = $artifact['payload'] + ['id' => $artifact['id'], 'created_at' => $artifact['created_at'] ?? null];
         $payload['origin'] = ['type' => 'agent_mission', 'id' => $artifact['parent_id']];
         // Une image ou une vidéo remise par l'Agent : l'élément de la Bibliothèque, tel quel.
         if (!empty($payload['library_item_id'])) {
@@ -92,7 +93,9 @@ final class MissionDeliverableSharing
             return ['id' => $artifact['id'], 'status' => 'restricted', 'review_required' => true];
         }
         $payload['share_fingerprint'] = $document->missionShareFingerprint();
-        $payload['excerpt'] = self::excerpt((string) ($document->getContent()->value ?? ''));
+        // A text shows its words of today; a file, those read when it was handed over.
+        $words = $document->getSourceFile() === null ? $document->getContent()->value : $payload['excerpt'] ?? '';
+        $payload['excerpt'] = self::excerpt((string) $words);
         if (!empty($payload['canvas_artifact_id'])) {
             $canvas = $this->em->find(\Ai\Domain\Entities\ArtifactEntity::class, new Id($payload['canvas_artifact_id']));
             if (!$canvas || !$this->library->isGranted(Permission::LIBRARY_ITEM_READ, $user, $canvas)) {

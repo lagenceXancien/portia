@@ -16,8 +16,25 @@ class ConversationResource implements JsonSerializable
 
     public function __construct(
         private ConversationEntity $conversation,
-        private array $extend = []
+        private array $extend = [],
+        private string $searched = '',
     ) {
+    }
+
+    /** Where the searched words were said, when the title doesn't hold them: the reader sees why it was found. */
+    private function excerpt(): ?string
+    {
+        $title = (string) $this->conversation->getTitle()->value;
+        foreach (mb_stripos($title, $this->searched) === false ? $this->conversation->getMessages() : [] as $message) {
+            $text = (string) preg_replace('/\s+/u', ' ', (string) $message->getText());
+            $found = mb_stripos($text, $this->searched);
+            if ($found !== false) {
+                return $found <= 30 ? mb_substr($text, 0, 120)
+                    : '…' . preg_replace('/^\S{0,29}\s/u', '', mb_substr($text, $found - 30, 120));
+            }
+        }
+
+        return null;
     }
 
     #[Override]
@@ -62,6 +79,10 @@ class ConversationResource implements JsonSerializable
             'preset' => $conv->getPreset()
                 ? new PresetResource($conv->getPreset()) : null,
         ];
+
+        if ($this->searched !== '') {
+            $data['excerpt'] = $this->excerpt();
+        }
 
         if (in_array('messages', $this->extend)) {
             $messages = [];

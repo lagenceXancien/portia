@@ -63,6 +63,40 @@ final class EditorDocumentFormatter
         return $this->markdownToEditorValue($markdown);
     }
 
+    /**
+     * The page once its text is this one: a passage that still says the same keeps its block, with its layout and the
+     * remarks left on it, and a reworded one keeps its place.
+     */
+    public function rewritten(?array $page, string $markdown): array
+    {
+        $now = $this->markdownToEditorValue($markdown);
+        $before = array_values($this->normalizer->extractBlocks($this->normalizer->normalize($page)));
+        $said = fn (array $block): string => trim($this->serializer->serialize([$block]));
+        $left = array_map($said, $before);
+        $same = [];
+        foreach ($now['blocks'] as $index => $block) {
+            $found = array_search($said($block), $left, true);
+            if ($found !== false) {
+                $same[$index] = $found;
+                unset($left[$found]);
+            }
+        }
+        $place = -1;
+        foreach (array_keys($now['blocks']) as $index) {
+            if (isset($same[$index])) {
+                $place = $same[$index];
+                $now['blocks'][$index] = $before[$place];
+                continue;
+            }
+            if (isset($left[$place + 1], $before[$place + 1]['id'])) {
+                $now['blocks'][$index]['id'] = $before[++$place]['id'];
+                unset($left[$place]);
+            }
+        }
+
+        return $now;
+    }
+
     public function normalizeEditorValue(mixed $editorValue): array
     {
         return $this->normalizer->normalize($editorValue);

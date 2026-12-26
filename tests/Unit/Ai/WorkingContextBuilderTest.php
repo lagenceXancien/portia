@@ -52,6 +52,25 @@ final class WorkingContextBuilderTest extends TestCase
         self::assertFalse($context->droppedOlderMessages);
     }
 
+    public function testAllThePicturesOfTheLastMessageThatHasSomeAreSeen(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $model = new Model('test-model');
+        $photos = MessageEntity::userMessage($conversation, new Content('Compare'), $user, $model, new CreditCount(0));
+        $answer = MessageEntity::assistantMessage($conversation, new Content('Done'), $photos, new CreditCount(0), $model);
+        $leaf = MessageEntity::userMessage($conversation, new Content('And the third?'), $user, $model, new CreditCount(0), $answer);
+        $builder = new WorkingContextBuilder(
+            budgets: new ModelContextBudget($this->registryWith('test-model', 200000, 16384)),
+        );
+        self::assertSame(2, $builder->build($leaf, model: $model)->images());
+
+        for ($i = 0; $i < 4; $i++) {
+            $photos->addFile($this->createMock(\File\Domain\Entities\ImageFileEntity::class));
+        }
+        self::assertSame(4, $builder->build($leaf, model: $model)->images());
+    }
+
     public function testBranchWalkStopsAtClosestCheckpointOnActiveBranchAndIgnoresSiblingBranch(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use File\Domain\Entities\FileEntity;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -17,14 +18,20 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Index(columns: ['document_id', 'created_at'], name: 'IDX_EDITOR_REVISION_DOCUMENT_CREATED')]
 #[ORM\Index(columns: ['workspace_id'], name: 'IDX_EDITOR_REVISION_WORKSPACE')]
 #[ORM\Index(columns: ['user_id'], name: 'IDX_EDITOR_REVISION_USER')]
+#[ORM\Index(columns: ['document_file_id'], name: 'IDX_EDITOR_REVISION_FILE')]
 class EditorDocumentRevisionEntity
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
     private Id $id;
 
-    #[ORM\ManyToOne(targetEntity: DocumentEntity::class)]
+    #[ORM\ManyToOne(targetEntity: DocumentEntity::class, inversedBy: 'revisions')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private DocumentEntity $document;
+
+    /** The file the document was at that moment: a Word or a PDF has its history too. */
+    #[ORM\ManyToOne(targetEntity: FileEntity::class)]
+    #[ORM\JoinColumn(name: 'document_file_id', nullable: true, onDelete: 'SET NULL')]
+    private ?FileEntity $attachment = null;
 
     #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -110,6 +117,11 @@ class EditorDocumentRevisionEntity
         return $this->version;
     }
 
+    public function getAttachment(): ?FileEntity
+    {
+        return $this->attachment;
+    }
+
     public function getReason(): string
     {
         return $this->reason;
@@ -125,12 +137,25 @@ class EditorDocumentRevisionEntity
         return $this->updatedAt;
     }
 
+    /** Whether nothing changed between the two. */
+    public function shows(self $other): bool
+    {
+        return $this->told() === $other->told();
+    }
+
+    /** @return list<mixed> */
+    private function told(): array
+    {
+        return [$this->title, $this->content, $this->editorValue, (string) $this->attachment?->getId()];
+    }
+
     public function setSnapshot(DocumentEntity $document): self
     {
         $this->title = $document->getTitle()->value;
         $this->content = $document->getContent()->value ?? '';
         $this->editorValue = $document->getEditorValue() ?? ['blocks' => []];
         $this->version = $document->getEditorVersion();
+        $this->attachment = $document->getAttachment();
         $this->updatedAt = new DateTimeImmutable();
 
         return $this;

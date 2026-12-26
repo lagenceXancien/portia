@@ -98,10 +98,10 @@ final class MissionObjectNameTest extends TestCase
         self::assertSame($direct['id'], $duplicateRender['id']);
         $legacy = $store->create('artifact', (string) $workspace->getId(), (string) $user->getId(), 'old-report',
             ['path' => 'ancien-rapport.md', 'object_key' => 'missions/old/ancien-rapport.md', 'size_bytes' => strlen($markdown)], $mission['id'], 'done');
-        $opened = $artifacts->ensureCanvas($mission, $legacy);
+        $opened = $artifacts->ensureCanvas($mission, $legacy, $user);
         self::assertSame(1, $opened['version']);
         self::assertSame($opened['id'], $store->get($legacy['id'])['payload']['canvas_artifact_id']);
-        self::assertSame($opened, $artifacts->ensureCanvas($mission, $legacy), 'L’ouverture répétée ne recrée pas le Canvas.');
+        self::assertSame($opened, $artifacts->ensureCanvas($mission, $legacy, $user), 'L’ouverture répétée ne recrée pas le Canvas.');
         $documents = array_values(array_filter($persisted, fn ($e) => $e instanceof \Ai\Domain\Entities\DocumentEntity));
         self::assertSame($markdown, end($documents)->getContent()->value);
     }
@@ -163,5 +163,7 @@ final class MissionObjectNameTest extends TestCase
         self::assertSame('synthèse.md', DownloadLibraryFileRequestHandler::filename($document('synthèse.md'), 'synthese.md'));
         // Un titre libre ne devient pas un nom de fichier.
         self::assertSame('synthese.md', DownloadLibraryFileRequestHandler::filename($document('Compte rendu de la réunion'), 'synthese.md'));
+        // A text goes by its title (25/12): its file takes the extension back.
+        self::assertSame('Synthèse été.md', DownloadLibraryFileRequestHandler::filename($document('Synthèse été'), 'Synthese-ete.md'));
     }
 }

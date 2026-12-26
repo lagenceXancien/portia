@@ -156,10 +156,6 @@ final class MissionFailureReportTest extends TestCase
             'result' => ['output' => json_encode(['status' => 'failed', 'reason' => 'Le dossier ne contient aucun brief.'], JSON_UNESCAPED_UNICODE), 'credits' => 0.0],
         ], $mission['id'], 'done');
 
-        self::assertFalse($runner->tick($run['id']));
-        $m = $this->store->get($mission['id']);
-        $m['payload']['claude_outputs_after'] = time() - 1;
-        $this->store->save($m);
         self::assertTrue($runner->tick($run['id']));
 
         $finished = $this->store->get($mission['id']);

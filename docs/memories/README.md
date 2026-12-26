@@ -92,7 +92,7 @@ correctif repare les deux d'un coup.
 
 ## Portee : strictement personnel
 
-Un souvenir appartient a son auteur. `filterByUser($user, Visibility::PRIVATE)`
+Un souvenir du Chat appartient a son auteur (ceux d'un Agent : voir plus bas). `filterByUser($user, Visibility::PRIVATE)`
 et non `filterByUser($user, $workspace)`, qui faisait un OU avec « visible par
 l'espace » et exposait au modele les souvenirs des collegues. La migration
 `Version44800` repasse en prive les souvenirs deja partages.
@@ -101,6 +101,32 @@ l'espace » et exposait au modele les souvenirs des collegues. La migration
 `FileVectorStore` ignore `getSearchNamespace()` et n'itere que
 `getDatasetIds()`, ce qui fait de cette liste **une frontiere de securite**, pas
 un reglage de performance.
+
+## Les souvenirs d'un Agent (25/12/2026)
+
+Chaque Agent a sa memoire, au meme endroit et sur le meme ecran que celle du
+Chat : un `MemoryEntity` qui porte `memory_agent`, `memory_agent_name` et
+`memory_scope`. Le code est dans `AgentWork\Application\AgentRecall`.
+
+| Portee | Qui l'a dite | Qui la lit et la corrige |
+|---|---|---|
+| `person` | cette personne | elle seule, avec cet Agent |
+| `team` | un membre, avec l'accord demande par le mode du travail | tout membre de l'espace |
+| `project` | un membre qui peut modifier le projet | qui a acces au projet, selon ses droits |
+
+- L'Agent retient avec `remember` (personne) ou `remember_for_team` (equipe,
+  projet) ; `replaces` corrige ou, sans texte, oublie. 60 souvenirs par Agent et
+  par portee, 600 caracteres chacun, aucun secret.
+- Il connait aussi ce que la personne a dit au Chat (20 au plus). L'inverse est
+  faux : le Chat ne lit ni ne compte les souvenirs des Agents, et un Agent ne lit
+  jamais ceux d'un autre.
+- **Un travail que d'autres peuvent lire ou auquel ils peuvent ecrire ne recoit
+  et ne garde aucun souvenir personnel** ; une session qui en a entendu un refuse
+  les messages d'une autre personne (`MissionAccess::speaks()`).
+- La porte generale de Portia ne mene pas aux souvenirs : `/api/library/memories`
+  est fermee aux Agents.
+- Un souvenir efface l'est pour de bon, et l'Agent l'apprend a son message
+  suivant, meme en cours de conversation.
 
 ## Oubli
 
@@ -163,7 +189,7 @@ servent uniquement a la reprise apres crash et sont purges apres leur TTL.
 
 ## Ecran de gestion
 
-`/app/account/memories` permet desormais de **creer, modifier, epingler,
+`/app/settings/memories` permet desormais de **creer, modifier, epingler,
 chercher et supprimer**. Auparavant : consulter, changer l'audience, supprimer.
 
 La recherche fonctionne enfin : `LibraryItemRepository::search()` ne regardait

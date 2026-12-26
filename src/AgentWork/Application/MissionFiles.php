@@ -55,7 +55,10 @@ final class MissionFiles
             if ((int) $file->getSize()->value > self::MAX_BYTES) {
                 throw new MissionException('portia_document_too_big', 422, 'Ce fichier dépasse 50 Mo : il ne part pas par ici.');
             }
-            $bytes = $this->files->getFileContents($file);
+            // The text of an Agent's deliverable as it stands today, the person's corrections included.
+            $bytes = $document->getSourceFile() === null
+                ? (string) $document->getContent()->value
+                : $this->files->getFileContents($file);
             $name = pathinfo($title, PATHINFO_EXTENSION) !== '' ? $title : $title . '.' . ($file->getExtension() ?: 'bin');
 
             return ['name' => self::safeName($name), 'mimetype' => self::mimetype($bytes, $name), 'bytes' => $bytes, 'file_id' => (string) $file->getId()];

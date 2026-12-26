@@ -127,7 +127,7 @@ final class PromptCacheStabilityTest extends TestCase
         $split = $tools->splitSystemInstructionsForMessage($msg);
         self::assertNotNull($split);
         self::assertStringContainsString('Lives in Paris.', implode("\n", $split->staticInstructions));
-        self::assertSame([], $split->dynamicTurnContext);
+        self::assertCount(1, $split->dynamicTurnContext, 'only the time where the person is changes');
     }
 
     public function testAnthropicDirectSetsCacheControlOnSystemAndHistoryPrefixAndAttachesTurnContextAtTail(): void

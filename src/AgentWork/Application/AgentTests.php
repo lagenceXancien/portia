@@ -62,7 +62,9 @@ final class AgentTests
         // The history row comes first: the work is accepted and will be charged,
         // whatever happens to its conversation.
         $this->store->create(self::KIND, self::SCOPE, (string) $user->getId(), 'agent-test:' . $mission['id'],
-            ['agent_id' => $agentId, 'mode' => $mode, 'prompt' => mb_substr($prompt, 0, 500),
+            ['agent_id' => $agentId, 'mode' => $mode, 'prompt' => $prompt,
+                // The same request on another version tells what a change of the Agent brought (25/12).
+                'version' => $definition['revision'],
                 'mission_id' => $mission['id'], 'workspace_id' => (string) $workspace->getId()], $agentId, 'done');
 
         $conversation = null;
@@ -97,6 +99,9 @@ final class AgentTests
             $tests[] = ['id' => $row['id'], 'mode' => $p['mode'], 'prompt' => $p['prompt'], 'created_at' => $row['created_at'],
                 'status' => $mission['payload']['execution_status'] ?? $mission['status'], ...MissionTriggers::result($this->store, $mission),
                 'charged_credits' => isset($mission['payload']['charged_credits']) ? (float) $mission['payload']['charged_credits'] : null,
+                'version' => $p['version'] ?? null,
+                'seconds' => isset($mission['payload']['finished_at'])
+                    ? max(0, (int) $mission['payload']['finished_at'] - (int) $mission['created_at']) : null,
                 'conversation_id' => $mission['payload']['conversation_id'] ?? $p['conversation_id'] ?? null];
             if (count($tests) >= 20) { break; }
         }

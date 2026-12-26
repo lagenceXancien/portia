@@ -120,10 +120,9 @@ class McpTool implements ExternalSchemaToolInterface
                 <<<TXT
                 The user has connected: %s. Not every tool of every connector
                 is offered each turn -- those most relevant to the conversation
-                are. If a request needs a connected service whose tools you do
-                not have, do not say you cannot access it: say it is connected
-                and ask the user to name it in their request, so its tools are
-                offered.
+                are. If a request needs a tool of a connected service that you
+                do not have, look for it with find_connector_tools instead of
+                saying you cannot do it.
                 TXT,
                 implode(', ', array_map(fn(string $name) => UntrustedText::clean($name, 64), $this->connected))
             );

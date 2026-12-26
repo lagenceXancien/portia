@@ -83,6 +83,32 @@ final class MissionStoreTest extends TestCase
         self::assertSame(2, $saved['revision']); self::assertCount(1, $this->store->events($one['id']));
         self::assertSame([], $this->store->events($one['id'], 2));
     }
+    public function testAGestureThatMeetsTheAgentsOwnProgressIsDoneAgainAndOnlyOnce(): void
+    {
+        // Seen on screen (23/12): an answer written while a pass was being saved ended in « An unexpected error occurred ».
+        $locked = new \Doctrine\DBAL\Exception\LockWaitTimeoutException(
+            \Doctrine\DBAL\Driver\PDO\Exception::new(new \PDOException('database is locked')), null);
+        $mission = $this->store->create('mission', 'a', 'owner', 'key', []);
+        $tries = 0;
+        $this->store->gesture(function () use ($mission, $locked, &$tries): void {
+            $this->store->create('command', 'a', 'owner', 'said', [], $mission['id']);
+            if (++$tries < 3) { throw $tries === 1 ? $locked : new MissionException('concurrent_update_retry'); }
+            $this->store->save($this->store->get($mission['id']), 'mission.message');
+        });
+        self::assertSame(3, $tries);
+        self::assertCount(1, $this->store->list('command', 'a', $mission['id']));
+        self::assertCount(1, $this->store->events($mission['id']), 'what was given up left nothing');
+
+        // Anything else is said at once, and a base that stays busy is not waited for without end.
+        foreach ([[new MissionException('invalid_message', 422), 1], [$locked, 4]] as [$trouble, $expected]) {
+            $tries = 0;
+            try {
+                $this->store->gesture(static function () use ($trouble, &$tries): never { ++$tries; throw $trouble; });
+            } catch (\Throwable $said) {
+                self::assertSame([$trouble, $expected], [$said, $tries]);
+            }
+        }
+    }
     public function testLeaseCannotBeReleasedByAnotherWorker(): void
     {
         $r = $this->store->create('run', 'a', 'owner', 'key', [], status: 'active');

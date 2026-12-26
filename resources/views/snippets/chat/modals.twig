@@ -354,7 +354,7 @@
 			</div>
 			<div class="flex flex-col gap-4 text-sm">
 				<p class="text-content-dimmed">
-					<span class="composer-tag" x-text="sharing.artifact.path?.split('/').pop()"></span>
+					<span class="composer-tag" x-text="deliverableTitle(sharing.artifact.path)"></span>
 					{{ __('Members of your workspace will be able to open this document.') }}
 				</p>
 				<label class="flex gap-2 items-start font-normal cursor-pointer">

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Editor;
 
+use Ai\Application\Services\EditorDocumentRevisionService;
 use Ai\Domain\Entities\EditorDocumentRevisionEntity;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -47,26 +49,26 @@ final class ReadEditorRevisionRequestHandler extends EditorApi implements Reques
             throw new NotFoundException(param: 'revisionId');
         }
 
-        $previous = $this->em->getRepository(EditorDocumentRevisionEntity::class)
-            ->createQueryBuilder('r')
-            ->where('r.document = :document')
-            ->andWhere('r.createdAt < :at')
-            ->setParameter('document', $document->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::BINARY)
+        $previous = (new EditorDocumentRevisionService($this->em))->versions($document)
+            ->andWhere('r.createdAt < :at OR (r.createdAt = :at AND r.id.value < :id)')
             ->setParameter('at', $revision->getCreatedAt())
-            ->orderBy('r.createdAt', 'DESC')
+            ->setParameter('id', $revision->getId()->getValue()->getBytes(), Types::BINARY)
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
+
+        $shown = fn (EditorDocumentRevisionEntity $version): array => $this->assets
+            ->forViewer(EditorDocumentRevisionService::shown($version), $user, $document)[0];
 
         return new JsonResponse([
             'id' => (string) $revision->getId(),
             'version' => $revision->getVersion(),
             'title' => $revision->getTitle(),
-            'value' => $this->assets->forViewer($revision->getEditorValue(), $user, $document)[0],
+            'value' => $shown($revision),
             'previous' => $previous instanceof EditorDocumentRevisionEntity ? [
                 'version' => $previous->getVersion(),
                 'title' => $previous->getTitle(),
-                'value' => $this->assets->forViewer($previous->getEditorValue(), $user, $document)[0],
+                'value' => $shown($previous),
             ] : null,
         ]);
     }

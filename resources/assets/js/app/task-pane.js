@@ -21,8 +21,9 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
 import { blockTitle, waitEvents } from './process-blocks.js';
-import { operationFields } from './agent-operations.js';
+import { nextTranche, operationFields } from './agent-operations.js';
 import { runMovesOn } from './process-moves.js';
+import { friendlyError, statusLabel } from './missions.js';
 
 /** The kinds of process step a person answers rather than ticks. */
 export const DECISIONS = ['approval', 'choice', 'designate', 'client', 'access', 'share', 'ask'];
@@ -96,14 +97,6 @@ export function agentStatusLabel(status) {
         waiting_user: __('Answer needed'),
         waiting_budget: __('Budget reached'),
     }[status] || '';
-}
-
-/** Suggested default credit top-up for a signed-budget waiting Agent so the primary CTA is active in 1 click. */
-export function suggestedExtraBudget(mission) {
-    const cap = Math.round(Number(mission?.credit_cap) || 0);
-    const committed = Math.round(Number(mission?.committed_credits) || 0);
-    const raw = Math.max(250, Math.max(0, committed - cap) + Math.max(200, cap));
-    return String(Math.ceil(raw / 50) * 50);
 }
 
 /**
@@ -353,6 +346,9 @@ export function taskPaneView() {
         mail: null,
         // An Agent's questions (17/11): what the person picks and writes, per question.
         asked: [],
+        // « Hand to an Agent » (lot 6, 25/12): the choice on screen, and the work once it is given.
+        entrusting: null,
+        entrustedWork: null,
         taskMenu: null,
         menuOpen: false,
         returnPane: null,
@@ -445,7 +441,7 @@ export function taskPaneView() {
                 this.detailsTaskId = null;
                 const preview = mission || task?.mission || null;
                 this.agentMission = preview ? { ...preview } : null;
-                this.agentExtraBudget = this.agentStatus() === 'waiting_budget' ? suggestedExtraBudget(this.agentMission) : '';
+                this.agentExtraBudget = '';
                 this.syncAgentQuestions(this.agentMission);
                 window.sidebar?.open('task');
 
@@ -461,7 +457,8 @@ export function taskPaneView() {
                             ...fresh,
                         };
                         if (this.agentStatus() === 'waiting_budget' && !this.agentExtraBudget) {
-                            this.agentExtraBudget = suggestedExtraBudget(this.agentMission);
+                            // Proposed, so that the button works in one click.
+                            this.agentExtraBudget = String(nextTranche(this.agentMission));
                         }
                         this.syncAgentQuestions(this.agentMission);
                     }
@@ -480,6 +477,8 @@ export function taskPaneView() {
 
             this.agentMission = null;
             this.agentAsked = [];
+            this.entrusting = null;
+            this.entrustedWork = null;
             if (task) {
                 this.fill(task);
             } else if (this.task?.id !== taskId) {
@@ -493,6 +492,7 @@ export function taskPaneView() {
                 const response = await api.get(`/work-folder-tasks/${taskId}`, {}, { errorHandler: false });
                 if (request === this.request) {
                     this.fill(response.data);
+                    this.readEntrusted();
                 }
             } catch {
                 if (request === this.request && !this.task) {
@@ -625,6 +625,59 @@ export function taskPaneView() {
                 this.changed(response.data);
             } catch {
                 this.saved = '';
+            }
+        },
+
+        /** A plain task still to do, not one a process or an Agent already leads. */
+        canEntrust() {
+            return !this.kind() && !this.task?.metadata?.agent_mission && !this.waitsForAnswer()
+                && !['done', 'cancelled'].includes(this.task?.status) && !this.isEntrusted();
+        },
+
+        /** Its Agent is still on it; one that ended may be given the task again. */
+        isEntrusted() {
+            return Boolean(this.task?.metadata?.entrusted)
+                && !['succeeded', 'failed', 'cancelled', 'partial'].includes(this.entrustedWork?.status);
+        },
+
+        entrustedLabel() {
+            return this.entrustedWork ? statusLabel(this.entrustedWork.status) : '';
+        },
+
+        async readEntrusted() {
+            const id = this.task?.metadata?.entrusted?.mission_id;
+            if (!id) return;
+            try {
+                const work = (await api.get(`/missions/${id}`, {}, { errorHandler: false })).data;
+                if (this.task?.metadata?.entrusted?.mission_id === id) this.entrustedWork = work;
+            } catch { /* Given by someone else, in a work this reader may not open: its Agent's name is enough. */ }
+        },
+
+        async chooseEntrusted() {
+            this.entrusting = { agents: null, agent: '', cap: 1000 };
+            try {
+                const agents = (await api.get('/missions/catalogue')).data?.agents || [];
+                if (this.entrusting) Object.assign(this.entrusting, { agents, agent: agents[0]?.id || '' });
+            } catch { this.entrusting = null; }
+        },
+
+        async entrust() {
+            const id = this.task?.id;
+            const { agent, cap } = this.entrusting || {};
+            if (this.busy || !id || !agent || !(Number(cap) >= 1)) return;
+            this.busy = true;
+            try {
+                const response = await api.post(`/work-folder-tasks/${id}/entrust`, { agent_id: agent, credit_cap: Number(cap) }, { errorHandler: false });
+                if (this.task?.id === id) {
+                    this.entrusting = null;
+                    this.fill(response.data);
+                    this.readEntrusted();
+                }
+                this.changed(response.data);
+            } catch (error) {
+                toast.error(friendlyError(error));
+            } finally {
+                this.busy = false;
             }
         },
 
@@ -921,8 +974,7 @@ export function taskPaneView() {
         },
 
         agentOutOfCredits() {
-            const balance = Alpine.store('workspace')?.credit_balance;
-            return this.agentStatus() === 'waiting_budget' && balance != null && balance <= 0;
+            return this.agentStatus() === 'waiting_budget' && Boolean(this.agentMission?.out_of_credits);
         },
 
         agentSignedBudget() {
@@ -973,11 +1025,7 @@ export function taskPaneView() {
 
         async continueAgentBudget() {
             if (this.busy || !this.agentMission) return;
-            const committed = Number(this.agentMission.committed_credits) || 0;
-            const cap = Number(this.agentMission.credit_cap) || 0;
-            const amount = this.agentSignedBudget()
-                ? Number(this.agentExtraBudget)
-                : Math.ceil(Math.max(0, committed - cap) + Math.max(750, committed * 0.25));
+            const amount = this.agentSignedBudget() ? Number(this.agentExtraBudget) : nextTranche(this.agentMission);
             if (!Number.isFinite(amount) || amount <= 0) return;
 
             this.busy = true;

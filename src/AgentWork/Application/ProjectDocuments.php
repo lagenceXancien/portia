@@ -81,7 +81,7 @@ final class ProjectDocuments
         $wanted = mb_strtolower(trim($title));
         foreach ($wanted === '' ? [] : MissionTools::documentsIn($this->library, $project->getWorkspace(), $project) as [$item]) {
             if ($item instanceof DocumentEntity && !$item->isTrashed() && mb_strtolower(trim((string) $item->getTitle()->value)) === $wanted
-                && $item->getAttachment() === null && $this->access->isGranted(AccessCapability::EDIT, $user, $item)) {
+                && $item->getSourceFile() === null && $this->access->isGranted(AccessCapability::EDIT, $user, $item)) {
                 return $item;
             }
         }
@@ -97,7 +97,9 @@ final class ProjectDocuments
             $document->setTitle(new Title(mb_substr(trim($title), 0, 255)));
         }
         $document->setContent(new Content(trim($content)));
-        $document->setEditorValue((new EditorDocumentFormatter())->markdownToEditorValue(trim($content)));
+        $document->setEditorValue(
+            (new EditorDocumentFormatter())->rewritten($document->getEditorValue(), trim($content)),
+        );
         $this->em->flush();
     }
 

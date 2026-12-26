@@ -594,7 +594,7 @@ workspace({{ current_workspace|json_encode|raw }},
 				{% set agent_status_labels = {
 					'queued': __('Ready to launch'), 'running': __('In progress'),
 					'waiting_user': __('Your reply is needed'), 'waiting_approval': __('Action to approve'),
-					'waiting_budget': __('Budget to top up'), 'succeeded': __('Completed'),
+					'waiting_budget': __('Budget to top up'), 'paused': __('Paused'), 'succeeded': __('Completed'),
 					'failed': __('Did not finish'), 'cancelled': __('Halted'),
 					'reconciliation': __('Verifying'),
 					'reserved': __('Budget reserved'), 'settled': __('Billing complete')

@@ -101,6 +101,9 @@ export class Api {
             opts.headers['X-Workspace-Id'] = Alpine.store('workspace').id;
         }
 
+        // « Tonight », « tomorrow »: the server does not know where the person is.
+        opts.headers['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
         // Private mode (app/private-mode.js). A write is what starts the
         // session, so its id exists before the request that creates the
         // session's first item leaves.

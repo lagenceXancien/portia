@@ -2,6 +2,7 @@
 
 namespace Ai\Infrastructure\Services\Tools;
 
+use Ai\Application\Services\Context\LocalTime;
 use Ai\Domain\Entities\MessageEntity;
 use Assistant\Domain\Entities\AssistantEntity;
 use Ai\Domain\ValueObjects\Model;
@@ -36,14 +37,18 @@ class ToolCollection implements IteratorAggregate
      */
     public const LIMITS = 'WHAT YOU CANNOT DO: when the person asks you to create, change or delete something in this '
         . 'application (a folder, a project, a contact, a task, a process…) and neither your tools nor an Agent listed to you can do it, say so at once '
-        . 'in one or two sentences: you cannot do it here, and how they can (on the page itself, or with an Agent opened to them'
+        . 'in one or two sentences: you cannot do it here, and how they can (on the page itself, or with an '
+        . 'Agent opened to them'
         . '). If you hand the request to an Agent with call_agent, you ARE handling it: never say you cannot do it or that you cannot create a project or folder here. '
         . 'Do not look for a way round it. Never do it in another application through one of '
         . 'the workspace\'s connections unless the person named that application. Always answer in the language the person '
         . 'wrote in. '
-        . 'HOW YOU SAY IT: write for someone who has never written code. Never mention an API, a route, an endpoint, a request, '
-        . 'a payload, an identifier or a tool\'s name, unless the person is asking about programming: say what it changes for them. '
-        . 'Cards and documents show themselves in the conversation: never say where they are (above, below), nor describe their buttons.';
+        . 'HOW YOU SAY IT: write for someone who has never written code. Never mention an API, a route, an '
+        . 'endpoint, a request, '
+        . 'a payload, an identifier or a tool\'s name, unless the person is asking about programming: say what it '
+        . 'changes for them. '
+        . 'Cards and documents show themselves in the conversation: never say where they are (above, below), nor '
+        . 'describe their buttons.';
 
     /**
      * Recette 12/12: asked « which documents does project X hold? » outside a project, the Chat
@@ -645,7 +650,7 @@ class ToolCollection implements IteratorAggregate
         ?Model $model = null,
     ): ?SystemContextSplit {
         $static = [];
-        $dynamic = [];
+        $dynamic = [LocalTime::sentence($message)];
         $seen = [];
 
         foreach ($this->getToolsForMessage($message, $model) as $key => $tool) {

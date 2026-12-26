@@ -37,6 +37,9 @@ class GenerateMessageCommand
     /** Le mode d'exécution choisi pour un Agent, validé au lancement. */
     public ?string $authorizationMode = null;
 
+    /** The person's time zone, as their browser gives it. */
+    public ?string $timezone = null;
+
     /** L'Agent que la personne a activé elle-même dans le composeur. */
     public ?string $agentId = null;
 

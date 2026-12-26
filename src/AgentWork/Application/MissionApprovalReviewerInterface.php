@@ -19,4 +19,12 @@ interface MissionApprovalReviewerInterface
      * @return array{allowed:bool,reason:string,credits:float}
      */
     public function review(array $mission, array $definition, string $name, array $arguments): array;
+
+    /**
+     * What is wrong in the documents an Agent is about to hand over.
+     *
+     * @param array<string,string> $documents what each one says, by its name
+     * @return array{errors:list<string>,credits:float}
+     */
+    public function proofread(array $mission, string $answer, array $documents): array;
 }

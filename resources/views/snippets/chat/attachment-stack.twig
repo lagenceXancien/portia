@@ -3,7 +3,8 @@
    with filename + format badge + size, each with a 1-click corner remove button.
    Thumbnails go through previewUrl(), which the component revokes when a file leaves. #}
 {% set attachment_stack_testid = attachment_stack_testid|default('chat-attachment-stack') %}
-<template x-if="adapter && adapter.file_types.length > 0 && files.length > 0">
+{# Whatever the model accepts now: what will leave with the message is always seen. #}
+<template x-if="files.length > 0">
 	<div class="flex flex-wrap gap-2 items-center" data-testid="{{ attachment_stack_testid }}">
 		<template x-for="(file, index) in files" :key="file.id">
 			<div class="relative group/att shrink-0">

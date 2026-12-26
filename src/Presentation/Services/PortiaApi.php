@@ -24,8 +24,13 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class PortiaApi
 {
-    /** Never through this door, whatever the rights: sign-in, keys and account, billing, the MCP doors themselves. */
-    private const CLOSED = ['/auth', '/account', '/billing', '/mcp', '/agent-work'];
+    /** Never, whatever the rights: sign-in, keys and account, billing, the MCP doors themselves, a removed module. */
+    private const CLOSED = ['/auth', '/account', '/billing', '/mcp', '/agent-work', '/__removed_progression',
+        // Memories are told to the Agent they belong to, and kept by its own action (25/12).
+        '/library/memories'];
+
+    /** How many addresses are given when none holds every word. */
+    private const NEAREST = 20;
 
     public function __construct(
         // The whole application, asked for only when a call runs: it routes back to the callers too.
@@ -35,31 +40,51 @@ final class PortiaApi
     ) {}
 
     /**
-     * The addresses whose path or name holds every word asked for.
+     * The addresses that hold every word asked for, or the nearest ones when none does. In the path and the name
+     * first, then in what a change expects: a note is an item whose `type` says « in:note,artifact ».
      *
      * @param list<string> $methods
      * @return list<array{path:string,method:string,what:string}>
      */
     public function find(string $query, array $methods = ['get'], int $limit = 40): array
     {
-        $words = array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: []);
-        $found = [];
+        $words = preg_split('/[^a-z0-9]+/', strtolower($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // « a », « to » are in every address; « notes » and « note » are one word.
+        $words = array_filter($words, static fn (string $word): bool => strlen($word) > 2) ?: $words;
+        $words = array_unique(array_map(static fn (string $word): string => rtrim($word, 's'), $words));
+        $held = static fn (string $text): int => count(array_filter(
+            $words,
+            static fn (string $word): bool => str_contains($text, $word),
+        ));
+        $found = $ranks = [];
         foreach (json_decode((string) @file_get_contents($this->rootDir . '/docs/openapi.json'), true)['paths'] ?? [] as $path => $operations) {
             if (self::closed('/api' . $path)) {
                 continue;
             }
             foreach ($methods as $method) {
                 $summary = $operations[$method]['summary'] ?? null;
-                $text = strtolower($path . ' ' . $summary);
-                if ($summary === null || array_filter($words, fn ($word) => !str_contains($text, $word)) !== []) {
+                // The same change under two methods is one: POST stands there for pages that know no other.
+                $twins = [$operations['patch']['summary'] ?? null, $operations['put']['summary'] ?? null];
+                if ($summary === null || ($method === 'post' && in_array($summary, $twins, true))) {
                     continue;
                 }
+                $fields = $method === 'get' ? [] : self::fields($operations[$method]);
+                $text = strtolower($path . ' ' . $summary);
+                // The shortest address is the thing itself, the longer ones what hangs from it.
+                $ranks[] = [$held($text . strtolower((string) json_encode($fields))), $held($text), -strlen($path)];
                 $found[] = ['path' => '/api' . $path, 'method' => strtoupper($method), 'what' => $summary]
-                    + ($method === 'get' || ($fields = self::fields($operations[$method])) === [] ? [] : ['fields' => $fields]);
+                    + ($fields === [] ? [] : ['fields' => $fields]);
             }
         }
+        arsort($ranks);
+        $most = reset($ranks)[0] ?? 0;
+        if ($words !== [] && $most === 0) {
+            return [];
+        }
+        $best = array_filter($ranks, static fn (array $rank): bool => $rank[0] === $most);
+        $limit = $most < count($words) ? min($limit, self::NEAREST) : $limit;
 
-        return array_slice($found, 0, $limit);
+        return array_map(static fn (int $index): array => $found[$index], array_slice(array_keys($best), 0, $limit));
     }
 
     /**

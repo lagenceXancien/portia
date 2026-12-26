@@ -43,6 +43,8 @@ class DocumentResource implements JsonSerializable
             'content' => $this->content($document),
             'file' => $document->getAttachment() ? new FileResource($document->getAttachment(),
                 '/api/library/documents/' . $document->getId() . '/files/' . $document->getAttachment()->getId() . '/content') : null,
+            // A Word, an Excel, a PDF…: it has a page of its own, not the editor's.
+            'is_file' => $document->getSourceFile() !== null,
             'preset' => $document->getPreset()
                 ? new PresetResource($document->getPreset())
                 : null,

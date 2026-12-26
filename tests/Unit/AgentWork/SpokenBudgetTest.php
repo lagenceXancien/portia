@@ -15,6 +15,18 @@ final class SpokenBudgetTest extends TestCase
         self::assertSame($expected, (new SpokenBudget())->read($text));
     }
 
+    /** Told to an Agent among other requests, the amount of a colleague's work or of a Routine is not its own. */
+    public function testTheAmountOfAnotherWorkIsNotThisOnes(): void
+    {
+        $budget = new SpokenBudget();
+        $asked = 'Rappelle-moi demain ; et confie au Juriste une clause, 300 crédits maximum.';
+        self::assertNull($budget->ofThisWork($asked));
+        self::assertNull($budget->ofThisWork('Résume ceci. Puis chaque lundi un point, 50 crédits max par passage.'));
+        self::assertSame(200.0, $budget->ofThisWork('200 crédits maximum en tout. ' . $asked));
+        self::assertSame(300.0, $budget->ofThisWork('Confie ce travail au Juriste, 300 crédits maximum.'));
+        self::assertSame(300.0, $budget->read($asked), 'the Chat hands it over with its amount');
+    }
+
     public static function texts(): array
     {
         return [

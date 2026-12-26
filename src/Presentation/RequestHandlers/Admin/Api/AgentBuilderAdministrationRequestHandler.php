@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use AgentWork\Application\AgentBase;
 use AgentWork\Application\AgentComposition;
 use AgentWork\Domain\MissionException;
 use Easy\Http\Message\{RequestMethod, StatusCode};
@@ -29,7 +30,9 @@ final class AgentBuilderAdministrationRequestHandler extends AdminApi implements
     public function __construct(private AgentComposition $composition,
         private \AgentWork\Infrastructure\Persistence\MissionStore $store, private \AgentWork\Application\AgentManagedResources $resources,
         private \AgentWork\Infrastructure\RuntimeProfile $runtime,
-        private \Workspace\Domain\Repositories\WorkspaceRepositoryInterface $workspaces, private \AgentWork\Application\AgentSkills $skills) {}
+        private \Workspace\Domain\Repositories\WorkspaceRepositoryInterface $workspaces,
+        private \AgentWork\Application\AgentSkills $skills,
+        private AgentBase $base) {}
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {
@@ -94,6 +97,9 @@ final class AgentBuilderAdministrationRequestHandler extends AdminApi implements
             }
             if ($request->getMethod() === 'PATCH') {
                 $input = json_decode(json_encode($request->getParsedBody()), true) ?? [];
+                if (($input['complete_base'] ?? false) === true) {
+                    $this->base->complete($user);
+                }
                 foreach (\AgentWork\Infrastructure\RuntimeProfile::ADJUSTABLE as $key) {
                     if (!array_key_exists($key, $input)) { continue; }
                     // Vide : pas de limite à ce niveau.
@@ -116,6 +122,7 @@ final class AgentBuilderAdministrationRequestHandler extends AdminApi implements
                     'workspace_ids' => array_values((array) $this->runtime->get('workspace_ids', [])),
                     'stopped_workspace_ids' => array_values((array) $this->runtime->get('stopped_workspace_ids', [])),
                     'workspace_labels' => $this->workspaceLabels($spaces)],
+                'base_missing' => $this->base->missing(),
                 'client_base' => (object) ((array) $this->runtime->get('client_base', []))], headers: ['Cache-Control' => 'private, no-store']);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }

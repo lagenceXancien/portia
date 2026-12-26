@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
-use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\{AgentDefinitions, AgentReminders, AgentSchedules, MissionArtifacts, MissionContext};
+use AgentWork\Application\MissionPreparations;
+use AgentWork\Application\MissionService;
+use AgentWork\Application\MissionUploads;
 use AgentWork\Application\{PortiaAccess, SpokenBudget};
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
-use AgentWork\Domain\{AuthorizationMode, MissionException};
+use AgentWork\Domain\{AuthorizationMode, MissionException, Provider};
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
+use Ai\Application\Services\AnnouncedHandover;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
 use Ai\Infrastructure\Services\Tools\SplitToolInstructionsProviderInterface;
@@ -33,6 +37,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 {
     /** Les travaux relus pour le chat : les plus récents suffisent. */
     private const MAX_WORK = 5;
+    /** Files of the conversation an Agent is given, those of the message first. */
+    private const MAX_FILES = 10;
     private const MAX_ANSWER = 4000;
 
     private ?int $memoFor = null;
@@ -101,7 +107,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         private ?\AgentWork\Application\AgentConnectors $connectors = null,
         private ?\AgentWork\Application\ProcessSheet $processSheets = null,
         private ?\Presentation\Services\ProcessActions $processActions = null,
-    ) {}
+        private ?MissionArtifacts $artifacts = null,
+        private ?AgentReminders $reminders = null,
+    ) {
+    }
 
     public function getToolsForMessage(MessageEntity $message): iterable
     {
@@ -111,6 +120,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
         // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
         if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets, $this->processActions); }
+        // A temporary conversation leaves no trace, a reminder would.
+        if ($this->reminders !== null && !$message->getConversation()->isTemporary()) {
+            yield RemindTool::KEY => new RemindTool($this->reminders);
+        }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -126,7 +139,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY, ProcessSheetTool::KEY], true);
+        return in_array($key, [
+            RemindTool::KEY, CallAgentTool::KEY, ScheduleAgentTool::KEY,
+            AgentSheetTool::KEY, SavoirFaireSheetTool::KEY, ProcessSheetTool::KEY,
+        ], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
@@ -189,10 +205,11 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             . 'Never write such a document yourself, in the chat or in the person\'s files (Drive, Notion).'
             . "\n" . implode("\n", $lines)
             // 25/09 : le chat parle en chef d'équipe (Atoms) ; la consigne et le suivi s'affichent sous son texte.
-            . "\nAfter calling it, speak like a warm, concrete colleague in a team group chat (never like a rigid automaton): tell the person naturally what you are handing to the Agent (by its name), concretely what it is about to work on for this specific situation, and what they can expect next (for example whether it will draft, search, or come back to them for validation). Keep it natural and tailored to the context — never repeat robotic boilerplate, and do not describe cards or buttons. "
+            . "\nAfter calling it, say in one or two plain sentences, as a colleague would, "
+            . "what you hand to which Agent "
+            . 'and what comes next. Do not describe cards or buttons. '
             // 26/09 : la personne doit sentir qu'elle parle à des humains, pas à un outil de développement.
-            . 'Always speak like an attentive colleague in a conversation: never name a tool, an action, an identifier or a technical format, and never report on the mechanics. '
-            . 'Never preface or follow a delegation with call_agent by saying you cannot do the task (for example never say you cannot create a project when you are delegating it to an Agent): simply say warmly that you are handing it to the Agent. '
+            . 'Never say you cannot do what you are handing over. '
             . 'If the result says "awaiting_confirmation", add that they can start it with « Lancer » below. '
             . 'Never claim the work is done before its result appears, and never do the Agent\'s work yourself. '
             // t26, 02/10 : Flash Lite a écrit « Je confie… au Studio vidéo » sans rien lancer.
@@ -201,14 +218,13 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 
         $dynamic = [];
         if ($this->schedules) {
-            $static[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead '
-                . '(write first_run in the person\'s local time using the current UTC timestamp given in the turn context). '
+            $static[] = 'When the person asks for work to be REPEATED on a schedule, or done LATER '
+                . 'at a given time, use schedule_agent instead '
+                . '(write first_run in the person\'s local time, from the date and time given in the turn context). '
                 . 'It only prepares the automation: say in one sentence what it will do and that nothing runs until they agree. '
                 // The sentence stays when the card is refused: a button named there no longer exists (audit, 22/12).
                 . 'Never name the card\'s buttons nor say where the card is. '
                 . 'Each run never spends more than its budget: when the person gives an amount in credits per run, pass it as budget_credits.';
-            $dynamic[] = 'Current UTC time for schedule_agent: '
-                . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC.';
         }
 
         $requested = $message->getMeta('agent_request')['agent_id'] ?? null;
@@ -248,74 +264,106 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             return ['status' => 'already_at_work', 'step' => $step, 'note' => 'The process already started this Agent on this step: '
                 . 'nothing was started again. Say it is at work and its result comes here; what the person adds reaches it from its card.'];
         }
+        // The person's own message: what they wrote reaches the Agent word for word, and all that came with it.
+        $sent = $message->getPersonMessage();
+        $asked = AnnouncedHandover::request($message);
+        $words = trim((string) $asked->getModelText());
+        if ($asked !== $sent && $words !== '') {
+            $task = $words;
+        }
+        $notes = [];
+        $quote = trim((string) $asked->getQuote()->value);
+        if ($quote !== '') {
+            $notes[] = "La personne parle de ceci en particulier :\n" . $quote;
+        }
+        for ($turn = $message; $turn !== $asked && $turn !== null; $turn = $turn->getParent()) {
+            array_unshift($notes, MissionPreparations::answers($turn));
+        }
         // Les réglages du Studio choisis dans le chat deviennent le cahier des charges de l'Agent.
-        $brief = \Ai\Infrastructure\Services\StudioBrief::ofMessage($message);
-        if ($brief) { $task .= "\n\n" . $brief->forAgent(); }
+        $brief = \Ai\Infrastructure\Services\StudioBrief::ofMessage($asked);
+        if ($brief) {
+            $notes[] = $brief->forAgent();
+        }
 
         $conversation = $message->getConversation();
         $folder = $conversation->getMeta('work_folder_id');
-        $request = $message->getMeta('agent_request') ?? [];
         // Le dossier choisi dans le composeur fait partie de la demande.
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
         // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
         // Only when « Style du projet » is on for the message (lot 8 of « Projets »).
-        $kit = is_string($folder) && $folder !== '' && $message->getMeta('project_style') === true
+        $kit = is_string($folder) && $folder !== '' && $asked->getMeta('project_style') === true
             && !$this->libraryClosed($agentId, $workspace, $user)
             ? $this->brandKit($folder, $workspace) : null;
         if ($kit !== null) {
-            $task .= "
-
-" . $kit['text'];
+            $notes[] = $kit['text'];
             $sources = [...$sources, ...$kit['sources']];
         }
         // Les pièces jointes au message aussi : l'Agent les lit comme des documents. Sa consigne les nomme
         // (14/11 : un devis joint était bien parmi ses documents, mais il répondait « je ne le vois pas encore ») ;
         // celles qu'il ne peut pas lire sont nommées aussi, pour qu'il le dise au lieu de les ignorer.
-        $index = 0;
-        $joined = [];
-        $missed = [];
-        foreach ($message->getFiles() as $file) {
-            if (++$index > 10) { break; }
-            $label = is_string($file->getMeta('name')) && $file->getMeta('name') !== '' ? $file->getMeta('name') : 'pièce jointe ' . $index;
-            try {
-                $sources[] = $this->attachment($workspace, $user, $file, $index);
-                $joined[] = $label;
-            } catch (MissionException $e) {
-                $missed[] = $label;
-                error_log('agent attachment not passed: ' . $e->getMessage() . ' (' . $file->getId() . ')');
-            }
-        }
+        [$joined, $names, $missed] = $this->attachments($asked, self::MAX_FILES, $workspace, $user);
         if ($joined !== []) {
-            $task .= "\n\nJoint à ce message, parmi tes documents de travail : " . implode(', ', $joined) . (count($joined) > 1 ? '. Lis-les' : '. Lis-le') . ' avant de répondre.';
+            $sources = [...$sources, ...$joined];
+            $notes[] = 'Joint à ce message, parmi tes documents de travail : ' . implode(', ', $names)
+                . (count($joined) > 1 ? '. Lis-les' : '. Lis-le') . ' avant de répondre.';
         }
         if ($missed !== []) {
-            $task .= "\n\nJoint à ce message mais pas transmis (format non lu) : " . implode(', ', $missed) . '. Dis-le à la personne.';
+            $notes[] = 'Joint à ce message mais pas transmis (format non lu) : ' . implode(', ', $missed)
+                . '. Dis-le à la personne.';
         }
         // Les vidéos et sons de la Bibliothèque joints au message : par identifiant, sans copie
         // (l'accès se revérifie à la préparation et à chaque usage).
-        foreach ((array) ($message->getMeta('library_sources') ?? []) as $id) {
-            if (is_string($id) && $id !== '') { $sources[] = ['type' => 'library_item', 'id' => $id]; }
+        $sources = [...$sources, ...self::libraryItems($asked)];
+        // « The second file », « the photo »: given earlier in the conversation, the latest first.
+        $left = self::MAX_FILES - count($joined);
+        for ($before = $asked->getParent(); $before !== null && $left > 0; $before = $before->getParent()) {
+            [$given] = $this->attachments($before, $left, $workspace, $user);
+            $given = array_slice([...$given, ...self::libraryItems($before)], 0, $left);
+            $given = $this->readable($given, $workspace, $user);
+            $left -= count($given);
+            $sources = [...$sources, ...$given];
         }
-        $sources = $this->withEarlierWork($sources, $message, $workspace, $user);
-        // The limit the person wrote holds even when nobody passed it on.
-        $params['budget_credits'] ??= (new SpokenBudget())->read((string) $message->getContent()->value);
         // Une reprise du même tour ne crée pas une seconde proposition.
         $key = 'chat:' . $message->getId() . ':' . substr(hash('sha256', $agentId . "\n" . $task), 0, 16);
+        // The same Agent goes on where it was: the documents it had keep their place, before the new ones.
+        $previous = $this->previousWork($message, $agentId, $workspace, $user);
+        $request = ['prompt' => $task, 'asked' => $words === $task ? '' : $words,
+            'notes' => implode("\n\n", array_filter($notes))];
+        // The limit the person wrote holds even when nobody passed it on.
+        $said = (string) $asked->getContent()->value;
+        $params['budget_credits'] ??= $words === $task
+            ? (new SpokenBudget())->ofThisWork($said) : (new SpokenBudget())->read($said);
+        // What they chose for this request: how far the Agent goes alone, its limit, and the Studio's settings in
+        // clear, for its generations to keep to them (MissionMedia::briefed).
+        $terms = array_filter([
+            'authorization_mode' => $sent->getMeta('agent_request')['authorization_mode'] ?? null,
+            'credit_cap' => $params['budget_credits'],
+            'studio_brief' => $brief?->toArray(),
+        ]);
+        $words = ['text' => MissionContext::request($request), 'sources' => $sources, 'via_chat' => true];
+        $passed = $previous === null
+            ? null : $this->passedOn($previous, $words + $terms, $key, $workspace, $user);
+        if ($passed !== null) {
+            return $passed;
+        }
+        $known = $this->readable($previous['payload']['sources'] ?? [], $workspace, $user);
+        if (count($known) + count($sources) <= 40) {
+            $sources = array_values(array_unique([...$known, ...$sources], SORT_REGULAR));
+        }
+        $sources = $this->withEarlierWork($sources, $message, $workspace, $user);
 
         try {
-            $proposal = $this->preparations->create($workspace, $user, [
+            $proposal = $this->preparations->create($workspace, $user, $request + [
                 'agent_id' => $agentId,
-                'prompt' => $task,
                 'conversation_id' => (string) $conversation->getId(),
+                'message_id' => (string) $message->getId(),
+                'continues' => $previous['id'] ?? null,
                 'sources' => $sources,
-                'authorization_mode' => $request['authorization_mode'] ?? null,
                 'origin' => 'chat',
                 // From a page's chat, the page itself: what the Agent is asked to put there, it puts there (e24).
                 'document_id' => $conversation->getMeta('editor_document_context_enabled') !== false ? $conversation->getMeta('editor_document_id') : null,
-            ] + (isset($params['budget_credits']) ? ['credit_cap' => $params['budget_credits']] : [])
-                // Et en clair, pour que les générations de l'Agent s'y tiennent (MissionMedia::briefed).
-                + ($brief ? ['studio_brief' => $brief->toArray()] : []), $key);
+            ] + $terms, $key);
             $this->remember($message, $proposal['id']);
 
             $result = ['agent' => $proposal['agent']['name'], 'preparation_id' => $proposal['id'],
@@ -332,7 +380,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
                 ['accepted' => true] + (isset($params['budget_credits']) ? [] : ['auto_budget' => true]), $key, $this->missions);
             return ['status' => 'started', 'mission_id' => $mission['id']] + $result;
         } catch (MissionException $error) {
-            return ['status' => 'unavailable', 'reason' => $error->reason];
+            $name = array_column($agents, 'name', 'id')[$agentId];
+
+            return ['status' => 'unavailable', 'agent' => $name, 'reason' => $error->reason];
         }
     }
 
@@ -373,7 +423,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 
         $conversation = $message->getConversation();
         $folder = $conversation->getMeta('work_folder_id');
-        $params['budget_credits'] ??= (new SpokenBudget())->read((string) $message->getContent()->value);
+        $params['budget_credits'] ??= (new SpokenBudget())
+            ->read((string) $message->getPersonMessage()->getContent()->value);
         $key = 'chat-schedule:' . $message->getId() . ':' . substr(hash('sha256', json_encode($params) ?: ''), 0, 16);
         try {
             $proposal = $this->schedules->propose($workspace, $user, [
@@ -398,15 +449,57 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             ]))];
     }
 
-    /** Un fichier joint au chat, remis à l'Agent par le même dépôt que tout document de travail. */
-    private function attachment(WorkspaceEntity $workspace, UserEntity $user, AbstractFileEntity $file, int $index): array
+    /** @return list<array{type:string,id:string}> what the person joined to a message from the Library */
+    private static function libraryItems(MessageEntity $message): array
     {
+        $ids = array_filter((array) ($message->getMeta('library_sources') ?? []), 'is_string');
+
+        return array_map(
+            static fn (string $item): array => ['type' => 'library_item', 'id' => $item],
+            array_values(array_filter($ids)),
+        );
+    }
+
+    /**
+     * The files of a message as documents of the Agent.
+     *
+     * @return array{0:list<array{type:string,id:string}>,1:list<string>,2:list<string>} them, their names, and the
+     *         names of those an Agent does not open
+     */
+    private function attachments(MessageEntity $message, int $max, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        [$sources, $names, $missed] = [[], [], []];
+        // A dictated message is already written down: its recording is not a document.
+        $files = array_filter(
+            iterator_to_array($message->getFiles(), false),
+            static fn (AbstractFileEntity $file): bool => $file !== $message->getSpeechFile(),
+        );
+        foreach (array_slice($files, 0, $max) as $file) {
+            $given = $file->getMeta('name');
+            $place = count($names) + count($missed) + 1;
+            $label = is_string($given) && $given !== '' ? $given : 'pièce jointe ' . $place;
+            try {
+                $sources[] = $this->attachment($workspace, $user, $file, $label);
+                $names[] = $label;
+            } catch (MissionException $e) {
+                $missed[] = $label;
+                error_log('agent attachment not passed: ' . $e->getMessage() . ' (' . $file->getId() . ')');
+            }
+        }
+
+        return [$sources, $names, $missed];
+    }
+
+    /** Un fichier joint au chat, remis à l'Agent par le même dépôt que tout document de travail. */
+    private function attachment(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        AbstractFileEntity $file,
+        string $label,
+    ): array {
         if (!$this->uploads || !$this->files) { throw new MissionException('mission_upload_unavailable'); }
-        $extension = strtolower($file->getExtension());
-        // Le nom d'origine quand il a été gardé et porte la bonne extension.
-        $original = $file->getMeta('name');
-        $name = is_string($original) && strtolower(pathinfo($original, PATHINFO_EXTENSION)) === $extension
-            ? $original : 'piece-jointe-' . $index . '.' . $extension;
+        // The name the person gave, with what the file is now: the Chat keeps a photo in another format.
+        $name = pathinfo($label, PATHINFO_FILENAME) . '.' . strtolower($file->getExtension());
         $upload = new UploadedFile(new Stream($this->files->getFileStream($file)), (int) $file->getSize()->value, UPLOAD_ERR_OK, $name);
         $source = $this->uploads->upload($workspace, $user, $upload, 'chat-file:' . $file->getId());
 
@@ -423,17 +516,22 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
      */
     private function withEarlierWork(array $sources, MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user): array
     {
-        $ids = $message->getConversation()->getMeta('agent_work');
         $seen = array_flip(array_map(fn ($s) => $s['type'] . ':' . $s['id'], $sources));
+        $limit = count($sources) + 10;
         $superseded = [];
-        foreach (array_reverse(is_array($ids) ? array_slice($ids, -self::MAX_WORK) : []) as $entry) {
-            $mission = $this->mission((string) $entry, $workspace, $user);
-            if ($mission === null) { continue; }
+        $current = [];
+        $works = $this->preparations->works($message->getConversation(), $workspace, $user, self::MAX_WORK);
+        foreach (array_reverse($works) as $mission) {
             $found = [];
             foreach ($this->store->all('artifact', $mission['workspace_id'], $mission['id']) as $artifact) {
                 // Un document, ou une prise livrée (film, image, son) : « rallonge le film » la retrouve.
                 $id = $artifact['payload']['canvas_artifact_id'] ?? $artifact['payload']['document_id'] ?? $artifact['payload']['library_item_id'] ?? null;
                 if ($artifact['status'] === 'done' && isset($artifact['payload']['path']) && $id) {
+                    if (!isset($current[$id])) {
+                        // Read as the person left it, in the chat or in the editor: the latest version comes first.
+                        $this->artifacts?->inStep($artifact, $user);
+                        $current[$id] = true;
+                    }
                     $found[] = ['type' => 'library_item', 'id' => (string) $id];
                     $sourceId = $artifact['payload']['source_item_id'] ?? null;
                     if ($sourceId && $sourceId !== $id) { $superseded[(string) $sourceId] = true; }
@@ -443,41 +541,106 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
                 if (($source['type'] ?? '') === 'library_item') { $found[] = ['type' => 'library_item', 'id' => (string) $source['id']]; }
             }
             foreach ($found as $source) {
-                if (count($sources) >= 10) { return $sources; }
+                if (count($sources) >= $limit) {
+                    return $sources;
+                }
                 if (isset($superseded[$source['id']])) { continue; }
                 if (isset($seen[$source['type'] . ':' . $source['id']])) { continue; }
                 $seen[$source['type'] . ':' . $source['id']] = true;
-                // Un document supprimé depuis ne doit pas faire échouer la nouvelle demande.
-                if (!$this->access) { continue; }
-                try { $this->access->sources([$source], $workspace, $user); } catch (MissionException) { continue; }
-                $sources[] = $source;
+                array_push($sources, ...$this->readable([$source], $workspace, $user));
             }
         }
 
         return $sources;
     }
 
+    /**
+     * What is asked of an Agent still at work in the conversation reaches it there: a second work would start beside
+     * the first, knowing nothing of it. Null when it has nobody to hear it.
+     *
+     * One that stopped at its budget hears nothing before it gets more: the request starts with its own.
+     */
+    private function passedOn(
+        array $previous,
+        array $message,
+        string $key,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+    ): ?array {
+        $passed = $this->store->byKey('command', $previous['workspace_id'], $previous['id'] . ':' . $key);
+        // The same turn played again: what was passed on then is done, or being done.
+        if (($passed['status'] ?? 'rejected') === 'rejected') {
+            $listens = MissionService::hears($previous) && $previous['status'] !== 'waiting_budget'
+                && Provider::mission($previous) === Provider::ANTHROPIC;
+            if (!$listens) {
+                return null;
+            }
+            try {
+                $this->missions->command($previous, $workspace, $user, 'message', $message, $key);
+            } catch (MissionException $error) {
+                // Over at this very moment: the request goes on from it like any other.
+                return $error->reason === 'create_new_mission_for_completed_work'
+                    ? null : ['status' => 'unavailable', 'reason' => $error->reason];
+            }
+        }
+
+        return ['status' => 'passed_on', 'mission_id' => $previous['id'],
+            'agent' => $previous['payload']['configuration']['agent_label'] ?? 'Agent',
+            'note' => 'This Agent was already at work in this conversation: the request was passed on to it and '
+                . 'nothing was started again. Say it has it; its result comes in the conversation.'];
+    }
+
+    /** The documents the person can still open: one deleted or closed since must not fail the new request. */
+    private function readable(array $sources, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        return array_values(array_filter($sources, function (array $source) use ($workspace, $user): bool {
+            try {
+                return $this->access !== null && $this->access->sources([$source], $workspace, $user) !== [];
+            } catch (MissionException) {
+                return false;
+            }
+        }));
+    }
+
+    /** The Agent's last work before this message, in this branch: an edited message goes on from what precedes it. */
+    private function previousWork(
+        MessageEntity $message,
+        string $agentId,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+    ): ?array {
+        $works = [];
+        foreach ($this->preparations->works($message->getConversation(), $workspace, $user, self::MAX_WORK) as $work) {
+            if (($work['payload']['configuration']['agent_definition_id'] ?? null) === $agentId) {
+                $works[$work['payload']['message_id'] ?? ''] = $work;
+            }
+        }
+        unset($works['']);
+        for ($at = $message->getParent(); $works !== [] && $at !== null; $at = $at->getParent()) {
+            if (isset($works[(string) $at->getId()])) {
+                return $works[(string) $at->getId()];
+            }
+        }
+
+        return null;
+    }
+
     /** Les travaux de cette conversation, pour que le chat en parle. */
     private function work(MessageEntity $message, WorkspaceEntity $workspace, UserEntity $user): string
     {
-        $ids = $message->getConversation()->getMeta('agent_work');
-        if (!is_array($ids) || $ids === []) { return ''; }
-
+        $conversation = $message->getConversation();
+        $entries = $conversation->getMeta('agent_work');
         $lines = [];
-        foreach (array_slice($ids, -self::MAX_WORK) as $entry) {
-            $mission = $this->mission((string) $entry, $workspace, $user);
-            if ($mission === null) {
+        foreach (is_array($entries) ? array_slice($entries, -self::MAX_WORK) : [] as $entry) {
+            if ($this->preparations->work((string) $entry, $workspace, $user) === null) {
                 $lines[] = '- Proposed, not started (awaiting the person\'s confirmation or cancelled).';
-                continue;
             }
-            $answer = '';
-            foreach ($this->store->all('item', $mission['workspace_id'], $mission['id']) as $row) {
-                $item = $row['payload']['item'] ?? [];
-                if (($item['role'] ?? '') !== 'assistant' || ($item['phase'] ?? null) === 'commentary') { continue; }
-                foreach ($item['content'] ?? [] as $part) {
-                    if (($part['type'] ?? '') === 'output_text') { $answer .= $part['text'] . "\n"; }
-                }
-            }
+        }
+        foreach ($this->preparations->works($conversation, $workspace, $user, self::MAX_WORK) as $mission) {
+            $exchange = implode("\n", array_map(
+                static fn (array $line): string => ($line[0] ? 'The person added: ' : '') . $line[1],
+                $this->store->exchange($mission),
+            ));
             $deliverables = []; $contents = '';
             foreach ($this->store->all('artifact', $mission['workspace_id'], $mission['id']) as $artifact) {
                 if ($artifact['status'] !== 'done' || !isset($artifact['payload']['path'])) { continue; }
@@ -493,7 +656,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
             $lines[] = '- Request: ' . mb_substr((string) $mission['payload']['prompt'], 0, 500)
                 . "\n  Status: " . $mission['status']
                 . ($deliverables !== [] ? "\n  Deliverables: " . implode(', ', $deliverables) : '')
-                . (trim($answer) !== '' ? "\n  Result: " . mb_substr(trim($answer), -self::MAX_ANSWER) : '')
+                . ($exchange !== '' ? "\n  Result: " . mb_substr($exchange, -self::MAX_ANSWER) : '')
                 . $contents;
         }
 
@@ -506,31 +669,18 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
      */
     public function release(ConversationEntity $conversation): void
     {
-        $ids = $conversation->getMeta('agent_work');
-        if (!is_array($ids)) { return; }
         $workspace = $conversation->getWorkspace();
         $user = $conversation->getUser();
-        foreach ($ids as $entry) {
+        foreach ($this->preparations->works($conversation, $workspace, $user) as $mission) {
+            if (in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true)) {
+                continue;
+            }
             try {
-                $mission = $this->mission((string) $entry, $workspace, $user);
-                if ($mission === null || in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true)) { continue; }
                 $this->missions->command($mission, $workspace, $user, 'cancel', [], 'conversation-deleted:' . $conversation->getId());
             } catch (MissionException) {
                 // La suppression de la conversation doit aboutir quoi qu'il arrive.
             }
         }
-    }
-
-    /** Une entrée du fil : une proposition du chat, ou « mission:<id> » pour une exécution d'automatisme. */
-    private function mission(string $entry, WorkspaceEntity $workspace, UserEntity $user): ?array
-    {
-        if (str_starts_with($entry, 'mission:')) {
-            try { $row = $this->store->get(substr($entry, 8), (string) $workspace->getId()); }
-            catch (MissionException) { return null; }
-            return $row['kind'] === 'mission' && $row['owner_id'] === (string) $user->getId() ? $row : null;
-        }
-
-        return $this->store->byKey('mission', (string) $workspace->getId(), (string) $user->getId() . ':proposal:' . $entry);
     }
 
     /**

@@ -19,7 +19,12 @@ final class MissionActivity implements MissionActivityInterface
         if ($this->tick($runId)) { return 0; }
         $run = $this->store->get($runId);
         $mission = $this->store->get($run['parent_id']);
-        return self::delayFor((string) ($mission['status'] ?? ''), $pollSeconds, time() - (int) ($mission['payload']['waiting_since'] ?? 0));
+        return self::delayFor(
+            (string) ($mission['status'] ?? ''),
+            $pollSeconds,
+            time() - (int) ($mission['payload']['waiting_since'] ?? 0),
+            (int) ($mission['payload']['repeated_error']['count'] ?? 0),
+        );
     }
 
     /**
@@ -48,15 +53,22 @@ final class MissionActivity implements MissionActivityInterface
      * must still pick up the answer quickly (recette 26/09: jobs parked since
      * the day before, polled every 5 s, saturated the worker). Just stopped by its
      * budget, someone is likely in front of it: 15 minutes at full pace (audit 22/12,
-     * 45 s « waiting for its turn » after the credits were added).
+     * 45 s « waiting for its turn » after the credits were added). A gesture of the
+     * person's wakes it at once (MissionWorkflowLauncher); this is the fallback.
+     * An engine that $missed several calls in a row is asked less and less often, once a minute at worst.
      */
-    public static function delayFor(string $status, int $pollSeconds, int $waited = PHP_INT_MAX): int
-    {
+    public static function delayFor(
+        string $status,
+        int $pollSeconds,
+        int $waited = PHP_INT_MAX,
+        int $missed = 0,
+    ): int {
         $poll = max(1, $pollSeconds);
-        return match ($status) {
+        return max(min(60, $missed * $poll), match ($status) {
             'waiting_budget' => $waited < 900 ? $poll : max(60, $poll),
+            'paused' => max(60, $poll),
             'waiting_user', 'waiting_approval' => max(10, $poll),
             default => $poll,
-        };
+        });
     }
 }

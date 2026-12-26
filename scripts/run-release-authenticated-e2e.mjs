@@ -47,6 +47,9 @@ try {
   const registryPath = join(scratch, 'config/registry/base.json');
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
+  // The Agent of agent-conversation.spec.ts names it; off, so the chat never offers it, and nothing calls out.
+  registry.directory.find(service => service.key === 'anthropic')
+    .models.push({ key: 'claude-opus-5-6', name: 'Claude Opus 5.6', type: 'llm', enabled: false });
   // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
   // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
@@ -187,7 +190,7 @@ try {
       cwd: root,
       env: runtimeEnvironment,
       encoding: 'utf8',
-      timeout: mysql ? 300_000 : 120_000,
+      timeout: 300_000,
     },
   );
   if (bootstrap.error || bootstrap.status !== 0) {

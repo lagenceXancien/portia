@@ -6,6 +6,7 @@ namespace Tests\Unit\AgentWork;
 
 use AgentWork\Application\MissionTools;
 use AgentWork\Application\PortiaAccess;
+use AgentWork\Application\PortiaAnswer;
 use AgentWork\Domain\MissionException;
 use PHPUnit\Framework\TestCase;
 
@@ -66,10 +67,16 @@ final class AgentDocumentModelsTest extends TestCase
 
     public function testASpecialistOutsideTheListClosesTheDocumentsOfTheWholeWork(): void
     {
-        $team = static fn (string $model): array => ['model' => 'claude-opus-5-6',
-            'profile' => ['anthropic' => ['agents' => [['type' => 'self'], ['type' => 'advisor', 'model' => $model]]]]];
+        $team = static fn (string $model, string $type = 'specialist', string $own = 'claude-opus-5-6'): array => [
+            'model' => $own,
+            'profile' => ['anthropic' => ['agents' => [['type' => 'self'], ['type' => $type, 'model' => $model]]]],
+        ];
         self::assertFalse((new PortiaAccess(configuration: $team('claude-sonnet-5-5')))->closes('documents'));
         self::assertTrue((new PortiaAccess(configuration: $team('claude-haiku-5-5')))->closes('documents'));
+        // An advisor counts when the Agent really asks it: one weaker than the Agent is never called.
+        $advised = $team('claude-opus-4-1', 'advisor', 'claude-sonnet-5-5');
+        self::assertTrue((new PortiaAccess(configuration: $advised))->closes('documents'));
+        self::assertFalse((new PortiaAccess(configuration: $team('claude-haiku-5-5', 'advisor')))->closes('documents'));
     }
 
     public function testTheToolIsRefusedEvenWhenCalledAnyway(): void
@@ -88,15 +95,15 @@ final class AgentDocumentModelsTest extends TestCase
 
     public function testAnAnswerThatHoldsADocumentShowsItsTitleOnly(): void
     {
-        $readable = new \ReflectionMethod(MissionTools::class, 'readable');
+        $read = static fn (PortiaAccess $access, string $json): string => PortiaAnswer::read($json, $access, 'UTC', false);
         $open = new PortiaAccess();
         $closed = new PortiaAccess(['documents' => 'none']);
         $json = '{"data":[{"object":"document","id":"d1","title":"Budget","content":"SECRET","file":{"url":"/f"}},'
             . '{"object":"preset","title":"Note","params":{}}]}';
-        self::assertStringContainsString('SECRET', $readable->invoke(null, $open, $json));
+        self::assertStringContainsString('SECRET', $read($open, $json));
         self::assertSame('{"data":[{"object":"document","id":"d1","title":"Budget","closed":true},'
-            . '{"object":"preset","title":"Note","params":{}}]}', $readable->invoke(null, $closed, $json));
-        self::assertSame('not json', $readable->invoke(null, $open, 'not json'));
+            . '{"object":"preset","title":"Note","params":{}}]}', $read($closed, $json));
+        self::assertSame('not json', $read($open, 'not json'));
     }
 
     public function testAPageIsReadWithoutTheTextsOfTheProjectsDocuments(): void

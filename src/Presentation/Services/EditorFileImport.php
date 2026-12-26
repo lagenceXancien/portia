@@ -9,8 +9,6 @@ use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use Easy\Http\Message\StatusCode;
 use Presentation\Exceptions\HttpException;
 use Psr\Http\Message\UploadedFileInterface;
-use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
-use Shared\Infrastructure\FileSystem\SafeFileRemover;
 
 /**
  * The text of a file brought into a document, as Markdown: read the same way whether it fills the page open in
@@ -25,7 +23,6 @@ class EditorFileImport
     public function __construct(
         private DocumentReader $reader,
         private HtmlToMarkdown $markdown = new HtmlToMarkdown(),
-        private SafeFileRemover $files = new SafeFileRemover(),
     ) {
     }
 
@@ -50,8 +47,6 @@ class EditorFileImport
             $text = match (true) {
                 in_array($extension, ['md', 'markdown', 'txt'], true) => $bytes,
                 in_array($extension, ['html', 'htm'], true) => $this->markdown->convert($bytes),
-                in_array($extension, ['doc', 'docx', 'odt'], true) => $this->wordMarkdown($bytes, $extension)
-                    ?? (string) $this->reader->read($bytes, $extension),
                 default => (string) $this->reader->read($bytes, $extension),
             };
         } catch (UnreadableDocumentException $th) {
@@ -66,26 +61,6 @@ class EditorFileImport
         $truncated = mb_strlen($text) > self::MAX_CHARACTERS;
 
         return ['markdown' => $truncated ? mb_substr($text, 0, self::MAX_CHARACTERS) : $text, 'truncated' => $truncated];
-    }
-
-    /** A Word or ODT file through PhpWord's HTML, as Markdown; null when PhpWord can't read it. */
-    private function wordMarkdown(string $bytes, string $extension): ?string
-    {
-        $base = (string) $this->files->temporaryFile('import');
-        $file = $base . '.' . $extension;
-        file_put_contents($file, $bytes);
-        try {
-            $document = \PhpOffice\PhpWord\IOFactory::load($file, match ($extension) { 'odt' => 'ODText', 'doc' => 'MsDoc', default => 'Word2007' });
-            $html = (string) \PhpOffice\PhpWord\IOFactory::createWriter($document, 'HTML')->getContent();
-            $markdown = $this->markdown->convert($html);
-
-            return trim($markdown) === '' ? null : $markdown;
-        } catch (\Throwable) {
-            return null;
-        } finally {
-            $this->files->removeFile($file, FileRemovalPurpose::TEMPORARY);
-            $this->files->removeFile($base, FileRemovalPurpose::TEMPORARY);
-        }
     }
 
     private function unreadable(?\Throwable $previous = null): HttpException

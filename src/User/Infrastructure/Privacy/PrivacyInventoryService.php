@@ -176,6 +176,23 @@ final class PrivacyInventoryService
             }
         }
 
+        if (
+            $schema->tablesExist(['editor_document_revision', 'library_item'])
+            && $schema->introspectTable('editor_document_revision')->hasColumn('document_file_id')
+        ) {
+            // The files of a document's former versions go with the document.
+            $this->collectIds(
+                $ids,
+                'SELECT r.document_file_id FROM editor_document_revision r'
+                . ' INNER JOIN library_item li ON li.id = r.document_id'
+                . ' WHERE r.document_file_id IS NOT NULL AND ('
+                . 'li.workspace_id IN (SELECT id FROM workspace'
+                . ' WHERE owner_id = ?)'
+                . ' OR (li.user_id = ? AND li.visibility = 0))',
+                [$userId, $userId]
+            );
+        }
+
         if ($schema->tablesExist(['data_unit', 'file'])) {
             $this->collectIds(
                 $ids,
@@ -343,6 +360,16 @@ final class PrivacyInventoryService
                     ParameterType::BINARY,
                     ParameterType::BINARY,
                 ]
+            ),
+            'editor_document_revision' => (int) $this->connection->fetchOne(
+                'SELECT COUNT(*) FROM editor_document_revision r'
+                . ' INNER JOIN library_item li ON li.id = r.document_id'
+                . ' WHERE r.' . $this->quote($column) . ' = ? AND ('
+                . 'li.workspace_id IN (SELECT id FROM workspace'
+                . ' WHERE owner_id = ?)'
+                . ' OR (li.user_id = ? AND li.visibility = 0))',
+                [$fileId, $userId, $userId],
+                array_fill(0, 3, ParameterType::BINARY)
             ),
             default => $this->ownedWorkspaceReferenceCount(
                 $table,

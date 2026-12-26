@@ -11,10 +11,14 @@ use PHPUnit\Framework\TestCase;
 
 final class WordDocumentReaderTest extends TestCase
 {
-    public function testTableOnlyDocumentRetainsItsTextInReadingOrder(): void
+    /** On one line, the rows of an invoice could not be told apart (25/12). */
+    public function testAWordFileKeepsItsHeadingsAndItsTables(): void
     {
         $word = new PhpWord();
-        $table = $word->addSection()->addTable();
+        $word->addTitleStyle(1, ['bold' => true]);
+        $section = $word->addSection();
+        $section->addTitle('Accueil', 1);
+        $table = $section->addTable();
         $table->addRow();
         $table->addCell()->addText('Procédure');
         $table->addCell()->addText('Activer le compte');
@@ -26,8 +30,9 @@ final class WordDocumentReaderTest extends TestCase
             IOFactory::createWriter($word, 'Word2007')->save($path);
             $reader = new WordDocumentReader();
             $text = $reader->read(file_get_contents($path));
-            self::assertSame('Procédure Activer le compte Vérification Confirmer les accès', trim($text));
-            self::assertSame('Procédure', $reader->read(file_get_contents($path), 9));
+            self::assertStringStartsWith("# Accueil\n\n", $text);
+            self::assertStringContainsString("| Procédure | Activer le compte |\n| Vérification | Confirmer les accès |", $text);
+            self::assertSame('# Accueil', $reader->read(file_get_contents($path), 9));
         } finally {
             unlink($path);
         }

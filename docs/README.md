@@ -30,6 +30,7 @@ Ouvrir d'abord le [runbook opérationnel](RUNBOOK.md) : installation, tests, dé
 ## Références existantes conservées
 
 - [Workflow Git](GIT_WORKFLOW.md)
+- [Agents : écarts avec Claude Code, plan et avancement](plan-fiabilite-experience-agentique-2026-09-25.md) et [moteur Claude des Agents](claude-managed-agents.md)
 - [Mettre le site à jour](DEPLOIEMENT.md)
 - [Contrats de sortie des presets](PRESET_OUTPUT_TEMPLATES.md)
 - [Backlog UX issu des tests bêta](UX_BETA_TEST_BACKLOG.md)

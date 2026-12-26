@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Persistence;
 
+use AgentWork\Application\MissionTools;
 use AgentWork\Domain\MissionException;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Ramsey\Uuid\Uuid;
 
@@ -15,6 +17,25 @@ final class MissionStore
     public function __construct(private Connection $db, private ?\Doctrine\ORM\EntityManagerInterface $em = null) {}
 
     public function transaction(callable $work): mixed { return $this->db->transactional(fn () => $work()); }
+
+    /**
+     * What a person does can meet the Agent's own progress at the same instant: the database then gives one of them
+     * up, whole. It is done again, on the work as it now stands. $work writes nowhere but in these records.
+     */
+    public function gesture(callable $work): mixed
+    {
+        for ($attempt = 1; true; ++$attempt) {
+            try {
+                return $this->transaction($work);
+            } catch (MissionException | RetryableException $met) {
+                $isBusy = $met instanceof RetryableException || $met->reason === 'concurrent_update_retry';
+                if (!$isBusy || $attempt === 4) {
+                    throw $met;
+                }
+                usleep($attempt * 40000);
+            }
+        }
+    }
 
     /**
      * Ajuste ce que les actions d'une mission tiennent engagé dans son plafond :
@@ -117,6 +138,154 @@ final class MissionStore
                 $this->appendEvent($row['id'], $event, $eventPayload);
             }
             return $row;
+        });
+    }
+
+    /** The session a work left or works in. Its parent is the work that has it now: a later one, if it went on. */
+    public function sessionOf(array $mission): ?array
+    {
+        $provider = \AgentWork\Domain\Provider::mission($mission);
+        $key = \AgentWork\Domain\Provider::resourceKey($provider, (string) ($mission['payload']['session_id'] ?? ''));
+
+        return $this->byKey('provider_session', 'provider', $key);
+    }
+
+    /** What the Agent answered, without its notes along the way. */
+    public function answer(array $mission): string
+    {
+        $said = array_filter($this->lines($mission, []), static fn (array $line): bool => !$line[0]);
+
+        return implode("\n\n", array_column($said, 1));
+    }
+
+    /**
+     * The questions an Agent was answered, by the call that asked them, with what was chosen on their card. An answer
+     * in words is a message of the thread: it is not told here a second time.
+     *
+     * @return array<string,list<array{question:string,answer:string}>>
+     */
+    public function questions(array $mission): array
+    {
+        $asked = [];
+        foreach ($this->all('operation', $mission['workspace_id'], $mission['id']) as $operation) {
+            $payload = $operation['payload'];
+            if ($operation['status'] !== 'done' || ($payload['name'] ?? '') !== MissionTools::ELICITATION) {
+                continue;
+            }
+            $first = $payload['arguments'] ?? [];
+            $reply = json_decode((string) ($payload['result']['output'] ?? ''), true) ?: [];
+            $rows = [];
+            foreach ([$first, ...array_values($first['more_questions'] ?? [])] as $place => $question) {
+                $given = $place === 0 ? $reply : $reply['more'][$place - 1] ?? [];
+                $answer = implode(', ', array_filter([...$given['selected'] ?? [], $given['text'] ?? '']));
+                $rows[] = [
+                    'question' => trim((string) ($question['question'] ?? '')),
+                    'answer' => empty($payload['in_words']) ? $answer : '',
+                ];
+            }
+            $asked[self::call($payload)] = $rows;
+        }
+
+        return $asked;
+    }
+
+    /**
+     * What someone decided of the actions an Agent asked for, by the call that asked: the thread says it at that step.
+     *
+     * @return array<string,array{allowed:bool,actor_id:string}>
+     */
+    public function decisions(array $mission): array
+    {
+        $decided = [];
+        foreach ($this->all('operation', $mission['workspace_id'], $mission['id']) as $operation) {
+            $payload = $operation['payload'];
+            if (isset($payload['approval_decision'], $payload['approved_by'])) {
+                $decided[self::call($payload)] = [
+                    'allowed' => $payload['approval_decision'],
+                    'actor_id' => $payload['approved_by'],
+                ];
+            }
+        }
+
+        return $decided;
+    }
+
+    /** The call an action answers: the end of its key, whatever the engine. */
+    private static function call(array $operation): string
+    {
+        return substr((string) strrchr(':' . ($operation['key'] ?? ''), ':'), 1);
+    }
+
+    /**
+     * What the person and the Agent told each other during a work, in the order the Agent read it, without its notes
+     * along the way. What reached it through the chat is left out: the conversation has it.
+     *
+     * @return list<array{bool,string}> whether the person speaks, and the words
+     */
+    public function exchange(array $mission): array
+    {
+        return $this->lines($mission, $this->questions($mission));
+    }
+
+    /**
+     * @param array<string,list<array{question:string,answer:string}>> $questions
+     * @return list<array{bool,string}>
+     */
+    private function lines(array $mission, array $questions): array
+    {
+        $lines = ['' => []];
+        foreach (array_reverse([...$this->all('item', $mission['workspace_id'], $mission['id'])]) as $row) {
+            $item = $row['payload']['item'] ?? [];
+            $answers = ($item['role'] ?? '') === 'assistant' && ($item['phase'] ?? null) !== 'commentary';
+            $words = array_filter(
+                $answers ? $item['content'] ?? [] : [],
+                static fn (array $part): bool => ($part['type'] ?? '') === 'output_text',
+            );
+            $lines[$row['id']] = [[false, trim(implode("\n", array_column($words, 'text')))]];
+            foreach ($questions[$item['call_id'] ?? $item['id'] ?? ''] ?? [] as $asked) {
+                array_push($lines[$row['id']], [false, $asked['question']], [true, $asked['answer']]);
+            }
+        }
+        foreach (array_reverse([...$this->all('command', $mission['workspace_id'], $mission['id'])]) as $command) {
+            $payload = $command['payload'];
+            $isSpoken = ($payload['type'] ?? '') === 'message' && isset($payload['actor_id']);
+            if ($isSpoken && empty($payload['input']['via_chat'])) {
+                $lines[$payload['follows'] ?? array_key_last($lines)][] = [true, trim($payload['text'])];
+            }
+        }
+
+        return array_values(array_filter(
+            array_merge(...array_values($lines)),
+            static fn (array $line): bool => $line[1] !== '',
+        ));
+    }
+
+    /** The last line of a work's thread: a message read now is read after it. */
+    public function lastLine(array $mission): string
+    {
+        return $this->list('item', $mission['workspace_id'], $mission['id'], 1)[0]['id'] ?? '';
+    }
+
+    /**
+     * Gives a session, with what was created at the provider for it, to the work that goes on in it. The first to
+     * ask has it: a session answers one work at a time.
+     */
+    public function handOver(array $session, string $missionId): bool
+    {
+        return $this->transaction(function () use ($session, $missionId): bool {
+            $taken = $this->db->executeStatement(
+                "UPDATE agent_work_record SET parent_id = ?, status = 'active', revision = revision + 1, updated_at = ?"
+                . ' WHERE id = ? AND revision = ?',
+                [$missionId, time(), $session['id'], $session['revision']],
+            ) === 1;
+            if ($taken) {
+                $this->db->executeStatement(
+                    "UPDATE agent_work_record SET parent_id = ? WHERE parent_id = ? AND kind = 'provider_resource'",
+                    [$missionId, $session['parent_id']],
+                );
+            }
+
+            return $taken;
         });
     }
 
@@ -302,6 +471,9 @@ final class MissionStore
         $targets = array_map(fn ($r) => [$r['target_type'], $r['target_id']], $this->db->fetchAllAssociative('SELECT target_type, target_id FROM agent_work_dependency WHERE mission_id = ?', [$mission['id']]));
         $targets[] = ['user', $mission['owner_id']];
         foreach ($mission['payload']['collaborators'] ?? [] as $id) { $targets[] = ['user', $id]; }
+        if (!empty($mission['payload']['conversation_id'])) {
+            $targets[] = ['conversation', $mission['payload']['conversation_id']];
+        }
         $configurationId = $mission['payload']['configuration']['published_version_id'] ?? $mission['payload']['published_version_id'] ?? null;
         if (is_string($configurationId) && $configurationId !== '') {
             try {
@@ -395,6 +567,33 @@ final class MissionStore
             $this->db->insert('agent_work_dependency', ['mission_id' => $mission['id'], 'workspace_id' => $mission['workspace_id'], 'target_type' => $type, 'target_id' => $id]);
         }
     }
+    /**
+     * What a person asked their Agents in a conversation, oldest first: the latest ones only.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function ofConversation(string $conversation, string $workspace, string $owner, int $limit): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT r.* FROM agent_work_dependency d JOIN agent_work_record r ON r.id = d.mission_id'
+            . " WHERE d.target_type = 'conversation' AND d.target_id = ? AND d.workspace_id = ?"
+            . " AND r.kind = 'mission' AND r.owner_id = ? ORDER BY r.id DESC LIMIT " . max(1, $limit),
+            [$conversation, $workspace, $owner],
+        );
+
+        return array_reverse(array_map($this->decode(...), $rows));
+    }
+
+    /** What a person's Agents did, the latest first, from the action given on. */
+    public function actionsOf(string $workspace, string $owner, ?string $before, int $limit): array
+    {
+        return array_map($this->decode(...), $this->db->fetchAllAssociative(
+            "SELECT * FROM agent_work_record WHERE kind = 'operation' AND workspace_id = ? AND owner_id = ?"
+            . ($before === null ? '' : ' AND id < ?') . ' ORDER BY id DESC LIMIT ' . max(1, $limit),
+            [$workspace, $owner, ...($before === null ? [] : [$before])],
+        ));
+    }
+
     public function affectedMissions(string $type, string $id): array
     {
         if (!$this->db->createSchemaManager()->tablesExist(['agent_work_dependency'])) { return []; }
@@ -427,7 +626,8 @@ final class MissionStore
     public function slotHolders(?string $workspace = null): array
     {
         return array_map(fn ($row) => $this->decode($row), $this->db->fetchAllAssociative("SELECT m.* FROM agent_work_record s JOIN agent_work_record m ON m.id = s.parent_id
-            WHERE s.kind = 'session_slot' AND s.status = 'active' AND m.status NOT IN ('waiting_user', 'waiting_approval', 'waiting_budget')"
+            WHERE s.kind = 'session_slot' AND s.status = 'active' AND m.status NOT IN
+                ('waiting_user', 'waiting_approval', 'waiting_budget', 'paused')"
             . ($workspace === null ? '' : ' AND s.workspace_id = ?') . ' ORDER BY s.created_at', $workspace === null ? [] : [$workspace]));
     }
     public function releaseSessionSlot(array $mission): void

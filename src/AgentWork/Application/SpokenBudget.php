@@ -17,6 +17,24 @@ final class SpokenBudget
         . '|no more than|at most|up to)';
     private const LINK = '\s*(?:de|of|:|est|is|à|to)?\s*(?:max(?:imum|i)?\s*(?:de|of|:)?\s*)?';
 
+    /**
+     * Among several requests, the amount said of a work handed to someone else, or of each run of a Routine, is not
+     * this work's: read as its own, it stopped the Agent halfway (real trial of 25/12).
+     */
+    private const ELSEWHERE = '/\b(?:confi(?:e|er|ez|ons)|d[ée]l[èe]gue[rz]?|entrust|delegate|hand (?:over|off))\b'
+        . '|\b(?:par|chaque|per|each) (?:passage|fois|run|time)\b/iu';
+
+    /** What the person told an Agent itself, where « confie » speaks of someone else. */
+    public function ofThisWork(string $text): ?float
+    {
+        $requests = preg_split('/;|\R|(?<=[.!?…])\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($requests) > 1) {
+            $text = implode("\n", preg_grep(self::ELSEWHERE, $requests, PREG_GREP_INVERT) ?: []);
+        }
+
+        return $this->read($text);
+    }
+
     public function read(string $text): ?float
     {
         $found = preg_match('/' . self::AMOUNT . '\s*(?:au\s+)?' . self::LIMIT . '/iu', $text, $match) === 1

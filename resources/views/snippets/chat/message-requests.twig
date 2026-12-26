@@ -3,35 +3,9 @@
    Questions: every pending question of the Agent in one Claude-style questions card,
    fed in the shape of an ask_questions part; nothing is preselected, one's own
    answer is always possible, and closing it leaves the reply to the composer.
-   Once answered they fold to one "Questions" line.
+   Once answered they read in the thread, where they were asked (answered-questions.twig).
    An approval uses a calm Claude-like bordered card: compact metadata rows first,
    rendered collapsible Markdown preview for long content, and clean Refuser / Autoriser footer. #}
-<template x-if="messageController({{ ref }})?.answeredQuestions().length">
-	<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, get rows() { return messageController({{ ref }}).answeredQuestions() || []; }, get receipt() { const answers = this.rows.map(r => r.answer).filter(Boolean); return answers.length ? answers.join(' · ') : ''; } }">
-		<div class="flex flex-wrap items-center gap-2">
-			<span class="duet-resolved-pill">
-				<i class="ti ti-check text-sm text-duet-review shrink-0" aria-hidden="true"></i>
-				<span>{{ __('Questions') }}</span>
-			</span>
-			<button type="button" class="inline-flex gap-1 items-center px-2 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
-				<span>{{ __('See the details') }}</span>
-				<i class="inline-flex ti ti-chevron-right text-xs transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
-			</button>
-		</div>
-		<div x-show="expanded" x-cloak class="duet-ask-inset flex flex-col gap-2 max-w-[30.25rem]">
-			<template x-for="row in rows" :key="row.id">
-				<div>
-					<div class="text-xs font-medium text-content" x-text="row.question"></div>
-					<div class="text-xs text-content-dimmed" x-text="row.answer"></div>
-				</div>
-			</template>
-		</div>
-		<template x-if="receipt">
-			<div class="duet-choice-receipt w-full" x-text="'{{ __('You chose')|e('js') }} ' + receipt"></div>
-		</template>
-	</div>
-</template>
-
 <template x-for="request in messageRequests({{ ref }})" :key="request.id">
 	<div class="w-full max-w-[30.25rem] text-sm">
 		<template x-if="request.type === 'questions' && messageController({{ ref }}).canAnswer()">
@@ -113,6 +87,12 @@
 						</div>
 					</div>
 				</div>
+
+				{# Asked again: why the same card comes back. #}
+				<template x-if="request.operation.before">
+					<p class="px-4 pt-2 text-xs text-content-dimmed" data-testid="agent-approval-before"
+						x-text="request.operation.before === 'lost' ? {{ __('A first try was cut short: it may have gone through.')|json_encode|e('html_attr') }} : {{ __('A first try did not go through.')|json_encode|e('html_attr') }}"></p>
+				</template>
 
 				{# Modifier puis accepter : la demande de l'Agent, éditable champ par champ. #}
 				<template x-if="editing">
@@ -221,7 +201,7 @@
 							<div class="w-60 menu menu-tr" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
 								<ul>
 									<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true })"><i class="ti ti-check" aria-hidden="true"></i>{{ p__('button', 'Allow') }}</button></li>
-									<template x-if="!request.operation.native_provider">
+									<template x-if="request.operation.lasting && messageController({{ ref }}).canSteer()">
 										<li><button type="button" class="menu-item" role="menuitem" @click="respondToMessage({{ ref }}, request, { approve: true, always: true })"><i class="ti ti-checks" aria-hidden="true"></i>{{ __('Always for this work') }}</button></li>
 									</template>
 									<template x-if="messageController({{ ref }}).editableFields(request.operation).length">

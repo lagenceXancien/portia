@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Ai;
 
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Infrastructure\Services\DeterministicReleaseMessageService;
@@ -41,19 +42,22 @@ final class DeterministicReleaseMessageServiceTest extends TestCase
         );
     }
 
-    public function testItReturnsAZeroCostDeterministicStream(): void
+    /**
+     * @testWith ["Bonjour", "Release E2E assistant response."]
+     *           ["Say: Je confie cela à Portia.", "Je confie cela à Portia."]
+     */
+    public function testItReturnsAZeroCostDeterministicStream(string $asked, string $answer): void
     {
         $service = new DeterministicReleaseMessageService();
-        $stream = $service->generateMessage(
-            new Model(DeterministicReleaseMessageService::MODEL),
-            $this->createMock(MessageEntity::class),
-        );
+        $message = $this->createMock(MessageEntity::class);
+        $message->method('getContent')->willReturn(new Content($asked));
+        $stream = $service->generateMessage(new Model(DeterministicReleaseMessageService::MODEL), $message);
 
         $parts = iterator_to_array($stream, false);
 
         self::assertCount(1, $parts);
         self::assertInstanceOf(TextDeltaPart::class, $parts[0]);
-        self::assertSame('Release E2E assistant response.', $parts[0]->delta);
+        self::assertSame($answer, $parts[0]->delta);
         self::assertInstanceOf(CreditCount::class, $stream->getReturn());
         self::assertSame('0', $stream->getReturn()->value);
     }

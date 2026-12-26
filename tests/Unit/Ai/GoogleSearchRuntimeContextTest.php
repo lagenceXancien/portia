@@ -29,19 +29,6 @@ final class GoogleSearchRuntimeContextTest extends TestCase
         date_default_timezone_set($this->previousTimezone);
     }
 
-    public function testSystemInstructionsExposeAuthoritativeRuntimeDate(): void
-    {
-        $tool = $this->tool();
-        $today = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
-
-        $instructions = $tool->getSystemInstructions();
-
-        self::assertNotNull($instructions);
-        self::assertStringContainsString($today, $instructions);
-        self::assertStringContainsString('Current runtime date', $instructions);
-        self::assertStringContainsString('authoritative', $instructions);
-    }
-
     public function testSearchResultIsWrappedWithRuntimeDateContext(): void
     {
         $tool = $this->tool();

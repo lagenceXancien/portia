@@ -14,7 +14,22 @@ use Temporal\Client\WorkflowOptions;
 use Temporal\Exception\Client\WorkflowExecutionAlreadyStartedException;
 final class DispatchMissionsCommand extends Command
 {
-    public function __construct(private MissionStore $store, private RuntimeProfile $profile, private \AgentWork\Application\MissionTriggers $triggers, private \AgentWork\Application\MissionCleanup $cleanup, private ?\AgentWork\Application\MissionSourceEvents $sourceEvents = null, private ?\AgentWork\Application\MissionNotifications $notifications = null, private ?\AgentWork\Application\MissionDocumentCleanup $documents = null, private ?\AgentWork\Application\MissionRetention $retention = null, private ?\AgentWork\Application\MissionObservability $observability = null, private ?\AgentWork\Application\MissionVaultOperations $vaults = null, private ?\AgentWork\Application\AgentMemories $memories = null) { parent::__construct('app:missions:dispatch'); }
+    public function __construct(
+        private MissionStore $store,
+        private RuntimeProfile $profile,
+        private \AgentWork\Application\MissionTriggers $triggers,
+        private \AgentWork\Application\MissionCleanup $cleanup,
+        private ?\AgentWork\Application\MissionSourceEvents $sourceEvents = null,
+        private ?\AgentWork\Application\MissionNotifications $notifications = null,
+        private ?\AgentWork\Application\MissionDocumentCleanup $documents = null,
+        private ?\AgentWork\Application\MissionRetention $retention = null,
+        private ?\AgentWork\Application\MissionObservability $observability = null,
+        private ?\AgentWork\Application\MissionVaultOperations $vaults = null,
+        private ?\AgentWork\Application\AgentMemories $memories = null,
+        private ?\AgentWork\Application\ReminderNotices $reminders = null,
+    ) {
+        parent::__construct('app:missions:dispatch');
+    }
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $this->store->consumeInbox();
@@ -27,6 +42,7 @@ final class DispatchMissionsCommand extends Command
         $this->sourceEvents?->reconcile();
         $this->triggers->dispatch();
         $this->notifications?->dispatch();
+        $this->reminders?->dispatch();
         $runs = $this->store->due('run', 100);
         if ($runs === []) { $this->observability?->sample(); $output->writeln('No mission workflows due.'); return Command::SUCCESS; }
         $service = ServiceClient::create((string) env('TEMPORAL_ADDRESS', '127.0.0.1:7233'))

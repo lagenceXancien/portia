@@ -63,9 +63,10 @@ final class CallAgentTool implements MessageContextToolInterface
                 ],
                 'task' => [
                     'type' => 'string',
-                    'description' => 'A self-contained brief for the Agent, in the person\'s language: '
-                        . 'what to produce or do, for whom, with which constraints, and anything from this '
-                        . 'conversation it needs. The Agent also receives the recent conversation.',
+                    'description' => 'What this Agent has to do, in the person\'s language. The first line names the '
+                        . 'work in a few words. The Agent also gets the person\'s message word for word, the '
+                        . 'conversation and its files: do not repeat them. Add only what they do not say, such as '
+                        . 'its own share when you split the request between several Agents, or what you found out.',
                 ],
                 'budget_credits' => [
                     'type' => 'number',

@@ -1,0 +1,16 @@
+{# The "…" entries of a document that is a file (25/12): share it, go back to its folder. #}
+<li>
+	<button type="button" class="menu-item" @click="share(menu)">
+		<i class="ti ti-share-2"></i>
+		{{ p__('button', 'Share') }}
+	</button>
+</li>
+
+<template x-if="item.work_folder?.href">
+	<li>
+		<a :href="item.work_folder.href" class="menu-item">
+			<i class="ti ti-folder"></i>
+			{{ __('Back to folder') }}
+		</a>
+	</li>
+</template>

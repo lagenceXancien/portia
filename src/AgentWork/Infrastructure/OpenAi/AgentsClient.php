@@ -7,6 +7,7 @@ namespace AgentWork\Infrastructure\OpenAi;
 use AgentWork\Domain\MissionException;
 use Easy\Container\Attributes\Inject;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /** Fixed origin, application-owned credential, no implicit retries of side effects. */
 final class AgentsClient
@@ -100,25 +101,26 @@ final class AgentsClient
         if ($status < 200 || $status >= 300) { throw $this->failure($status, $response); }
         return json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
     }
-    public function streamEvents(string $session, callable $receive, int $seconds = 15): void
+    /** What a session is writing, as it writes it: a stream its reader follows, and cancels. */
+    public function stream(string $session): ResponseInterface
     {
-        if ($this->key === '') { throw new MissionException('agents_api_key_missing', 503); }
-        $response = $this->http->request('GET', 'https://api.openai.com/v1/agents/sessions/' . $this->id($session) . '/events',
-            ['auth_bearer' => $this->key, 'headers' => ['OpenAI-Beta' => 'agents=v1', 'Accept' => 'text/event-stream'], 'query' => ['stream' => 'true'], 'max_redirects' => 0, 'timeout' => $seconds, 'max_duration' => $seconds + 2]);
-        $decoder = new SseDecoder(); $until = microtime(true) + $seconds;
-        try {
-            if ($response->getStatusCode() !== 200) { throw new MissionException('provider_stream_unavailable'); }
-            try {
-                foreach ($this->http->stream($response, $seconds) as $chunk) {
-                    if ($chunk->isTimeout() || microtime(true) >= $until) { break; }
-                    foreach ($decoder->push($chunk->getContent()) as $event) { $receive($event); }
-                }
-            } catch (\Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface) {
-                // Un flux calme arrive au bout de son délai : c'est la fin de cette
-                // lecture, pas une panne. Le passage suivant reprend au curseur.
-            }
-        } finally { $response->cancel(); }
+        if ($this->key === '') {
+            throw new MissionException('agents_api_key_missing', 503);
+        }
+
+        return $this->http->request(
+            'GET',
+            'https://api.openai.com/v1/agents/sessions/' . $this->id($session) . '/events',
+            [
+                'auth_bearer' => $this->key,
+                'headers' => ['OpenAI-Beta' => 'agents=v1', 'Accept' => 'text/event-stream'],
+                'query' => ['stream' => 'true'],
+                'max_redirects' => 0,
+                'user_data' => $session,
+            ],
+        );
     }
+
     public function events(string $id, array $events, string $key): void
     {
         // La clé d'idempotence voyage en en-tête : dans le corps, le fournisseur

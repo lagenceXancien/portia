@@ -256,7 +256,7 @@ export function agentsView() {
         testModes() {
             return [
                 { id: 'ponctuel', label: __('One-off'), help: __('A request like in the chat, with its questions and approvals.') },
-                { id: 'long', label: __('Long'), help: __('Multi-step work; the budget grows as long as your balance allows.') },
+                { id: 'long', label: __('Long'), help: __('Multi-step work; the budget follows the work, and the Agent asks before a large expense.') },
                 { id: 'automatise', label: __('Automated'), help: __('Exactly one routine run: no questions, no approvals, capped.') },
             ];
         },
@@ -281,9 +281,29 @@ export function agentsView() {
         runOutcomeLabel,
         runOutcomeClass,
 
+        /** « One-off · version 4 · 1 min 20 s · 25/12/2026 » : what two trials of one request are compared on. */
+        testFacts(run) {
+            const spent = run.seconds >= 60 ? `${Math.floor(run.seconds / 60)} min ${run.seconds % 60} s` : `${run.seconds} s`;
+
+            return [
+                this.testModes().find((mode) => mode.id === run.mode)?.label,
+                run.version ? __('version :number').replace(':number', run.version) : '',
+                run.seconds === null || run.seconds === undefined ? '' : spent,
+                new Date(run.created_at * 1000).toLocaleString(),
+            ].filter(Boolean).join(' · ');
+        },
+
+        /** The same request again, on the Agent as it is now. */
+        again(run) {
+            this.test.prompt = run.prompt;
+            this.test.mode = run.mode;
+            this.estimateTest();
+            document.getElementById('agent-test-prompt')?.focus();
+        },
+
         testStatusLabel(status) {
             return { queued: __('Ready to start'), running: __('In progress'), succeeded: __('Finished'), failed: __('Unsuccessful'), cancelled: __('Stopped'),
-                waiting_user: __('Question asked'), waiting_approval: __('Awaiting approval'), waiting_budget: __('Budget reached') }[status] || status;
+                waiting_user: __('Question asked'), waiting_approval: __('Awaiting approval'), waiting_budget: __('Budget reached'), paused: __('Paused') }[status] || status;
         },
 
         /** Les outils Composio ouverts dans Réglages ; l'admin choisit ceux que cet Agent pourra utiliser dans une routine. */

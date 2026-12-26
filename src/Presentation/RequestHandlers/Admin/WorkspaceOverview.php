@@ -45,7 +45,7 @@ class WorkspaceOverview extends AbstractAdminViewRequestHandler implements
             return ['enabled' => false, 'total' => 0, 'running' => 0, 'rows' => []];
         }
 
-        $live = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'];
+        $live = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget', 'paused'];
         $rows = [];
         $total = 0;
         $running = 0;

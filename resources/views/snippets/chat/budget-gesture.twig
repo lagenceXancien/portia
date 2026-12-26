@@ -1,0 +1,7 @@
+{# What gets an Agent going again when its budget holds it: credits for the workspace, or one more
+   tranche. A budget the person signed is raised by the amount they type (work.raisable()).
+   Takes work: the JS expression of the work. #}
+<span class="contents">
+	<button type="button" class="button button-xs" x-show="{{ work }}?.outOfCredits()" @click="window.modal?.open('usage-credits')">{{ __('Add credits') }}</button>
+	<button type="button" class="button button-xs" x-show="!{{ work }}?.outOfCredits() && !{{ work }}?.signedBudget()" :disabled="{{ work }}?.busy" @click="{{ work }}.continueBudget()">{{ __('Continue') }}</button>
+</span>

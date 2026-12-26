@@ -266,8 +266,9 @@ class MessageService implements MessageServiceInterface
                     'exception' => $th,
                 ]);
                 $content = sprintf(
-                    'The "%s" tool failed and returned no result. '
-                        . 'Answer with what you already have and tell the user it was unavailable.',
+                    'The "%s" tool broke down: nothing came back. '
+                        . 'Try another way if there is one; otherwise '
+                        . 'answer with what you have and say what is missing.',
                     $call->function->name
                 );
             }
@@ -408,7 +409,7 @@ class MessageService implements MessageServiceInterface
         MessageEntity $message,
         ?int $maxContextTokens = null,
         ?int $maxMessages = null,
-        int $maxImages = 2,
+        ?int $maxImages = null,
         ?Model $model = null,
         ?WorkingContext $context = null,
     ): array {
@@ -418,6 +419,7 @@ class MessageService implements MessageServiceInterface
             maxContextTokens: $maxContextTokens,
             maxMessages: $maxMessages,
         );
+        $maxImages ??= $context->images();
 
         $tokenLimit = $maxContextTokens ?? $context->budget->effectiveInputBudget;
         $messages = [];

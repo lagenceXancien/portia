@@ -8,6 +8,7 @@ use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
+use Ai\Application\Services\Context\LocalTime;
 use Assistant\Domain\Entities\AssistantEntity;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use User\Domain\Entities\UserEntity;
@@ -17,7 +18,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 final class MissionService
 {
     /** A work still going: an Agent busy, or waiting for someone. */
-    public const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget', 'reconciliation'];
+    public const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget', 'paused',
+        'reconciliation'];
 
     /**
      * What an Agent knows of a folder before it starts: its sources are only ids, and the folder's
@@ -48,33 +50,33 @@ final class MissionService
         return $closed ? '' : self::folderBrief($folder);
     }
 
-    /**
-     * How every Agent talks to the person (26/09): a warm colleague in a
-     * conversation, never a coding tool reporting on its mechanics.
-     */
-    public const VOICE = 'Tu t’adresses à une personne dans une conversation, pas à un développeur : '
-        . 'parle comme un collègue attentionné, à la première personne, '
-        . 'avec des phrases simples, naturelles et chaleureuses, '
-        // 21/12: a familiar order is not a request to be addressed familiarly (same rule as the Chat).
-        . 'en vouvoyant la personne, même si elle te tutoie, sauf si elle demande explicitement à être tutoyée. '
-        . 'Ne cite jamais le nom d’un outil, d’une action, d’une commande, d’un format technique ou d’un identifiant, '
-        . 'et ne décris pas ta mécanique (appels, dépôts, sources non utilisées) sauf si cela change quelque chose pour la personne. '
-        . 'Livre exactement ce qui est demandé, puis arrête-toi : une variante (autre format, autre durée) ou un document en plus (scénario, découpage, note) se propose en fin de réponse, il ne se fabrique pas sans accord. '
-        . 'Écris toujours dans la langue de la personne, notes de travail comprises, avec ses accents et sa ponctuation, questions et choix compris. '
-        . 'Ne nomme jamais un fournisseur, un hébergeur ou un service technique : c’est toi, dans Avatawork, qui crées ; un modèle se désigne au besoin par son nom commercial (Kling, Flux…). '
-        . 'Désigne chaque livrable par son nom de fichier exact ; si tu n’as rien à livrer, n’en parle pas. '        . 'Termine par une phrase utile pour la suite : ce que la personne peut en faire, ou ce que tu peux faire ensuite.';
-
-    /** Generic instruction so every Agent declares impossibility/blockage explicitly rather than succeeding with an apology. */
-    public const FAILURE_GUIDANCE = 'Si tu ne peux pas accomplir ce qui est demandé (document ou donnée absente, accès refusé, outil bloqué, consigne irréalisable), '
-        . 'appelle explicitement report_failure avec status « failed » ou « blocked » et la raison précise pour la personne, au lieu de terminer normalement en écrivant simplement que tu n’as pas pu.';
-
     public function __construct(private MissionStore $store, private MissionAccess $access, private RuntimeProfile $profile,
         #[\Easy\Container\Attributes\Inject(MissionBilling::class)] private MissionBillingInterface $billing, private WorkspaceModelAccessService $models, private MissionConfigurations $configurations,
         private ?MissionInputs $inputs = null, private ?\AgentWork\Infrastructure\OpenAi\AgentsClient $client = null, private ?Provider\ProviderRegistry $providers = null, private ?AgentMemories $memories = null,
         private ?AgentDefinitions $agentDefinitions = null, private ?\AgentWork\Infrastructure\Anthropic\ManagedAgentsClient $claude = null,
         private ?AgentConnectors $connectors = null, private ?\AgentWork\Application\McpForAgents $mcp = null,
         private ?\AgentWork\Infrastructure\Temporal\MissionWorkflowLauncher $launcher = null,
-        private ?\Ai\Application\Services\ContentGuard $content = null) {}
+        private ?\Ai\Application\Services\ContentGuard $content = null,
+        private ?OperationGateway $operations = null) {}
+
+    /**
+     * The Agent's job: its engine's recipe, then its own instructions. How every Agent works is AgentGuide's; what
+     * changes from one message to the next, MissionContext's, so that a conversation keeps its session.
+     */
+    private static function stableInstructions(array $profile, string $own): string
+    {
+        return implode("\n", array_filter([(string) ($profile['instructions'] ?? ''), $own]));
+    }
+
+    /** What the documents of a work bring with them: an assistant's instructions, a folder's brief. */
+    private static function sourceInstructions(array $entities, mixed $portiaAccess): string
+    {
+        return implode("\n", array_filter(array_map(static fn (object $entity): string => trim(match (true) {
+            $entity instanceof AssistantEntity => (string) $entity->getInstructions()->value,
+            $entity instanceof WorkFolderEntity => self::briefFor($entity, $portiaAccess),
+            default => '',
+        }), $entities)));
+    }
 
     /** g02: the platform's content rules apply to an Agent's brief and to every later message. */
     private function assertAllowedText(string $text, WorkspaceEntity $workspace, UserEntity $user): void
@@ -154,7 +156,8 @@ final class MissionService
             $launcher = trim($user->getFirstName()->value . ' ' . $user->getLastName()->value);
             if (!$unattended && $launcher !== '') {
                 $input['instructions'] .= "\n\nThe person who launched this work is " . $launcher
-                    . '. Sign what you draft for them in their name, unless the instructions say otherwise.';
+                    . '. Sign the letters and e-mails you draft for them in their name, unless the instructions say'
+                    . ' otherwise. Never sign your own answers.';
             }
             // The Agent knows the position of whoever launched it (trou n°3).
             $position = $this->agentDefinitions->audience()->positionOf($workspace, $user);
@@ -213,28 +216,31 @@ final class MissionService
         if (!$this->models->isAccessible($workspace, $model, offStillRuns: true)) { throw new MissionException('model_not_in_plan', 403); }
         $prompt = trim((string) ($input['prompt'] ?? ''));
         if ($prompt === '' || strlen($prompt) > 100000) { throw new MissionException('invalid_mission_prompt', 422); }
-        $this->assertAllowedText($prompt, $workspace, $user);
+        // Its place in the conversation: the message that asks for it, the work it goes on from, what was said since,
+        // the person's exact words when the Chat passes them on, and what came with them.
+        $thread = $triggerId !== 'chat' ? [] : array_filter(array_intersect_key($input, [
+            'message_id' => 1, 'continues' => 1, 'conversation_since' => 1, 'asked' => 1, 'notes' => 1,
+        ]), static fn (mixed $value): bool => is_string($value) && $value !== '');
+        $request = MissionContext::request(['prompt' => $prompt] + $thread);
+        if (strlen($request) > 200000) { throw new MissionException('invalid_mission_prompt', 422); }
+        $this->assertAllowedText($request, $workspace, $user);
+        if (\AgentWork\Domain\Provider::profile($modelProfile) === \AgentWork\Domain\Provider::ANTHROPIC) {
+            // Told the rest beside the message, with the date and the documents (MissionContext).
+            $request = $thread['asked'] ?? $prompt;
+        }
         $sources = $input['sources'] ?? [];
         if (!is_array($sources) || count($sources) > 50) { throw new MissionException('invalid_mission_sources', 422); }
         $entities = $this->access->sources($sources, $workspace, $user);
-        $instructions = (string) ($modelProfile['instructions'] ?? '');
-        foreach ($entities as $entity) {
-            if ($entity instanceof AssistantEntity) {
-                $instructions .= $entity->getInstructions()->value . "\n";
-            }
-            if ($entity instanceof WorkFolderEntity) {
-                $instructions .= self::briefFor($entity, $portiaAccess);
-            }
-        }
-        $instructions .= (string) ($input['instructions'] ?? '');
+        $instructions = self::stableInstructions($modelProfile, (string) ($input['instructions'] ?? ''));
+        $sourceInstructions = self::sourceInstructions($entities, $portiaAccess);
         // Une demande lancée sans personne devant l'écran n'accepte aucun mode
         // qui puisse l'immobiliser : son autorisation, c'est son mandat.
         $mode = $unattended
             ? AuthorizationMode::acceptUnattended($input['authorization_mode'] ?? null)
             : AuthorizationMode::accept($input['authorization_mode'] ?? null);
-        if ($mode === AuthorizationMode::PLAN) { $instructions .= "\n" . AuthorizationMode::PLAN_INSTRUCTIONS; }
-        $instructions .= "\n" . self::VOICE . "\n" . self::FAILURE_GUIDANCE;
-        if (strlen($instructions) > 100000) { throw new MissionException('instructions_too_large', 422); }
+        if (strlen($instructions) + strlen($sourceInstructions) > 100000) {
+            throw new MissionException('instructions_too_large', 422);
+        }
         $allowed = array_keys($modelProfile['tools'] ?? []);
         if (!is_array($input['tools'] ?? []) || array_filter($input['tools'] ?? [], fn ($v) => !is_string($v))) { throw new MissionException('invalid_tools', 422); }
         $tools = array_values(array_unique($input['tools'] ?? []));
@@ -245,8 +251,11 @@ final class MissionService
         // fourni (mandat d'automatisme, administration) reste une limite signée.
         $autoBudget = !array_key_exists('credit_cap', $input);
         if ($autoBudget) {
-            $cap = \Ai\Infrastructure\Services\CostCalculator::estimateAgentMission($modelProfile['credits'] ?? [], strlen($prompt) + strlen($instructions),
-                ($modelProfile['environment']['type'] ?? 'none') === 'openai_hosted');
+            $cap = \Ai\Infrastructure\Services\CostCalculator::estimateAgentMission(
+                $modelProfile['credits'] ?? [],
+                strlen($prompt) + strlen($instructions) + strlen($sourceInstructions),
+                ($modelProfile['environment']['type'] ?? 'none') === 'openai_hosted',
+            );
             // La première tranche ne dépasse jamais le solde : le seul mur est
             // le solde de l'espace, pas la taille de l'estimation.
             $available = MissionBilling::available($workspace);
@@ -266,6 +275,7 @@ final class MissionService
         // Les consignes venues de la version publiée sont figées à part : une
         // reprise reconstruit depuis le profil technique et les perdrait sinon.
         $configuration['version_instructions'] = (string) ($input['instructions'] ?? '');
+        $configuration['source_instructions'] = $sourceInstructions;
         if ($portiaAccess !== null) {
             $configuration['portia_access'] = $portiaAccess;
         }
@@ -276,8 +286,6 @@ final class MissionService
         }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
-            $configuration['version_instructions'] .= "\nConnexions indisponibles pour ce travail : « " . implode(' », « ', array_column($mcpLeftOut, 'name'))
-                . ' » (à reconnecter dans Espace › Connexions MCP). Si la demande en a besoin, dis-le à la personne ; sinon, n’en parle pas.';
         }
         $configuration['published_version_id'] = $version['id'] ?? null;
         $configuration['agent_definition_id'] = isset($agent) ? $agent['id'] : null;
@@ -288,7 +296,8 @@ final class MissionService
         // A dry run (lot 3, 15/11): the operation gateway notes each change instead of making it.
         $configuration['dry_run'] = ($input['dry_run'] ?? false) === true;
         // L'échange précédent du même fil : gardé dans la configuration, une reprise le conserve.
-        $configuration['conversation_context'] = mb_substr(trim((string) ($input['conversation_context'] ?? '')), -12000);
+        $context = trim((string) ($input['conversation_context'] ?? ''));
+        $configuration['conversation_context'] = mb_substr($context, -MissionPreparations::CONTEXT);
         if (\AgentWork\Domain\Provider::profile($modelProfile) === \AgentWork\Domain\Provider::ANTHROPIC) { $configuration['provider_account'] = 'anthropic_application'; }
         $configuration['profile_combination'] = RuntimeProfile::combination($model, $modelProfile);
         $configuration['profile_components'] = $version['payload']['execution_profile']['components_fingerprint']
@@ -328,7 +337,41 @@ final class MissionService
         // What a process step expects back (verrou 2, 07/12): checked when the process was saved.
         $target += $triggerId === 'process' && is_array($input['gives'] ?? null) && $input['gives'] !== []
             ? ['gives' => array_slice(array_values($input['gives']), 0, 12)] : [];
-        $mission = $this->store->transaction(function () use ($ws, $workspace, $user, $key, $prompt, $cap, $autoBudget, $mode, $configuration, $fingerprint, $triggerId, $notify, $retention, $conversation, $preparation, $brief, $target, &$run) {
+        $target += $thread;
+        // « Tonight » is the evening of the person, or of the Routine.
+        $target += array_filter(['timezone' => LocalTime::zone($input['timezone'] ?? null)]);
+        // Handed over by another Agent's work: it is not passed on again.
+        $target += is_string($input['handed_by'] ?? null) ? ['handed_by' => $input['handed_by']] : [];
+        $before = $conversation === null ? null
+            : ($this->store->ofConversation($conversation, $ws, (string) $user->getId(), 1)[0] ?? null);
+        $agentId = $configuration['agent_definition_id'] ?? null;
+        if (
+            $before !== null && $before['status'] === 'succeeded' && $agentId !== null
+            && $agentId === ($before['payload']['configuration']['agent_definition_id'] ?? null)
+        ) {
+            $target += self::planAccepted($before['payload'], $mode);
+        }
+        $mission = $this->store->transaction(function () use (
+            $ws,
+            $workspace,
+            $user,
+            $key,
+            $prompt,
+            $cap,
+            $autoBudget,
+            $mode,
+            $configuration,
+            $fingerprint,
+            $triggerId,
+            $notify,
+            $retention,
+            $conversation,
+            $preparation,
+            $brief,
+            $target,
+            $request,
+            &$run,
+        ) {
             $mission = $this->store->create('mission', $ws, (string) $user->getId(), (string) $user->getId() . ':' . $key,
                 ['configuration' => $configuration, 'sources' => $configuration['sources'], 'fingerprint' => $fingerprint,
                     'collaborators' => [], 'credit_cap' => $cap, 'auto_budget' => $autoBudget, 'budget_slice' => $cap, 'reservations' => [],
@@ -346,7 +389,8 @@ final class MissionService
             $mission['payload']['reservations'][] = ['id' => $reservation, 'amount' => $cap];
             $mission = $this->store->save($mission, 'mission.created', ['actor_id' => (string) $user->getId()]);
             $run = $this->store->create('run', $ws, $mission['owner_id'], $mission['id'], [], $mission['id'], 'active');
-            $this->store->create('command', $ws, $mission['owner_id'], $mission['id'] . ':initial', ['type' => 'message', 'text' => $prompt], $mission['id']);
+            $this->store->create('command', $ws, $mission['owner_id'], $mission['id'] . ':initial',
+                ['type' => 'message', 'text' => $request, 'opens' => true], $mission['id']);
             return $mission;
         });
         // Start now rather than at the next one-minute dispatch (recette 26/09);
@@ -360,8 +404,14 @@ final class MissionService
 
     public function command(array $mission, WorkspaceEntity $workspace, UserEntity $user, string $action, array $input, string $key): array
     {
-        if ($action === 'resume') { return $this->resume($mission, $workspace, $user, $input, $key); }
-        $this->access->assert($mission, $workspace, $user, in_array($action, ['share', 'budget', 'delete', 'cancel'], true), !in_array($action, ['cancel', 'delete'], true));
+        if ($action === 'resume' && !$this->pausedBy($mission, $key)) {
+            return $this->resume($mission, $workspace, $user, $input, $key);
+        }
+        $isOwners = in_array($action, ['share', 'budget', 'delete', 'cancel', 'mode'], true);
+        $this->access->assert($mission, $workspace, $user, $isOwners, !in_array($action, ['cancel', 'delete'], true));
+        if (!$isOwners && !$this->access->speaks($mission, (string) $user->getId())) {
+            throw new MissionException('mission_read_only', 403);
+        }
         if ($action !== 'cancel' && $action !== 'delete') { $this->profile->admit($mission['workspace_id']); }
         if (in_array($action, ['message', 'budget'], true)) {
             if (!empty($mission['payload']['accounting_expired_at'])) { throw new MissionException('accounting_retention_expired'); }
@@ -369,7 +419,7 @@ final class MissionService
         }
         if (($mission['payload']['context_revoked'] ?? false) && !in_array($action, ['cancel', 'delete'], true)) { throw new MissionException('new_session_required_after_revocation'); }
         if ($action === 'message') { $this->assertAllowedText((string) ($input['text'] ?? ''), $workspace, $user); }
-        return $this->store->transaction(function () use ($mission, $workspace, $user, $action, $input, $key) {
+        $gesture = function () use ($mission, $workspace, $user, $action, $input, $key) {
             // The HTTP handler read this row before the transaction. An Agent
             // can finish in between; use the current CAS revision and status
             // when deciding whether a new instruction still belongs to it.
@@ -386,8 +436,57 @@ final class MissionService
                 case 'message':
                     $text = trim((string) ($input['text'] ?? ''));
                     if ($text === '' || strlen($text) > 100000) { throw new MissionException('invalid_message', 422); }
-                    if ($mission['payload']['charged_credits'] !== null || in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true)) { throw new MissionException('create_new_mission_for_completed_work', 409); }
+                    self::assertLive($mission);
+                    $mission = $this->onItsTerms($mission, $input, $workspace, $user);
                     $command['payload']['text'] = $text;
+                    $given = $input['sources'] ?? [];
+                    if (!is_array($given) || count($given) > 50) {
+                        throw new MissionException('invalid_mission_sources', 422);
+                    }
+                    $known = $mission['payload']['sources'] ?? [];
+                    $isNew = static fn ($source): bool => !in_array($source, $known);
+                    $added = array_values(array_filter($given, $isNew));
+                    if ($added !== []) {
+                        $mission = $this->withSources($mission, $added, $workspace, $user);
+                        $name = fn (array $source): ?string => $this->access->nameOf((string) ($source['id'] ?? ''));
+                        $command['payload']['sources'] = $added;
+                        $command['payload']['documents'] = array_values(array_filter(array_map($name, $added)));
+                    }
+                    $command = $this->store->save($command);
+                    if ($this->operations?->said($mission, $command)) {
+                        $mission['status'] = $mission['payload']['execution_status'] = 'queued';
+                    }
+                    $mission = MissionPause::over($mission);
+                    break;
+                case 'mode':
+                    self::assertLive($mission);
+                    $mission = $this->inMode($mission, $input['authorization_mode'] ?? null);
+                    $command['status'] = 'done';
+                    $this->store->save($command);
+                    break;
+                case 'pause':
+                    self::assertLive($mission);
+                    if (!MissionPause::possible($mission)) {
+                        throw new MissionException('pause_unavailable', 422);
+                    }
+                    $mission = MissionPause::begin($mission, (string) $user->getId());
+                    $command['status'] = 'done';
+                    $this->store->save($command);
+                    break;
+                case 'resume':
+                    $interrupted = !empty($mission['payload']['pause']['interrupted']);
+                    $mission = MissionPause::over($mission);
+                    if ($interrupted) {
+                        $this->store->create(
+                            'command',
+                            $mission['workspace_id'],
+                            $mission['owner_id'],
+                            $command['id'] . ':resume',
+                            ['type' => 'message', 'text' => MissionPause::RESUME, 'opens' => true],
+                            $mission['id'],
+                        );
+                    }
+                    $command['status'] = 'done';
                     $this->store->save($command);
                     break;
                 case 'cancel': $mission['payload']['cancel_requested'] = true; break;
@@ -398,8 +497,15 @@ final class MissionService
                     $cleanup['next_at'] = 0; $this->store->save($cleanup);
                     break;
                 case 'share':
-                    if (!is_array($input['collaborators'] ?? []) || array_filter($input['collaborators'] ?? [], fn ($v) => !is_string($v) || !\Ramsey\Uuid\Uuid::isValid($v))) { throw new MissionException('invalid_collaborators', 422); }
-                    $collaborators = array_values(array_unique($input['collaborators'] ?? []));
+                    $collaborators = $input['collaborators'] ?? [];
+                    $known = is_array($collaborators) ? array_filter(
+                        $collaborators,
+                        static fn (mixed $member): bool => is_string($member) && \Ramsey\Uuid\Uuid::isValid($member),
+                    ) : null;
+                    if ($known !== $collaborators) {
+                        throw new MissionException('invalid_collaborators', 422);
+                    }
+                    $collaborators = array_values(array_unique($collaborators));
                     if (count($collaborators) > 100) { throw new MissionException('too_many_collaborators', 422); }
                     if ($collaborators !== [] && isset($mission['payload']['configuration']['dream'])) { throw new MissionException('memory_team_access_requires_separate_session', 403); }
                     if (!empty($mission['payload']['configuration']['profile']['anthropic']['memory_refs'])) {
@@ -438,18 +544,31 @@ final class MissionService
                         $command['status'] = 'done'; $this->store->save($command);
                         break;
                     }
-                    $id = $this->billing->reserve($workspace, $mission, $command['id'], $amount);
-                    $mission['payload']['reservations'][] = ['id' => $id, 'amount' => $amount];
+                    $reserved = $this->billing->reserve($workspace, $mission, $command['id'], $amount);
+                    $mission['payload']['reservations'][] = ['id' => $reserved, 'amount' => $amount];
                     $mission['payload']['credit_cap'] += $amount;
                     unset($mission['payload']['stop_reason']);
                     $mission['status'] = 'queued';
                     // Le chat lit execution_status d'abord : resté « waiting_budget », il affichait encore
                     // « a atteint son budget » et ne suivait plus un travail reparti (recette 26/09).
                     $mission['payload']['execution_status'] = 'queued';
-                    $this->store->create('command', $mission['workspace_id'], $mission['owner_id'], $command['id'] . ':resume',
-                        // Recette 27/09 : lu « le budget s'est élargi », l'Agent a demandé un plan de plus au lieu de livrer.
-                        ['type' => 'message', 'text' => sprintf('La personne a ajouté %s crédits pour que tu termines ce qui était demandé, pas pour en faire plus : '
-                            . 'reprends là où tu t’es arrêté, sans nouvelle création sauf si elle manque pour livrer, puis livre.', $amount)], $mission['id']);
+                    $mission = MissionPause::over($mission);
+                    // Recette 27/09 : lu « le budget s'est élargi », l'Agent a demandé un plan de plus au lieu de
+                    // livrer.
+                    $goOn = sprintf(
+                        'La personne a ajouté %s crédits pour que tu termines ce qui était demandé, pas pour en '
+                        . 'faire plus : reprends là où tu t’es arrêté, sans nouvelle création sauf si elle manque '
+                        . 'pour livrer, puis livre.',
+                        $amount,
+                    );
+                    $this->store->create(
+                        'command',
+                        $mission['workspace_id'],
+                        $mission['owner_id'],
+                        $command['id'] . ':resume',
+                        ['type' => 'message', 'opens' => true, 'text' => $goOn],
+                        $mission['id'],
+                    );
                     $command['status'] = 'done'; $this->store->save($command);
                     break;
                 default: throw new MissionException('unsupported_mission_action', 422);
@@ -459,11 +578,251 @@ final class MissionService
                 $run['status'] = 'active'; $run['next_at'] = 0; $this->store->save($run);
             }
             return $this->store->save($mission, 'mission.' . $action, ['actor_id' => (string) $user->getId()]);
-        });
+        };
+        // Credits are never reserved twice: a budget that meets the Agent's progress is given again by the person.
+        $isMoney = $action === 'budget' || ($action === 'message' && self::spokenLimit($input) !== null);
+        $mission = $isMoney ? $this->store->transaction($gesture) : $this->store->gesture($gesture);
+        $this->wake($mission);
+
+        return $mission;
     }
 
-    public function visible(WorkspaceEntity $workspace, UserEntity $user, int $offset = 0, string $query = '', int $limit = 50, bool $withoutChat = false, ?string $conversationId = null, bool $waitingForMe = false, bool $atWork = false): array
+    /**
+     * Every work under way that the person asked for ends, as its own « Stop » would.
+     *
+     * @return array{works:int}
+     */
+    public function stopOwn(WorkspaceEntity $workspace, UserEntity $user): array
     {
+        $person = (string) $user->getId();
+
+        $isMine = static fn (array $work): bool => $work['owner_id'] === $person;
+
+        return ['works' => $this->stopWorks($workspace, $user, $isMine)];
+    }
+
+    /**
+     * The owner's emergency stop: every work of the workspace ends and every Routine is paused, for whoever set it to
+     * turn it on again.
+     *
+     * @return array{works:int,routines:int}
+     */
+    public function stopWorkspace(WorkspaceEntity $workspace, UserEntity $owner): array
+    {
+        $paused = 0;
+        // The Routines first: none starts a work once those under way are counted.
+        foreach (iterator_to_array($this->store->all('trigger', (string) $workspace->getId()), false) as $routine) {
+            $paused += (int) $this->store->gesture(function () use ($routine): bool {
+                $routine = $this->store->get($routine['id'], $routine['workspace_id']);
+                if (!in_array($routine['status'], ['active', 'catchup_pending'], true)) {
+                    return false;
+                }
+                $routine['status'] = 'disabled';
+                $this->store->save($routine);
+
+                return true;
+            });
+        }
+
+        return ['works' => $this->stopWorks($workspace, $owner, static fn (): bool => true), 'routines' => $paused];
+    }
+
+    /** @param \Closure(array<string,mixed>):bool $concerns */
+    private function stopWorks(WorkspaceEntity $workspace, UserEntity $actor, \Closure $concerns): int
+    {
+        $stopped = 0;
+        foreach (iterator_to_array($this->store->all('mission', (string) $workspace->getId()), false) as $work) {
+            if (!in_array($work['status'], self::LIVE, true) || !$concerns($work)) {
+                continue;
+            }
+            $work = $this->store->gesture(function () use ($work, $actor): ?array {
+                $work = $this->store->get($work['id'], $work['workspace_id']);
+                if (!in_array($work['status'], self::LIVE, true) || !empty($work['payload']['cancel_requested'])) {
+                    return null;
+                }
+                $work['payload']['cancel_requested'] = true;
+                foreach ($this->store->list('run', $work['workspace_id'], $work['id']) as $run) {
+                    $run['status'] = 'active';
+                    $run['next_at'] = 0;
+                    $this->store->save($run);
+                }
+
+                return $this->store->save($work, 'mission.cancel', ['actor_id' => (string) $actor->getId()]);
+            });
+            if ($work !== null) {
+                $this->wake($work);
+                ++$stopped;
+            }
+        }
+
+        return $stopped;
+    }
+
+    /** « Resume » on a work the person paused, even said twice; any other is a new attempt of a finished one. */
+    private function pausedBy(array $mission, string $key): bool
+    {
+        return isset($mission['payload']['pause']) && in_array($mission['status'], self::LIVE, true)
+            || $this->store->byKey('command', $mission['workspace_id'], $mission['id'] . ':' . $key) !== null;
+    }
+
+    /** Neither over, nor about to be, nor held by what only an administrator can settle. */
+    public static function hears(array $mission): bool
+    {
+        $payload = $mission['payload'];
+
+        return $payload['charged_credits'] === null && in_array($mission['status'], self::LIVE, true)
+            && empty($payload['cancel_requested']) && empty($payload['technical_restart_required'])
+            && !MissionErrorLimit::isHeld($mission);
+    }
+
+    private static function assertLive(array $mission): void
+    {
+        if (!self::hears($mission)) {
+            throw new MissionException('create_new_mission_for_completed_work', 409);
+        }
+    }
+
+    /**
+     * What the person chose along with a message holds from there on: how far the Agent goes alone, what it may still
+     * spend, the Studio's settings. They are the owner's; whoever else speaks to the work leaves them as they are.
+     */
+    private function onItsTerms(array $mission, array $input, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if ($mission['owner_id'] !== (string) $user->getId()) {
+            return $mission;
+        }
+        if (isset($input['authorization_mode'])) {
+            $mission = $this->inMode($mission, $input['authorization_mode']);
+        }
+        $brief = \Ai\Infrastructure\Services\StudioBrief::fromArray($input['studio_brief'] ?? null)?->toArray();
+        if ($brief) {
+            $mission['payload']['studio_brief'] = $brief;
+        }
+        $limit = self::spokenLimit($input);
+
+        return $limit === null ? $mission : $this->limited($mission, $limit, $workspace);
+    }
+
+    /** The most the person says they give: read by the Chat, or in the words they send the Agent themselves. */
+    private static function spokenLimit(array $input): ?float
+    {
+        $limit = $input['credit_cap'] ?? null;
+        if ($limit !== null) {
+            return is_numeric($limit) && $limit > 0 ? (float) $limit : null;
+        }
+
+        return empty($input['via_chat']) ? (new SpokenBudget())->ofThisWork((string) ($input['text'] ?? '')) : null;
+    }
+
+    /**
+     * The mode of a work under way changes at once for what Portia does itself. The tools its session holds follow
+     * between two turns, before the message is heard (ClaudeMissionRunner::inItsMode).
+     */
+    private function inMode(array $mission, mixed $requested): array
+    {
+        $payload = $mission['payload'];
+        $current = $payload['authorization_mode'] ?? AuthorizationMode::DEFAULT;
+        if ($requested === $current) {
+            return $mission;
+        }
+        $agentId = $payload['configuration']['agent_definition_id'] ?? null;
+        $agents = $payload['configuration']['profile']['anthropic']['agents'] ?? [];
+        $mode = $agentId === null || $this->agentDefinitions === null
+            ? AuthorizationMode::accept($requested) : $this->agentDefinitions->modeOf($agentId, $requested);
+        if (
+            \AgentWork\Domain\Provider::mission($mission) !== \AgentWork\Domain\Provider::ANTHROPIC
+            || in_array('specialist', array_column($agents, 'type'), true)
+        ) {
+            // A specialist's rights are settled for good when the session opens: the request has its own work.
+            throw new MissionException('create_new_mission_for_completed_work', 409);
+        }
+        if (!empty($payload['session_id']) || !empty($payload['session_creation_started'])) {
+            $mission['payload']['session_mode'] ??= $current;
+        }
+        $mission['payload']['authorization_mode'] = $mode;
+        $mission['payload'] = array_replace($mission['payload'], self::planAccepted($payload, $mode));
+
+        return $mission;
+    }
+
+    /**
+     * The person read the plan and lets the Agent carry it out: what it creates or changes in Portia on the way, all of
+     * it reversible, is no longer asked one by one (essai 25/12: four cards after a plan). What deletes, shares, sends
+     * or acts outside still is.
+     *
+     * @param array<string,mixed> $planned the payload of the work that planned
+     * @return array{preauthorized_tools?:list<string>}
+     */
+    private static function planAccepted(array $planned, string $mode): array
+    {
+        $wasPlanning = ($planned['authorization_mode'] ?? null) === AuthorizationMode::PLAN;
+
+        return $wasPlanning && $mode !== AuthorizationMode::PLAN
+            ? ['preauthorized_tools' => array_values(array_unique([
+                ...$planned['preauthorized_tools'] ?? [], MissionTools::WRITE,
+            ]))]
+            : [];
+    }
+
+    /** « 50 credits at most », said during the work: it spends that much more, then it asks. */
+    private function limited(array $mission, float $limit, WorkspaceEntity $workspace): array
+    {
+        $most = self::committed($mission['payload']) + $limit;
+        $short = $most - (float) $mission['payload']['credit_cap'];
+        if ($short > 0 && !empty($mission['payload']['auto_budget'])) {
+            $more = $this->billing->extend($workspace, $mission, MissionBilling::growthKey($mission), $short);
+            $mission = $more === null ? $mission : MissionBilling::grow($mission, $more['id'], $more['amount']);
+        }
+        $mission['payload']['credit_cap'] = min($most, (float) $mission['payload']['credit_cap']);
+        $mission['payload']['auto_budget'] = false;
+
+        return $mission;
+    }
+
+    /** Documents the person adds while the Agent works, with the rights and the limits of a launch. */
+    private function withSources(array $mission, array $added, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        if (\AgentWork\Domain\Provider::mission($mission) !== \AgentWork\Domain\Provider::ANTHROPIC) {
+            throw new MissionException('attachments_unavailable_during_work', 422);
+        }
+        $this->access->sources($added, $workspace, $user);
+        $sources = array_values(array_unique([...$mission['payload']['sources'] ?? [], ...$added], SORT_REGULAR));
+        if (count($sources) > 50) {
+            throw new MissionException('invalid_mission_sources', 422);
+        }
+        $configuration = $mission['payload']['configuration'];
+        $configuration['sources'] = $sources;
+        [$workspace, $owner] = $this->access->identities($mission);
+        $configuration['source_instructions'] = self::sourceInstructions(
+            $this->access->sources($sources, $workspace, $owner),
+            $configuration['portia_access'] ?? null,
+        );
+        $mission['payload']['sources'] = $sources;
+        $mission['payload']['configuration'] = $configuration;
+        $this->access->audience($mission);
+        $this->inputs?->validate($mission);
+
+        return $mission;
+    }
+
+    /** The person acted: the Agent goes on now, not at its next round. */
+    private function wake(array $mission): void
+    {
+        $this->launcher?->wake($this->store, $mission, (int) $this->profile->get('poll_seconds', 5));
+    }
+
+    public function visible(
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        int $offset = 0,
+        string $query = '',
+        int $limit = 50,
+        bool $withoutChat = false,
+        ?string $conversationId = null,
+        bool $waitingForMe = false,
+        bool $atWork = false,
+        ?string $agentId = null,
+    ): array {
         $result = [];
         $matched = 0;
         foreach ($this->store->all('mission', (string) $workspace->getId()) as $mission) {
@@ -475,6 +834,11 @@ final class MissionService
                 if (!empty($mission['payload']['page_film']) || !empty($mission['payload']['montage'])) { continue; }
                 // Le panneau d'une conversation ne veut que ses propres demandes.
                 if ($conversationId !== null && ($mission['payload']['conversation_id'] ?? null) !== $conversationId) { continue; }
+                // The Agent's own page (lot 6).
+                $its = $mission['payload']['configuration']['agent_definition_id'] ?? null;
+                if ($agentId !== null && $its !== $agentId) {
+                    continue;
+                }
                 if ($query !== '' && mb_stripos($mission['payload']['prompt'], $query) === false) { continue; }
                 // « My tasks » (A.1.2): the Agents waiting for this reader; a process step's question is already a task.
                 if ($waitingForMe && (!in_array($mission['status'], ['waiting_approval', 'waiting_user', 'waiting_budget'], true)
@@ -594,6 +958,36 @@ final class MissionService
         return (int) max(1, ceil($rate * 0.2 / 0.75 - ((float) ($p['credit_cap'] ?? 0) - self::committed($p))));
     }
 
+    /**
+     * Whether its page may have missed a few words. Said while it catches up: each new start of the stream notes a cut
+     * (30/09). Never of a work that is over or being stopped, whose page has nothing left to catch up with (24/12).
+     *
+     * @param iterable<array{payload:array}> $streams
+     */
+    public static function catchingUp(array $mission, iterable $streams): bool
+    {
+        if (!empty($mission['payload']['finished_at']) || !empty($mission['payload']['cancel_requested'])) {
+            return false;
+        }
+        foreach ($streams as $stream) {
+            if (($stream['payload']['gap_at'] ?? 0) > time() - 30) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Its budget holds it, and the workspace has not enough left to pay one more turn: only buying credits helps. */
+    public static function outOfCredits(array $mission, WorkspaceEntity $workspace): bool
+    {
+        $payload = $mission['payload'];
+        $available = MissionBilling::available($workspace);
+
+        return ($payload['execution_status'] ?? $mission['status']) === 'waiting_budget'
+            && $available !== null && $available < (self::missing($payload) ?? 1);
+    }
+
     public static function publicView(array $mission, ?string $userId = null): array
     {
         $p = $mission['payload'];
@@ -612,7 +1006,8 @@ final class MissionService
             'budget_ended' => !empty($p['budget_ended']),
             // Ce qui est déjà engagé (réflexion et générations), comme MissionMedia::budget : l'ajout
             // à l'aveugle laissait le travail bloqué juste après, faute de savoir combien il manquait (26/09).
-            'committed_credits' => self::committed($p),
+            // The person pays their cap at most: what the last turn spends beyond it is the platform's (24/12).
+            'committed_credits' => min(self::committed($p), (float) ($p['credit_cap'] ?? INF)),
             'budget_missing' => ($p['execution_status'] ?? $mission['status']) === 'waiting_budget' ? self::missing($p) : null,
             'authorization_mode' => $p['authorization_mode'] ?? AuthorizationMode::DEFAULT,
             'context_left' => $p['context_left'] ?? null,
@@ -633,6 +1028,11 @@ final class MissionService
             'financial_status' => $p['financial_status'] ?? ($p['charged_credits'] !== null ? 'settled' : 'reserved'),
             'cleanup_status' => $p['cleanup_status'] ?? 'retained', 'context_revoked' => $p['context_revoked'] ?? false,
             'cancel_requested' => !empty($p['cancel_requested']),
+            // Held by the person: « pausing » until the Agent has stopped, « paused » then.
+            'can_pause' => self::hears($mission) && MissionPause::possible($mission),
+            // Whether what the person writes now can still reach it.
+            'hears' => self::hears($mission),
+            'pausing' => isset($p['pause']) && $mission['status'] !== MissionPause::STATUS,
             // The owner's own confirmed selection, so a resume can re-confirm
             // exactly it instead of rebuilding a context nobody reviewed.
             'sources' => $p['sources'] ?? [], 'connections' => $p['configuration']['connections'] ?? [],
@@ -670,6 +1070,20 @@ final class MissionService
                 : 'Ce que tu as déjà remis reste acquis : ne refais que ce qui manque. ')
             . "\n\nDemande d’origine :\n" . $brief . $remark;
     }
+    /** The state of a session at the engine; « deleted » when it is no longer there (its deadline, or by hand). */
+    private static function remoteStatus(Provider\SessionProviderInterface $provider, string $session): string
+    {
+        try {
+            return (string) ($provider->session($session)['status'] ?? '');
+        } catch (MissionException $error) {
+            if (!in_array($error->reason, ['anthropic_http_404', 'agents_http_404'], true)) {
+                throw $error;
+            }
+
+            return 'deleted';
+        }
+    }
+
     public function resume(array $mission, WorkspaceEntity $workspace, UserEntity $user, array $input, string $key): array
     {
         $this->access->assert($mission, $workspace, $user, true, false);
@@ -697,17 +1111,24 @@ final class MissionService
             if (!empty($mission['payload']['delete_requested']) || !empty($mission['payload']['privacy_review_required'])) { throw new MissionException('privacy_review_before_resume', 409); }
             // A local reconciliation state is not evidence that the provider stopped.
             $idle = false;
-            if (!empty($mission['payload']['session_id']) && empty($mission['payload']['provider_deleted_at'])) {
+            // A later request of the conversation went on in its session: this one starts again in its own.
+            $session = empty($mission['payload']['session_id']) ? null : $this->store->sessionOf($mission);
+            $gone = !empty($mission['payload']['provider_deleted_at'])
+                || ($session !== null && $session['parent_id'] !== $mission['id']);
+            if (!$gone && !empty($mission['payload']['session_id'])) {
                 if (\AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC && !$this->providers) { throw new MissionException('provider_state_verification_required'); }
                 $provider = $this->providers?->forMission($mission) ?? ($this->client ? new \AgentWork\Infrastructure\OpenAi\SessionProvider($this->client) : null);
                 if (!$provider) { throw new MissionException('provider_state_verification_required'); }
                 // Au repos en attendant le résultat d'un outil : un travail arrêté ici n'y répondra plus, la session
                 // ne repartira pas (27/09 : limite de durée pendant le dépôt du film, reprise refusée pour toujours).
-                $remote = $provider->session($mission['payload']['session_id'])['status'] ?? '';
+                $remote = self::remoteStatus($provider, $mission['payload']['session_id']);
                 $orphaned = in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true) && in_array($remote, ['idle', 'terminated'], true);
                 $idle = $orphaned && $remote === 'idle';
-                if (!$orphaned && !$provider->stopped($mission['payload']['session_id'])) { throw new MissionException('stop_before_new_attempt'); }
-            } elseif (!empty($mission['payload']['session_creation_started']) && empty($mission['payload']['provider_deleted_at'])) {
+                $over = $orphaned || $remote === 'deleted';
+                if (!$over && !$provider->stopped($mission['payload']['session_id'])) {
+                    throw new MissionException('stop_before_new_attempt');
+                }
+            } elseif (!$gone && !empty($mission['payload']['session_creation_started'])) {
                 throw new MissionException('session_creation_requires_reconciliation');
             }
             $configuration = $mission['payload']['configuration'];
@@ -716,8 +1137,20 @@ final class MissionService
             if (!is_array($configuration['sources']) || count($configuration['sources']) > 50 || !is_array($configuration['connections'])) { throw new MissionException('invalid_mission_sources', 422); }
             $prompt = trim((string) ($input['prompt'] ?? ''));
             if ($prompt === '' || strlen($prompt) > 100000) { throw new MissionException('invalid_mission_prompt', 422); }
+            if ($prompt !== $mission['payload']['prompt']) {
+                unset($mission['payload']['asked'], $mission['payload']['notes']);
+            }
             $remark = trim((string) ($input['remark'] ?? ''));
             if (strlen($remark) > 20000) { throw new MissionException('invalid_mission_prompt', 422); }
+            // What the person wrote and the Agent never read, stopped first: it comes back with the work.
+            $written = $this->store->all('command', $mission['workspace_id'], $mission['id']);
+            $unheard = array_filter(
+                array_reverse(iterator_to_array($written, false)),
+                fn (array $row): bool => isset($row['payload']['actor_id'], $row['payload']['text'])
+                    && in_array($row['status'], ['pending', 'rejected'], true)
+                    && $this->access->speaks($mission, $row['owner_id']),
+            );
+            $remark = trim(implode("\n\n", [...array_column(array_column($unheard, 'payload'), 'text'), $remark]));
             // Sa session est encore là, au repos, et rien n'a changé dans ce qu'elle peut lire : le travail y continue,
             // avec toute sa mémoire. Sinon, une tentative neuve, à qui l'on dit où retrouver ce qui est déjà produit (t25).
             $same = $idle && \AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC
@@ -726,7 +1159,13 @@ final class MissionService
                 && ($mission['payload']['error'] ?? '') !== 'model_refused'
                 && MissionStore::fingerprint([$configuration['sources'], $configuration['connections']])
                     === MissionStore::fingerprint([$mission['payload']['sources'] ?? [], $mission['payload']['configuration']['connections'] ?? []]);
-            $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true), ($input['wake'] ?? false) === true);
+            $message = self::resumeMessage(
+                $mission['payload']['asked'] ?? $prompt,
+                $remark,
+                $same,
+                in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true),
+                ($input['wake'] ?? false) === true,
+            );
             // Rebuild only from the immutable profile already admitted for this
             // mission, never from old provider history or a newer catalogue row.
             $profile = $configuration['profile'] ?? null;
@@ -735,18 +1174,17 @@ final class MissionService
                 throw new MissionException('configuration_republication_required', 409);
             }
             if (!$this->models->isAccessible($workspace, $configuration['model'], offStillRuns: true)) { throw new MissionException('model_not_in_plan', 403); }
-            $configuration['instructions'] = (string) ($profile['instructions'] ?? '');
-            foreach ($this->access->sources($configuration['sources'], $workspace, $user) as $entity) {
-                if ($entity instanceof AssistantEntity) { $configuration['instructions'] .= "\n" . $entity->getInstructions()->value; }
-                if ($entity instanceof WorkFolderEntity) {
-                    $settings = $configuration['portia_access'] ?? null;
-                    $configuration['instructions'] .= "\n" . self::briefFor($entity, $settings);
-                }
-            }
             // Rétablies depuis la configuration figée de cette mission, jamais
             // depuis l'assistant courant : une reprise garde les consignes sur
             // lesquelles le travail a été accepté.
-            $configuration['instructions'] .= (string) ($configuration['version_instructions'] ?? '') . "\n" . self::VOICE . "\n" . self::FAILURE_GUIDANCE;
+            $configuration['instructions'] = self::stableInstructions(
+                $profile,
+                (string) ($configuration['version_instructions'] ?? ''),
+            );
+            $configuration['source_instructions'] = self::sourceInstructions(
+                $this->access->sources($configuration['sources'], $workspace, $user),
+                $configuration['portia_access'] ?? null,
+            );
             $configuration['profile'] = $profile;
             $configuration['profile_combination'] = RuntimeProfile::combination((string) $configuration['model'], $profile);
             foreach ($configuration['tools'] ?? [] as $tool) { if (!isset($profile['tools'][$tool])) { throw new MissionException('tool_not_qualified', 422); } }
@@ -754,8 +1192,24 @@ final class MissionService
             $candidate = $mission; $candidate['payload']['sources'] = $configuration['sources']; $candidate['payload']['configuration'] = $configuration;
             $this->access->audience($candidate);
             $this->inputs?->validate($candidate);
-            return $this->store->transaction(function () use ($mission, $configuration, $workspace, $key, $input, $prompt, $same, $message) {
+            $mission = $this->store->transaction(function () use (
+                $mission,
+                $configuration,
+                $workspace,
+                $key,
+                $input,
+                $prompt,
+                $same,
+                $message,
+                $session,
+                $unheard
+            ) {
                 $mission = $this->store->get($mission['id']);
+                if ($same && $session !== null) {
+                    // Taken here before a new request of the conversation goes on in it, or not at all.
+                    $session['status'] = 'active';
+                    $this->store->save($session);
+                }
                 (new MissionMandates($this->store))->continueMission($mission, $configuration, (string) ($input['mandate_id'] ?? ''), $key);
                 if (!empty($mission['payload']['auto_budget']) && ($mission['payload']['stop_reason'] ?? '') === 'budget') {
                     // Arrêtée faute de solde : une tranche de plus, ou rien ne repart.
@@ -780,15 +1234,29 @@ final class MissionService
                 }
                 $mission['payload']['prompt'] = $prompt; $mission['payload']['financial_status'] = 'reserved';
                 $mission = $same ? (new MissionAttempts($this->store))->reopen($mission) : (new MissionAttempts($this->store))->begin($mission, $configuration, $key);
+                $heard = array_column($unheard, 'id');
                 foreach ($this->store->all('command', $mission['workspace_id'], $mission['id']) as $old) {
-                    if ($old['status'] === 'pending') { $old['status'] = 'rejected'; $this->store->save($old); }
+                    if ($old['status'] === 'pending' || in_array($old['id'], $heard, true)) {
+                        $old['status'] = in_array($old['id'], $heard, true) ? 'done' : 'rejected';
+                        $this->store->save($old);
+                    }
                 }
-                $this->store->create('command', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':resume:' . $key,
-                    ['type' => 'message', 'text' => $message, 'fingerprint' => MissionStore::fingerprint($input)], $mission['id']);
+                $this->store->create(
+                    'command',
+                    $mission['workspace_id'],
+                    $mission['owner_id'],
+                    $mission['id'] . ':resume:' . $key,
+                    ['type' => 'message', 'text' => $message, 'opens' => true,
+                        'fingerprint' => MissionStore::fingerprint($input)],
+                    $mission['id'],
+                );
                 foreach ($this->store->all('run', $mission['workspace_id'], $mission['id']) as $run) { $run['status'] = 'active'; $run['next_at'] = 0; $this->store->save($run); }
                 foreach ($this->store->all('cleanup', $mission['workspace_id'], $mission['id']) as $cleanup) { $cleanup['status'] = 'deferred'; $this->store->save($cleanup); }
                 return $mission;
             });
+            $this->wake($mission);
+
+            return $mission;
         } finally { foreach ($runLeases as $id => $lock) { $this->store->release($id, $lock); } $this->store->release($mission['id'], $lease); }
     }
 }

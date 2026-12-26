@@ -132,13 +132,39 @@ final class GenerationRunService
         });
     }
 
-    public function heartbeat(string $runId): void
+    /** @return bool whether it goes on: false once the person stopped it */
+    public function heartbeat(string $runId): bool
     {
-        $this->entityManager->getConnection()->update(
+        $connection = $this->entityManager->getConnection();
+        $connection->update(
             'conversation_generation_run',
             ['heartbeat_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s')],
             ['id' => $this->bytes($runId), 'status' => 'running'],
             ['id' => ParameterType::BINARY]
+        );
+
+        return 'running' === $connection->fetchOne(
+            'SELECT status FROM conversation_generation_run WHERE id = ?',
+            [$this->bytes($runId)],
+            [ParameterType::BINARY]
+        );
+    }
+
+    /**
+     * The person stops the answer being written there. Closing the page no longer does (25/12): the answer goes on
+     * without its reader, so a stop has to be said. The next message may leave at once.
+     */
+    public function stop(string $conversationId): void
+    {
+        $this->entityManager->getConnection()->update(
+            'conversation_generation_run',
+            [
+                'status' => 'cancelled',
+                'active_conversation_id' => null,
+                'finished_at' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+            ],
+            ['conversation_id' => $this->bytes($conversationId), 'status' => 'running'],
+            ['conversation_id' => ParameterType::BINARY]
         );
     }
 

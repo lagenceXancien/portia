@@ -13,8 +13,11 @@ use Ai\Domain\ValueObjects\Visibility;
 use Billing\Domain\ValueObjects\CreditCount;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use File\Domain\Entities\FileEntity;
 use Preset\Domain\Entities\PresetEntity;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -24,9 +27,16 @@ class DocumentEntity extends AbstractLibraryItemEntity
 {
     #[ORM\ManyToOne(targetEntity: \File\Domain\Entities\FileEntity::class)]
     #[ORM\JoinColumn(name: 'document_file_id', nullable: true, onDelete: 'SET NULL')]
-    private ?\File\Domain\Entities\FileEntity $attachment = null;
+    private ?FileEntity $attachment = null;
 
-    public function attachFile(\File\Domain\Entities\FileEntity $file): void { $this->invalidateMissionShare(); $this->attachment = $file; }
+    /** What an Agent's deliverable that is no text says in place of its content. */
+    public const DELIVERABLE = 'Livrable : ';
+
+    /** @var Collection<int,EditorDocumentRevisionEntity> */
+    #[ORM\OneToMany(targetEntity: EditorDocumentRevisionEntity::class, mappedBy: 'document')]
+    private Collection $revisions;
+
+    public function attachFile(FileEntity $file): void { $this->invalidateMissionShare(); $this->attachment = $file; }
     private function invalidateMissionShare(): void
     {
         if ($this->hasMeta('agent_privacy_decision')) {
@@ -36,7 +46,34 @@ class DocumentEntity extends AbstractLibraryItemEntity
         if ($this->hasMeta('agent_share_validation')) { $this->removeMeta('agent_share_validation'); parent::setVisibility(Visibility::PRIVATE); }
     }
     public function setTitle(Title $title): self { $this->invalidateMissionShare(); parent::setTitle($title); return $this; }
-    public function getAttachment(): ?\File\Domain\Entities\FileEntity { return $this->attachment; }
+    public function getAttachment(): ?FileEntity { return $this->attachment; }
+
+    /**
+     * The file this document is, or null when it is a text: written in Portia, or handed over by an Agent, whose
+     * file keeps the first wording while the person corrects the text.
+     */
+    public function getSourceFile(): ?FileEntity
+    {
+        $text = $this->hasMeta('agent_mission_id')
+            && preg_match('/\.(md|txt)$/i', (string) $this->attachment?->getObjectKey()->value) === 1
+            && !str_starts_with((string) $this->content->value, self::DELIVERABLE);
+
+        return $text ? null : $this->attachment;
+    }
+
+    /** @return array<string,FileEntity> by id, the files of the versions before */
+    public function getFormerFiles(): array
+    {
+        $files = [];
+        foreach ($this->revisions as $revision) {
+            $file = $revision->getAttachment();
+            if ($file !== null && $file !== $this->attachment) {
+                $files[(string) $file->getId()] = $file;
+            }
+        }
+
+        return $files;
+    }
     public function getFiles(): \Traversable { if ($this->attachment !== null) { yield $this->attachment; } }
     public function missionShareFingerprint(): string
     {
@@ -95,6 +132,7 @@ class DocumentEntity extends AbstractLibraryItemEntity
         );
 
         $this->content = new Content();
+        $this->revisions = new ArrayCollection();
         $this->setPreset($preset);
         $this->state = State::COMPLETED;
     }

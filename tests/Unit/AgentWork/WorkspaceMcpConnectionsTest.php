@@ -329,7 +329,8 @@ final class WorkspaceMcpConnectionsTest extends TestCase
         return [
             'manual asks' => [AuthorizationMode::MANUAL, ['lire' => 'always_allow', 'ecrire' => 'always_ask', 'purger' => 'off', 'chercher' => 'always_ask']],
             'auto still asks a person' => [AuthorizationMode::AUTO, ['lire' => 'always_allow', 'ecrire' => 'always_ask', 'purger' => 'off', 'chercher' => 'always_ask']],
-            'plan keeps read-only tools' => [AuthorizationMode::PLAN, ['lire' => 'always_allow', 'ecrire' => 'off', 'purger' => 'off', 'chercher' => 'always_ask']],
+            // What writes asks, and the runner refuses it (ClaudeMissionRunner::breaksPlan).
+            'plan only reads' => [AuthorizationMode::PLAN, ['lire' => 'always_allow', 'ecrire' => 'always_ask', 'purger' => 'off', 'chercher' => 'always_ask']],
             'bypass never lifts a block' => [AuthorizationMode::BYPASS, ['lire' => 'always_allow', 'ecrire' => 'always_allow', 'purger' => 'off', 'chercher' => 'always_allow']],
             'accept edits' => [AuthorizationMode::ACCEPT_EDITS, ['lire' => 'always_allow', 'ecrire' => 'always_allow', 'purger' => 'off', 'chercher' => 'always_allow']],
         ];

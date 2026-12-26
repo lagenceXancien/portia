@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Ai\Application\Services;
 
+use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
+
 /**
  * t26 (02/10): the chat wrote « Je confie la réalisation de ce film court au Studio vidéo, il s'en occupe
  * dès maintenant » without calling call_agent, and nothing was started. This reads a chat answer for such
- * an announcement: one sentence that says a named Agent is taking the work, not a question or an offer.
+ * an announcement: one sentence that says a named Agent is taking the work, not a question or an offer. It only
+ * decides whether to show the button that hands the work over: the person starts it.
  * « Je lance une recherche » names no Agent: the chat is doing it itself.
  */
 final class AnnouncedHandover
@@ -34,5 +38,25 @@ final class AnnouncedHandover
             if ($named !== [] && (count($named) === 1 || mb_stripos($named[0]['name'], $named[1]['name']) !== false)) { return $named[0]['id']; }
         }
         return null;
+    }
+
+    /**
+     * What the person asks with a message. A click on the button above says « Yes, hand it to Portia »: the request is
+     * the one they had written, with its files, its limit and its settings.
+     */
+    public static function request(MessageEntity $message): MessageEntity
+    {
+        $asked = $message->getPersonMessage();
+        $before = $asked->getParent();
+        foreach ($before?->getParts()->all() ?? [] as $part) {
+            $isOffer = $part instanceof ToolPart && $part->name === 'suggest_follow_ups';
+            foreach ($isOffer ? json_decode((string) $part->result, true)['items'] ?? [] : [] as $item) {
+                if (isset($item['agent_id']) && ($item['label'] ?? null) === trim((string) $asked->getText())) {
+                    return self::request($before);
+                }
+            }
+        }
+
+        return $asked;
     }
 }

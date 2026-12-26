@@ -344,8 +344,9 @@ class LibraryItemRepository extends AbstractRepository implements
     #[Override]
     public function withMetaKey(string $key): static
     {
-        // The same LIKE scan as excludeMetaKey; the colon keeps "montage" from matching "montages".
-        $needle = sprintf('"%s":', addcslashes($key, '"\\%_'));
+        // The same LIKE scan as excludeMetaKey; the colon keeps "montage" from matching "montages". The underscore is
+        // not escaped: SQLite knows no escape character unless told, and found nothing (25/12).
+        $needle = sprintf('"%s":', addcslashes($key, '"\\'));
 
         return $this->filter(static function (QueryBuilder $qb) use ($needle) {
             $qb->andWhere(self::ALIAS . '.meta.data LIKE :withMetaKey')
@@ -365,9 +366,12 @@ class LibraryItemRepository extends AbstractRepository implements
             addcslashes($value, '"\\')
         );
 
-        return $this->filter(static function (QueryBuilder $qb) use ($needle) {
-            $qb->andWhere(self::ALIAS . '.meta.data LIKE :metaValue')
-                ->setParameter(':metaValue', '%' . $needle . '%', Types::STRING);
+        // One parameter per key, as above: with a shared name, the last filter replaced the others.
+        $parameter = 'metaValue' . substr(md5($key), 0, 8);
+
+        return $this->filter(static function (QueryBuilder $qb) use ($needle, $parameter) {
+            $qb->andWhere(self::ALIAS . '.meta.data LIKE :' . $parameter)
+                ->setParameter(':' . $parameter, '%' . $needle . '%', Types::STRING);
         });
     }
 
@@ -397,13 +401,18 @@ class LibraryItemRepository extends AbstractRepository implements
 
         return $this->filter(
             static function (QueryBuilder $qb) use ($terms, $prompt) {
-                // The title, a document's text (e22) or a media's prompt. A document's
+                // The title, a document's text (e22), what was said in a conversation or a media's prompt. A document's
                 // content is a subclass field: asked through its own entity.
-                // ponytail: LIKE scans, no full-text index; add one when a Library outgrows it.
+                // ponytail: LIKE scans, no full-text index; add one when a Library outgrows it. An Agent's own answers
+                // are not messages: a conversation is found by the rest of what was said in it.
+                $said = 'SELECT said.id.value FROM ' . MessageEntity::class . ' said'
+                    . ' WHERE IDENTITY(said.conversation) = ' . self::ALIAS . '.id.value'
+                    . ' AND said.content.value LIKE :search';
                 $qb->andWhere(
                     $qb->expr()->orX(
                         self::ALIAS . '.title.value LIKE :search',
                         self::ALIAS . '.id.value IN (SELECT searched.id.value FROM ' . DocumentEntity::class . ' searched WHERE searched.content.value LIKE :search)',
+                        'EXISTS (' . $said . ')',
                         self::ALIAS . '.requestParams LIKE :prompt'
                     )
                 )

@@ -48,6 +48,31 @@ final class MissionBilling implements MissionBillingInterface
         return max(0.0, (float) $total - (float) $workspace->getAllocatedCreditCount()->value);
     }
 
+    /**
+     * The name of a budget's next growth. It counts every reservation the work ever had: one used before a « Resume »
+     * is paid already, and a work that holds a paid one is stuck.
+     */
+    public static function growthKey(array $mission): string
+    {
+        $payload = $mission['payload'];
+
+        return 'auto:' . (count($payload['settled_reservations'] ?? []) + count($payload['reservations'] ?? []));
+    }
+
+    /**
+     * Whether an automatic budget has grown as far as it may without asking: three times what this Agent's works
+     * usually cost, and never under 3 $. What its paid actions cost (images, film) is not counted: each has its own
+     * approval. Real trial of 25/12: one comparison emptied the whole workspace without a word.
+     */
+    public static function mustAsk(array $mission): bool
+    {
+        $payload = $mission['payload'];
+        $dollar = (float) ($payload['configuration']['profile']['credits']['credits_per_usd'] ?? 0);
+        $own = (float) $payload['credit_cap'] - (float) ($payload['tool_committed_credits'] ?? 0);
+
+        return $own >= 3 * max((float) ($payload['budget_slice'] ?? 0), $dollar);
+    }
+
     /** Le plafond suit la réservation : jamais l'un sans l'autre. */
     public static function grow(array $mission, string $reservationId, float $amount): array
     {

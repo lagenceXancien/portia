@@ -43,7 +43,8 @@ export function creationRows(items) {
       key: `item-${item.id}`,
       icon: KIND_ICONS[item.object] || 'file',
       title: item.title || __('Untitled'),
-      sub: KIND_LABELS[item.object]?.() || '',
+      // A conversation found by what was said in it says where.
+      sub: item.excerpt || KIND_LABELS[item.object]?.() || '',
       href: `app/${PAGES[item.object]}/${item.id}`,
     }));
 }

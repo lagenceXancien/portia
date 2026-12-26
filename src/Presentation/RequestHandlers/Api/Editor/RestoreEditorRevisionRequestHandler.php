@@ -68,7 +68,7 @@ final class RestoreEditorRevisionRequestHandler extends EditorApi implements Req
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        $editorValue = $this->formatter->normalizeEditorValue($revision->getEditorValue());
+        $editorValue = EditorDocumentRevisionService::shown($revision);
         $content = $revision->getContent() !== ''
             ? $revision->getContent()
             : $this->formatter->editorValueToMarkdown($editorValue);
@@ -84,7 +84,11 @@ final class RestoreEditorRevisionRequestHandler extends EditorApi implements Req
         $before = $document->getEditorValue()['blocks'] ?? [];
         $document->setTitle(new Title($revision->getTitle()));
         $document->setContent(new Content($content));
-        $document->setEditorValue($editorValue);
+        if ($revision->getAttachment() !== null) {
+            $document->attachFile($revision->getAttachment());
+        }
+        // A Word or a PDF is its file: the editor holds nothing of it.
+        $document->setEditorValue($document->getSourceFile() === null ? $editorValue : null);
 
         (new \Ai\Application\Services\EditorBlockAuthors($this->formatter))->record($document, $before, $user);
         $this->revisionService->record($document, $user, 'restore');

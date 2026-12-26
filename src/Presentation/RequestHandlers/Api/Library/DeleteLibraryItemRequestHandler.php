@@ -8,6 +8,7 @@ use Access\Application\Services\ResourceTrashService;
 use Access\Domain\ValueObjects\AccessPolicyMode;
 use Access\Domain\ValueObjects\ResourceType;
 use Access\Infrastructure\AccessResourceResolver;
+use Ai\Domain\Entities\MemoryEntity;
 use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Http\Message\RequestMethod;
@@ -50,6 +51,7 @@ class DeleteLibraryItemRequestHandler extends LibraryApi implements
     {
         $this->validateRequest($request);
 
+        $resource = null;
         if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
             $resolver = $this->resolver
                 ?? throw new \LogicException('Access resource resolver is unavailable.');
@@ -57,6 +59,9 @@ class DeleteLibraryItemRequestHandler extends LibraryApi implements
                 ResourceType::LIBRARY_ITEM,
                 new \Shared\Domain\ValueObjects\Id((string) $request->getAttribute('id')),
             );
+        }
+        // A memory leaves for good, as its screen says: never the trash (25/12).
+        if ($resource !== null && !$resource instanceof MemoryEntity) {
             ($this->trash ?? throw new \LogicException('Resource trash service is unavailable.'))
                 ->trash($request->getAttribute(UserEntity::class), $resource);
             return new EmptyResponse();

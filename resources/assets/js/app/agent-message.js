@@ -16,8 +16,16 @@ export function readableCommand(text = '') {
     return /^(["']).*\1$/s.test(inner) ? inner.slice(1, -1) : inner;
 }
 
+/** Who let an action happen, or refused it: a trace beside its step, once its card is gone (essai 24/12). */
+const decisionNote = decision => {
+    if (!decision) return '';
+    if (!decision.by) return decision.allowed ? __('allowed by you') : __('declined by you');
+    return (decision.allowed ? __('allowed by :name') : __('declined by :name')).replace(':name', decision.by);
+};
+
 export function agentMessageParts(history, liveText = '', liveDetail = '', subagents = []) {
     const parts = [];
+    const unread = [];
     const delegates = new Map();
     for (const entry of history) {
         // L'heure de chaque morceau du fil : les créations s'y placent à leur moment réel (27/09).
@@ -34,8 +42,11 @@ export function agentMessageParts(history, liveText = '', liveDetail = '', subag
             continue;
         }
         if (entry.role === 'instruction' && entry.from_person && entry.text) {
-            // Ce que la personne a précisé pendant le travail, à sa place dans le déroulé.
-            parts.push({ id: entry.id, type: 'instruction', text: entry.text, step: true, at });
+            // Ce que la personne a précisé pendant le travail, là où l'Agent l'a lu ; en dernier tant qu'il ne l'a pas lu.
+            (entry.unread ? unread : parts).push({
+                id: entry.id, type: 'instruction', text: entry.text, step: true, at: entry.unread ? null : at,
+                documents: entry.documents || [], via_chat: entry.via_chat === true, author: entry.author || null,
+            });
         } else if (entry.role === 'commentary' && entry.text) {
             // Une étape (« je vais d'abord lire… ») se lit comme une étape, pas
             // comme la réponse : le fil la montre en petit, comme Claude Code.
@@ -53,15 +64,33 @@ export function agentMessageParts(history, liveText = '', liveDetail = '', subag
             const label = plain || ({ command_execution: __('Running a command'), shell_call: __('Running a command'), web_search_call: __('Searching the web'), file_search_call: __('Searching documents'), mcp_call: __('Using a tool') })[entry.type] || __('Using a tool');
             parts.push({
                 id: entry.id, type: 'tool', name: entry.type || 'agent_tool', at,
-                label, plain: Boolean(plain), params: {}, detail: [entry.text, entry.detail].filter(Boolean).join('\n\n'),
+                label: [label, decisionNote(entry.decision)].filter(Boolean).join(' · '), plain: Boolean(plain), params: {}, detail: [entry.text, entry.detail].filter(Boolean).join('\n\n'),
                 command: readableCommand(entry.tool?.arguments?.command || entry.text || ''), output: entry.detail || '', agentOutput: true, step: true,
                 result: ['running', 'in_progress', 'queued'].includes(entry.status) ? null : (entry.detail || true),
             });
         }
+        if (entry.asked?.length) {
+            // Its question, once answered: with the choice made on its card, or as its own words when the person
+            // answered by writing, which the thread shows next.
+            const id = 'asked-' + entry.id;
+            parts.push(entry.asked.some(row => row.answer)
+                ? { id, type: 'asked', rows: entry.asked, at }
+                : { id, type: 'text', text: entry.asked.map(row => row.question).join('\n\n'), at });
+        }
     }
     if (liveDetail) parts.push({ id: 'agent-live-activity', type: 'thinking', text: liveDetail, step: true });
     if (liveText) parts.push({ id: 'agent-live-text', type: 'text', text: liveText });
-    return parts;
+    return [...parts, ...unread];
+}
+
+/** A thread in the order it happened: a message of the person comes right after the line its Agent read it after. */
+export function inReadingOrder(entries) {
+    const lines = entries.filter(entry => entry.follows == null);
+    for (const entry of entries.filter(entry => entry.follows != null).reverse()) {
+        // Read after a line of an older page, not loaded: it opens this one.
+        lines.splice(lines.findIndex(line => line.id === entry.follows) + 1, 0, entry);
+    }
+    return lines;
 }
 
 /**
@@ -194,12 +223,31 @@ export function linkProcessMentions(text, message) {
     return raw.replace(pattern, (_match, existingLink, _wrap, name) => existingLink || `[@${name}](#open:process)`);
 }
 
+/** A text goes by its title (« Proposition de prix Marc »), any other file by its name (25/12). */
+export const deliverableTitle = path => String(path || '').split('/').pop().replace(/\.(?:md|txt)$/i, '');
+
+/** The icon and plain name of a deliverable's type, shared by every card that shows one. */
+export function deliverableType(file) {
+    const extension = String(file?.extension || file?.format || file?.name?.split('.').pop() || '').toLowerCase();
+    if (file?.kind === 'image' || file?.object === 'image_file') return { icon: 'ti-photo', label: __('Image') };
+    if (file?.media === 'video' || file?.kind === 'video') return { icon: 'ti-movie', label: __('Video') };
+    if (file?.media === 'audio' || file?.kind === 'audio') return { icon: 'ti-music', label: __('Audio') };
+    const [icon, label] = {
+        md: ['ti-file-text', __('Text')], txt: ['ti-file-text', __('Text')], pdf: ['ti-file-type-pdf', 'PDF'],
+        doc: ['ti-file-type-doc', 'Word'], docx: ['ti-file-type-doc', 'Word'],
+        xls: ['ti-file-spreadsheet', 'Excel'], xlsx: ['ti-file-spreadsheet', 'Excel'], csv: ['ti-file-spreadsheet', 'CSV'],
+        ppt: ['ti-presentation', 'PowerPoint'], pptx: ['ti-presentation', 'PowerPoint'],
+        html: ['ti-file-code', 'HTML'], json: ['ti-braces', 'JSON'], zip: ['ti-file-zip', 'ZIP'],
+    }[extension] || ['ti-file', extension.toUpperCase() || __('File')];
+    return { icon, label };
+}
+
 export function agentMessageFiles(artifacts = []) {
     const mapped = artifacts.filter(artifact => !artifact.review_required && artifact.url).map(artifact => ({
         // Une image remise par l'Agent (un storyboard) s'affiche en vignette, comme dans le chat.
         id: artifact.id, object: artifact.kind === 'image' ? 'image_file' : 'file', url: artifact.url,
         missionId: artifact.origin?.id || null,
-        name: artifact.path?.split('/').pop() || '',
+        name: deliverableTitle(artifact.path), fileName: artifact.path?.split('/').pop() || '',
         extension: artifact.path?.split('.').pop() || '',
         documentId: artifact.document_id || null,
         ...(artifact.excerpt ? { excerpt: artifact.excerpt } : {}),
@@ -229,7 +277,9 @@ export function agentMessageFiles(artifacts = []) {
     // via a tool call and captured from the sandbox output directory), preferring Canvas-ready cards.
     const unique = [];
     const seen = new Map();
-    for (const file of mapped) {
+    // One card per deliverable: a version the Agent corrected in the same answer gives way to the next.
+    const corrected = new Set(mapped.map(file => file.previousArtifactId));
+    for (const file of mapped.filter(({ id }) => !corrected.has(id))) {
         const key = file.name
             ? `${file.name.toLowerCase()}::v${file.version || 1}`
             : `url:${file.url}`;

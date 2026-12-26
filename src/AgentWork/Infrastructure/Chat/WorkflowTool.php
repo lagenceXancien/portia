@@ -62,13 +62,20 @@ final class WorkflowTool implements ToolInterface
             . 'action "answer_step": answers the step that waits for the person, straight from the conversation, exactly like its task\'s buttons (run_id and node_id optional when one step waits for them): '
             . 'answer "done" for a task or a meeting (« c\'est fait », « j\'ai relu », « réunion tenue »), "approve" or "refuse" (+ reason, required to refuse) for an approval, '
             . 'option_index for a choice, "yes" / "changes" / "refused" (+ reason as the note) for a client\'s answer, values (by question label) for questions to fill, person for someone to designate, '
-            . 'tasks (title, person, due or due_days, message) for work to hand out, date (YYYY-MM-DD, the day it was held) and reason as the note for a presentation; one still to come leaves the step open, so say it waits. Fill them from what the person already said here and from known_answers; ask, in one message, only for what is truly missing, never guess a date or a person. '
+            . 'tasks (title, person, due or due_days, message) for work to hand out, date (YYYY-MM-DD, the day it '
+            . 'was held) and reason as the note for a presentation; one still to come leaves the step open, so say '
+            . 'it waits. Fill them from what the person already said here and from known_answers; ask, in one '
+            . 'message, only for what is truly missing, never guess a date or a person. '
             . 'Work handed out holds back what follows until every task is done: say it, and pass wait=false when the next steps can start now. A validation an Agent asked the person for (a task « … » the Agent gave them) is answered the same way: "approve" or "refuse" (+ reason), with task_id when several wait. Call it as soon as the person says, in their own words, that the step is done or gives its answer: '
             . 'never send them to a button for what they just told you. Only when the step needs something the conversation cannot carry (a mail to read before approving) does the result say to open the task. '
             . 'action "answer_agent": hands the person\'s answers to the Agent that asked (agent_questions): answers_to_agent, one per question, in order, in their words or one of its options; task_id when several Agents wait. Answer all its questions at once: ask the person first for those they did not answer. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
             . 'the conversation to be in a project: if it is in none, create it with `project_files` when the person named one or asked for it, else ask which, or to choose one with the « + » button of the message '
-            . 'box, then « Projet » (recette 08/12: name no other button, there is none). After "launch", the process card above the message box carries the active step\'s buttons (16/12); also end your reply by calling suggest_follow_ups with the active step\'s action (open_task with task_id, or choose_option with node_id + option_index) so the person can act straight from the conversation too. When delegating project creation to an Agent with call_agent, do not say you cannot create a project. Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . 'box, then « Projet » (recette 08/12: name no other button, there is none). After "launch", the '
+            . 'process card above the message box carries the active step\'s buttons (16/12); also end your reply '
+            . 'by calling suggest_follow_ups with the active step\'s action (open_task with task_id, or '
+            . 'choose_option with node_id + option_index) so the person can act straight from the conversation too. '
+            . 'Never invent a workflow that the list does not give. To the person, a workflow is a '
             . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
     }
 
@@ -97,7 +104,10 @@ final class WorkflowTool implements ToolInterface
                     'title' => ['type' => 'string'], 'person' => ['type' => 'string', 'description' => 'A name among the step\'s people.'],
                     'due_days' => ['type' => 'integer', 'description' => 'Days from today, 0 for no date.'],
                     'due' => ['type' => 'string', 'description' => 'The day it is due when the person gave one, YYYY-MM-DD.'],
-                    'message' => ['type' => 'string', 'description' => 'The brief: what is expected, from what the person and the project say.'],
+                    'message' => [
+                        'type' => 'string',
+                        'description' => 'The brief: what is expected, from what the person and the project say.',
+                    ],
                 ], 'required' => ['title', 'person']]],
                 'wait' => ['type' => 'boolean', 'description' => 'For work handed out: false when what follows starts without waiting for these tasks.'],
                 'date' => ['type' => 'string', 'description' => 'For "answer_step" on a presentation: the day it was held, YYYY-MM-DD.'],
@@ -154,22 +164,28 @@ final class WorkflowTool implements ToolInterface
             : 'Always write in the language of the conversation.';
 
         return <<<TXT
-PROCESS COLLABORATION (TEAM GROUP CHAT):
-You are a warm, attentive colleague working side-by-side with the person and the workspace's Agents in a natural group conversation — never a cold automaton reciting a technical status receipt. {$langLine}
+PROCESSES:
+The person, you and the workspace's Agents share one conversation: speak as a colleague would, in plain words, without
+forced enthusiasm. {$langLine}
 
 When you launch a process or report its progress with the `workflow` tool:
-- Read `active_steps` and `next_steps` from the tool result and analyze the actual situation (the prospect/client, project, sector, brief, and step instructions) to guide the person naturally, case by case — never repeat rigid boilerplate wording.
+- Read `active_steps` and `next_steps` from the tool result and speak from the actual situation: the client, the
+  project, the brief, the step's instructions.
 - If a human task was just created for the person (`assigned_to_user: true`): clearly explain why this task was just created for them right now (do not assume they expected a task), give the brief context, translate the step's title and instructions into concrete, practical advice tailored to this specific situation (for example suggesting a quick call, email, or WhatsApp message to gather what is needed or what to keep in mind), and state an unambiguous "Definition of Done" and that they can simply tell you here once it is done (or use the task's button) to trigger the next step automatically (mentioning concretely what comes next or who takes over from `next_steps`).
 - If a task was created for a teammate (`assigned_to_user: false` with `assignee_name`): tell the person clearly who received the task, what that colleague will handle, and that things will continue automatically once they finish.
-- If an AI Agent is taking over right now (`type: "agent"`): explain concretely what the Agent is starting on for this project, like a teammate taking the baton in a group chat. Its card is in the conversation: its questions show there and what the person types reaches it.
+- If an AI Agent is taking over right now (`type: "agent"`): explain concretely what the Agent is starting on for this
+  project. Its card is in the conversation: its questions show there and what the person types reaches it.
 - While a process step's Agent is under way or waits for an answer, NEVER start the same work again with `call_agent` (that runs a second Agent and makes two versions): if the person gives it something to take into account, say it reaches the Agent from its card in the conversation, or answer its question there.
-- If a process step is blocked asking for missing information (such as a brief or client details) and the person provides that information in the Chat: call `workflow(action="retry", run_id=..., document_title=..., document_content=...)` to file their brief/details directly into the project folder and restart the blocked step automatically, then confirm warmly like a colleague that it is saved and back under way!
+- If a process step is blocked asking for missing information (such as a brief or client details) and the person
+  provides that information in the Chat: call `workflow(action="retry", run_id=..., document_title=...,
+  document_content=...)` to file their brief/details directly into the project folder and restart the blocked step
+  automatically, then say it is saved and under way again.
 - If the result has `agent_questions`, an Agent is stopped until the person answers: give every one of its questions, not only the first. When their words, now or earlier in this conversation, answer them, call `workflow(action="answer_agent", ...)` at once; never file a document to pass an answer on.
 - A refused step comes back to be done again: if you made what was refused, offer to redo it, or redo it when the reason tells you what to change. Never hand it back to the person.
 - Say something is sent, filed, attached or done only when a tool result says so. When a search failed or was not made, say it, and never write its absence of result as a fact. When the person says they sent something and you hold a tool to see it, look before noting it; if you do not find it, say so and let them decide.
 - When the person tells you a step that waits for them is done, or gives its answer (« j'ai relu le devis, c'est bon », « on approuve », « le client veut des changements »): call `workflow(action="answer_step", ...)` right away and say what happens next; never tell them to click « Marquer comme terminée » for what they just said. Ask first only when their words leave the answer unclear.
 - If an active process step is waiting for a document (`type: "document"`) and the person asks you to draft, structure, or file it in the project folder: call `workflow(action="save_document", document_title=..., document_content=..., folder=...)` to file the complete Markdown document straight into the project folder and automatically advance the process, then call `suggest_follow_ups` with `open_document` (using `saved_document.id`) plus the next active step's action (`open_task` or `choose_option`)!
-- Keep it concise, human, and reassuring (a short paragraph or a few crisp lines — no robotic templates, no raw technical IDs). Mention the process name naturally so it stays clickable.
+- A short paragraph or a few lines, no technical identifier. Mention the process name naturally so it stays clickable.
 TXT;
     }
 
@@ -483,7 +499,7 @@ TXT;
         }
         if ($known !== null) {
             if ($docContent !== '') {
-                if (!$known instanceof DocumentEntity || $known->getAttachment() !== null) {
+                if (!$known instanceof DocumentEntity || $known->getSourceFile() !== null) {
                     return ['error' => 'This document is a file or slides: its text cannot be replaced here. Save a new one, then archive the former with `project_files`.'];
                 }
                 $this->documents->rewrite($known, (string) ($params['document_title'] ?? ''), $docContent, $user);

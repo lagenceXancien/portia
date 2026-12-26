@@ -120,6 +120,11 @@ class ListLibraryItemsCommandHandler
         // Ni les cartes de travail qu'un Agent dessine pour son montage, tant qu'il ne les livre pas (02/10).
         $items = $items->excludeMetaKey('agent_working_card');
 
+        if ($cmd->type !== ItemType::MEMORY) {
+            // What an Agent remembers of a project is read with the memories, not among its files (25/12).
+            $items = $items->excludeMetaKey('memory_agent');
+        }
+
         if ($cmd->workFolderId) {
             $items = $items->filterByMetaValue('work_folder_id', $cmd->workFolderId)
                 ->excludeMetaKey('work_folder_task_id');

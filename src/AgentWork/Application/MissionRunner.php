@@ -146,21 +146,16 @@ final class MissionRunner
                 $mission = $this->store->save($mission, 'mission.environment_expired', ['idle_seconds' => time() - $lastActive]);
             }
             if ($mission['status'] === 'reconciliation') {
-                $uncertain = false;
-                foreach ($this->store->all('operation', $mission['workspace_id'], $mission['id']) as $op) {
-                    if (in_array($op['status'], ['executing', 'reconciliation'], true)) { $uncertain = true; break; }
+                $mission['status'] = 'running';
+                // La panne du passage précédent (seul le catch pose error_detail) est
+                // surmontée : elle ne reste pas affichée sur une demande qui repart.
+                if (isset($mission['payload']['error_detail'])) {
+                    unset($mission['payload']['error'], $mission['payload']['error_detail']);
                 }
-                if (!$uncertain) {
-                    $mission['status'] = 'running';
-                    // La panne du passage précédent (seul le catch pose error_detail) est
-                    // surmontée : elle ne reste pas affichée sur une demande qui repart.
-                    if (isset($mission['payload']['error_detail'])) { unset($mission['payload']['error'], $mission['payload']['error_detail']); }
-                    $mission = $this->store->save($mission);
-                }
+                $mission = $this->store->save($mission);
             }
             $turns = iterator_to_array($this->client->pages('/agents/sessions/' . $sid . '/turns', ['order' => 'asc']), false);
             $latest = $turns === [] ? null : $turns[array_key_last($turns)];
-            if (isset($mission['payload']['repeated_error'])) { $mission = $this->store->save(MissionErrorLimit::clear($mission)); }
             if ($stop && $turns === [] && ($session['status'] ?? '') === 'idle') { $mission['status'] = 'cancelled'; $this->finish($mission, $run, 0); return true; }
             $known = 0.0;
             $observed = $this->usage($mission, $turns, $known);
@@ -179,13 +174,21 @@ final class MissionRunner
             if ($this->nativeMeasure !== null) { $mission['payload']['native_measure'] = $this->nativeMeasure; }
             [$billingWorkspace] = $this->access->identities($mission);
             $engaged = $known + (float) ($mission['payload']['tool_committed_credits'] ?? 0);
+            if (!empty($mission['payload']['auto_budget']) && MissionBilling::mustAsk($mission)) {
+                $mission['payload']['auto_budget'] = false;
+            }
             if (!$stop && !empty($mission['payload']['auto_budget']) && $engaged >= 0.8 * (float) $mission['payload']['credit_cap']) {
                 // La tranche s'étend d'elle-même tant que le solde de l'espace couvre.
                 $slice = (float) ($mission['payload']['budget_slice'] ?? $mission['payload']['credit_cap']);
                 // Une rafale de générations engage plusieurs tranches d'un coup : une seule ne rattrapait pas, et le travail
                 // s'arrêtait « budget atteint » avec un solde qui couvrait (30/09, 16 plans lancés ensemble).
                 $slices = $slice > 0 ? max(1, (int) ceil(($engaged / 0.8 - (float) $mission['payload']['credit_cap']) / $slice)) : 1;
-                $extension = $this->billing->extend($billingWorkspace, $mission, 'auto:' . count($mission['payload']['reservations'] ?? []), $slice * $slices);
+                $extension = $this->billing->extend(
+                    $billingWorkspace,
+                    $mission,
+                    MissionBilling::growthKey($mission),
+                    $slice * $slices,
+                );
                 if ($extension !== null) { $mission = MissionBilling::grow($mission, $extension['id'], $extension['amount']); }
             }
             $budgetStop = $engaged >= $mission['payload']['credit_cap'];
@@ -241,8 +244,10 @@ final class MissionRunner
                     $mission['payload']['awaiting_since'] = time();
                     $mission = $this->store->save($mission);
                     $this->client->events($sid, [['type' => 'agent.session.input.message', 'input' => [['role' => 'user', 'content' => [['type' => 'input_text', 'text' => $command['payload']['text']]]]]]], $command['id']);
+                    $command['payload']['follows'] = $this->store->lastLine($mission);
                     $command['status'] = 'done'; $this->store->save($command);
                     // Read the new turn next tick, rather than mistaking an older completed turn for this command.
+                    $mission = MissionErrorLimit::clear($mission);
                     $mission['status'] = 'running';
                     $mission['payload']['execution_status'] = 'running';
                     $this->store->save($mission, 'mission.input_sent');
@@ -266,11 +271,10 @@ final class MissionRunner
                     $key = $sid . ':' . $action['turn_id'] . ':' . $action['call_id'];
                     $result = $this->operations->call($this->store->get($mission['id']), $action['name'], $action['arguments'], $key);
                     if ($result['status'] === 'approval_required') { $mission['status'] = 'waiting_approval'; continue; }
-                    if ($result['status'] === 'reconciliation') { throw new MissionException('tool_outcome_requires_reconciliation'); }
-                    if (in_array($result['status'], ['done', 'failed', 'rejected'], true)) {
+                    if (in_array($result['status'], ['done', 'failed', 'rejected', 'reconciliation'], true)) {
                         $this->client->events($sid, [['type' => 'agent.session.input.tool_result', 'turn_id' => $action['turn_id'], 'call_id' => $action['call_id'],
                             'success' => $result['status'] === 'done'] + ($result['status'] === 'done'
-                                ? ['output' => MissionStore::json($result)]
+                                ? ['output' => OperationGateway::told((string) $action['name'], $result)]
                                 // La raison du refus voyage avec lui : sans elle,
                                 // l'agent retente la même action.
                                 : ['error' => 'Avatawork: ' . $result['status'] . (($result['reason'] ?? null) ? ' — ' . $result['reason'] : '')])], hash('sha256', $key));
@@ -288,12 +292,16 @@ final class MissionRunner
             }
             if ($mission['status'] === 'waiting_approval') { $fresh['status'] = 'waiting_approval'; }
             if (isset($mission['payload']['stop_reason'])) { $fresh['payload']['stop_reason'] = $mission['payload']['stop_reason']; }
-            $mission = $fresh;
+            $mission = MissionErrorLimit::clear($fresh);
             // Operations may have completed during this pass. Re-read their persisted
             // costs before settlement rather than using the pre-execution estimate.
             $observed = $this->totalCredits($mission);
             $mission['payload']['observed_credits'] = $observed;
-            foreach ($this->client->pages('/agents/sessions/' . $sid . '/artifacts') as $artifact) { $this->artifacts->capture($mission, $artifact); }
+            foreach ($this->client->pages('/agents/sessions/' . $sid . '/artifacts') as $artifact) {
+                if (!$this->artifacts->draft($mission, $artifact)) {
+                    $this->artifacts->capture($mission, $artifact);
+                }
+            }
             $terminal = $latest !== null && in_array($latest['status'], ['completed', 'failed', 'cancelled'], true)
                 && ($stop || $budgetStop || !isset($mission['payload']['awaiting_turn_after']) || $latest['id'] !== $mission['payload']['awaiting_turn_after']
                     || self::absorbed($latest, $mission['payload'], $session))
@@ -347,7 +355,11 @@ final class MissionRunner
                 $messages = array_filter(iterator_to_array($this->store->all('command', $mission['workspace_id'], $mission['id']), false), fn ($c) => $c['status'] === 'pending' && $c['payload']['type'] === 'message');
                 if (!$stop && !$budgetStop && ($messages !== [] || $this->media?->waiting($mission))) { return false; }
                 $this->store->releaseSessionSlot($mission);
-                $pending = array_filter(iterator_to_array($this->store->all('operation', $mission['workspace_id'], $mission['id']), false), fn ($op) => !in_array($op['status'], ['done', 'failed', 'rejected'], true));
+                $asked = $this->store->all('operation', $mission['workspace_id'], $mission['id']);
+                $pending = array_filter(
+                    array_map($this->operations->settleIfCut(...), iterator_to_array($asked, false)),
+                    static fn (array $op): bool => !in_array($op['status'], ['done', 'failed', 'rejected'], true),
+                );
                 if ($pending !== []) {
                     $uncertain = array_filter($pending, fn ($op) => in_array($op['status'], ['executing', 'reconciliation'], true));
                     $asking = array_filter($pending, fn ($op) => $op['status'] === 'waiting_answer');
@@ -408,7 +420,7 @@ final class MissionRunner
         } catch (\Throwable $error) {
             if (isset($mission)) {
                 $fresh = $this->store->get($mission['id']);
-                $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $reason = MissionErrorLimit::reason($error);
                 $max = (int) $this->profile->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
                 $tracked = MissionErrorLimit::track($fresh, $reason, $max);
                 $fresh = $tracked['mission'];

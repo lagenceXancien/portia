@@ -4,11 +4,25 @@ namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Ai\Application\Services\Context\{ConversationBranchWalker, LocalTime};
+use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
+use Ai\Domain\ValueObjects\MessageRole;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
+use Ai\Infrastructure\Services\Tools\AskQuestions;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 /** Private navigation handoff: never copies an entire conversation. */
 final class MissionPreparations
 {
+    /** What an Agent hears of a conversation, in characters: a long discussion, for a few cents at most. */
+    public const CONTEXT = 40000;
+    /** The longest message or answer it hears whole. */
+    private const SAYING = 8000;
+    private const SUMMARY = 'Résumé de la partie antérieure de la conversation :';
+
+    /** How many of a conversation's works are looked at: the latest. */
+    private const WORKS = 30;
+
     public function __construct(private MissionStore $store, private MissionAccess $access, private ?AgentDefinitions $agents = null, private ?\Shared\Infrastructure\I18n\LocaleTranslator $locales = null) {}
     /** Interface text outside a request: a worker has no `__()` until LocaleTranslator installs one (no $reader: the request's language or the platform default). */
     private function text(string $english, ?\User\Domain\Entities\UserEntity $reader = null, array $values = []): string
@@ -20,6 +34,7 @@ final class MissionPreparations
     {
         $this->access->member($workspace, $user);
         $sources = $input['sources'] ?? []; $origin = []; $conversationId = null; $conversationContext = '';
+        $thread = [];
         if (!is_array($sources) || count($sources) > 50) { throw new MissionException('invalid_mission_sources', 422); }
         $prompt = trim((string) ($input['prompt'] ?? ''));
         if (strlen($prompt) > 100000) { throw new MissionException('invalid_mission_prompt', 422); }
@@ -27,15 +42,39 @@ final class MissionPreparations
             $conversationId = (string) $input['conversation_id'];
             $origin = [['type' => 'library_item', 'id' => $conversationId]];
             $conversation = $this->access->sources($origin, $workspace, $user)[0];
-            if (!$conversation instanceof \Ai\Domain\Entities\ConversationEntity) { throw new MissionException('conversation_not_found', 404); }
+            if (!$conversation instanceof ConversationEntity) {
+                throw new MissionException('conversation_not_found', 404);
+            }
             // Depuis le chat, l'Agent reçoit déjà le fil récent dans ses consignes.
             // Une conversation n'est pas un document : en source, il tentait de
             // la lire, échouait, et le racontait.
             if (($input['origin'] ?? null) === 'chat') { $origin = []; }
             $lastUser = null;
-            foreach ($conversation->getMessages() as $message) { if ($message->getRole() === \Ai\Domain\ValueObjects\MessageRole::USER) $lastUser = $message; }
+            $asking = null;
+            foreach ($conversation->getMessages() as $message) {
+                $lastUser = $message->getRole() === MessageRole::USER ? $message : $lastUser;
+                $asking = (string) $message->getId() === ($input['message_id'] ?? null) ? $message : $asking;
+            }
             if ($prompt === '' && $lastUser) { $prompt = mb_substr($lastUser->getText() ?? '', 0, 25000); }
-            $conversationContext = $this->conversationContext($conversation);
+            $works = $this->worksOf($conversation, $workspace, $user);
+            // After a question of the Chat's, the turn goes on from that question: the request is the message before.
+            $request = $asking?->getPersonMessage();
+            $conversationContext = $this->conversationContext($conversation, $works, $request);
+            // More was said than it is told at once: the messages themselves go with the work, as a document.
+            $whole = !str_contains($conversationContext, '[…]') && !str_contains($conversationContext, self::SUMMARY);
+            $itself = ['type' => 'library_item', 'id' => $conversationId];
+            if ($origin === [] && !$whole && count($sources) < 50 && !in_array($itself, $sources, true)) {
+                $sources[] = $itself;
+            }
+            $thread = $asking === null ? []
+                : ['message_id' => (string) $asking->getId(), 'timezone' => $request->getMeta(LocalTime::META)];
+            // The same Agent again: what it missed since the message it answered last.
+            foreach ($asking === null ? [] : $works as $at => $asked) {
+                if (in_array($input['continues'] ?? null, array_column($asked, 'id'), true)) {
+                    $thread['continues'] = $input['continues'];
+                    $thread['conversation_since'] = $this->conversationContext($conversation, $works, $request, $at);
+                }
+            }
         }
         // Le dossier de la conversation ne s'ajoute jamais silencieusement :
         // le dossier affiché et confirmé dans la modal est le seul transmis.
@@ -75,7 +114,8 @@ final class MissionPreparations
             'authorization_mode' => $authorization, 'estimated_credits' => $estimate ?? null, 'credit_cap' => $cap, 'origin' => ($input['origin'] ?? null) === 'chat' ? 'chat' : 'manual',
             'fingerprint' => MissionStore::fingerprint([$input, $agent, $authorization]), 'expires_at' => time() + 3600]
             + (is_array($input['studio_brief'] ?? null) ? ['studio_brief' => $input['studio_brief']] : [])
-            + ($page !== null ? ['document_id' => $page] : []);
+            + ($page !== null ? ['document_id' => $page] : [])
+            + ['thread' => $thread + array_intersect_key($input, ['asked' => 1, 'notes' => 1])];
         $row = $this->store->create('preparation', (string) $workspace->getId(), (string) $user->getId(), (string) $user->getId() . ':' . $key, $payload, status: 'active');
         if ($row['payload']['fingerprint'] !== $payload['fingerprint']) { throw new MissionException('idempotency_payload_mismatch'); }
         $row['next_at'] = $row['payload']['expires_at']; $row = $this->store->save($row); $this->store->indexDependencies($row);
@@ -115,12 +155,24 @@ final class MissionPreparations
         // s'étend alors d'elle-même dans le solde de l'espace (MissionService).
         $auto = ($input['auto_budget'] ?? false) === true && !isset($input['credit_cap']);
         $cap = $auto ? null : self::cap($input['credit_cap'] ?? self::proposedCap($proposal, $workspace), $workspace);
-        $mission = $missions->create($workspace, $user, [
-            'agent_id' => $agent['id'], 'prompt' => $proposal['prompt'], 'sources' => $proposal['sources'],
-            'authorization_mode' => $proposal['authorization_mode'], 'conversation_id' => $proposal['conversation_id'] ?? null,
-            'conversation_context' => $proposal['conversation_context'] ?? '', 'preparation_id' => $id,
-        ] + ($auto ? [] : ['credit_cap' => $cap, 'accept_credit_cap' => true]) + (isset($proposal['studio_brief']) ? ['studio_brief' => $proposal['studio_brief']] : [])
-            + (isset($proposal['document_id']) ? ['document_id' => $proposal['document_id']] : []), 'proposal:' . $id, ($proposal['origin'] ?? 'manual') === 'chat' ? 'chat' : 'manual');
+        $request = [
+            'agent_id' => $agent['id'],
+            'prompt' => $proposal['prompt'],
+            'sources' => $proposal['sources'],
+            'authorization_mode' => $proposal['authorization_mode'],
+            'conversation_id' => $proposal['conversation_id'] ?? null,
+            'conversation_context' => $proposal['conversation_context'] ?? '',
+            'preparation_id' => $id,
+        ] + ($auto ? [] : ['credit_cap' => $cap, 'accept_credit_cap' => true])
+            + array_filter(array_intersect_key($proposal, ['studio_brief' => true, 'document_id' => true]))
+            + ($proposal['thread'] ?? []);
+        $mission = $missions->create(
+            $workspace,
+            $user,
+            $request,
+            'proposal:' . $id,
+            ($proposal['origin'] ?? 'manual') === 'chat' ? 'chat' : 'manual',
+        );
         $row['status'] = 'used';
         $row['payload']['mission_id'] = $mission['id'];
         try { $this->store->save($row, 'preparation.launched', ['actor_id' => (string) $user->getId()]); }
@@ -207,28 +259,172 @@ final class MissionPreparations
             'expires_at' => $row['payload']['expires_at'], 'status' => $row['status']];
     }
 
-    private function conversationContext(\Ai\Domain\Entities\ConversationEntity $conversation): string
+    /** A work of a conversation, by its entry there: a proposal, or « mission:<id> » for a routine's run. */
+    public function work(string $entry, WorkspaceEntity $workspace, UserEntity $user): ?array
     {
-        $last = $conversation->getLastMessage();
+        $owner = (string) $user->getId();
+        if (!str_starts_with($entry, 'mission:')) {
+            return $this->store->byKey('mission', (string) $workspace->getId(), $owner . ':proposal:' . $entry);
+        }
+        try {
+            $row = $this->store->get(substr($entry, 8), (string) $workspace->getId());
+        } catch (MissionException) {
+            return null;
+        }
+
+        return $row['kind'] === 'mission' && $row['owner_id'] === $owner ? $row : null;
+    }
+
+    /**
+     * The person's works of the conversation, oldest first. Its own list loses a line when two answers are written at
+     * the same time: each work also says where it was asked.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function works(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        int $limit = self::WORKS,
+    ): array {
+        $entries = $conversation->getMeta('agent_work');
+        $listed = array_map(
+            fn (mixed $entry): ?array => $this->work((string) $entry, $workspace, $user),
+            is_array($entries) ? array_slice($entries, -$limit) : [],
+        );
+        $asked = $this->store->ofConversation(
+            (string) $conversation->getId(),
+            (string) $workspace->getId(),
+            (string) $user->getId(),
+            $limit,
+        );
+        $works = array_column([...array_filter($listed), ...$asked], null, 'id');
+        ksort($works);
+
+        return array_slice(array_values($works), -$limit);
+    }
+
+    /**
+     * The same, by the message each came with (a routine's: the one that shows its run).
+     *
+     * @return array<string,list<array<string,mixed>>>
+     */
+    private function worksOf(ConversationEntity $conversation, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $works = [];
+        foreach ($this->works($conversation, $workspace, $user) as $work) {
+            $shown = $this->store->byKey('automation_post', $work['workspace_id'], $work['id']);
+            $works[$work['payload']['message_id'] ?? $shown['payload']['message_id'] ?? ''][] = $work;
+        }
+
+        return $works;
+    }
+
+    /**
+     * What this person and the Agents said around the works they asked for here, by the message each came with.
+     *
+     * @return array<string,list<string>>
+     */
+    public function said(ConversationEntity $conversation, UserEntity $user): array
+    {
+        return array_map($this->sayings(...), $this->worksOf($conversation, $conversation->getWorkspace(), $user));
+    }
+
+    /**
+     * @param list<array<string,mixed>> $works
+     * @return list<string>
+     */
+    private function sayings(array $works): array
+    {
+        $lines = [];
+        foreach ($works as $work) {
+            $agent = 'Agent « ' . ($work['payload']['configuration']['agent_label'] ?? 'Agent') . ' » : ';
+            $exchange = $this->store->exchange($work);
+            foreach ($exchange as [$isPerson, $words]) {
+                $lines[] = ($isPerson ? 'Utilisateur : ' : $agent) . $words;
+            }
+            if (in_array($work['status'], MissionService::LIVE, true)) {
+                $lines[] = $agent . '(travaille encore à cette demande)';
+            } elseif (!in_array(false, array_column($exchange, 0), true)) {
+                $lines[] = $agent . '(s’est arrêté sans répondre)';
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * What was said in this branch of the conversation, its Agents' answers included, before the message that asks for
+     * the work; only from the message $after on, for an Agent that knows the rest.
+     *
+     * @param array<string,list<array<string,mixed>>> $works by message
+     */
+    private function conversationContext(
+        ConversationEntity $conversation,
+        array $works = [],
+        ?MessageEntity $asking = null,
+        ?string $after = null,
+    ): string {
+        $last = $asking === null ? $conversation->getLastMessage() : $asking->getParent();
         if ($last === null) {
             return '';
         }
-
-        $walker = new \Ai\Application\Services\Context\ConversationBranchWalker();
-        $walk = $walker->walk($last, $conversation->getCompactionSnapshots());
-
+        $walk = (new ConversationBranchWalker())
+            ->walk($last, $after === null ? $conversation->getCompactionSnapshots() : []);
         $parts = [];
-        if ($walk->checkpoint !== null && trim($walk->checkpoint->summaryText) !== '') {
-            $parts[] = "Résumé de la partie antérieure de la conversation :\n" . trim($walk->checkpoint->summaryText);
+        foreach ($walk->messagesAfterCheckpoint as $message) {
+            $messageId = (string) $message->getId();
+            if ($messageId === $after) {
+                $parts = [];
+                continue;
+            }
+            $parent = $message->getParent();
+            // Given to an Agent by the person: the reply is only the line that says who takes it.
+            $handedOver = isset($works[(string) $parent?->getId()])
+                && is_string($parent->getMeta('agent_request')['agent_id'] ?? null);
+            $text = $handedOver ? '' : trim((string) $message->getText() . "\n" . self::answers($message));
+            if ($text !== '') {
+                $parts[] = ($message->getRole() === MessageRole::USER ? 'Utilisateur : ' : 'Assistant : ') . $text;
+            }
+            $parts = [...$parts, ...$this->sayings($works[$messageId] ?? [])];
+        }
+        $summary = trim((string) $walk->checkpoint?->summaryText);
+        $summary = $summary === '' ? '' : self::SUMMARY . "\n" . $summary;
+
+        return trim($summary . "\n\n" . self::latest($parts, self::CONTEXT - mb_strlen($summary)));
+    }
+
+    /** What the person answered to the questions of this message of the Chat's: it is written nowhere else. */
+    public static function answers(MessageEntity $message): string
+    {
+        $lines = [];
+        foreach ($message->getParts()->all() as $part) {
+            if (!$part instanceof ToolPart || $part->name !== AskQuestions::LOOKUP_KEY) {
+                continue;
+            }
+            foreach (json_decode((string) $part->result, true)['answers'] ?? [] as $answer) {
+                $said = implode(', ', array_filter([...(array) ($answer['selected'] ?? []), $answer['other'] ?? null]));
+                $lines[] = '- ' . ($answer['question'] ?? '') . ' → ' . ($said === '' ? '(sans réponse)' : $said);
+            }
         }
 
-        foreach (array_slice($walk->messagesAfterCheckpoint, -30) as $message) {
-            $text = trim((string) ($message->getText() ?? ''));
-            if ($text === '') { continue; }
-            $role = $message->getRole() === \Ai\Domain\ValueObjects\MessageRole::USER ? 'Utilisateur' : 'Assistant';
-            $parts[] = $role . ' : ' . $text;
+        return $lines === [] ? '' : "La personne a répondu aux questions du Chat :\n" . implode("\n", $lines);
+    }
+
+    /** The latest sayings that fit, whole; what is left out shows. */
+    private static function latest(array $sayings, int $room): string
+    {
+        $kept = [];
+        foreach (array_reverse($sayings) as $saying) {
+            $saying = mb_strlen($saying) > self::SAYING ? mb_substr($saying, 0, self::SAYING) . ' […]' : $saying;
+            $room -= mb_strlen($saying) + 2;
+            if ($room < 10) {
+                $kept[] = '[…]';
+                break;
+            }
+            $kept[] = $saying;
         }
 
-        return mb_substr(implode("\n\n", $parts), -16000);
+        return implode("\n\n", array_reverse($kept));
     }
 }

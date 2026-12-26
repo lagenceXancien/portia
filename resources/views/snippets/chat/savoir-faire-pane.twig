@@ -63,8 +63,18 @@
 					<button type="button" role="radio" :aria-checked="!s.shared" :class="{ 'active': !s.shared }" @click="s.shared = false">{{ __('My work') }}</button>
 					<button type="button" role="radio" :aria-checked="s.shared" :class="{ 'active': s.shared }" @click="s.shared = true">{{ __('The whole workspace') }}</button>
 				</div>
+				<label class="flex flex-col gap-1.5" x-show="s.agents.length">
+					<span class="text-sm">{{ __('Followed by') }}</span>
+					<select class="input" x-model="s.agent" data-testid="savoir-faire-agent">
+						<option value="">{{ __('All Agents') }}</option>
+						<template x-for="agent in s.agents" :key="agent.id">
+							<option :value="agent.id" x-text="agent.name"></option>
+						</template>
+					</select>
+				</label>
 				<ul class="info">
-					<li x-text="s.shared ? '{{ __('Every Agent of the workspace can follow it, and every member can read it.')|e('js') }}' : '{{ __('Only the Agents you launch follow it. Nobody else sees it.')|e('js') }}'"></li>
+					<li x-show="s.agent" x-text="s.shared ? '{{ __('This Agent follows it for everyone, and every member can read it.')|e('js') }}' : '{{ __('Only this Agent follows it, in your work. Nobody else sees it.')|e('js') }}'"></li>
+					<li x-show="!s.agent" x-text="s.shared ? '{{ __('Every Agent of the workspace can follow it, and every member can read it.')|e('js') }}' : '{{ __('Only the Agents you launch follow it. Nobody else sees it.')|e('js') }}'"></li>
 				</ul>
 			</div>
 

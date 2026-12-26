@@ -13,6 +13,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
+use Presentation\Resources\Api\DocumentResource;
 use Presentation\Resources\Api\EditorDocumentResource;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
@@ -134,6 +135,17 @@ class EditorView extends AppView implements RequestHandlerInterface
             $data['editor_work_folder_href'] = $workFolderMeta['href'];
         }
 
+        // Opened in the chat's Canvas (02/10): the page alone, without the app around it.
+        $data['embedded'] = ($request->getQueryParams()['embed'] ?? null) === 'canvas';
+        if ($item->getSourceFile() !== null) {
+            // A Word, an Excel, a PDF: the editor would hold nothing of it (25/12).
+            unset($data['services'], $data['document_templates'], $data['meeting_capture']);
+            $data['document'] = new DocumentResource($item);
+            $data['work_folder'] = $workFolderMeta;
+
+            return new ViewResponse('/templates/app/document-file.twig', $data);
+        }
+
         $extra = [
             'work_folder' => $workFolderMeta,
         ];
@@ -147,8 +159,6 @@ class EditorView extends AppView implements RequestHandlerInterface
         $data['can_moderate_comments'] = \Access\Domain\ValueObjects\AccessPolicyMode::current() !== \Access\Domain\ValueObjects\AccessPolicyMode::ENFORCE
             || ($this->access?->decide($user, $item)->role?->includes(\Access\Domain\ValueObjects\AccessRole::MANAGER) ?? false);
         $data['model'] = $item->getModel()->value;
-        // Opened in the chat's Canvas (02/10): the page alone, without the app around it.
-        $data['embedded'] = ($request->getQueryParams()['embed'] ?? null) === 'canvas';
 
         return new ViewResponse('/templates/app/editor.twig', $data);
     }

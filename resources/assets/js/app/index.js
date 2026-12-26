@@ -235,6 +235,10 @@ const alpineComponentLoaders = [
         load: () => import('./promptkit-template-create.js').then(({ promptKitTemplateCreateView }) => promptKitTemplateCreateView()),
     },
     {
+        names: ['documentFile'],
+        load: () => import('./document-file.js').then(({ documentFileView }) => documentFileView()),
+    },
+    {
         names: ['editorView'],
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
@@ -261,6 +265,10 @@ const alpineComponentLoaders = [
     {
         names: ['consumptionReport'],
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
+    },
+    {
+        names: ['agentPage'],
+        load: () => import('./agent-page.js').then(({ agentPageView }) => agentPageView()),
     },
     {
         names: ['routinesApp'],

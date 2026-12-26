@@ -69,7 +69,7 @@ $decide = static function (string $prompt) use ($container, $workspace, $user, $
         if (!$reads($call->name)) { return ['decision' => 'chat', 'tool' => $call->name, 'read' => $read, 'seconds' => round(microtime(true) - $started, 1)]; }
         $read[] = $call->name;
     }
-    // t26: an answer that announces an Agent it never called; the server hands the work over in its stead.
+    // t26: an answer that announces an Agent it never called; the server then shows a button that hands the work over.
     $announced = Ai\Application\Services\AnnouncedHandover::agentFor($text, array_map(fn ($id, $name) => ['id' => (string) $id, 'name' => (string) $name], array_keys($agents), $agents));
     return ['decision' => 'chat', 'tool' => null, 'read' => $read, 'text' => mb_substr(trim($text), 0, 160), 'seconds' => round(microtime(true) - $started, 1)]
         + ($announced !== null ? ['announced' => $agents[$announced] ?? $announced, 'announcement' => trim($text)] : []);
@@ -89,7 +89,7 @@ for ($pass = 1; $pass <= $passes; $pass++) {
             $expected === 'chat', $expected === 'schedule' => $outcome['decision'] === $expected,
             default => $outcome['decision'] === 'agent' && in_array($outcome['agent'], $expected, true),
         };
-        // What the person gets once the server keeps an announced handover (t26).
+        // What the person gets once the button of an announced handover is clicked (t26).
         $outcome['ok_with_guard'] = isset($outcome['announced'])
             ? is_array($expected) && in_array($outcome['announced'], $expected, true)
             : $outcome['ok'];
@@ -112,10 +112,10 @@ $summary = [
     'limit_success_percent' => $rate($group('limit')),
     'right_agent_percent' => $rate($delegated),
     'errors' => count(array_filter($results, fn ($r) => $r['decision'] === 'error')),
-    // t26: announcements without a call, those the guard turns into the right handover, and any it would launch where the chat should answer.
+    // t26: announcements without a call, those whose button offers the right Agent, and those that offer one where the chat should answer.
     'announced_without_call' => count(array_filter($results, fn ($r) => isset($r['announced']))),
-    'guard_right_handover' => count(array_filter($results, fn ($r) => isset($r['announced']) && $r['ok_with_guard'])),
-    'guard_wrong_launch' => count(array_filter($results, fn ($r) => isset($r['announced']) && !$r['ok_with_guard'])),
+    'right_agent_offered' => count(array_filter($results, fn ($r) => isset($r['announced']) && $r['ok_with_guard'])),
+    'wrong_agent_offered' => count(array_filter($results, fn ($r) => isset($r['announced']) && !$r['ok_with_guard'])),
     'success_percent_with_guard' => $rate(array_map(fn ($r) => ['ok' => $r['ok_with_guard']] + $r, $results)),
 ];
 $summary['meets_thresholds'] = $summary['chat_obvious_delegations'] === 0 && $summary['agent_obvious_missed'] === 0

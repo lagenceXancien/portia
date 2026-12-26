@@ -75,6 +75,7 @@ final class ConnectorsFixture
      * (always, read-only), ecrire (ask).
      *
      * @param array<string,string> $headers
+     * @param list<array<string,mixed>> $more other tools
      */
     public function connection(
         WorkspaceEntity $workspace,
@@ -83,6 +84,7 @@ final class ConnectorsFixture
         array $headers = ['Authorization' => 'Bearer good-token-123456'],
         AuthMode $auth = AuthMode::NONE,
         string $url = 'https://mcp.example.com/api/mcp',
+        array $more = [],
     ): ConnectionEntity {
         $connector = ConnectorEntity::forWorkspace($workspace, $user, new Name($name), new ServerUrl($url), $auth);
         $connector->setHeaderSpecs(new HeaderSpecs(array_map(fn ($h) => ['name' => $h, 'required' => true], array_keys($headers))));
@@ -98,6 +100,7 @@ final class ConnectorsFixture
             ['name' => 'chercher_capacites', 'description' => 'Cherche.', 'inputSchema' => ['type' => 'object']],
             ['name' => 'lire', 'description' => 'Lit.', 'inputSchema' => ['type' => 'object'], 'annotations' => ['readOnlyHint' => true]],
             ['name' => 'ecrire', 'description' => 'Écrit.', 'inputSchema' => ['type' => 'object']],
+            ...$more,
         ]);
         foreach ($connection->getTools() as $tool) {
             $tool->setPermission($tool->getRemoteName()->value === 'ecrire' ? Permission::ASK : Permission::ALWAYS);

@@ -104,13 +104,30 @@ list("/library/memories",
 				<template x-for="memory in resources" :key="memory.id">
 					<li class="flex relative gap-3 justify-between items-center p-3 box hover:border-line" x-data>
 
-						<div class="flex flex-col gap-1">
+						<div class="flex flex-col gap-1 min-w-0">
 							<div x-text="memory.content || `{{ __('Empty memory') }}`" class="whitespace-pre-line" :class="memory.content ? '' : 'text-content-dimmed'"></div>
 
-							<div class="flex items-center gap-2 text-xs text-content-dimmed">
+							<div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-xs whitespace-nowrap text-content-dimmed">
 								<div>
 									<x-time :datetime="memory.created_at" data-type="date"></x-time>
 								</div>
+
+								{# What an Agent remembers says whose it is, and whom it serves. #}
+								<template x-if="memory.agent">
+									<span class="flex gap-1 items-center" data-testid="memory-agent">
+										<i class="ti ti-user-circle"></i>
+										<span x-text="memory.agent.name"></span>
+									</span>
+								</template>
+
+								<template x-if="memory.scope !== 'person'">
+									<span class="px-1.5 py-0.5 max-w-full truncate rounded bg-line-dimmed text-content text-[11px]" data-testid="memory-scope"
+										x-text="memory.project || {{ __('The whole team')|json_encode|e('html_attr') }}"></span>
+								</template>
+
+								<template x-if="memory.conversation_id && memory.user?.id === $store.user.id">
+									<a class="hover:text-content" :href="`app/chat/${memory.conversation_id}`">{{ p__('button', 'See the conversation') }}</a>
+								</template>
 
 								{# Epingle veut dire « toujours dans le contexte » : ca se voit. #}
 								<template x-if="memory.kind && memory.kind !== 'fact'">
@@ -149,7 +166,8 @@ list("/library/memories",
 											</button>
 										</li>
 
-										<li>
+										{# An Agent always reads all of its own. #}
+										<li x-show="!memory.agent">
 											<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); togglePin(memory)">
 												<i class="ti" :class="memory.is_pinned ? 'ti-pin' : 'ti-pin'"></i>
 												<span x-text="memory.is_pinned ? `{{ __('Unpin') }}` : `{{ __('Always keep in context') }}`"></span>

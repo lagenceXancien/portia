@@ -1,3 +1,12 @@
+/** « 1 441 000 FCFA », « Oui ! »: the spaces an amount, a quote or a French punctuation holds to never break the line. */
+export function unbreak(text) {
+    return text
+        .replace(/«[ \u202f]/g, '«\u00a0')
+        .replace(/[ \u202f](?=[»:;!?](?![\p{L}\p{N}]))/gu, '\u00a0')
+        .replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, '$1\u00a0')
+        .replace(/(\d)[ \u202f](?=(?:F ?CFA|XOF|EUR|USD|€|\$|%)(?![\p{L}\p{N}]))/gu, '$1\u00a0');
+}
+
 export function inIframe() {
     try {
         return window.self !== window.top;

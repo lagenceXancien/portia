@@ -114,38 +114,6 @@ final class WebSearchTest extends TestCase
         self::assertArrayNotHasKey('scrapeOptions', $provider->lastSearchPayload);
     }
 
-    public function testCurrentNewsSearchReplacesModelInventedPastDate(): void
-    {
-        $provider = new RecordingWebResearchProvider(
-            searchResponse: new WebResearchResponse(['success' => true, 'data' => ['web' => []]])
-        );
-
-        $calc = $this->createMock(CostCalculator::class);
-        $calc->method('calculate')->willReturn(new CreditCount(1));
-
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $conversation = Fixtures::conversation($workspace, $user);
-        Fixtures::userMessage($conversation, $user, "Quelle est l'actualite de l'IA ?");
-
-        $tool = new WebSearch($provider, new WebResearchResultNormalizer(), $calc, true);
-        $response = $tool->call($conversation, $workspace, $user, params: [
-            'query' => 'actualite intelligence artificielle novembre 2024',
-        ]);
-
-        $currentYear = date('Y');
-        self::assertStringContainsString($currentYear, $provider->lastSearchPayload['query']);
-        self::assertStringNotContainsString('2024', $provider->lastSearchPayload['query']);
-        if ((int) date('n') !== 11) {
-            self::assertStringNotContainsString('novembre', strtolower($provider->lastSearchPayload['query']));
-        }
-
-        $payload = json_decode($response->content, true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(
-            'actualite intelligence artificielle novembre 2024',
-            $payload['runtime_context']['web_search_request']['original_query']
-        );
-    }
-
     public function testFreshnessAndSourceModeAreMappedToProviderPayload(): void
     {
         $provider = new RecordingWebResearchProvider(
@@ -236,7 +204,7 @@ final class WebSearchTest extends TestCase
         ]);
     }
 
-    public function testExplicitUserDateIsPreservedForCurrentSearchWords(): void
+    public function testTheWordsTheModelLooksForLeaveAsTheyAre(): void
     {
         $provider = new RecordingWebResearchProvider(
             searchResponse: new WebResearchResponse(['success' => true, 'data' => ['web' => []]])
@@ -247,16 +215,13 @@ final class WebSearchTest extends TestCase
 
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $conversation = Fixtures::conversation($workspace, $user);
-        Fixtures::userMessage($conversation, $user, "Quelle etait l'actualite de l'IA en novembre 2024 ?");
+        Fixtures::userMessage($conversation, $user, "Et maintenant, les dernieres nouvelles de ce mois-la");
 
         $tool = new WebSearch($provider, new WebResearchResultNormalizer(), $calc, true);
-        $response = $tool->call($conversation, $workspace, $user, params: [
+        $tool->call($conversation, $workspace, $user, params: [
             'query' => 'actualite intelligence artificielle novembre 2024',
         ]);
 
         self::assertSame('actualite intelligence artificielle novembre 2024', $provider->lastSearchPayload['query']);
-
-        $payload = json_decode($response->content, true, flags: JSON_THROW_ON_ERROR);
-        self::assertArrayNotHasKey('original_query', $payload['runtime_context']['web_search_request']);
     }
 }

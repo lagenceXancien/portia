@@ -37,7 +37,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 final class ConversationCompactionService
 {
     private const DEFAULT_MODEL = 'openrouter/openai/gpt-6-luna';
-    private const MAX_SUMMARY_OUTPUT_TOKENS = 2500;
+    /** Far above the length asked for: a summary cut at its end loses where things stand. */
+    private const MAX_SUMMARY_OUTPUT_TOKENS = 6000;
+    /** What one pass reads; a longer conversation takes several, each going on from the summary before. */
     private const MAX_TRANSCRIPT_CHARS = 160000;
     private const MIN_MESSAGES_MANUAL = 4;
 
@@ -72,6 +74,7 @@ Rules:
 - If a <previous_summary> is provided, merge it faithfully with the new messages so
   nothing important from the beginning of the conversation is dropped.
 - Never fabricate details not present in the transcript.
+- Write every date in full: "tomorrow" or "Friday" is the day meant by the message that says it, whose date is given.
 - Output ONLY the 5 Markdown sections, with no preamble or meta-commentary.
 PROMPT;
 
@@ -80,6 +83,7 @@ PROMPT;
     private ToolOutputMicroCompactor $microCompactor;
     private ConversationBranchWalker $walker;
     private ModelContextBudget $budgets;
+    private ConversationTranscript $transcript;
 
     public function __construct(
         private AiServiceFactoryInterface $factory,
@@ -99,11 +103,13 @@ PROMPT;
         private bool $chargeForCompaction = false,
         #[Inject('option.features.chat.compaction_enabled')]
         private bool $enabled = true,
+        ?ConversationTranscript $transcript = null,
     ) {
         $this->budgets = $budgets ?? new ModelContextBudget();
         $this->estimator = $estimator ?? new TokenEstimator();
         $this->microCompactor = $microCompactor ?? new ToolOutputMicroCompactor();
         $this->walker = $walker ?? new ConversationBranchWalker();
+        $this->transcript = $transcript ?? new ConversationTranscript($this->microCompactor);
         $this->knowledgeModels = $knowledgeModels ?? new ApprovedKnowledgeModelPolicy();
     }
 
@@ -266,8 +272,9 @@ PROMPT;
             return null;
         }
 
-        $transcript = $this->renderTranscript($previousSnapshot, $toCompact);
-        if ($transcript === '') {
+        $summary = trim($previousSnapshot->summaryText ?? '');
+        $passes = ConversationTranscript::pages($this->transcript->blocks($toCompact), self::MAX_TRANSCRIPT_CHARS);
+        if ($passes === []) {
             return null;
         }
 
@@ -290,21 +297,24 @@ PROMPT;
         }
 
         try {
-            $response = $service->complete(
-                $compactionModel,
-                self::SYSTEM_PROMPT,
-                $transcript,
-                self::MAX_SUMMARY_OUTPUT_TOKENS,
-            );
+            $spent = 0.0;
+            foreach ($passes as $pass) {
+                $response = $service->complete(
+                    $compactionModel,
+                    self::SYSTEM_PROMPT,
+                    ($summary === '' ? '' : "<previous_summary>\n{$summary}\n</previous_summary>\n\n---\n\n") . $pass,
+                    self::MAX_SUMMARY_OUTPUT_TOKENS,
+                );
+                $spent += (float) $response->cost->value;
+                $summary = trim($response->text);
+                if ($summary === '') {
+                    $this->reservations?->release($reservation, $workspace);
 
-            $summary = trim($response->text);
-            if ($summary === '') {
-                $this->reservations?->release($reservation, $workspace);
-
-                return null;
+                    return null;
+                }
             }
 
-            $billedCost = $this->chargeForCompaction ? $response->cost : new CreditCount(0);
+            $billedCost = new CreditCount($this->chargeForCompaction ? $spent : 0);
             if ($this->chargeForCompaction) {
                 $this->reservations?->settle(
                     $reservation,
@@ -430,66 +440,5 @@ PROMPT;
         }
 
         return false;
-    }
-
-    /**
-     * @param list<MessageEntity> $messages
-     */
-    private function renderTranscript(?CompactionSnapshot $previous, array $messages): string
-    {
-        $blocks = [];
-
-        if ($previous !== null && trim($previous->summaryText) !== '') {
-            $blocks[] = "<previous_summary>\n" . trim($previous->summaryText) . "\n</previous_summary>";
-        }
-
-        $total = count($messages);
-        foreach ($messages as $index => $message) {
-            $role = strtoupper($message->getRole()->value);
-            $lines = [];
-
-            $text = trim((string) ($message->getModelText() ?? ''));
-            if ($text !== '') {
-                $lines[] = $text;
-            }
-
-            $quote = trim((string) ($message->getQuote()->value ?? ''));
-            if ($quote !== '') {
-                $lines[] = '[Quoted passage] ' . $quote;
-            }
-
-            foreach ($message->getParts()->all() as $part) {
-                if (!$part instanceof ToolPart || $part->result === null) {
-                    continue;
-                }
-
-                // Never include raw workspace knowledge JSON passages in a summary.
-                if ($part->name === WorkspaceKnowledgeCitationGuard::TOOL) {
-                    $lines[] = '[Tool: search_workspace_knowledge — verified citations remain in assistant answer]';
-                    continue;
-                }
-
-                // Treat all compacted turns as aged so huge tool payloads don't
-                // crowd out human decisions in the compactor's input.
-                $distance = ($total - $index) + ToolOutputMicroCompactor::DEFAULT_RECENT_TURNS;
-                $projected = $this->microCompactor->projectResult($part, $distance) ?? '';
-                if (mb_strlen($projected) > 1500) {
-                    $projected = mb_substr($projected, 0, 1500) . '...';
-                }
-                $lines[] = sprintf('[Tool %s result]: %s', $part->name, $projected);
-            }
-
-            if ($lines !== []) {
-                $blocks[] = $role . ":\n" . implode("\n", $lines);
-            }
-        }
-
-        $transcript = implode("\n\n---\n\n", $blocks);
-        if (mb_strlen($transcript) > self::MAX_TRANSCRIPT_CHARS) {
-            $transcript = mb_substr($transcript, 0, self::MAX_TRANSCRIPT_CHARS)
-                . "\n\n[Transcript truncated to compactor input cap]";
-        }
-
-        return trim($transcript);
     }
 }

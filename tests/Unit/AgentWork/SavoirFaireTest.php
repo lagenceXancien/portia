@@ -13,7 +13,7 @@ final class SavoirFaireTest extends TestCase
     public function testTheSheetKeepsWhatIsSavedPersonalUnlessSaidShared(): void
     {
         $sheet = SavoirFaire::sheet(['name' => '  Relancer un devis ', 'when' => 'Quand un devis attend.', 'steps' => '1. Lire.', 'shared' => 'yes', 'extra' => 'x']);
-        self::assertSame(['name' => 'Relancer un devis', 'when' => 'Quand un devis attend.', 'steps' => '1. Lire.', 'shared' => false], $sheet);
+        self::assertSame(['name' => 'Relancer un devis', 'when' => 'Quand un devis attend.', 'steps' => '1. Lire.', 'shared' => false, 'agent' => ''], $sheet);
         self::assertTrue(SavoirFaire::sheet(['shared' => true])['shared']);
         self::assertSame(120, mb_strlen(SavoirFaire::sheet(['name' => str_repeat('é', 300)])['name']));
     }

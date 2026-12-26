@@ -406,6 +406,24 @@ final class MissionMediaTest extends TestCase
         self::assertNotNull($media->newerThan($mission, 'film', 3));
         self::assertNull($media->newerThan($mission, 'film', 4));
 
+        // The next work of the conversation goes on from these versions and these takes; an unrelated one knows nothing.
+        $next = $store->create('mission', $mission['workspace_id'], $mission['owner_id'], 'next',
+            ['credit_cap' => 100, 'session_base' => ['works' => [$mission['id']]]], null, 'running');
+        $other = $store->create('mission', $mission['workspace_id'], $mission['owner_id'], 'other', ['credit_cap' => 100], null, 'running');
+        self::assertSame(4, $media->latestTimeline($next, 'film')['payload']['revision']);
+        self::assertNull($media->latestTimeline($other, 'film'));
+        $cut = function (array $work) use ($media, $store, $timeline): string {
+            $asked = ['name' => 'suite', 'timeline' => $timeline];
+            $job = json_decode($media->execute($work, MissionMedia::RENDER, $asked)['output'], true);
+            self::assertTrue($media->renderNext());
+
+            return (string) $store->get($job['take_id'])['payload']['error'];
+        };
+        $foreign = "n'est ni une prise terminée de ce travail";
+        self::assertStringNotContainsString($foreign, $cut($next), 'only the absent renderer stops it here');
+        self::assertStringContainsString($foreign, $cut($other));
+        self::assertSame(5, MissionMedia::recordVersion($store, $next, 'film', ['take_id' => 'e', 'author' => 'agent'])['payload']['revision']);
+
         // An edit that failed (here: no ffmpeg) is tried again when the Agent sends it again, not reported failed at once.
         $teaser = json_decode($media->execute($mission, MissionMedia::RENDER, ['name' => 'teaser', 'timeline' => $timeline])['output'], true);
         self::assertTrue($media->renderNext());

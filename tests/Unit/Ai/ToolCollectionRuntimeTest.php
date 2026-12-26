@@ -64,7 +64,7 @@ final class ToolCollectionRuntimeTest extends TestCase
         $collection = $this->toolCollection(['search_workspace_knowledge' => $tool]);
 
         self::assertSame([], iterator_to_array($collection->getToolsForMessage($message)));
-        self::assertSame([], $collection->getSystemInstructionsForMessage($message));
+        self::assertCount(1, $collection->getSystemInstructionsForMessage($message), 'only the time');
         $effectiveModel = new Model('approved-regeneration-model');
         self::assertSame(['search_workspace_knowledge'], array_keys(iterator_to_array(
             $collection->getToolsForMessage($message, $effectiveModel),

@@ -296,7 +296,7 @@ final class ClientPresentationAssetProvider
      */
     private function attachmentText(DocumentEntity $document): string
     {
-        $file = $document->getAttachment();
+        $file = $document->getSourceFile();
         if ($file === null || $this->files === null || $this->reader === null || $file->getSize()->value > 5 * 1024 * 1024) {
             return '';
         }

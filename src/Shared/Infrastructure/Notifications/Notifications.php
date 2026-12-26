@@ -93,6 +93,17 @@ final class Notifications
         );
     }
 
+    /** What points to the page the person has in front of them needs no bell. */
+    public function markSeen(string $userId, string $workspaceId, string $href): void
+    {
+        $this->db->executeStatement(
+            'UPDATE notification SET read_at = ? '
+                . 'WHERE user_id = ? AND workspace_id = ? AND href = ? AND read_at IS NULL',
+            [time(), Uuid::fromString($userId)->getBytes(), Uuid::fromString($workspaceId)->getBytes(), $href],
+            [ParameterType::INTEGER, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING]
+        );
+    }
+
     /** Marks the person's lines read: those named, or all of them; and lets only the latest ones stay. */
     public function markRead(string $userId, string $workspaceId, ?array $ids = null): void
     {

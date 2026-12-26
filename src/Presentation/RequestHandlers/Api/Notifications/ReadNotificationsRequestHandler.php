@@ -14,7 +14,7 @@ use Shared\Infrastructure\Notifications\Notifications;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** Marks lines read: `ids` named, or all of them without. */
+/** Marks lines read: `ids` named, those pointing to the page in view (`here`), or all of them without either. */
 #[Route(path: '/read', method: RequestMethod::POST)]
 final class ReadNotificationsRequestHandler extends NotificationsApi implements RequestHandlerInterface
 {
@@ -30,9 +30,14 @@ final class ReadNotificationsRequestHandler extends NotificationsApi implements 
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         $body = (array) $request->getParsedBody();
         $ids = isset($body['ids']) && is_array($body['ids']) ? $body['ids'] : null;
+        [$userId, $workspaceId] = [(string) $user->getId(), (string) $workspace->getId()];
 
-        $this->notifications->markRead((string) $user->getId(), (string) $workspace->getId(), $ids);
+        if (is_string($body['here'] ?? null)) {
+            $this->notifications->markSeen($userId, $workspaceId, $body['here']);
+        } else {
+            $this->notifications->markRead($userId, $workspaceId, $ids);
+        }
 
-        return new JsonResponse(['unread' => $this->notifications->unread((string) $user->getId(), (string) $workspace->getId())]);
+        return new JsonResponse(['unread' => $this->notifications->unread($userId, $workspaceId)]);
     }
 }

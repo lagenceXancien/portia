@@ -48,6 +48,7 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /agent-assistant-chat\.spec\.ts/,
       /mobile-authenticated\.spec\.ts/,
       /agent-gestures\.spec\.ts/,
+      /agent-conversation\.spec\.ts/,
       /video-reference-tags\.spec\.ts/,
       /generation-notice\.spec\.ts/,
       /prompt-tools-undo\.spec\.ts/,
@@ -74,8 +75,8 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members|studio-mcp|companion|generation-notice|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full|studio-settings-pane|admin-roles|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft|meeting-transcription-job|video-reference-tags|studio-video-edit)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|admin-roles|companion|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft).spec\.ts/,
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|agent-conversation|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members|studio-mcp|companion|generation-notice|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full|studio-settings-pane|admin-roles|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft|meeting-transcription-job|video-reference-tags|studio-video-edit)\.spec\.ts/
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|agent-conversation|admin-roles|companion|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft).spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],

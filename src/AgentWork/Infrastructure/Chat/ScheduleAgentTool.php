@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Chat;
 
+use AgentWork\Application\AgentSchedules;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
@@ -37,10 +38,12 @@ final class ScheduleAgentTool implements MessageContextToolInterface
 
     public function getDescription(): string
     {
-        return 'Proposes a recurring automation: an Agent will redo a piece of work on a schedule '
-            . '(every hour, day or week) without the person; each run opens its own conversation, listed on the Routines page. '
-            . 'Use it only when the person asks for something to be repeated ("every Monday", "each morning", '
-            . '"daily"). It only prepares a proposal: the person activates it with the button on the card. '
+        return 'Proposes a scheduled automation: an Agent will do a piece of work at a given time, once or again and '
+            . 'again (every hour, day, working day, week…), without the person; each run opens its own '
+            . 'conversation, listed on the Routines page. '
+            . 'Use it only when the person asks for something to be repeated or done later ("every Monday", '
+            . '"each morning", "do it tomorrow at 9"). To only remind the person, use remind_person. '
+            . 'It only prepares a proposal: the person activates it with the button on the card. '
             . 'Asked from the chat of a document, each run writes what is new in that document, as a dated section.';
     }
 
@@ -64,8 +67,9 @@ final class ScheduleAgentTool implements MessageContextToolInterface
                 ],
                 'every' => [
                     'type' => 'string',
-                    'enum' => ['hour', 'day', 'week', 'month', 'quarter'],
-                    'description' => 'How often it runs. A quarter is a calendar one: the day of January, '
+                    'enum' => AgentSchedules::PROPOSED,
+                    'description' => 'How often it runs; « once » for a single time. '
+                        . 'A quarter is a calendar one: the day of January, '
                         . 'April, July, October, or the last day of the quarter (March, June, September, December).',
                 ],
                 'first_run' => [

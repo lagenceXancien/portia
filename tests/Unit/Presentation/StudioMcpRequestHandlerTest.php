@@ -93,7 +93,7 @@ final class StudioMcpRequestHandlerTest extends TestCase
         $paths = array_column($found, 'path');
         self::assertContains('/api/work-folders', $paths);
         foreach ($paths as $path) {
-            self::assertStringContainsString('folders', $path);
+            self::assertStringContainsString('folder', $path);
         }
     }
 

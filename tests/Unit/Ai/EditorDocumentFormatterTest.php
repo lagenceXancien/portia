@@ -31,6 +31,31 @@ final class EditorDocumentFormatterTest extends TestCase
         ], $value['blocks'][1]['data']['content']);
     }
 
+    public function testANewTextKeepsTheBlocksItDoesNotChange(): void
+    {
+        $formatter = new EditorDocumentFormatter();
+        $page = ['blocks' => [
+            ['id' => 'a', 'type' => 'header', 'data' => ['text' => 'Mémo', 'level' => 1]],
+            ['id' => 'b', 'type' => 'paragraph', 'data' => ['text' => 'Deux jours.'], 'tunes' => ['align' => 'center']],
+            ['id' => 'c', 'type' => 'paragraph', 'data' => ['text' => 'La banque répond.']],
+        ]];
+
+        $now = $formatter->rewritten($page, "# Mémo\n\nTrois jours.\n\nUn appel suffit.\n\nLa banque répond.");
+
+        self::assertSame(
+            [['a', 'Mémo'], ['b', 'Trois jours.'], [null, 'Un appel suffit.'], ['c', 'La banque répond.']],
+            array_map(static fn (array $block): array => [$block['id'] ?? null, $block['data']['text']], $now['blocks']),
+            'a reworded passage keeps its place, an added one has its own',
+        );
+        self::assertSame($formatter->normalizeEditorValue($page)['blocks'][2], $now['blocks'][3]);
+        self::assertSame(
+            ['a', 'c'],
+            array_column($formatter->rewritten($page, "# Mémo\n\nLa banque répond.")['blocks'], 'id'),
+            'a removed passage leaves the others as they were',
+        );
+        self::assertCount(2, $formatter->rewritten(null, "# Mémo\n\nDeux jours.")['blocks']);
+    }
+
     public function testMarkdownTableRoundTripsThroughEditorValue(): void
     {
         $formatter = new EditorDocumentFormatter();

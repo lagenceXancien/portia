@@ -8,7 +8,7 @@ import { EventSourceParserStream } from 'eventsource-parser/stream';
 import { pins } from '../base/pin';
 import { __ } from '../base/translate';
 import { agentModeLabel, agentModes, PLAN_MODE } from './agent-modes.js';
-import { normalizeMessageGroups, quoteText, linkAgentMentions, linkProcessMentions, launchedWorkflowRun } from './agent-message.js';
+import { normalizeMessageGroups, quoteText, linkAgentMentions, linkProcessMentions, launchedWorkflowRun, deliverableTitle, deliverableType } from './agent-message.js';
 import { workspaceKnowledgePresentation, microsoftConnectionReturnNotice } from './workspace-knowledge.js';
 import { toast } from '../base/toast';
 import { bindCitationCardPositioning } from './citations';
@@ -66,8 +66,17 @@ const isComposioTool = (name) => typeof name === 'string' && name.startsWith('co
 const isApprovalTool = (name) => isConnectorTool(name) || isComposioTool(name);
 const isInteractiveTool = (name) => INTERACTIVE_TOOLS.includes(name) || isApprovalTool(name);
 
+/** An Agent out of budget reads nothing before credits are added, nor one being stopped: what is typed is not for it. */
+const hears = thread => thread.executionStatus?.() !== 'waiting_budget' && thread.mission?.hears !== false;
+
+/** One key per file joined while an Agent works, so that a second try does not file it twice. */
+const uploadKeys = new WeakMap();
+
 /** Streamed tool parts are `tool_call`, stored ones `tool`: both are tools. */
 const isToolPart = part => part?.type === 'tool' || part?.type === 'tool_call';
+/** The Agent a message calls. A process step's card names none: after it, one speaks to the chat again. */
+const calledAgent = message => [...(message.parts || [])].reverse()
+    .find(part => part?.name === 'call_agent' && part.params?.agent_id)?.params.agent_id;
 
 const EXTENSION_MIME_MAP = {
     '.pdf': 'application/pdf',
@@ -95,6 +104,14 @@ function isHeicFile(file) {
         || file.type === 'image/heic'
         || file.type === 'image/heif';
 }
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+/** What an Agent opens itself, whatever the chat's model reads (MissionUploads and UploadPolicy accept them). */
+export const AGENT_TYPES = [
+    'image/jpeg', 'image/png', 'image/webp',
+    '.pdf', '.docx', '.xlsx', '.pptx', '.odt', '.ods', '.txt', '.md', '.csv', '.json', '.xml',
+];
 
 function buildFileAccept(fileTypes) {
     const parts = [];
@@ -323,30 +340,40 @@ export function chat() {
          * les mobiliser, et la personne peut en choisir un elle-même.
          */
         agents: [],
+        /** « Talk to this Agent », from its own page: chosen once the Agents are there (lot 6). */
+        askedAgentId: null,
         selectedAgentId: null,
 
         async loadAgents() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
             // Calm Claude-style static placeholder on empty Chat (no auto-typing @Agent hint).
-            this.resumeFolderAgent();
+            this.resumeAgent();
         },
 
         /**
-         * Reopened, a folder's chat goes on with the Agent that worked in it last (14/11): the next message is
-         * for it, as when it was chosen by hand; its chip's cross hands back to the chat. Called when the
-         * conversation opens and when the Agents arrive, whichever comes last.
+         * Reopened, a conversation goes on with the Agent it was with (14/11 for a project's, 23/12 for all): the next
+         * message is for it, as when it was chosen by hand; its chip's cross hands back to the chat. Decided once per
+         * opening, when both the messages and the Agents are there: a chip taken off does not come back by itself.
          */
-        resumeFolderAgent() {
+        resumeAgent() {
+            if (this.askedAgentId && this.agents.some(agent => agent.id === this.askedAgentId)) {
+                this.chooseAgent(this.askedAgentId);
+                this.askedAgentId = null;
+                return;
+            }
             const conversation = this.conversation;
-            if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
+            if (!conversation?.messages?.length || conversation.is_temporary || !this.agents.length || this._agentResumedIn === conversation.id) return;
+            this._agentResumedIn = conversation.id;
             // Only when that Agent's work is the last thing said (essai 15/12): after other exchanges, or for the Agent
             // a process step started, the next message is for the chat, as with Claude.
-            const last = [...(conversation.messages || [])].reverse().find(message => message.role === 'assistant');
-            if (!last || last.process_handoff) return;
-            const call = [...(last.parts || [])].reverse()
-                .find(part => part?.name === 'call_agent' && part.params?.agent_id);
-            if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
+            const last = [...conversation.messages].reverse().find(message => message.role === 'assistant');
+            if (this.selectedAgentId || !last) return;
+            const id = calledAgent(last);
+            // Outside a project, an Agent the chat called on its own leaves the chat in charge.
+            const chosen = conversation.meta?.work_folder_id || last.process_handoff
+                || conversation.messages.find(message => message.id === last.parent_id)?.agent_id === id;
+            if (id && chosen && this.agents.some(agent => agent.id === id)) this.chooseAgent(id);
         },
 
 
@@ -385,6 +412,11 @@ export function chat() {
             return this.agents.length > 0 && !Alpine.store('privateMode')?.active;
         },
 
+        /** The chip beside the field: an Agent was chosen, or how far any of them may go alone. */
+        showsAgentChip() {
+            return this.showsAgentControls() && Boolean(this.selectedAgentId || this.agentPlanning || this.agentMode);
+        },
+
         /** Les modes que l'Agent choisi, ou au moins un Agent, autorise. */
         allowedAgentModes() {
             const pool = this.selectedAgent() ? [this.selectedAgent()] : this.agents;
@@ -394,6 +426,8 @@ export function chat() {
 
         chooseAgent(id) {
             this.selectedAgentId = id;
+            // Handed back to the chat while the Agent still works: what is typed next is for the chat.
+            if (!id) this.composerRoute = 'chat';
             // Le mode choisi doit rester permis par l'Agent retenu.
             const allowed = this.allowedAgentModes();
             if (allowed && !allowed.has(this.agentModeId())) {
@@ -412,15 +446,18 @@ export function chat() {
         /** Préparer un plan est une décision à part, comme chez Codex. */
         agentPlanning: false,
 
+        /** A mode chosen while the request is still on its way: the work it starts takes it as soon as it is there. */
+        modeToPass: null,
+
         agentModeId() {
             if (this.agentPlanning) {
                 return PLAN_MODE;
             }
+            // Nothing chosen: the Agent at work shows what it goes by, a plan too.
+            const now = !this.agentMode && this.ownWorkHere?.mission?.authorization_mode;
+            if (now) return now;
 
-            const chosen = this.agentMode
-                || (this.assistant || this.options?.assistant)?.agent?.authorization_mode
-                || this.selectedAgent()?.default_mode
-                || 'manual';
+            const chosen = this.agentMode || this.selectedAgent()?.default_mode || 'manual';
 
             return chosen === PLAN_MODE ? 'manual' : chosen;
         },
@@ -528,11 +565,6 @@ export function chat() {
                 ? [{ id: PLAN_MODE, label: __('Plan first'), help: __('It prepares a plan and changes nothing.') }] : [])];
         },
 
-        agentModeIndex() {
-            const id = this.agentPlanning ? PLAN_MODE : this.agentModeId();
-            return Math.max(0, this.agentModeWheel().findIndex(mode => mode.id === id));
-        },
-
         /**
          * An agent's description as the field's hint (01/10): its first clause only, at most one line -- the
          * whole of it ran over two lines of the field and under the text typed.
@@ -542,14 +574,25 @@ export function chat() {
             return first.length > 64 ? `${first.slice(0, 63).trimEnd()}…` : first;
         },
 
-        /** The value the wheel shows, and the one it sets: a mode, or planning first. */
-        agentModeValue() {
-            return this.agentPlanning ? PLAN_MODE : this.agentModeId();
+        /** A mode, or planning first: for the next requests, and at once for the Agent the person set to work here. */
+        async setAgentModeValue(id) {
+            const thread = this.ownWorkHere;
+            if (id === PLAN_MODE) this.agentPlanning = true;
+            else this.chooseAgentMode(id);
+            this.modeToPass = !thread && this.activeRun ? { id, run: this.activeRun } : null;
+            if (!thread || thread.mission?.authorization_mode === id) return;
+            if (await thread.command('mode', { authorization_mode: id })) return;
+            if (thread.errorCode === 'create_new_mission_for_completed_work') {
+                // It just ended, or it leads a team that started with another.
+                thread.error = '';
+                toast.show(__('This choice applies from your next request.'));
+            }
         },
 
-        setAgentModeValue(id) {
-            if (id === PLAN_MODE) { this.agentPlanning = true; return; }
-            this.chooseAgentMode(id);
+        passModeOn() {
+            if (this.ownWorkHere && this.modeToPass?.run.conversationId === this.conversation?.id) {
+                this.setAgentModeValue(this.modeToPass.id);
+            }
         },
 
         /** Planifier n'apparaît que si un Agent l'autorise. */
@@ -780,6 +823,8 @@ export function chat() {
 
         options: null,
         generationControllers: [],
+        /** The conversation whose answer the server is writing without this page: opened again, or another tab. */
+        answeringOnServer: null,
         isStoppingGeneration: false,
 
         recording: null,
@@ -850,6 +895,11 @@ export function chat() {
         },
 
         get hasActiveGeneration() {
+            return this.isStreaming || (this.answeringOnServer !== null && this.answeringOnServer === this.conversation?.id);
+        },
+
+        /** An answer arrives in this page. */
+        get isStreaming() {
             return Boolean(this.activeRun)
                 || this.isProcessing
                 || this.generationControllers.length > 0
@@ -871,31 +921,100 @@ export function chat() {
             const bound = (this.conversation?.messages || []).map(message => this.messageController(message));
             const stored = Object.values(Alpine.store('agentThreads')?.threads || {})
                 .filter(thread => thread && !thread.disposed && thread.conversationId === this.conversation?.id);
-            return [...new Set([...bound, ...stored])].filter(thread => thread?.isRunning() && thread.canSteer());
+            return [...new Set([...bound, ...stored])].filter(thread => thread?.isRunning() && thread.canAnswer());
+        },
+
+        /** Those the person may stop: the ones they launched. The team speaks to an Agent, its owner ends it (A.1.4). */
+        get ownAgentThreads() {
+            return this.activeAgentThreads.filter(thread => thread.canSteer());
         },
 
         /**
-         * Only active execution gets an Agent/queue destination in the composer.
-         * A paused job still blocks automatic queue delivery until it resolves.
+         * An Agent hears what is typed now: at work, held, or waiting for a word of the person (essai 15/12).
+         * One out of budget still blocks automatic queue delivery until it resolves.
          */
         get agentWorking() {
-            // An Agent waiting for the person's answer still works for them (essai 15/12): what they type goes to it.
-            return this.activeAgentThreads.some(thread => ['queued', 'running', 'reconciliation', 'waiting_user'].includes(thread.executionStatus?.()));
+            return this.activeAgentThreads.some(hears);
+        },
+
+        /** What may be joined: what the Agent opens when the message is for one, else what the model reads. */
+        get fileTypes() {
+            const forAgent = this.agentListens ? this.composerRoute !== 'chat' : this.selectedAgentId;
+            return forAgent ? AGENT_TYPES : this.adapter?.file_types || [];
+        },
+
+        get fileAccept() {
+            return buildFileAccept(this.fileTypes);
+        },
+
+        /** The Agent at work is the one the composer writes to: the one chosen here, or any when none is. */
+        get agentListens() {
+            return this.agentWorking && (!this.selectedAgentId
+                || this.activeAgentThreads.some(thread => hears(thread) && this.agentOf(thread)?.id === this.selectedAgentId));
+        },
+
+        /** Who hears it: the Agent chosen here, else any at work; among them the last to ask, whose question is on screen (essai 17/12). */
+        get listeningThread() {
+            const heard = this.activeAgentThreads.filter(hears);
+            const chosen = heard.filter(thread => this.selectedAgentId && this.agentOf(thread)?.id === this.selectedAgentId);
+            const pool = chosen.length ? chosen : heard;
+            return pool.findLast(thread => thread.pendingQuestions?.().length) || pool.at(-1) || null;
+        },
+
+        /** The Agent the composer writes to, when this person set it to work: how far it goes alone is theirs to change. */
+        get ownWorkHere() {
+            const thread = this.agentListens ? this.listeningThread : null;
+            return thread?.canSteer?.() ? thread : null;
+        },
+
+        /** What the empty composer says while it writes to an Agent at work. */
+        agentPlaceholder() {
+            const thread = this.listeningThread;
+            if (this.pausedThreads.includes(thread)) return __('Write to it and it goes on');
+            if (thread?.pendingApprovals?.().length) return __('Allow it, or say what to change');
+            if (thread?.pendingQuestions?.().length) return __('Answer here, or on the card');
+            return __('Add details to the ongoing work');
+        },
+
+        /** While an Agent works, where the words being typed will go is chosen beside them. */
+        get composerShowsRoute() {
+            return this.agentWorking && !this.queue.length && Boolean(this.prompt?.trim());
+        },
+
+        /** An Agent the person may stop is at work: Stop stays within reach, beside Send while they type. */
+        get canStopAgent() {
+            return this.ownAgentThreads.some(hears);
         },
 
         /** One familiar Stop button in the composer for both Chat streaming and active Agent work (switches to Send as soon as the user types). */
         get composerShowsStop() {
-            return this.hasActiveGeneration || (this.agentWorking && !this.canSend);
+            return this.hasActiveGeneration || (this.canStopAgent && !this.canSend);
         },
 
         /** True once stop has been requested on every active Agent thread in this conversation. */
         get isStoppingAgent() {
             return Boolean(
                 !this.hasActiveGeneration
-                && this.agentWorking
-                && this.activeAgentThreads.length > 0
-                && this.activeAgentThreads.every(row => row.isStopping?.())
+                && this.canStopAgent
+                && this.ownAgentThreads.every(row => row.isStopping?.())
             );
+        },
+
+        get pausableThreads() {
+            return this.activeAgentThreads.filter(row => row.canPause?.());
+        },
+
+        get pausedThreads() {
+            return this.activeAgentThreads.filter(row => row.executionStatus?.() === 'paused');
+        },
+
+        /** Held, not ended: « Resume », or any word to it, sets it going again where it was. */
+        pauseActiveWork() {
+            return Promise.all(this.pausableThreads.map(row => row.pause()));
+        },
+
+        resumeActiveWork() {
+            return Promise.all(this.pausedThreads.map(row => row.resume()));
         },
 
         /** Unified Stop handler: cancels the Chat stream when generating, otherwise stops the active Agent. */
@@ -903,7 +1022,7 @@ export function chat() {
             if (this.hasActiveGeneration) {
                 return this.stopAllGenerations();
             }
-            const candidates = this.activeAgentThreads.filter(row => !row.isStopping?.());
+            const candidates = this.ownAgentThreads.filter(row => !row.isStopping?.());
             const thread = candidates.find(row => ['queued', 'running', 'reconciliation'].includes(row.executionStatus?.()))
                 || candidates[0];
             if (thread) {
@@ -955,6 +1074,9 @@ export function chat() {
                     ...(item.agentMissionId && item.commandKey ? {
                         agentMissionId: item.agentMissionId, commandKey: item.commandKey,
                         source: item.source === 'composer' ? 'composer' : 'queue',
+                        // Sent again, it must be the same gesture word for word, or its key is refused.
+                        ...(Array.isArray(item.sources) && item.sources.length ? { sources: item.sources } : {}),
+                        ...(item.interrupt === true ? { interrupt: true } : {}),
                     } : {}),
                 })) : [];
             // Revenue d'un rechargement, elle attend un geste : le suivi de l'Agent n'est
@@ -967,7 +1089,8 @@ export function chat() {
             if (!id) return;
             try {
                 if (this.queue.length) localStorage.setItem('chat-queue:' + id, JSON.stringify(this.queue.map(
-                    ({ id, text, chatKey, agentMissionId, commandKey, source }) => ({ id, text, chatKey, agentMissionId, commandKey, source }))));
+                    ({ id, text, chatKey, agentMissionId, commandKey, source, sources, interrupt }) =>
+                        ({ id, text, chatKey, agentMissionId, commandKey, source, sources, interrupt }))));
                 else localStorage.removeItem('chat-queue:' + id);
             } catch { /* navigation privée : la file reste dans la page */ }
         },
@@ -1015,13 +1138,15 @@ export function chat() {
             });
         },
 
-        /** « Envoyer maintenant » : à l'Agent qui travaille, comme une précision ; sinon au chat. */
+        /** « Envoyer maintenant » : à l'Agent qui travaille, comme une précision ; sinon au chat. False: it ended first. */
         async sendQueuedNow(item) {
-            if (this.queueDispatching || item.sending || !this.queue.includes(item)) return;
+            // The queue's own row: Alpine tells it from the object it was made of, and a message sent stayed listed.
+            item = this.queue.find(row => row.id === item.id);
+            if (!item || item.sending || this.queueDispatching) return;
             const thread = item.agentMissionId
                 ? (this.conversation?.messages || []).map(message => this.messageController(message))
                     .find(candidate => candidate?.missionId === item.agentMissionId)
-                : (this.agentWorking ? this.activeAgentThreads[0] : null);
+                : this.listeningThread;
             if (!thread) {
                 if (item.agentMissionId) {
                     this.queuePaused = true;
@@ -1039,23 +1164,26 @@ export function chat() {
                 item.agentMissionId ||= thread.missionId;
                 item.commandKey ||= crypto.randomUUID();
                 this.saveQueue();
-                if (await thread.command('message', { text: item.text }, { idempotencyKey: item.commandKey })) {
+                thread.say?.(item);
+                if (await thread.command('message', {
+                    text: item.text,
+                    ...(item.sources?.length ? { sources: item.sources } : {}),
+                    ...(item.interrupt ? { interrupt: true } : {}),
+                }, { idempotencyKey: item.commandKey })) {
                     this.queue = this.queue.filter(row => row !== item);
-                    toast.success(thread.pendingQuestions?.().length
-                        ? __('Kept for the Agent: it reads it once its questions are answered.') : __('Sent to the Agent.'));
+                    // Written just now, it is read in the thread; from the queue, one is told where it went.
+                    if (item.source !== 'composer') toast.success(__('Sent to the Agent.'));
                 } else if (thread.errorCode === 'create_new_mission_for_completed_work') {
                     // The Agent crossed the finish line during the request. A
                     // fresh chat turn is the only truthful destination now.
+                    thread.error = '';
                     await thread.refresh();
                     item.sending = false;
-                    delete item.agentMissionId;
-                    delete item.commandKey;
+                    for (const field of ['agentMissionId', 'commandKey', 'sources', 'documents', 'interrupt']) delete item[field];
                     if (item.source === 'composer') {
                         if (!this.prompt?.trim()) {
                             this.queue = this.queue.filter(row => row !== item);
-                            this.prompt = item.text;
                             this.composerRoute = 'chat';
-                            toast.show(__('The Agent has finished. Your message is kept: send it to the chat.'));
                         } else {
                             this.queuePaused = true;
                             toast.show(__('The Agent has finished. Your message stays in the chat’s queue.'));
@@ -1065,17 +1193,24 @@ export function chat() {
                         this.queuePaused = false;
                         toast.show(__('The Agent has finished. Your message will be sent in the chat.'));
                     }
+                    return false;
                 } else {
                     // The request may have reached the server even if its reply
                     // was lost. Keep the text and require a deliberate retry.
                     this.queuePaused = true;
                 }
             } finally {
+                thread.say?.(null);
                 item.sending = false;
                 this.queueDispatching = false;
                 this.saveQueue();
                 this.flushQueue();
             }
+        },
+
+        /** What waits. A message on its way to the Agent is read in the thread: it is listed only if it did not get there. */
+        get waitingQueue() {
+            return this.queue.filter(item => !(item.sending && item.agentMissionId));
         },
 
         /** Modifier un message en file : il revient dans le composeur. */
@@ -1166,7 +1301,7 @@ export function chat() {
          */
         async allowAllRequests(message) {
             const thread = this.messageController(message);
-            if (!thread?.canSteer() || thread.busy) return;
+            if (!thread?.canAnswer() || thread.busy) return;
             for (const operation of [...thread.pendingApprovals()]) {
                 thread.refusals[operation.id] = '';
                 thread.blanket[operation.id] = false;
@@ -1176,7 +1311,7 @@ export function chat() {
 
         async respondToMessage(message, request, response) {
             const thread = this.messageController(message);
-            if (!thread?.canSteer() || thread.busy) return;
+            if (!thread?.canAnswer() || thread.busy) return;
             if (request.type === 'questions') {
                 // A skipped question still needs an answer, or the Agent keeps waiting.
                 const reply = key => {
@@ -1231,7 +1366,7 @@ export function chat() {
             }
 
             const paramKey = this.tools[p.name]?.display_param;
-            const val = paramKey && p.params?.[paramKey];
+            const val = paramKey && (p.params?.[paramKey] || p.params?.file);
             return val != null ? String(val).trim() : null;
         },
 
@@ -1366,7 +1501,9 @@ export function chat() {
             return !!(this.prompt && this.prompt.trim())
                 || this.files.length > 0
                 || !!this.recording
-                || (this.$store?.canvas?.comments?.length || 0) > 0;
+                || (this.$store?.canvas?.comments?.length || 0) > 0
+                // To an Agent at work, a document of the Library goes without a word.
+                || (this.agentWorking && this.composerRoute !== 'chat' && (this.libraryAttachments?.length || 0) > 0);
         },
 
         /**
@@ -1405,25 +1542,28 @@ export function chat() {
             }
         },
 
-        /** A text deliverable stays in this chat; older files are imported on first opening. */
+        /**
+         * A text deliverable opens in this chat as it stands today, corrections made in the editor included. Someone
+         * who may only read the conversation opens the chat's copy.
+         */
         async openAgentCanvas(file) {
-            if (!file?.id || !this.$store?.canvas?.isAvailable) return;
-            const id = file.canvasArtifactId || file.canvas_artifact_id;
-            const version = file.canvasVersion || file.canvas_version;
-            if (id) { return this.openCanvas({ id, version, title: file.name || file.path?.split('/').pop() }); }
+            const store = this.$store?.canvas;
+            if (!file?.id || !store?.isAvailable) return;
+            const title = file.name || file.path?.split('/').pop();
             const missionId = file.missionId || file.mission_id;
-            if (!missionId) return;
-            try {
-                const response = await api.post(`/missions/${missionId}/artifacts/${file.id}/canvas`, {},
-                    { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-                file.canvasArtifactId = response.data.id;
-                file.canvasVersion = response.data.version;
-                file.canvas_artifact_id = response.data.id;
-                file.canvas_version = response.data.version;
-                await this.openCanvas({ id: response.data.id, version: response.data.version, title: file.name || file.path?.split('/').pop() });
-            } catch (err) {
-                toast.error(__('Could not open the document.'));
+            let shown = { id: file.canvasArtifactId || file.canvas_artifact_id, version: file.canvasVersion || file.canvas_version };
+            if (missionId) {
+                store.openPending(title);
+                shown = await api.post(`/missions/${missionId}/artifacts/${file.id}/canvas`, {},
+                    { headers: { 'Idempotency-Key': crypto.randomUUID() }, errorHandler: false })
+                    .then(response => response.data, () => shown);
             }
+            if (!shown.id) {
+                store.close();
+                toast.error(__('Could not open the document.'));
+                return;
+            }
+            await this.openCanvas({ id: shown.id, version: shown.version, title });
         },
 
         openAgentMedia(file) {
@@ -1492,6 +1632,29 @@ export function chat() {
             return part ? { messageId: msg.id, part } : null;
         },
 
+        /** The answers already given to the actions of one message that wait for a yes or a no together. */
+        approvalAnswers: {},
+
+        /**
+         * Actions asked together are answered together, in one go: each answer is held here until the last one.
+         * Returns what leaves, or null while some still wait.
+         */
+        gatherAnswers(messageId, callId, payload) {
+            const waiting = (this.findMessage(messageId)?.parts || [])
+                .filter(part => isToolPart(part) && isApprovalTool(part.name) && !part.result);
+            if (!callId || waiting.length < 2) return payload;
+            this.approvalAnswers = { ...this.approvalAnswers, [callId]: payload };
+            if (waiting.some(part => !this.approvalAnswers[part.id])) return null;
+            const calls = Object.fromEntries(waiting.map(part => [part.id, this.approvalAnswers[part.id]]));
+            this.approvalAnswers = {};
+            return { calls };
+        },
+
+        reconsiderAnswer({ callId }) {
+            const { [callId]: _, ...others } = this.approvalAnswers;
+            this.approvalAnswers = others;
+        },
+
         isAnswerable(msg) {
             return !!msg && this.pendingQuestions?.messageId === msg.id;
         },
@@ -1551,10 +1714,12 @@ export function chat() {
          * message: it resumes the parked turn, so it goes out with parent_id
          * pointing at the message that asked, and no content.
          */
-        async submitAnswers({ messageId, payload }) {
+        async submitAnswers({ messageId, callId = null, payload: given }) {
             if (this.hasActiveGeneration || !this.conversation || !messageId) {
                 return;
             }
+            const payload = this.gatherAnswers(messageId, callId, given);
+            if (!payload) return;
 
             const runnableModel = this.resolveRunnableModel(this.adapter?.model?.key);
             if (!runnableModel) {
@@ -1616,16 +1781,22 @@ export function chat() {
          * A linked child answers on the server, not in this tab (16/12): read
          * it again until it has, so the answer appears without a reload.
          */
-        followServerRun(id) {
+        followServerRun(id, missed = 0) {
             clearTimeout(this._serverRunTimer);
+            this.answeringOnServer = id;
+            this.markAnswering(true);
             this._serverRunTimer = setTimeout(async () => {
-                if (this.conversation?.id !== id || this.hasActiveGeneration) {
+                if (this.conversation?.id !== id || this.isStreaming) {
+                    this.answeringOnServer = null;
                     return;
                 }
 
                 try {
                     const response = await api.get(`/library/conversations/${id}`, {}, { errorHandler: false, cache: 'no-store' });
-                    if (this.conversation?.id !== id || this.hasActiveGeneration) {
+                    // Stopped by the person while this page was reading it.
+                    if (this.answeringOnServer !== id) return;
+                    if (this.conversation?.id !== id || this.isStreaming) {
+                        this.answeringOnServer = null;
                         return;
                     }
 
@@ -1646,9 +1817,25 @@ export function chat() {
 
                     if (isInFlight(loaded.state)) {
                         this.followServerRun(id);
+                    } else {
+                        this.answeringOnServer = null;
                     }
-                } catch (_) { /* Read again on the next open. */ }
+                } catch (_) {
+                    // A connection lost for a moment is not the end of the answer.
+                    if (missed < 5 && this.conversation?.id === id) return this.followServerRun(id, missed + 1);
+                    this.answeringOnServer = null;
+                    this.markAnswering(false);
+                }
             }, 3000);
+        },
+
+        /**
+         * An answer the server is writing without this page reads as under way, never as one that failed (essai
+         * 25/12). Kept on the message: a condition that also reads the thread would show the state before.
+         */
+        markAnswering(underWay) {
+            const last = this.getLastMessage();
+            if (last?.role === 'assistant' && !last.agent) last.answering = underWay;
         },
 
         /**
@@ -1974,6 +2161,9 @@ export function chat() {
             restorePrompt = true,
             idempotencyKey = null,
             queuedItemId = null,
+            files = [],
+            libraryAttachments = [],
+            recording = null,
         } = {}) {
             const conversation = this.ensureConversationForRun();
             const run = {
@@ -1981,6 +2171,10 @@ export function chat() {
                 idempotencyKey: idempotencyKey || createIdempotencyKey(),
                 queuedItemId,
                 originalPrompt: String(prompt || ''),
+                quote,
+                files,
+                libraryAttachments,
+                recording,
                 restorePrompt,
                 parentId,
                 userTempId: null,
@@ -2010,6 +2204,7 @@ export function chat() {
             run.assistantTempId = assistantMessage.id;
 
             this.activeRun = run;
+            this.modeToPass = null;
             this.generateTree(assistantMessage.id);
             this.scrollToBottom();
 
@@ -2128,7 +2323,9 @@ export function chat() {
             // has a persisted parent to retry from.
             // A refresh may already have replaced the thread with the server
             // copy; only what is still in the map is ours to remove.
-            const keptId = failed && run.userAccepted ? run.assistantTempId : null;
+            // Received, then lost before it was saved: the thread read again after the failure does not have it.
+            const saved = run.userAccepted && (!run.userMessageId || Boolean(this.findMessage(run.userMessageId)));
+            const keptId = failed && saved ? run.assistantTempId : null;
             const orphaned = this.activeRunMessageIds().filter(id => id !== keptId && this.map?.has(id));
             const anchor = this.map?.has(keptId) ? keptId : this.lastPersistedMessageId();
             if (orphaned.length > 0) {
@@ -2139,11 +2336,15 @@ export function chat() {
                 orphaned.forEach(id => this.map?.delete(id));
             }
 
-            if (run.restorePrompt && !run.userAccepted && run.originalPrompt && !run.queuedItemId) {
-                this.prompt = run.originalPrompt;
+            if (run.restorePrompt && !saved && !run.queuedItemId) {
+                this.prompt = [run.originalPrompt, this.prompt].filter(Boolean).join('\n\n');
+                this.files = [...new Set([...run.files, ...this.files])];
+                this.libraryAttachments = [...new Set([...run.libraryAttachments, ...this.libraryAttachments])];
+                this.recording ||= run.recording;
+                this.quote ||= run.quote;
             }
 
-            if (run.queuedItemId && run.userAccepted) {
+            if (run.queuedItemId && saved) {
                 this.queue = this.queue.filter(item => item.id !== run.queuedItemId);
                 this.saveQueue();
             }
@@ -2197,7 +2398,7 @@ export function chat() {
                 this.applyConversationUpdate(loaded);
                 this.select(loaded);
 
-                if (loaded.meta?.parent_conversation && isInFlight(loaded.state)) {
+                if (isInFlight(loaded.state)) {
                     this.followServerRun(loaded.id);
                 }
             } catch (error) {
@@ -2409,7 +2610,8 @@ export function chat() {
             });
             // While an Agent works, the next message waits for it by default (as in Atoms).
             // As with Claude (essai 15/12): while an Agent works, what one types goes to it, not after it.
-            this.$watch(() => this.agentWorking, working => { this.composerRoute = working ? 'agent' : 'chat'; });
+            this.$watch(() => this.agentListens, listens => { this.composerRoute = listens ? 'agent' : 'chat'; });
+            this.$watch(() => this.ownWorkHere?.missionId, () => this.passModeOn());
             this.$watch('conversation?.id', (id, was) => {
                 this.restoreQueue(was);
                 // The first message of a new conversation is sent: its draft is not the next new conversation's.
@@ -2442,9 +2644,14 @@ export function chat() {
             // ?generate: the preset wizard created the conversation and its
             // first turn server-side and leaves the reply for this page.
             const autostart = !this.embedded && !this.brainstorm && pageParams.has('generate');
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                this.askedAgentId = pageParams.get('agent');
+                this.resumeAgent();
+            }
 
             if (conversation) {
                 this.select(conversation);
+                if (isInFlight(conversation.state) && conversation.messages_loaded !== false) this.followServerRun(conversation.id);
                 setTimeout(() => this.scrollToBottom(), 500);
                 // Opened with Back, the page and the conversation in it may be the browser's kept copy.
                 if (!this.embedded && !this.brainstorm && globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') {
@@ -3475,7 +3682,7 @@ ${edit.text}`;
 
             let t = [];
             if (model.modalities?.input?.includes('image')) {
-                t.push('image/jpeg', 'image/png', 'image/webp', 'image/gif');
+                t.push(...IMAGE_TYPES);
             }
 
             if (model.capabilities?.function_calling) {
@@ -3487,7 +3694,6 @@ ${edit.text}`;
             }
 
             adapter.file_types = t;
-            adapter.file_accept = buildFileAccept(t);
             adapter.pinned = pins.isPinned(model.key, 'model');
             return adapter;
         },
@@ -3620,8 +3826,12 @@ ${edit.text}`;
                 this.focusedProcess = null;
                 this.processBehind = null;
             }
-            // Another conversation opens on its last message, whatever stopped the one before from following.
-            if (previousConversationId !== conversation?.id) this._followBottom = true;
+            if (previousConversationId !== conversation?.id) {
+                // Another conversation opens on its last message, whatever stopped the one before from following.
+                this._followBottom = true;
+                // And with its own Agent, not the one chosen in the one before; just created, it keeps it.
+                if (!String(previousConversationId || '').startsWith('tmp-')) this.selectedAgentId = null;
+            }
 
             this.map = new Map();
             this.conversation.messages.forEach(message => {
@@ -3651,7 +3861,7 @@ ${edit.text}`;
                 this.applyModel(lastMessage.model);
             }
 
-            this.resumeFolderAgent();
+            this.resumeAgent();
 
             this.resolveWorkFolderSelection(
                 conversation.is_temporary
@@ -4180,7 +4390,7 @@ ${edit.text}`;
             const seen = new Set((message?.files || []).filter(file => file.agent).map(file => file.documentId));
             return [
                 ...(message?.deliverables || []).map(doc => ({ id: doc.id, title: doc.title })),
-                ...(thread?.mission?.artifacts || []).map(artifact => ({ id: artifact.document_id, title: artifact.path?.split('/').pop() })),
+                ...(thread?.mission?.artifacts || []).map(artifact => ({ id: artifact.document_id, title: deliverableTitle(artifact.path) })),
             ].filter(doc => doc.id && !seen.has(doc.id) && seen.add(doc.id)).map(doc => ({ ...doc, title: doc.title || __('Report') }));
         },
 
@@ -4272,21 +4482,9 @@ ${edit.text}`;
             return linkProcessMentions(linkAgentMentions(text, message), message);
         },
 
-        /** The icon and plain name of a deliverable's type, shared by every card that shows one. */
-        deliverableType(file) {
-            const extension = String(file?.extension || file?.format || file?.name?.split('.').pop() || '').toLowerCase();
-            if (file?.kind === 'image' || file?.object === 'image_file') return { icon: 'ti-photo', label: __('Image') };
-            if (file?.media === 'video' || file?.kind === 'video') return { icon: 'ti-movie', label: __('Video') };
-            if (file?.media === 'audio' || file?.kind === 'audio') return { icon: 'ti-music', label: __('Audio') };
-            const [icon, label] = {
-                md: ['ti-markdown', 'Markdown'], txt: ['ti-file-text', __('Text')], pdf: ['ti-file-type-pdf', 'PDF'],
-                doc: ['ti-file-type-doc', 'Word'], docx: ['ti-file-type-doc', 'Word'],
-                xls: ['ti-file-spreadsheet', 'Excel'], xlsx: ['ti-file-spreadsheet', 'Excel'], csv: ['ti-file-spreadsheet', 'CSV'],
-                ppt: ['ti-presentation', 'PowerPoint'], pptx: ['ti-presentation', 'PowerPoint'],
-                html: ['ti-file-code', 'HTML'], json: ['ti-braces', 'JSON'], zip: ['ti-file-zip', 'ZIP'],
-            }[extension] || ['ti-file', extension.toUpperCase() || __('File')];
-            return { icon, label };
-        },
+        deliverableTitle,
+
+        deliverableType,
 
         /**
          * The first opening of an Agent's deliverable, for the "deliverables opened"
@@ -4309,6 +4507,8 @@ ${edit.text}`;
             if (canvas && (file.kind === 'image' || file.media === 'video')) {
                 return this.openAgentMedia({ ...file, kind: file.media === 'video' ? 'video' : 'image' });
             }
+            // A Word, an Excel, a PDF: its page, with what it says and its versions (25/12).
+            if (canvas && file.documentId) return this.$store.canvas.openDocument(file.documentId, file.name);
             window.open(file.url, '_blank', 'noopener');
         },
 
@@ -4318,15 +4518,20 @@ ${edit.text}`;
          * model wrapped in ** or ` is taken whole.
          */
         linkDeliverables(text, message) {
-            const hrefs = new Map((message?.files || []).filter(file => file.name && file.id)
-                .map(file => [file.name, '#open:' + file.id]));
+            const files = (message?.files || []).filter(file => file.name && file.id);
+            const hrefs = new Map(files.flatMap(file => [file.fileName, file.name].filter(Boolean).map(name => [name, '#open:' + file.id])));
+            // A title can be an ordinary word: it is a link where the sentence sets it apart, « … », **…** or `…`.
+            const titles = new Set(files.filter(file => file.fileName && file.fileName !== file.name).map(file => file.name));
             if (this.workFolder?.name && this.workFolder?.href) hrefs.set(this.workFolder.name, '#open:folder');
             if (!hrefs.size) return String(text || '');
             // One pass, longest name first: a link just written is never matched again.
             const names = [...hrefs.keys()].sort((a, b) => b.length - a.length)
                 .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
             return String(text || '').replace(new RegExp('(\\*\\*|`)?(' + names.join('|') + ')\\1', 'g'),
-                (match, wrap, name) => `[${name}](${hrefs.get(name)})`);
+                (match, wrap, name, at, whole) => {
+                    const apart = wrap || (/[«“"]\s?$/.test(whole.slice(0, at)) && /^\s?[»”"]/.test(whole.slice(at + match.length)));
+                    return titles.has(name) && !apart ? match : `[${deliverableTitle(name)}](${hrefs.get(name)})`;
+                });
         },
 
         openMention(event, message) {
@@ -4471,8 +4676,13 @@ ${edit.text}`;
                 // La liste des automatismes est relue au plus toutes les 5 minutes.
                 if (this.automationCheck?.id !== id || Date.now() - this.automationCheck.at > 300000) {
                     const triggers = (await api.get('/missions/triggers', {}, { errorHandler: false })).data.data || [];
-                    this.automationCheck = { id, at: Date.now(), active: triggers.some(trigger =>
-                        trigger.payload?.mission?.conversation_id === id && trigger.status === 'active') };
+                    const isAwaited = triggers.some(trigger =>
+                        trigger.payload?.mission?.conversation_id === id && trigger.status === 'active');
+                    // A reminder planned here says its line here too.
+                    const reminders = isAwaited ? []
+                        : (await api.get('/missions/reminders', {}, { errorHandler: false })).data.data || [];
+                    this.automationCheck = { id, at: Date.now(), active: isAwaited
+                        || reminders.some(row => row.conversation_id === id && row.status === 'pending') };
                 }
                 if (!this.automationCheck.active) {
                     return;
@@ -4529,7 +4739,7 @@ ${edit.text}`;
                 this.conversation.meta = loaded.meta ?? this.conversation.meta;
                 this.generateTree(loaded.meta?.last_message_id || null);
                 // The process went on: the next message is for the chat again, not for the Agent of an earlier step.
-                if (this.selectedAgentId && !this.prompt?.trim() && fresh.some(message => message.process_handoff)) this.selectedAgentId = null;
+                if (this.selectedAgentId && !this.prompt?.trim() && fresh.some(message => message.process_handoff && !calledAgent(message))) this.selectedAgentId = null;
                 if (atEnd) this.$nextTick(() => this.scrollToBottom());
             } catch {
                 // Next run event or poll will retry quietly.
@@ -4606,7 +4816,7 @@ ${edit.text}`;
             }
             const seen = this.agentThreadSeen[missionId] ||= { artifacts: null, running: false, status: null, conversationId };
             // Never force-open the right panel when an Agent starts: it opens strictly on user click.
-            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(status) && this.readsAtEnd) {
+            if (status && seen.status !== status && ['failed', 'waiting_user', 'waiting_approval', 'waiting_budget', 'paused'].includes(status) && this.readsAtEnd) {
                 this.$nextTick(() => this.scrollToBottom?.());
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
@@ -4618,6 +4828,8 @@ ${edit.text}`;
             } else if (seen.running && !running) {
                 this.fetchDeliverables(true);
             }
+            // It may have handed a part to another Agent, whose card is further down (real trial of 25/12).
+            if (seen.running && !running) this.refreshProcessThread();
             seen.artifacts = artifacts;
             seen.running = running;
             seen.status = status || seen.status;
@@ -4809,7 +5021,7 @@ ${edit.text}`;
 
             this.isStoppingGeneration = true;
 
-            const threads = includeAgents ? this.activeAgentThreads : [];
+            const threads = includeAgents ? this.ownAgentThreads : [];
             try {
                 await Promise.all(threads.map(thread => thread.stop()));
             } catch {
@@ -4821,6 +5033,11 @@ ${edit.text}`;
                 return;
             }
 
+            // Leaving the page no longer stops an answer (25/12): the stop is said, then the stream is let go.
+            if (this.hasActiveGeneration && this.conversation?.id) {
+                api.post(`/ai/conversations/${this.conversation.id}/stop`, {}, { errorHandler: false }).catch(() => {});
+            }
+
             for (const controller of this.generationControllers) {
                 controller.abort();
             }
@@ -4828,7 +5045,12 @@ ${edit.text}`;
             this.generationControllers = [];
             this.stopProcessing();
             this.stopActiveRun();
+            clearTimeout(this._serverRunTimer);
+            this.answeringOnServer = null;
             this.markProcessingMessagesStopped(includeAgents);
+            this.markAnswering(false);
+            const last = this.getLastMessage();
+            if (last?.role === 'assistant' && !last.agent) last.stopped = true;
             toast.success(__('Generation stopped.'));
             this.isStoppingGeneration = false;
         },
@@ -4868,47 +5090,7 @@ ${edit.text}`;
             }
 
             if (this.agentWorking && this.composerRoute !== 'chat') {
-                if (!this.prompt?.trim() || this.sendingAgentMessage) return;
-                if (this.files.length || this.recording || this.libraryAttachments?.length) {
-                    this.error(__('Send the attachments to the chat, or remove them before adding details to the Agent’s work.'));
-                    return;
-                }
-                if (this.composerRoute === 'queue') {
-                    this.queue.push({ id: crypto.randomUUID(), text: this.prompt.trim() });
-                    this.prompt = '';
-                    return;
-                }
-                const threads = this.activeAgentThreads;
-                // The latest question is the one on screen (essai 17/12).
-                const asking = threads.findLast(candidate => candidate.pendingQuestions().length && candidate.canAnswer?.() !== false);
-                const questions = asking?.pendingQuestions() || [];
-                // One question: the words typed answer it, as a reply typed under Claude's questions does. Several: no one
-                // knows which they answer, and copied under each they answered all of them at once (audit 22/12).
-                if (questions.length === 1 && !questions[0].arguments?.more_questions?.length) {
-                    const text = this.prompt.trim();
-                    this.prompt = '';
-                    this.sendingAgentMessage = true;
-                    try {
-                        await asking.answer(questions[0], [], text, []);
-                    } finally {
-                        this.sendingAgentMessage = false;
-                    }
-                    if (asking.error) this.prompt = text;
-                    return;
-                }
-                const thread = asking || threads[0];
-                if (!thread) return;
-                this.sendingAgentMessage = true;
-                try {
-                    const item = { id: crypto.randomUUID(), text: this.prompt.trim(), source: 'composer',
-                        agentMissionId: thread.missionId, commandKey: crypto.randomUUID() };
-                    this.queue.push(item);
-                    this.saveQueue();
-                    this.prompt = '';
-                    await this.sendQueuedNow(item);
-                } finally {
-                    this.sendingAgentMessage = false;
-                }
+                await this.tellAgent();
                 return;
             }
 
@@ -4999,7 +5181,9 @@ ${edit.text}`;
                 parentId,
                 quote,
                 addUser: Boolean(promptText || this.recording || this.files.length || comments.length),
-                restorePrompt: Boolean(promptText),
+                files: [...this.files],
+                libraryAttachments: [...this.libraryAttachments],
+                recording: this.recording,
                 queuedItemId: this.queuedChatItemId,
                 idempotencyKey: this.queue.find(item => item.id === this.queuedChatItemId)?.chatKey,
             });
@@ -5045,16 +5229,15 @@ ${edit.text}`;
                 if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
-            if (this.showsAgentControls()) {
+            // Only what the person sees there: an Agent the chat picks by itself goes by its own mode.
+            if (this.showsAgentChip()) {
                 data.append('authorization_mode', this.agentModeId());
             }
 
-            // L'Agent choisi vaut pour ce message : le suivant repart en automatique. Sauf dans le chat d'un
-            // dossier, où l'Agent suit le travail d'un message à l'autre (14/11 : « mail parti », un devis
-            // déposé partaient au chat ordinaire) ; la croix de sa pastille rend la main au chat.
+            // The Agent chosen stays for the next messages: one talks to it as to anyone (14/11 in a project: « mail
+            // parti » left for the chat; 23/12 everywhere). Its chip's cross hands back to the chat.
             if (this.selectedAgentId) {
                 data.append('agent_id', this.selectedAgentId);
-                if (!selectedWorkFolderId) this.selectedAgentId = null;
             }
 
             if (parentId) {
@@ -5076,6 +5259,104 @@ ${edit.text}`;
             }
 
             await this.ask(data);
+        },
+
+        /** What is said to an Agent at work: the passage answered, the notes left on a document, then the message. */
+        agentWords() {
+            const quoted = text => String(text || '').trim().split('\n').map(line => '> ' + line).join('\n');
+            return [
+                this.quote ? quoted(this.quote) : '',
+                ...(this.$store?.canvas?.toPayload?.() || []).map(note => `${note.artifact_title || ''}\n${quoted(note.text)}\n\n${note.comment || ''}`.trim()),
+                this.prompt?.trim() || '',
+            ].filter(Boolean).join('\n\n');
+        },
+
+        /** The files joined while an Agent works, filed as documents it opens. */
+        async uploadForAgent(files) {
+            const sources = [];
+            for (const file of files.map(file => Alpine.raw(file))) {
+                if (!uploadKeys.has(file)) uploadKeys.set(file, crypto.randomUUID());
+                const body = new FormData();
+                body.append('file', file);
+                const { data } = await api.post('/missions/uploads', body, {
+                    headers: { 'Idempotency-Key': uploadKeys.get(file) }, errorHandler: false,
+                });
+                sources.push({ type: 'library_item', id: data.id });
+            }
+            return sources;
+        },
+
+        /** Typed while an Agent works: for it now, in place of what it is doing, or kept until it is done. */
+        async tellAgent() {
+            const joined = [...this.files, ...(this.libraryAttachments || [])];
+            if ((!this.canSend && !joined.length) || this.sendingAgentMessage) return;
+            if (this.composerRoute === 'queue') {
+                if (joined.length || this.recording) {
+                    toast.error(__('Only text can wait for the end of the work. Send the attachments now, or remove them.'));
+                } else if (this.prompt?.trim()) {
+                    this.queue.push({ id: crypto.randomUUID(), text: this.prompt.trim() });
+                    this.prompt = '';
+                }
+                return;
+            }
+            if (this.recording) {
+                toast.error(__('An Agent reads text and documents. Send the recording to the chat, or remove it.'));
+                return;
+            }
+            const thread = this.listeningThread;
+            if (!thread) return;
+            const typed = this.prompt || '';
+            const words = this.agentWords();
+            const interrupt = this.composerRoute === 'interrupt';
+            let sent = false;
+            let over = false;
+            this.sendingAgentMessage = true;
+            try {
+                const sources = [
+                    ...(this.libraryAttachments || []).map(item => ({ type: 'library_item', id: item.id })),
+                    ...await this.uploadForAgent([...this.files]),
+                ];
+                const item = { id: crypto.randomUUID(), text: words || __('Here are documents to add to this work.'), source: 'composer',
+                    agentMissionId: thread.missionId, commandKey: crypto.randomUUID(),
+                    ...(sources.length ? { sources, documents: joined.map(one => one.name || one.title).filter(Boolean) } : {}),
+                    ...(interrupt ? { interrupt } : {}) };
+                this.queue.push(item);
+                this.saveQueue();
+                this.prompt = '';
+                sent = await this.sendQueuedNow(item) !== false;
+                over = !sent && !this.queue.some(row => row.id === item.id);
+            } catch (error) {
+                toast.error(friendlyError(error));
+            } finally {
+                this.sendingAgentMessage = false;
+                if (sent) {
+                    this.clearAttached();
+                    this.showWork(thread);
+                }
+            }
+            if (!over) return;
+            // The Agent ended first: what was typed, with what was joined to it, asks for its next work.
+            this.prompt = typed;
+            if (this.canSend) await this.submit();
+            else toast.show(__('The Agent has finished. Your message is kept: send it to the chat.'));
+        },
+
+        /** What was just said is read in the Agent's message: the thread goes there, wherever it is. */
+        showWork(thread) {
+            const id = thread.boundMessage?.id;
+            if (!id || id === (this.conversation?.messages || []).at(-1)?.id) this.scrollToBottom?.();
+            else this.scrollToMessage?.(id);
+        },
+
+        /** What went with a message to an Agent leaves the composer, and only then. */
+        clearAttached() {
+            this.files.forEach(file => this.revokePreview(file));
+            this.files = [];
+            this.attachmentsExpanded = false;
+            this.libraryAttachments = [];
+            this.quote = null;
+            this.clearComments();
+            if (this.composerRoute === 'interrupt') this.composerRoute = 'agent';
         },
 
         async handOff(model) {
@@ -5927,7 +6208,7 @@ ${edit.text}`;
         },
 
         async paste(e) {
-            if (!this.adapter || this.adapter.file_types.length === 0) {
+            if (this.fileTypes.length === 0) {
                 return; // Allow default paste behavior if no file types are supported
             }
 
@@ -5970,7 +6251,7 @@ ${edit.text}`;
                     }
                 }
 
-                if (!isFileTypeAllowed(file, this.adapter?.file_types || [])) {
+                if (!isFileTypeAllowed(file, this.fileTypes)) {
                     toast.error(__('Unsupported file type: :name').replace(':name', file.name));
                     continue;
                 }

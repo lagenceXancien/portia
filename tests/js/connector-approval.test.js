@@ -22,6 +22,22 @@ describe('a connected app asks before acting', () => {
             .toEqual(['Profile (client) · Name', 'Email (client, referent)', 'Due date', 'Format', 'vat rate']);
     });
 
+    it('says a task of Portia as the person sees it, and nothing for a deletion without fields', () => {
+        vi.stubGlobal('document', { documentElement: { lang: 'en' } });
+        const task = { status: 'in_progress', priority: 'low', due_at: '2027-01-08T09:00:00Z', sort_order: 3 };
+        const rows = operationFields({ arguments: { method: 'POST', path: '/api/work-folders/1/tasks', body: task } });
+        const said = Object.fromEntries(rows.map(row => [row.key.toLowerCase(), row.value]));
+        expect(Object.values(said)).toEqual(expect.arrayContaining(['In progress', 'Minor']));
+        expect(Object.values(said).join()).toMatch(/January 8, 2027 at/);
+        // A due date without an hour comes with midnight: the day alone says it (25/12).
+        const [due] = operationFields({ arguments: { due_at: '2027-01-08T00:00:00' } });
+        expect(due.value).toBe('January 8, 2027');
+        expect(Object.values(said)).not.toContain('3');
+        // 24/12: Portia gives an empty body back as a list, and the card showed an empty box.
+        expect(operationFields({ arguments: [] })).toEqual([]);
+        vi.unstubAllGlobals();
+    });
+
     it('never offers « always » for what cannot be undone, nor for a tool that can do everything', () => {
         expect(lastingAllowed('GMAIL_SEND_EMAIL')).toBe(false);
         expect(lastingAllowed('deleteFile')).toBe(false);

@@ -184,6 +184,30 @@
           </template>
         </ul>
       </div>
+
+      {# What Portia will say at its hour, asked in the Chat (lot 6): nothing runs. #}
+      <section class="flex flex-col gap-2" x-cloak x-show="reminders.length" data-testid="reminders">
+        <h2 class="text-sm font-semibold">{{ p__('heading', 'Reminders') }}</h2>
+        <ul class="flex flex-col gap-0.5 text-sm">
+          <template x-for="reminder in reminders" :key="reminder.id">
+            <li class="flex gap-3 justify-between items-center px-3.5 py-3 rounded-xl hover:bg-intermediate">
+              <div class="flex gap-3 items-center min-w-0">
+                <span class="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed" aria-hidden="true"><i class="text-lg ti ti-bell"></i></span>
+                <div class="min-w-0">
+                  <div class="font-semibold break-words line-clamp-2" x-text="reminder.text"></div>
+                  <div class="mt-1 text-xs text-content-dimmed" x-text="reminderWhen(reminder)"></div>
+                </div>
+              </div>
+              <div class="flex gap-1 items-center shrink-0">
+                <template x-if="reminder.conversation_id">
+                  <a class="grid place-items-center rounded-lg size-9 text-content-dimmed hover:text-content hover:bg-line-dimmed" :href="`app/chat/${reminder.conversation_id}`" aria-label="{{ p__('button', 'See the conversation') }}" x-tooltip.raw="{{ p__('button', 'See the conversation') }}"><i class="text-lg ti ti-message"></i></a>
+                </template>
+                <button type="button" class="button button-sm button-outline" @click="cancelReminder(reminder)">{{ p__('button', 'Cancel') }}</button>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </section>
       </div>
     </div>
   </template>

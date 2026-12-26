@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Tests\Unit\AgentWork;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\Services\{AccessDecisionService, AccessResourceDescriptorFactory};
-use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionMembership, MissionToolRegistryInterface, OperationGateway, MissionRunner, MissionArtifacts, MissionBillingInterface};
+use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionMembership, MissionToolRegistryInterface, OperationGateway, MissionRunner, MissionArtifacts, MissionBilling, MissionBillingInterface};
 use AgentWork\Infrastructure\OpenAi\{AgentsClient, SessionConfiguration};
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use AgentWork\Infrastructure\RuntimeProfile;
@@ -42,6 +42,7 @@ final class ClaudeMissionRunnerTest extends TestCase
     private ?string $stopReason = null;
     private ?array $stopDetails = null;
     private array $outputs = [];
+    private const WROTE = ['id' => 'wrote', 'type' => 'agent.tool_use', 'name' => 'bash', 'input' => ['command' => 'python build.py']];
     protected function setUp(): void
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
@@ -92,9 +93,18 @@ final class ClaudeMissionRunnerTest extends TestCase
                 'charged_credits' => null, 'configuration' => ['model' => 'test', 'connections' => [], 'profile' => ['provider' => 'anthropic_managed_agents', 'credits' => ['credits_per_usd' => 10]]]], status: 'running');
         $this->run = $this->store->create('run', $this->mission['workspace_id'], $this->mission['owner_id'], 'run', [], $this->mission['id'], 'active');
     }
+    public function testAnAnswerWithoutAnyFileEndsTheWorkAtOnce(): void
+    {
+        $this->items = [['id' => 'said', 'type' => 'agent.message', 'content' => [['type' => 'text', 'text' => 'Mardi.']]]];
+        self::assertTrue($this->runner->tick($this->run['id']));
+        $m = $this->store->get($this->mission['id']);
+        self::assertSame(['succeeded', 2.5, 'Mardi.'], [$m['status'], $m['payload']['charged_credits'], $this->store->answer($m)]);
+    }
     public function testIdleEndTurnCollectsOutputsBeforeSettlement(): void
     {
+        $this->items = [self::WROTE, ['id' => 'said', 'type' => 'agent.message', 'content' => [['type' => 'text', 'text' => 'Prêt.']]]];
         self::assertFalse($this->runner->tick($this->run['id']));
+        self::assertSame('Prêt.', $this->store->answer($this->mission), 'its answer is read without waiting for the files');
         $m = $this->store->get($this->mission['id']);
         self::assertArrayHasKey('claude_outputs_after', $m['payload'], json_encode($m['payload']));
         self::assertNull($m['payload']['charged_credits']);
@@ -113,7 +123,7 @@ final class ClaudeMissionRunnerTest extends TestCase
     public function testATurnRefusedByTheModelEndsTheWorkSettlesItAndSaysSo(string $reason, ?array $details): void
     {
         $this->stopReason = $reason; $this->stopDetails = $details;
-        $this->items = [['id' => 'partial', 'type' => 'agent.message', 'content' => [['type' => 'text', 'text' => 'Début de rép']]]];
+        $this->items = [self::WROTE, ['id' => 'partial', 'type' => 'agent.message', 'content' => [['type' => 'text', 'text' => 'Début de rép']]]];
         self::assertFalse($this->runner->tick($this->run['id']));
         $m = $this->store->get($this->mission['id']);
         self::assertArrayHasKey('claude_outputs_after', $m['payload'], 'the refusal ends the work: its files are collected');
@@ -183,6 +193,7 @@ final class ClaudeMissionRunnerTest extends TestCase
     public function testWorkFinishedOnItsOwnStaysSucceededWhenTheLimitPassesDuringCollection(): void
     {
         // 25/09 : fini à 290 s sur 300, la limite passe pendant les 15 s de relevé des fichiers, et le travail livré passait pour annulé.
+        $this->items = [self::WROTE];
         $m = $this->mission; $m['payload']['attempt_started_at'] = time() - 290; $this->store->save($m);
         self::assertFalse($this->runner->tick($this->run['id']));
         $m = $this->store->get($this->mission['id']);
@@ -209,6 +220,7 @@ final class ClaudeMissionRunnerTest extends TestCase
         (new \ReflectionProperty(\AgentWork\Application\ClaudeMissionRunner::class, 'connections'))->setValue($claude, $connections);
         $m = $this->mission; $m['payload']['configuration']['mcp_connections'] = [['id' => $id, 'name' => "L'Agence X"]]; $this->store->save($m);
 
+        $this->items = [self::WROTE];
         self::assertFalse($this->runner->tick($this->run['id']));
         $m = $this->store->get($this->mission['id']);
         self::assertArrayHasKey('claude_ended_at', $m['payload']);
@@ -255,6 +267,8 @@ final class ClaudeMissionRunnerTest extends TestCase
         $this->stopReason = 'budget_reached';
         $this->outputs = [['id' => 'file_film', 'filename' => 'film-final.md', 'size_bytes' => 5, 'downloadable' => true]];
         $this->runner->tick($this->run['id']);
+        self::assertTrue($this->store->get($this->mission['id'])['payload']['final_turn'], 'one last turn, then it waits');
+        $this->runner->tick($this->run['id']);
         $m = $this->store->get($this->mission['id']);
         self::assertSame('waiting_budget', $m['status']);
         $artifacts = array_column(array_column(iterator_to_array($this->store->all('artifact', $m['workspace_id'], $m['id']), false), 'payload'), 'path');
@@ -289,11 +303,32 @@ final class ClaudeMissionRunnerTest extends TestCase
         self::assertGreaterThanOrEqual(50.0, $m['payload']['credit_cap']);
         self::assertSame('running', $m['status']);
     }
+    /** 25/12: one comparison emptied the workspace. Past three times its first budget (3 $ at least), it asks. */
+    public function testAnAutomaticBudgetAsksBeforeItGrowsWithoutEnd(): void
+    {
+        $rate = (float) $this->mission['payload']['configuration']['profile']['credits']['credits_per_usd'];
+        $grow = function (float $cap, float $actions) use ($rate): array {
+            $this->stopReason = 'budget_reached';
+            $this->sessionBudget = 100_000;
+            $mission = $this->store->get($this->mission['id']);
+            $mission['payload'] = ['auto_budget' => true, 'budget_slice' => $rate, 'credit_cap' => $cap,
+                'tool_committed_credits' => $actions] + $mission['payload'];
+
+            return [MissionBilling::mustAsk($mission), $this->store->save($mission)];
+        };
+        self::assertFalse($grow(2 * $rate, 0)[0]);
+        self::assertFalse($grow(5 * $rate, 4 * $rate)[0], 'the images it was allowed to make are not counted');
+        self::assertTrue($grow(3 * $rate, 0)[0]);
+        $this->runner->tick($this->run['id']);
+        $mission = $this->store->get($this->mission['id']);
+        self::assertSame([false, 3 * $rate], [$mission['payload']['auto_budget'], (float) $mission['payload']['credit_cap']]);
+    }
     public function testAWorkWaitingForBudgetGivesItsPlaceBackAndTakesItAgainToResume(): void
     {
         // 25/09 : « en attente de budget » depuis 06:59, la seule place prise, un autre travail restait en file.
         $this->stopReason = 'budget_reached'; $this->sessionBudget = 1000;
         self::assertTrue($this->store->sessionSlot($this->mission, 1));
+        $this->runner->tick($this->run['id']);
         $this->runner->tick($this->run['id']);
         self::assertSame('waiting_budget', $this->store->get($this->mission['id'])['status']);
         $other = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'other', [], status: 'queued');

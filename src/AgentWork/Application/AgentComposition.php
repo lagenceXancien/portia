@@ -121,6 +121,32 @@ final class AgentComposition
     }
 
     /**
+     * The platform's base, for one model: the terminal and the place it runs in are part of each model's own qualified
+     * profile, so a base set with one model's gives another its own instead of leaving it out.
+     *
+     * @param array{environment:string,resources?:list<string>} $base
+     * @return array{environment:string,resources:list<string>}
+     */
+    public function suited(string $model, array $base): array
+    {
+        $all = $this->resources();
+        $isIts = static fn (array $one): bool => $one['models'] === [] || in_array($model, $one['models'], true);
+        $own = static fn (string $kind): array => array_column(array_filter($all, static fn (array $one): bool =>
+            $one['kind'] === $kind && in_array($model, $one['models'], true)), 'id');
+        $given = [];
+        foreach ($base['resources'] ?? [] as $id) {
+            $isOther = ($all[$id]['kind'] ?? '') === 'native_tool' && !$isIts($all[$id]);
+            $given = [...$given, ...($isOther ? $own('native_tool') : [$id])];
+        }
+        $place = $base['environment'];
+
+        return [
+            'environment' => isset($all[$place]) && !$isIts($all[$place]) ? $own('environment')[0] ?? $place : $place,
+            'resources' => array_values(array_unique($given)),
+        ];
+    }
+
+    /**
      * Builds the immutable profile used by an administration-created agent.
      * These definitions are platform-wide, so workspace-scoped memories and
      * resources are deliberately excluded here; they are resolved at launch.

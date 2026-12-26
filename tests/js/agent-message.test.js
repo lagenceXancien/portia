@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agentMessageParts, agentMessageFiles, agentArtifactLinks, readableCommand, agentStepSegments } from '../../resources/assets/js/app/agent-message.js';
+import { agentMessageParts, inReadingOrder, agentMessageFiles, agentArtifactLinks, readableCommand, agentStepSegments } from '../../resources/assets/js/app/agent-message.js';
 
 describe('agent output uses the native chat contract', () => {
     it('resolves container links only to accessible artifacts with an exact path', () => {
@@ -79,6 +79,41 @@ describe('agent output uses the native chat contract', () => {
             { id: 'i2', role: 'instruction', text: 'Résultat confirmé de la validation.', from_person: false },
         ]);
         expect(agentStepSegments(parts).map(s => [s.type, s.text])).toEqual([['step', 'Je lis.'], ['you', 'Ajoute les témoignages.']]);
+        // The documents joined to it are named; words the chat passed on are already read in their own message.
+        expect(agentMessageParts([{ id: 'i3', role: 'instruction', text: 'Voici.', from_person: true, documents: ['brief.pdf'], via_chat: true }])[0])
+            .toMatchObject({ type: 'instruction', documents: ['brief.pdf'], via_chat: true });
+    });
+
+    it('puts what the person wrote where the Agent read it, and last until it has', () => {
+        const said = (id, over = {}) => ({ id, role: 'instruction', text: id, from_person: true, created_at: 1, ...over });
+        const line = (id, role = 'assistant') => ({ id, role, text: id, created_at: 2 });
+        const thread = entries => agentMessageParts(inReadingOrder(entries), 'en direct').map(part => part.text);
+        // Written while it worked on the first answer, which comes before it as soon as it is read; two at once keep their order.
+        expect(thread([said('octobre', { unread: true }), line('étape', 'commentary'), line('novembre')]))
+            .toEqual(['étape', 'novembre', 'en direct', 'octobre']);
+        expect(thread([said('octobre', { follows: 'novembre' }), said('et l’an dernier', { follows: 'novembre' }),
+            line('étape', 'commentary'), line('novembre'), line('les deux')]))
+            .toEqual(['étape', 'novembre', 'octobre', 'et l’an dernier', 'les deux', 'en direct']);
+        // Read before anything was said, or after a line of a page not loaded.
+        expect(thread([line('novembre'), said('vite', { follows: '' }), said('merci', { follows: 'plus haut' })]).slice(0, 3))
+            .toEqual(['vite', 'merci', 'novembre']);
+        // Another engine, or an older work: at the time it was written.
+        expect(thread([said('octobre'), line('novembre')])).toEqual(['octobre', 'novembre', 'en direct']);
+    });
+
+    it('reads a question where it was asked: with the choice made, or in its own words before the reply written to it', () => {
+        const ask = (id, asked) => ({ id, role: 'action', type: 'mcp_call', text: 'Poser une question', created_at: 1, asked });
+        const read = entries => agentMessageParts(inReadingOrder(entries)).filter(part => !part.step || part.type === 'instruction');
+        const [chosen, answer] = read([ask('q', [{ question: 'Ton ?', answer: 'Vif' }, { question: 'Sections ?', answer: '' }]),
+            { id: 'a', role: 'assistant', text: 'Prêt.', created_at: 2 }]);
+        expect(chosen).toMatchObject({ type: 'asked', rows: [{ question: 'Ton ?', answer: 'Vif' }, { question: 'Sections ?', answer: '' }] });
+        expect(answer.text).toBe('Prêt.');
+
+        expect(read([ask('q', [{ question: 'Quelle remise ?', answer: '' }]),
+            { id: 'm', role: 'instruction', text: 'Aucune', from_person: true, follows: 'q', created_at: 2 }]).map(part => [part.type, part.text]))
+            .toEqual([['text', 'Quelle remise ?'], ['instruction', 'Aucune']]);
+        // Not answered yet: its card asks it.
+        expect(read([ask('q', [])])).toEqual([]);
     });
 
     it('only creates native downloadable files for accessible artifacts', () => {
@@ -86,7 +121,7 @@ describe('agent output uses the native chat contract', () => {
             { id: 'a', url: '/files/a', path: '/workspace/outputs/rapport.pdf', size: 1030 },
             { id: 'b', url: '/files/b', path: 'restricted.pdf', review_required: true },
             { id: 'c', path: 'unavailable.pdf' },
-        ])).toEqual([{ id: 'a', object: 'file', url: '/files/a', missionId: null, name: 'rapport.pdf', extension: 'pdf', documentId: null, canvasArtifactId: null, canvasVersion: null, libraryItemId: null, kind: null, editable: false, operations: ['download'], format: 'pdf', version: null, lineageId: null, previousArtifactId: null, size: 1030, generated: true, agent: true }]);
+        ])).toEqual([{ id: 'a', object: 'file', url: '/files/a', missionId: null, name: 'rapport.pdf', fileName: 'rapport.pdf', extension: 'pdf', documentId: null, canvasArtifactId: null, canvasVersion: null, libraryItemId: null, kind: null, editable: false, operations: ['download'], format: 'pdf', version: null, lineageId: null, previousArtifactId: null, size: 1030, generated: true, agent: true }]);
     });
 
     it('deduplicates deliverables sharing the same filename and version, preferring Canvas-ready cards while preserving distinct versions', () => {
@@ -96,9 +131,18 @@ describe('agent output uses the native chat contract', () => {
             { id: 'a3', url: '/files/3', path: 'recommandation-budget-atelier-nordique.md', version: 2, document_id: 'doc-3', canvas_artifact_id: 'canv-3' },
         ]);
         expect(files.map(f => [f.id, f.name, f.version, f.canvasArtifactId])).toEqual([
-            ['a2', 'recommandation-budget-atelier-nordique.md', 1, 'canv-2'],
-            ['a3', 'recommandation-budget-atelier-nordique.md', 2, 'canv-3'],
+            ['a2', 'recommandation-budget-atelier-nordique', 1, 'canv-2'],
+            ['a3', 'recommandation-budget-atelier-nordique', 2, 'canv-3'],
         ]);
+    });
+
+    it('shows one card for a deliverable corrected in the same answer: its latest version', () => {
+        const files = agentMessageFiles([
+            { id: 'v2', url: '/files/2', path: 'devis.docx', version: 2, document_id: 'doc-1', previous_artifact_id: 'v1' },
+            { id: 'v1', url: '/files/1', path: '/mnt/session/outputs/devis.docx', version: 1, document_id: 'doc-1' },
+            { id: 'n', url: '/files/3', path: 'note.md', version: 1, document_id: 'doc-2' },
+        ]);
+        expect(files.map(file => [file.id, file.version])).toEqual([['v2', 2], ['n', 1]]);
     });
 
     it('shows an image the Agent delivered as a thumbnail, and marks a video or a sound to be played', () => {
@@ -131,16 +175,31 @@ describe('native agent tools read as one plain sentence', async () => {
         expect(plainAction('bash', { command })).toBe('Create the file “test.docx”');
         expect(plainAction('bash', { command: 'pip install pandas' })).toBe('Install the tools it needs');
         expect(plainAction('bash', { command: 'ls -la /workspace' })).toBe('Look through its working files');
+        expect(plainAction('bash', { command: 'pandoc -t plain "/mnt/session/uploads/Facture-41bead07.docx"' })).toBe('Read one of its files');
         expect(plainAction('bash', {})).toBe('Run a step in its workspace');
         expect(plainAction('write', { file_path: '/workspace/outputs/rapport.md' })).toBe('Write the file “rapport.md”');
         expect(plainAction('web_fetch', { url: 'https://www.anthropic.com/research' })).toBe('Read the page anthropic.com');
         expect(plainAction('read', {})).toBe('Read one of its files');
+        // Only what the person knows is named: what is handed over, spaces included, and what they gave it (25/12).
+        const make = "python3 x.py && soffice --convert-to pdf '/mnt/session/outputs/Budget boulangerie Thiès.xlsx'";
+        expect(plainAction('bash', { command: make })).toBe('Create the file “Budget boulangerie Thiès.xlsx”');
+        expect(plainAction('bash', { command: "pdftoppm -png '/mnt/session/outputs/Résumé.pdf' /tmp/w" })).toBe('Check the file “Résumé.pdf”');
+        expect(plainAction('bash', { command: "python3 -c \"img.save('/tmp/all.png')\"" })).toBe('Run a step in its workspace');
+        expect(plainAction('write', { file_path: '/tmp/x.py' })).toBe('Prepare its work');
+        expect(plainAction('read', { file_path: '/mnt/session/uploads/ventes.xlsx' })).toBe('Read the file “ventes.xlsx”');
+        expect(plainAction('read', { file_path: '/tmp/b-1.png' })).toBe('Look at the result');
         expect(plainAction('gmail_send', {})).toBeNull();
+        expect(plainAction('write_in_portia', { what: 'Ajouter la tâche « Local ».', path: '/api/x' })).toBe('Ajouter la tâche «\u00a0Local\u00a0»');
+        expect(plainAction('write_in_portia', {})).toBeNull();
     });
     it('shows the sentence in the work timeline and keeps the command for the detail', () => {
         const [part] = agentMessageParts([{ id: '1', role: 'action', type: 'mcp_call', text: 'Claude · bash', detail: 'done', status: 'completed',
             tool: { name: 'bash', arguments: { command: "python3 -c \"doc.save('/mnt/session/outputs/test.docx')\"" } } }]);
         expect(part).toMatchObject({ label: 'Create the file “test.docx”', plain: true, output: 'done' });
+        // Who let it happen, or refused it, stays beside the step (essai 24/12).
+        const step = decision => agentMessageParts([{ id: 'm', role: 'action', type: 'mcp_call', text: 'Créer la tâche', decision }])[0].label;
+        expect([null, { allowed: true, by: null }, { allowed: true, by: 'Awa' }, { allowed: false, by: null }].map(step))
+            .toEqual(['Créer la tâche', 'Créer la tâche · allowed by you', 'Créer la tâche · allowed by Awa', 'Créer la tâche · declined by you']);
         expect(part.command).toContain('test.docx');
     });
 });

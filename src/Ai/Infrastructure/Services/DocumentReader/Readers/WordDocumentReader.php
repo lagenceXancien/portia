@@ -10,6 +10,10 @@ use Override;
 use PhpOffice\PhpWord\Element\AbstractElement;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Reader\AbstractReader;
+use PhpOffice\PhpWord\Writer\HTML as HtmlWriter;
+use Presentation\Services\HtmlToMarkdown;
 use Throwable;
 use Shared\Infrastructure\FileSystem\FileRemovalPurpose;
 use Shared\Infrastructure\FileSystem\SafeFileRemover;
@@ -53,9 +57,15 @@ class WordDocumentReader implements DocumentReaderInterface
         file_put_contents($temporaryFile, $contents);
 
         try {
-            $doc = IOFactory::load($temporaryFile);
-            $fullText = '';
-            foreach ($doc->getSections() as $section) {
+            $reader = IOFactory::createReader(self::format($contents));
+            if ($reader instanceof AbstractReader) {
+                // Only its words are read: its pictures would weigh on the memory for nothing.
+                $reader->setImageLoading(false);
+            }
+            $doc = $reader->load($temporaryFile);
+            $fullText = $this->markdown($doc);
+            // What the converter cannot follow is still read, without its shape.
+            foreach ($fullText === '' ? $doc->getSections() : [] as $section) {
                 $fullText .= $this->extractTextFromDocxNode($section);
             }
         } catch (Throwable $th) {
@@ -68,6 +78,26 @@ class WordDocumentReader implements DocumentReaderInterface
         }
 
         return is_null($max) ? $fullText : mb_substr($fullText, 0, $max);
+    }
+
+    /** Word, ODT or the former .doc, by the first bytes: the name of the file is not known here. */
+    private static function format(string $contents): string
+    {
+        return match (true) {
+            str_starts_with($contents, "\xD0\xCF\x11\xE0") => 'MsDoc',
+            str_contains(substr($contents, 0, 200), 'opendocument.text') => 'ODText',
+            default => 'Word2007',
+        };
+    }
+
+    /** Headings, lists and tables kept: on one line, the rows of an invoice could not be told apart (25/12). */
+    private function markdown(PhpWord $document): string
+    {
+        try {
+            return (new HtmlToMarkdown())->convert((new HtmlWriter($document))->getContent());
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     private function extractTextFromDocxNode(Section|AbstractElement $section): string

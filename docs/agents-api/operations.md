@@ -39,7 +39,7 @@ Pour une écriture d'issue inconnue, vérifier l'objet distant ou l'opération d
 php bin/console app:missions:operations --operation=UUID --outcome=done --result-file=PREUVE_JSON --evidence=REFERENCE_PREUVE
 ```
 
-Cette commande enregistre l'issue confirmée ; elle ne répète pas l'écriture. Utiliser `failed` uniquement si l'échec est établi. Les comptes d'exploitation autorisés sont responsables des justificatifs. Les montants déjà réglés ne sont pas réécrits par le rapprochement de coût natif.
+Cette commande enregistre l'issue confirmée ; elle ne répète pas l'écriture. Utiliser `failed` uniquement si l'échec est établi. Après un arrêt du serveur, une lecture, un dépôt, un souvenir, un rappel, une Routine proposée ou un travail confié repartent seuls (`OperationGateway::repeatable()`) ; toute autre modification n'est jamais rejouée : l'Agent apprend qu'elle a peut-être eu lieu et vérifie avant de la redemander. Les comptes d'exploitation autorisés sont responsables des justificatifs. Les montants déjà réglés ne sont pas réécrits par le rapprochement de coût natif.
 
 L'arrêt global est `enabled=false` ; l'arrêt par espace ajoute son UUID à `stopped_workspace_ids`. Le profil est relu par les workers. Le dispatch, l'arrêt, le rapprochement et le nettoyage doivent continuer à fonctionner. Ne pas arrêter tous les workers en pensant que cela annule les sessions OpenAI. Une demande d'arrêt bloque les prochains appels métier avant la confirmation fournisseur.
 
@@ -58,4 +58,4 @@ Fixer les seuils **avant** la campagne finale. Tester les parcours simples avant
 
 La configuration `production.example.json` laisse ces indicateurs inconnus et toutes les preuves non validées. `RuntimeProfile` bloque le démarrage en production sans valeurs, seuils et justificatifs, ainsi que les validations compte/modèles/parcours/confidentialité/sauvegardes. Tester ensuite la configuration du VPS de production : ne pas extrapoler linéairement les résultats du KVM 1.
 
-Surveiller : missions en rapprochement, workers sans progression, erreurs d'export, opérations `executing` après expiration du verrou, consommation retardée et nettoyages non terminés. Le rapport local est une base d'observation ; l'alerte d'exploitation et les mesures système/Temporal doivent être raccordées à la supervision du déploiement.
+Surveiller : missions en rapprochement, workers sans progression, erreurs d'export, opérations `executing` après expiration du verrou (300 s ; au-delà, la reprise ci-dessus s'applique au passage suivant), erreurs de base répétées (après une erreur, un moteur rouvre seul sa connexion : `bootstrap/worker.php`), consommation retardée et nettoyages non terminés. Le rapport local est une base d'observation ; l'alerte d'exploitation et les mesures système/Temporal doivent être raccordées à la supervision du déploiement.

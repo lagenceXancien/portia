@@ -26,9 +26,11 @@ final class MissionGesturesTest extends TestCase
     {
         $mission = ['payload' => ['configuration' => ['gestures' => [MissionGestures::NOTIFY, 'rm_rf', MissionGestures::GIVE]]]];
 
-        self::assertSame([], MissionGestures::names($mission, ['library_item']));
+        // Its steps, whoever follows the work sees them, without a project too (24/12); an unattended one shows none.
+        self::assertSame([MissionGestures::PLAN], MissionGestures::names($mission, ['library_item']));
         self::assertSame([MissionGestures::GIVE, MissionGestures::NOTIFY, MissionGestures::PLAN, MissionGestures::WAIT], MissionGestures::names($mission, ['work_folder']));
-        self::assertSame([], MissionGestures::names(['payload' => ['configuration' => []]], ['work_folder']));
+        self::assertSame([MissionGestures::PLAN], MissionGestures::names(['payload' => ['configuration' => []]], ['work_folder']));
+        self::assertSame([], MissionGestures::names(['payload' => ['created_by_trigger' => 'trigger-1', 'configuration' => []]], []));
         // With no one to approve, a gesture that asks first is left out (lot 4).
         $routine = ['payload' => ['created_by_trigger' => 'trigger-1', 'configuration' => [
             'gestures' => [MissionGestures::GIVE, MissionGestures::NOTIFY], 'gestures_ask' => [MissionGestures::GIVE], 'unattended' => true,

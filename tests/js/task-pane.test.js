@@ -210,3 +210,39 @@ describe('a task whose step ended elsewhere (audit 22/12)', async () => {
         vi.restoreAllMocks();
     });
 });
+
+describe('a task handed to an Agent (lot 6, 25/12)', async () => {
+    const { default: api } = await import('../../resources/assets/js/app/api');
+    const { default: Alpine } = await import('alpinejs');
+    const { taskPaneView } = await import('../../resources/assets/js/app/task-pane.js');
+
+    it('is given with a budget, once at a time, and may be given again when its Agent has ended', async () => {
+        const data = vi.spyOn(Alpine, 'data').mockImplementation(() => {});
+        taskPaneView();
+        const pane = data.mock.calls.findLast(([name]) => name === 'taskPane')[1]();
+        const task = { id: 't', status: 'todo', title: 'Relire le bail', metadata: {} };
+        let status = 'running';
+        vi.spyOn(api, 'get').mockImplementation(async (path) => ({ data: path === '/missions/catalogue'
+            ? { agents: [{ id: 'a', name: 'Juriste' }] } : path.startsWith('/missions/') ? { status } : [] }));
+        const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {
+            ...task, status: 'in_progress', metadata: { entrusted: { mission_id: 'm', agent: 'Juriste' } },
+        } });
+        pane.fill(task);
+        expect(pane.canEntrust()).toBe(true);
+        await pane.chooseEntrusted();
+        pane.entrusting.cap = '';
+        await pane.entrust();
+        expect(post).not.toHaveBeenCalled();
+        pane.entrusting.cap = '400';
+        await pane.entrust();
+        expect(post.mock.calls[0].slice(0, 2)).toEqual(['/work-folder-tasks/t/entrust', { agent_id: 'a', credit_cap: 400 }]);
+        await pane.readEntrusted();
+        expect([pane.canEntrust(), pane.entrusting]).toEqual([false, null]);
+        status = 'succeeded';
+        await pane.readEntrusted();
+        expect(pane.canEntrust()).toBe(true);
+        pane.fill({ ...task, metadata: { process_run: 'r', process_kind: 'approval' } });
+        expect(pane.canEntrust()).toBe(false);
+        vi.restoreAllMocks();
+    });
+});

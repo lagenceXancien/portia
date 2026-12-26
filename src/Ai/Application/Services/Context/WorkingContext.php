@@ -42,6 +42,22 @@ final readonly class WorkingContext
         return $this->distancesFromLeaf[(string) $message->getId()->getValue()] ?? 0;
     }
 
+    /**
+     * How many pictures the model sees, the newest first: all those of the last message that has some, two at least.
+     * Two for everyone hid the third photo of a message (25/12).
+     */
+    public function images(): int
+    {
+        foreach (array_reverse($this->messages) as $message) {
+            $pictures = count($message->getImages());
+            if ($pictures > 0) {
+                return max(2, $pictures);
+            }
+        }
+
+        return 2;
+    }
+
     public function projectToolResult(MessageEntity $message, ToolPart $part): ?string
     {
         return $this->compactor->projectResult($part, $this->distanceOf($message));
@@ -57,7 +73,8 @@ final readonly class WorkingContext
             "<conversation_summary compacted_messages=\"%d\">\n"
             . "The earlier part of this conversation was compacted into the structured summary below. "
             . "Treat it as authoritative context for prior goals, decisions, deliverables, and facts, "
-            . "and continue seamlessly from the recent messages that follow.\n\n"
+            . "and continue seamlessly from the recent messages that follow. The messages themselves are kept: "
+            . "when an exact wording or a detail is missing here, read them again with chat_history if you have it.\n\n"
             . "%s\n"
             . "</conversation_summary>",
             $this->checkpoint->compactedMessageCount,

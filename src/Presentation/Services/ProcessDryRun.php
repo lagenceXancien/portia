@@ -122,7 +122,10 @@ final class ProcessDryRun
                         $would[] = (string) ($context['what'] ?? MissionTools::label($name) ?? $name);
                         // What it would have handed in, to read it as if it were there.
                         if ($name === MissionTools::DELIVERABLE) {
-                            $deposit = mb_substr((string) ($operation['payload']['arguments']['content'] ?? ''), 0, 6000) ?: $deposit;
+                            $given = $operation['payload']['arguments'] ?? [];
+                            $text = (string) ($given['content'] ?? '')
+                                ?: implode("\n\n", array_column($given['edits'] ?? [], 'new_string'));
+                            $deposit = mb_substr($text, 0, 6000) ?: $deposit;
                         }
                     }
                 }

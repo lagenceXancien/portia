@@ -1,10 +1,12 @@
 import Alpine from 'alpinejs';
 import api from './agent-api.js';
 import { statusLabel, friendlyError } from './missions.js';
-import { operationFields, plainAction, editableFields, editsFrom } from './agent-operations.js';
+import { operationFields, plainAction, editableFields, editsFrom, nextTranche } from './agent-operations.js';
+import { oneAtATime } from '../base/one-at-a-time.js';
 import { __, p__ } from '../base/translate';
+import { unbreak } from '../base/helpers';
 import { agentModeLabel } from './agent-modes.js';
-import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
+import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments, inReadingOrder } from './agent-message.js';
 
 /** What a finished work took: its duration, then its cost. */
 export function missionTotals(mission) {
@@ -14,17 +16,26 @@ export function missionTotals(mission) {
   return [duration, spent != null && spent > 0 ? __(':count credits').replace(':count', Math.ceil(spent).toLocaleString()) : ''].filter(Boolean).join(' · ');
 }
 
+/** The engine says no: a 4xx, or the work's setup changed while it started. Waiting alone changes nothing. */
+const refused = error => error === 'provider_resource_configuration_changed'
+  || (typeof error === 'string' && /^(agents|anthropic)_http_(400|401|403|404|413|422)$/.test(error));
+
 /**
- * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
- * while it started. An engine or worker briefly away is not one: the server tries again by itself.
+ * A check that the engine refused for good (A.1.5), and that nobody tries any more. The server ends such a work
+ * itself at the third refusal in a row: until then it is at work, and « Resume » would start it twice (23/12).
  */
-export function refusedForGood(error) {
-  return error === 'provider_resource_configuration_changed'
-    || (typeof error === 'string' && /^(agents|anthropic)_http_(400|401|403|404|413|422)$/.test(error));
+export function refusedForGood({ status, error, repeated_error: streak } = {}) {
+  return status === 'reconciliation' && refused(error) && !(Date.now() / 1000 - streak?.last_at < 120);
 }
 
-const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'];
-const WAITING = ['waiting_user', 'waiting_approval', 'waiting_budget'];
+/** Its service missed more than one call in a row: the work goes on by itself when it answers again. */
+export function serviceAway({ repeated_error: streak } = {}) {
+  return streak?.count > 1 && !refused(streak.code);
+}
+
+/** It does nothing more until a person acts: an answer, an approval, credits, or « Resume » after a pause. */
+export const WAITING = ['waiting_user', 'waiting_approval', 'waiting_budget', 'paused'];
+const LIVE = ['queued', 'running', ...WAITING];
 
 /**
  * Headless execution adapter for one native chat message.
@@ -50,6 +61,7 @@ export function agentThread() {
 
     mission: null,
     history: [],
+    saying: [],
     historyBefore: null,
     liveParts: {},
     liveText: '',
@@ -59,6 +71,8 @@ export function agentThread() {
     busy: false,
     /** Stop already clicked; stays true until the mission stops or cancel fails. */
     stopRequested: false,
+    /** Pause already clicked, until the server says it. */
+    pauseRequested: false,
     /** La consigne d'une reprise : la même, ou une autre. */
     resumePrompt: null,
     /** Le montant qu'on ajoute à un budget signé et atteint. */
@@ -79,7 +93,6 @@ export function agentThread() {
     stream: null,
     streamCursor: 0,
     disposed: false,
-    epoch: 0,
 
     /**
      * Quitter la page doit rendre la connexion de suivi au serveur : elle est
@@ -174,10 +187,18 @@ export function agentThread() {
       if (store?.threads?.[this.messageId] === this) delete store.threads[this.messageId];
     },
 
+    /** What the person has just written reads in the thread at once, on its way; null when it got there, or did not. */
+    say(item) {
+      if (item && this.pendingApprovals().length) this.declined();
+      this.saying = item ? [{ id: 'saying-' + item.id, role: 'instruction', from_person: true, unread: true,
+        text: item.text, documents: item.documents }] : [];
+      this.projectMessage();
+    },
+
     /** Headless transport: the chat owns all visible rendering. */
     projectMessage() {
       if (!this.boundMessage || this.disposed) return;
-      const parts = agentMessageParts(this.history, this.liveText, this.liveDetail, this.mission?.subagents);
+      const parts = agentMessageParts([...this.history, ...this.saying], this.liveText, this.liveDetail, this.mission?.subagents);
       for (const part of parts) {
         // Ce que l'Agent dit, et non le chat : le fil le range sous sa ligne de parole.
         part.agent = true;
@@ -203,15 +224,14 @@ export function agentThread() {
       return statusLabel(status);
     },
 
-    /** Le mode figé à la création : il ne change plus pour cette demande. */
+    /** What the Agent goes by now: its owner may change it while it works. */
     modeLabel() {
       return agentModeLabel(this.mission?.authorization_mode);
     },
 
     /**
-     * Un plan rendu, et rien d'écrit. La suite est une nouvelle demande : le
-     * mode est figé sur celle-ci, et la relancer ici la ferait repartir en
-     * mode plan pour toujours.
+     * Un plan rendu, et rien d'écrit. La suite est une nouvelle demande :
+     * relancer celle-ci la ferait repartir en mode plan.
      */
     planReady() {
       return this.mission?.authorization_mode === 'plan'
@@ -231,7 +251,7 @@ export function agentThread() {
      * le serveur a gardé une erreur. Ce n'est plus « Portia vérifie », c'est une fin, à reprendre.
      */
     stalled() {
-      return this.mission?.status === 'reconciliation' && refusedForGood(this.mission?.error);
+      return refusedForGood(this.mission || {});
     },
 
     isRunning() {
@@ -245,6 +265,21 @@ export function agentThread() {
 
     isStopping() {
       return Boolean(this.isRunning() && (this.stopRequested || this.mission?.cancel_requested === true));
+    },
+
+    /** Nothing moves until a person acts. */
+    isWaiting() { return WAITING.includes(this.executionStatus()); },
+
+    /** Held by the person, and not stopped yet: the Agent ends the action it has under way. */
+    isPausing() {
+      return Boolean(this.isRunning() && !this.isWaiting() && (this.pauseRequested || this.mission?.pausing === true));
+    },
+
+    isAway() { return Boolean(this.isRunning() && serviceAway(this.mission)); },
+
+    /** Only while it works: one that waits for the person is already still, and spends nothing. */
+    canPause() {
+      return Boolean(this.mission?.can_pause && this.canAnswer() && this.isRunning() && !this.isStopping() && !this.isWaiting());
     },
 
     activityStage() {
@@ -284,6 +319,10 @@ export function agentThread() {
         return __('Stopping…');
       }
 
+      if (this.isPausing()) {
+        return __('Pausing…');
+      }
+
       if (this.mission.status === 'reconciliation'
         && this.mission.error === 'session_creation_requires_reconciliation') {
         return friendlyError({ code: this.mission.error });
@@ -291,14 +330,17 @@ export function agentThread() {
 
       const stage = this.activityStage();
       const said = text => text.replace(':name', name);
+      if (this.isAway()) return __('Its service isn’t responding: it goes on by itself');
       if (stage === 'queued') return said(__(':name is waiting for its turn'));
       if (stage === 'connecting') return said(__(':name is connecting to its provider…'));
       if (stage === 'verifying') return said(__(':name is checking that it started…'));
       if (stage === 'preparing') return said(__(':name is preparing its workspace…'));
-      if (stage === 'starting') return said(__(':name is ready and about to start…'));
+      if (stage === 'starting') return said(__(':name is thinking…'));
       if (stage === 'working') {
         const action = this.currentAction();
         if (action) return action;
+        const helpers = this.helpersAtWork();
+        if (helpers) return helpers;
         const last = [...this.history].reverse().find(entry =>
           ['assistant', 'commentary', 'action'].includes(entry.role) && Number(entry.created_at) > 0);
         const age = last ? Math.max(0, Math.floor(this.elapsed + Number(this.mission.created_at || 0) - Number(last.created_at))) : 0;
@@ -335,6 +377,13 @@ export function agentThread() {
     entries() {
       return this.history.filter(entry => ['assistant', 'commentary', 'action', 'reasoning'].includes(entry.role)
         && (entry.text || entry.detail));
+    },
+
+    /** Its helpers at work, said while the Agent itself only waits for them (real trial of 25/12). */
+    helpersAtWork() {
+      const count = (this.mission?.subagents || []).filter(helper => helper.status === 'running').length;
+      if (!count) return null;
+      return count > 1 ? __(':count helpers are working').replace(':count', count) : __('A helper is working');
     },
 
     /** Ce que l'agent est en train de faire, pour la ligne d'état. */
@@ -461,11 +510,11 @@ export function agentThread() {
     },
 
     /** Whether message-work-actions has anything to render (avoids phantom flex gaps in the thread). */
-    hasVisibleActions({ suppressStoppedReason = false, shareInMenu = false, budgetBannerDismissed = false, hasContent = false } = {}) {
+    hasVisibleActions({ suppressStoppedReason = false, shareInMenu = false, budgetHere = false, hasContent = false } = {}) {
       if (this.error || this.notice || this.state === 'continued' || this.state === 'unavailable') return true;
       if (!suppressStoppedReason && this.stoppedReason() && hasContent) return true;
-      if (this.revoked() || this.erased() || this.mission?.stream_gap || this.outOfCredits() || this.planReady()) return true;
-      if (this.exhausted() && !this.outOfCredits() && (!this.signedBudget() || (this.canSteer() && budgetBannerDismissed))) return true;
+      if (this.revoked() || this.erased() || this.mission?.stream_gap || this.planReady()) return true;
+      if (this.exhausted() && (!suppressStoppedReason || (budgetHere && this.raisable()))) return true;
       if (this.historyBefore || (this.mission?.routine_id && !this.isRunning())) return true;
       if (this.resumable() && this.executionStatus() !== 'succeeded' && !this.planReady()) return true;
       return (this.mission?.artifacts || []).some(item => item.path && (item.review_required || (!shareInMenu && item.share_fingerprint && this.canSteer())));
@@ -478,12 +527,13 @@ export function agentThread() {
 
     /** Why its budget holds it, and how much is missing: too small to begin is not « all used » (audit 22/12). */
     budgetSentence(name) {
+      if (this.outOfCredits()) return __('Your workspace is out of credits: :name is paused.').replace(':name', name);
       const count = value => Math.ceil(Number(value) || 0).toLocaleString();
       const spent = Number(this.mission?.committed_credits) || 0;
       const said = spent > 0
         ? __(':name has reached its budget: :spent of :cap credits used.').replace(':spent', count(spent)).replace(':cap', count(this.mission?.credit_cap))
         : __(':name can’t start: its budget is too small.');
-      const missing = this.mission?.budget_missing;
+      const missing = this.signedBudget() && this.mission?.budget_missing;
       return said.replace(':name', name) + (missing ? ' ' + __('Add at least :count credits.').replace(':count', count(missing)) : '');
     },
 
@@ -505,9 +555,21 @@ export function agentThread() {
       return [...found.values()];
     },
 
+    /** The Routines it proposed: the same card as the Chat's, nothing runs before « Turn on » (lot 6). */
+    proposedRoutines() {
+      return (this.mission?.operations || [])
+        .filter((operation) => operation.name === 'propose_routine' && operation.status === 'done')
+        .map((operation) => ({ id: operation.id, params: operation.arguments || {}, result: operation.result?.output }));
+    },
+
     /** Un budget signé ne grandit qu'avec l'accord de la personne, montant à l'appui. */
     signedBudget() {
       return this.mission?.auto_budget === false;
+    },
+
+    /** The person may add to the budget they set, and the workspace has the credits for it. */
+    raisable() {
+      return this.exhausted() && this.signedBudget() && !this.outOfCredits() && this.canSteer();
     },
 
     async extendBudget() {
@@ -518,22 +580,22 @@ export function agentThread() {
       }
     },
 
+    /** What lets it go on for a while: proposed for a signed budget, granted by « Continue » otherwise. */
+    nextTranche() {
+      return nextTranche(this.mission);
+    },
+
     /**
      * Une tranche de plus pour un travail sans plafond signé. « Continuer » relançait la consigne :
      * une nouvelle tentative, sans mémoire, qui refaisait le film depuis le début (30/09).
      */
     async continueBudget() {
-      const committed = Number(this.mission?.committed_credits) || 0;
-      const cap = Number(this.mission?.credit_cap) || 0;
-      const amount = Math.ceil(Math.max(0, committed - cap) + Math.max(750, committed * 0.25));
-      return this.command('budget', { additional_credits: amount, accept_credit_cap: true });
+      return this.command('budget', { additional_credits: this.nextTranche(), accept_credit_cap: true });
     },
 
-    /** En attente de budget : le solde de l'espace est vide, ou seule la tranche prévue est atteinte. */
+    /** The workspace can't pay for more: the server says so, it alone knows what other works already hold. */
     outOfCredits() {
-      // Sans solde connu (illimité, ou hors mode session), rien ne dit qu'il est vide.
-      const balance = Alpine.store('workspace')?.credit_balance;
-      return this.exhausted() && balance != null && balance <= 0;
+      return this.exhausted() && Boolean(this.mission?.out_of_credits);
     },
 
     resumable() {
@@ -592,7 +654,7 @@ export function agentThread() {
     },
 
     questionText(operation) {
-      return String(operation.arguments?.question || '').slice(0, 300);
+      return unbreak(String(operation.arguments?.question || '').slice(0, 300));
     },
 
     acceptsSeveral(operation) {
@@ -640,31 +702,14 @@ export function agentThread() {
         ...(more.length ? { more } : {}),
       })) {
         delete this.picked[operation.id];
-        this.notice = __('Answer sent.');
       }
-    },
-
-    /** The questions already answered, with the answer given, for the folded summary. */
-    answeredQuestions() {
-      return (this.mission?.operations || [])
-        .filter(operation => operation.status === 'done' && operation.arguments?.question && operation.result?.output)
-        .map(operation => {
-          let reply = {};
-          try { reply = JSON.parse(operation.result.output) || {}; } catch { reply = {}; }
-          return [{ id: operation.id, question: this.questionText(operation),
-            answer: [...(reply.selected || []), reply.text].filter(Boolean).join(', ') },
-          ...(reply.more || []).map((row, index) => ({ id: `${operation.id}#${index + 1}`, question: String(row.question || '').slice(0, 300),
-            answer: [...(row.selected || []), row.text].filter(Boolean).join(', ') }))];
-        })
-        .flat()
-        .filter(row => row.answer);
     },
 
     /** Le nom métier de l'action, celui de la version que la mission exécute. */
     operationName(operation) {
       return (operation.native_provider && plainAction(operation.name, operation.arguments || {}))
         // The Agent's own sentence first; never the action's technical name (11/12: « Outlook · OUTLOOK_CREATE_DRAFT »).
-        || operation.context?.what || (operation.label || '').replace(/ · [A-Z0-9_]+$/, '') || (operation.name || '').replaceAll('_', ' ');
+        || unbreak(operation.context?.what || '') || (operation.label || '').replace(/ · [A-Z0-9_]+$/, '') || (operation.name || '').replaceAll('_', ' ');
     },
 
     /** Le code d'un outil natif se replie : la phrase suffit pour décider, le détail reste à portée. */
@@ -715,23 +760,35 @@ export function agentThread() {
       })) {
         delete this.refusals[operation.id];
         delete this.blanket[operation.id];
-        // Refusée, elle n'est plus « en cours » : la ligne en direct la montrait jusqu'au prochain relevé (27/09).
-        if (!approve) this.refusedAction = [...this.history].reverse().find(entry => entry.role === 'action' && !entry.subagent_id)?.id ?? null;
+        if (!approve) this.declined();
         this.notice = approve
           ? (always ? __('Action allowed. You won’t be asked again for this request.') : __('Action allowed.'))
           : __('Action declined.');
       }
     },
 
+    /** Refusée, elle n'est plus « en cours » : la ligne en direct la montrait jusqu'au prochain relevé (27/09). */
+    declined() {
+      this.refusedAction = [...this.history].reverse().find(entry => entry.role === 'action' && !entry.subagent_id)?.id ?? null;
+    },
+
+    /** Held, not ended: it stops, spends nothing more, and any gesture toward it sets it going again. */
+    async pause() {
+      if (!this.canPause() || this.isPausing()) {
+        return;
+      }
+      this.pauseRequested = true;
+      await this.command('pause', {});
+      this.pauseRequested = false;
+    },
+
     async stop() {
       if (this.isStopping()) {
         return;
       }
+      // Its pill says « Stopping… » until it is over.
       this.stopRequested = true;
-      if (await this.command('cancel', {})) {
-        // Ended meanwhile: nothing is being stopped any more, its result is there.
-        this.notice = this.isRunning() ? __('Stop requested.') : '';
-      } else {
+      if (!await this.command('cancel', {})) {
         this.stopRequested = false;
       }
     },
@@ -749,6 +806,12 @@ export function agentThread() {
     },
 
     async resume() {
+      // Held by the person, not ended: it goes on where it was, there is nothing to confirm.
+      if (this.executionStatus() === 'paused' || this.isPausing()) {
+        await this.command('resume', {});
+        return;
+      }
+
       if (this.revoked() && !this.confirmResume) {
         return;
       }
@@ -789,13 +852,14 @@ export function agentThread() {
       }
     },
 
-    async refresh() {
+    refresh: oneAtATime(function () { return this.look(); }),
+
+    async look() {
       if (this.disposed || !this.missionId) {
         return;
       }
 
       clearTimeout(this.timer);
-      const epoch = ++this.epoch;
       const id = this.missionId;
 
       // The history does not wait for the snapshot: after a reload, the steps
@@ -805,13 +869,14 @@ export function agentThread() {
       try {
         const snapshot = (await api.get('/missions/' + id)).data;
 
-        if (epoch !== this.epoch || this.missionId !== id) {
+        if (this.missionId !== id) {
           return;
         }
 
         // « Action autorisée. » restait affiché sous « a atteint son budget » : une notice
         // dit ce qui vient de se passer, elle s'efface quand le travail change d'état (26/09).
-        if (this.mission && this.mission.status !== snapshot.status) {
+        // Just given, it is news too: the Tasks pane showed it only at its first change (23/12).
+        if (this.mission ? this.mission.status !== snapshot.status : snapshot.server_now - snapshot.created_at < 30) {
           this.notice = '';
           // The counts and lists elsewhere on the page follow (20/12): the sidebar's « My tasks » and the
           // Work pane kept « waits for your approval » after the answer, until the page was reloaded.
@@ -903,8 +968,8 @@ export function agentThread() {
         }
 
         const firstLoad = this.history.length === 0;
-        this.history = [...entries.values()]
-          .sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id));
+        this.history = inReadingOrder([...entries.values()]
+          .sort((a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id)));
         this.reconcileLiveParts();
 
         if (older || firstLoad) {
@@ -973,6 +1038,9 @@ export function agentThread() {
 
                 if (data.type === 'mission.live') {
                   this.acceptLivePart(data.payload);
+                } else {
+                  // Something happened: it shows now, not at the next five-second look.
+                  this.sooner ??= setTimeout(() => { this.sooner = null; this.refresh(); }, 500);
                 }
               }
             }
@@ -1013,7 +1081,11 @@ export function agentThread() {
 
     /** Reconcile on polling too: the last delta can precede the saved item. */
     reconcileLiveParts() {
-      const saved = new Set((this.mission?.items || []).map(row => row.item?.id));
+      // The history may arrive before the work's own list: either one says the words are kept (25/12: said twice).
+      const saved = new Set([
+        ...(this.mission?.items || []).map(row => row.item?.id),
+        ...this.history.map(entry => entry.item_id),
+      ]);
       const live = Object.values(this.liveParts).filter(row => !saved.has(row.itemId));
       this.liveText = live.filter(row => row.answer).map(row => row.text).join('\n').slice(-30000);
       // Le travail en cours n'a pas d'historique à garder : seules les
@@ -1173,6 +1245,8 @@ export function agentThread() {
     busy: false,
     /** Stop already clicked; stays true until the mission stops or cancel fails. */
     stopRequested: false,
+    /** The request went to a work already under way: that one's card shows it, not this one. */
+    elsewhere: false,
     error: '',
     launchKey: null,
     /** Le plafond que la personne signe en lançant, et ce que son espace peut engager. */
@@ -1204,6 +1278,7 @@ export function agentThread() {
       const result = this.result;
       if (!result) return;
       if (result.status === 'started' && result.mission_id) { this.bind(result.mission_id); return; }
+      if (['passed_on', 'already_at_work'].includes(result.status)) { this.elsewhere = true; return; }
       if (result.status !== 'awaiting_confirmation' || !result.preparation_id) return;
       try { if (localStorage.getItem(this.storageKey())) { this.dismissed = true; return; } } catch { /* préférence locale seulement */ }
       try {
@@ -1261,6 +1336,7 @@ export function agentThread() {
      * d'état au lieu d'empiler carte, étapes, demandes et notices.
      */
     phase() {
+      if (this.elsewhere) return 'elsewhere';
       if (this.pending) return 'pending';
       if (this.missionId) {
         const thread = this.thread();
@@ -1286,6 +1362,20 @@ export function agentThread() {
 
     waiting() { return WAITING.includes(this.phase()); },
 
+    /** What was said is read before what happens now, which comes last; a work done shows what it made, then answers. */
+    saidFirst(parts) {
+      return this.phase() !== 'succeeded' || (parts || []).some(part => ['instruction', 'asked'].includes(part.type));
+    },
+
+    /** It said something itself. */
+    replied(parts) { return (parts || []).some(part => part.type !== 'instruction' && (part.text || '').trim()); },
+
+    /** The message that carries the work this request joined, to go and see it. */
+    workMessage() {
+      const id = this.result?.mission_id;
+      return id ? Object.entries(Alpine.store('agentThreads')?.threads || {}).find(([, thread]) => thread?.missionId === id)?.[0] : null;
+    },
+
     /** Déplié, comme chez Atoms, jusqu'à ce que la personne le replie. */
     open: true,
     toggle() { this.open = !this.open; },
@@ -1301,6 +1391,8 @@ export function agentThread() {
       const thread = this.thread();
       if (!thread) return '';
       if (thread.isStopping()) return __('Stopping…');
+      if (thread.isPausing()) return __('Pausing…');
+      if (thread.isAway()) return thread.summary(this.agentName);
       const stage = thread.activityStage();
       if (stage !== 'working' && !WAITING.includes(stage)) return this.activity();
       const said = text => text.replace(':name', this.agentName);
@@ -1313,6 +1405,15 @@ export function agentThread() {
       if (last?.status === 'failed') return said(__(':name hit a snag and is trying another way…'));
       if (thread.liveDetail) return said(__(':name is thinking…'));
       return thread.summary(this.agentName);
+    },
+
+    /** What it last said on the way, until its answer takes over: why it does this, or asks for that (24/12). */
+    lastWords(steps, answer) {
+      if (!this.running() && !this.waiting()) return '';
+      const [said, answered] = [steps, answer].map(parts => (parts || []).findLast(part => part.type === 'text'));
+      // Words older than what it has handed over since are no longer about what it does.
+      const handed = (this.thread()?.mission?.artifacts || []).map(artifact => Number(artifact.created_at) || 0);
+      return said && (said.at || 0) >= Math.max(answered?.at || 0, ...handed) ? said.text.trim() : '';
     },
 
     /** Ce qu'il a créé en chemin, sans ce qu'il a déjà livré (26/09). */
@@ -1374,7 +1475,7 @@ export function agentThread() {
     icon() {
       return {
         pending: 'ti-player-play', loading: 'ti-sparkles', running: 'ti-sparkles',
-        waiting_user: 'ti-message-question', waiting_approval: 'ti-shield-question', waiting_budget: 'ti-coins',
+        waiting_user: 'ti-message-question', waiting_approval: 'ti-shield-question', waiting_budget: 'ti-coins', paused: 'ti-player-pause',
         succeeded: 'ti-check', failed: 'ti-alert-circle', cancelled: 'ti-player-stop', dismissed: 'ti-player-stop',
         expired: 'ti-clock-off', load_failed: 'ti-wifi-off', unavailable: 'ti-circle-off', gone: 'ti-circle-off',
       }[this.phase()];
@@ -1383,12 +1484,12 @@ export function agentThread() {
     /** Ce qu'il fait maintenant pendant le travail ; sinon, où il en est. */
     headline() {
       const phase = this.phase();
-      if (phase === 'running') return this.thread().currentAction() || __('is working…');
+      if (phase === 'running') return this.thread().currentAction() || this.thread().helpersAtWork() || __('is working…');
       // Arrêté par la durée maximale, pas par la personne (recette 26/09).
       if (phase === 'cancelled' && this.thread()?.mission?.error === 'mission_time_limit') return __('reached its maximum working time');
       return {
         pending: __('ready to start'), loading: __('Getting the Agent’s tracking ready…'),
-        waiting_user: __('is waiting for your answers'), waiting_approval: __('needs your approval'), waiting_budget: __('has reached its budget'),
+        waiting_user: __('is waiting for your answers'), waiting_approval: __('needs your approval'), waiting_budget: __('has reached its budget'), paused: __('is paused'),
         succeeded: __('is done'), failed: __('did not finish'), cancelled: __('was stopped'), dismissed: __('cancelled'),
         expired: __('proposal expired'), load_failed: __('couldn’t be loaded. Check your connection.'), unavailable: __('unavailable'), gone: __('work erased'),
       }[phase];
@@ -1417,6 +1518,11 @@ export function agentThread() {
       return this.result?.status === 'unavailable' ? friendlyError({ code: this.result.reason }) : '';
     },
 
+    /** It could not start for want of credits: only buying some helps. */
+    needsCredits() {
+      return ['insufficient_credits', 'credit_cap_exceeds_balance'].includes(this.result?.reason);
+    },
+
     modeLabel() { return agentModeLabel(this.result?.authorization_mode); },
 
     budgetValid() {
@@ -1433,20 +1539,20 @@ export function agentThread() {
     /** A.1.1 (22/11) : son plan, coché au fil de l'eau ; vide quand il n'en tient pas. */
     plan() { return this.thread()?.mission?.plan || []; },
 
-    planIcon(step) {
-      return { done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle';
-    },
-
     /** Une phrase d'état : l'étape en cours de son plan, sinon ce qu'il fait ou attend. */
     stateLine() {
       const thread = this.thread();
-      if (!thread?.stalled() && (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation')) {
+      if (!thread?.stalled() && !thread?.mission?.repeated_error
+        && (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation')) {
         return __('Portia is checking what was done before going on. Nothing to do on your side.');
       }
       const steps = this.plan();
       const at = steps.findIndex(step => step.status === 'doing' || step.status === 'waiting');
       if (this.phase() === 'running' && at >= 0) {
         return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
+      }
+      if (this.phase() === 'paused') {
+        return thread.canAnswer() ? __('Paused. Write to it, or resume: it goes on where it was.') : '';
       }
       // A.1.4 : quand la réponse revient à quelqu'un d'autre, la carte dit qui.
       const owner = thread?.mission?.owner_name;
@@ -1467,7 +1573,7 @@ export function agentThread() {
       return {
         waiting_approval: __('Waits for your approval to go on.'),
         waiting_user: __('Waits for your answer to go on.'),
-        waiting_budget: thread?.mission && !thread.outOfCredits() ? thread.budgetSentence(this.agentName) : __('Its budget is not enough: add credits for it to go on.'),
+        waiting_budget: thread?.budgetSentence?.(this.agentName),
       }[this.phase()] || '';
     },
 
@@ -1500,7 +1606,9 @@ export function agentThread() {
     /** Ce qui attend la personne qui regarde la carte : le seul citron de la carte. */
     yourTurn() {
       const thread = this.thread();
-      return this.waiting() && Boolean(thread?.mission) && (this.phase() === 'waiting_budget' ? thread.canSteer() : thread.canAnswer());
+      // A pause is the person's own gesture: nothing calls them back to it.
+      return this.waiting() && this.phase() !== 'paused' && Boolean(thread?.mission)
+        && (this.phase() === 'waiting_budget' ? thread.canSteer() : thread.canAnswer());
     },
 
     /** Le geste principal, selon ce qu'il attend : accorder, répondre, des crédits, reprendre. */
@@ -1513,16 +1621,6 @@ export function agentThread() {
       if (phase === 'waiting_budget' && thread.canSteer()) return 'credits';
       if (['failed', 'cancelled'].includes(phase) && thread.canSteer() && thread.resumable()) return 'resume';
       return null;
-    },
-
-    /** « Ajouter des crédits » : l'espace à recharger, une tranche de plus, ou le plafond signé à relever. */
-    addCredits() {
-      const thread = this.thread();
-      if (!thread) return;
-      if (thread.outOfCredits()) { window.location.href = 'app/billing'; return; }
-      if (!thread.signedBudget()) { thread.continueBudget(); return; }
-      this.details = true;
-      return 'raise';
     },
 
     /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */

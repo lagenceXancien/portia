@@ -336,11 +336,31 @@ final class MissionMedia
         return ['path' => $path] + $known;
     }
 
+    /** This work, then those it goes on from in the same session: what they made is still at hand. */
+    private static function lineage(array $mission): array
+    {
+        return [$mission['id'], ...($mission['payload']['session_base']['works'] ?? [])];
+    }
+
+    private static function madeHere(AbstractLibraryItemEntity $item, array $mission): bool
+    {
+        return in_array($item->getMeta('agent_mission_id'), self::lineage($mission), true)
+            && $item->getState()->isSuccess();
+    }
+
+    /** The versions of the edits made there. */
+    private static function timelines(MissionStore $store, array $mission): iterable
+    {
+        foreach (self::lineage($mission) as $work) {
+            yield from $store->all('timeline', $mission['workspace_id'], $work);
+        }
+    }
+
     /** The latest version of an edit (by name, or the latest of all), newest revision first. */
     public function latestTimeline(array $mission, ?string $name = null): ?array
     {
         $latest = null;
-        foreach ($this->store->all('timeline', $mission['workspace_id'], $mission['id']) as $row) {
+        foreach (self::timelines($this->store, $mission) as $row) {
             if ($name !== null && ($row['payload']['name'] ?? '') !== $name) { continue; }
             if ($latest === null || ($name !== null ? ($row['payload']['revision'] ?? 0) > ($latest['payload']['revision'] ?? 0) : strcmp($row['id'], $latest['id']) > 0)) { $latest = $row; }
         }
@@ -361,7 +381,7 @@ final class MissionMedia
             'take_id' => $payload['take_id'], 'duration' => $payload['duration'], 'timeline' => $payload['timeline']];
         if (($payload['author'] ?? 'agent') === 'person') {
             $previous = null;
-            foreach ($this->store->all('timeline', $mission['workspace_id'], $mission['id']) as $other) {
+            foreach (self::timelines($this->store, $mission) as $other) {
                 if (($other['payload']['name'] ?? '') === $payload['name'] && ($other['payload']['revision'] ?? 0) === $payload['revision'] - 1) { $previous = $other; }
             }
             $answer['person_changes'] = $previous ? \Ai\Application\Editing\Timeline::changes($previous['payload']['timeline'], $payload['timeline']) : [];
@@ -644,8 +664,12 @@ final class MissionMedia
      */
     public static function recordVersion(MissionStore $store, array $mission, string $name, array $version): array
     {
-        $taken = array_map(fn ($row) => (int) ($row['payload']['revision'] ?? 0), array_filter(iterator_to_array($store->all('timeline', $mission['workspace_id'], $mission['id']), false),
-            fn ($row) => ($row['payload']['name'] ?? '') === $name));
+        $taken = [];
+        foreach (self::timelines($store, $mission) as $known) {
+            if (($known['payload']['name'] ?? '') === $name) {
+                $taken[] = (int) ($known['payload']['revision'] ?? 0);
+            }
+        }
         for ($revision = max([0, ...$taken]) + 1, $tries = 0; $tries < 50; $revision++, $tries++) {
             $row = $store->create('timeline', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $name . ':' . $revision,
                 ['name' => $name, 'revision' => $revision] + $version, $mission['id'], 'done');
@@ -1104,7 +1128,7 @@ final class MissionMedia
         } catch (MissionException) { /* un identifiant de Bibliothèque */ }
         try { $take = $this->em->find(AbstractLibraryItemEntity::class, $takeId); } catch (\Throwable) { $take = null; }
         if (!($take instanceof ImageEntity || $take instanceof VideoEntity || $take instanceof SpeechEntity || $take instanceof CompositionEntity)
-            || $take->getOutputFile() === null || $take->getMeta('agent_mission_id') !== $mission['id'] || !$take->getState()->isSuccess()) {
+            || $take->getOutputFile() === null || !self::madeHere($take, $mission)) {
             throw new MissionException('deliverable_take_unavailable', 422, 'take_id doit désigner une image, une vidéo, une voix ou une musique terminée de ce travail.');
         }
 
@@ -2304,7 +2328,7 @@ final class MissionMedia
         $unavailable = new MissionException('media_input_unavailable', 422, "« $id » n'est ni une prise terminée de ce travail, ni un fichier que la personne t'a confié.");
         try { $item = $this->em->find(AbstractLibraryItemEntity::class, $id); } catch (\Throwable) { $item = null; }
         if (!$item instanceof AbstractLibraryItemEntity || !$item->getWorkspace()->getId()->equals($workspace->getId())) { throw $unavailable; }
-        $own = $item->getMeta('agent_mission_id') === $mission['id'] && $item->getState()->isSuccess();
+        $own = self::madeHere($item, $mission);
         if (!$own) {
             $source = null;
             foreach ($mission['payload']['sources'] ?? [] as $candidate) {

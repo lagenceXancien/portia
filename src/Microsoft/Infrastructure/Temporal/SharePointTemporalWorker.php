@@ -10,7 +10,10 @@ use Temporal\Worker\WorkerOptions;
 
 final class SharePointTemporalWorker
 {
-    public function __construct(private SharePointImportActivity $activity, private WorkerFactoryInterface $factory) {}
+    /** @param \Closure(): SharePointImportActivity $activity asked again for each import */
+    public function __construct(private \Closure $activity, private WorkerFactoryInterface $factory)
+    {
+    }
 
     public function run(?string $queue = null): int
     {
@@ -20,7 +23,7 @@ final class SharePointTemporalWorker
             ->withMaxConcurrentActivityExecutionSize(max(1, (int) env('TEMPORAL_SHAREPOINT_ACTIVITY_WORKERS', '4')))
             ->withMaxConcurrentWorkflowTaskExecutionSize(32));
         $worker->registerWorkflowTypes(SharePointImportWorkflow::class);
-        $worker->registerActivityImplementations($this->activity);
+        $worker->registerActivity(SharePointImportActivity::class, $this->activity);
         return $this->factory->run();
     }
 }

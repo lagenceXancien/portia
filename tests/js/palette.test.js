@@ -48,9 +48,11 @@ describe('⌘K and the recent projects (lot 7 of « Projets »)', () => {
       { object: 'image', id: 'i1', title: 'Affiche' },
       { object: 'preset', id: 'x1', title: 'A template' },
       { object: 'conversation', id: 'c1', title: '' },
-    ]).map((row) => [row.title, row.href])).toEqual([
-      ['Affiche', 'app/imagine/i1'],
-      ['Untitled', 'app/chat/c1'],
+      { object: 'conversation', id: 'c2', title: 'Fournisseurs', excerpt: '…retenu est Topinambour et fils' },
+    ]).map((row) => [row.title, row.sub, row.href])).toEqual([
+      ['Affiche', 'Image', 'app/imagine/i1'],
+      ['Untitled', 'Conversation', 'app/chat/c1'],
+      ['Fournisseurs', '…retenu est Topinambour et fils', 'app/chat/c2'],
     ]);
   });
 

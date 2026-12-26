@@ -11,8 +11,8 @@ use DOMNode;
 /**
  * An imported HTML page or Word file, as the editor's Markdown (r09): headings,
  * lists, tables, quotes, code, bold, italic, underline, strike, links and
- * highlights kept. The document readers give plain text, which is right for
- * search and the AI, but flattened every imported page into one block.
+ * highlights kept. The reader of Word files gives it to everyone (25/12): search,
+ * the AI, an imported page and the page of a file.
  */
 final class HtmlToMarkdown
 {
@@ -111,11 +111,20 @@ final class HtmlToMarkdown
                 if (!$cell instanceof DOMElement || !in_array(strtolower($cell->tagName), ['td', 'th'], true)) { continue; }
                 if ($index === 0 && strtolower($cell->tagName) === 'th') { $headings = true; }
                 $cells[] = str_replace('|', '\|', $this->text($cell));
+                // A cell over several columns: what follows stays under its own.
+                $over = min(50, (int) $cell->getAttribute('colspan')) - 1;
+                array_push($cells, ...array_fill(0, max(0, $over), ''));
             }
             if ($cells !== []) { $rows[] = $cells; }
         }
         if ($rows === []) { return ''; }
 
+        // A Word table has no heading cells: a first row all in bold is one.
+        $first = array_filter($rows[0], static fn (string $cell): bool => $cell !== '');
+        if (!$headings && count($rows) > 1 && $first !== [] && preg_grep('/^\*\*[^*]+\*\*$/', $first) === $first) {
+            $headings = true;
+            $rows[0] = array_map(static fn (string $cell): string => trim($cell, '*'), $rows[0]);
+        }
         $width = max(array_map('count', $rows));
         $pad = fn (array $row) => array_pad($row, $width, '');
         // Markdown needs a header row: an empty one says the table has no headings.

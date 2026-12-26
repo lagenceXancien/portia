@@ -73,6 +73,21 @@ pourquoi l'Agent OpenAI est passé sur Luna.
 - Une création de session coupée par le réseau attendait la limite de dix minutes.
 - Deux appels au fournisseur dans la même seconde faisaient croire le travail abandonné.
 
+## Le Chat sans Agent (25 décembre 2026)
+
+- Une réponse commencée est finie par le serveur, même page fermée ; la conversation rouverte la suit toutes les
+  trois secondes. Une conversation temporaire, elle, s'arrête avec sa page. « Arrêter » passe par
+  `POST /api/ai/conversations/{cid}/stop`, garde les mots déjà écrits et libère la conversation aussitôt.
+- Toutes les actions à valider d'un même tour sont demandées ensemble. Chacune reçoit sa décision et, pour un refus,
+  un motif facultatif ; elles partent en une seule réponse : `{"calls": {"<id>": {"decision", "reason"}}}`.
+  Une action coupée par un arrêt du serveur n'est jamais refaite.
+- Un document joint est nommé au modèle et se lit en entier, par pages de 30 000 caractères. Si son indexation est en
+  panne, le message part quand même.
+- Toutes les photos du dernier message qui en contient sont envoyées au modèle.
+- Un service relié qui a trop d'outils pour la demande : le modèle cherche ceux qui manquent
+  (`find_connector_tools`). Les mots d'une recherche web partent tels que le modèle les a choisis.
+- Un outil en panne : le modèle est invité à essayer autrement ; l'erreur technique reste dans le journal.
+
 ## Vérifications
 
 2 985 tests unitaires PHP et 731 tests front passent. `docs/openapi.json` et

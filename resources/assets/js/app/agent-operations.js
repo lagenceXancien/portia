@@ -10,9 +10,12 @@
  * de la conversation et le suivi des demandes. Ils divergeaient.
  */
 import { __, p__ } from '../base/translate';
+import { unbreak } from '../base/helpers';
 
-// Un fichier que l'Agent produit : là où il range ses livrables, ou redirigé par le shell.
-const PRODUCED_FILE = /(?:outputs\/|\/workspace\/|>\s*|save\(\s*['"])([^\s'"()]+\.[A-Za-z0-9]{2,5})\b/g;
+// What the person will know by its name: what it hands over (outputs/) and what they gave it (uploads/). Its scripts
+// and its test pictures (« x.py », « all.png ») say nothing to them (25/12).
+const HANDED_OVER = /outputs\/(?:([^'"\n]+?\.[A-Za-z0-9]{2,5})(?=['"])|([^\s'"()]+\.[A-Za-z0-9]{2,5})\b)/g;
+const KNOWN_FILE = /\/(?:outputs|uploads)\//;
 
 const fileName = path => String(path || '').split(/[\\/]/).pop();
 
@@ -24,22 +27,28 @@ const fileName = path => String(path || '').split(/[\\/]/).pop();
  * reste lisible dans le détail. Null quand l'outil n'est pas reconnu.
  */
 export function plainAction(name, args = {}) {
-    const path = fileName(args.file_path || args.path);
+    const file = String(args.file_path || args.path || '');
+    const path = KNOWN_FILE.test(file) ? fileName(file) : '';
     switch (name) {
         case 'bash': {
             const command = String(args.command || '');
             // Une lecture (cat, ls…) sans redirection n'écrit rien, même sous /workspace/ (recette 26/09).
             const reads = /^\s*(?:ls|find|cat|head|tail|wc|tree|pwd)\b/.test(command);
             if (reads && !/(?:^|[^2&])>\s*[^&\s]/.test(command)) return __('Look through its working files');
-            const produced = [...command.matchAll(PRODUCED_FILE)].map(match => fileName(match[1])).at(-1);
-            if (produced) return __('Create the file “:name”').replace(':name', produced);
+            const produced = [...command.matchAll(HANDED_OVER)].map(match => fileName(match[1] || match[2])).at(-1);
+            // Opened to be looked at, not written.
+            const checks = /\b(?:soffice|libreoffice|pdftoppm|pdftotext|pandoc)\b/.test(command) && !/\b(?:python3?|node)\b/.test(command);
+            if (produced) return (checks ? __('Check the file “:name”') : __('Create the file “:name”')).replace(':name', produced);
+            if (checks) return __('Read one of its files');
             if (/\b(?:pip3?|npm|apt(?:-get)?|brew)\s+install\b/.test(command)) return __('Install the tools it needs');
             if (/^\s*(?:ls|find|cat|head|tail|wc|tree|pwd)\b/.test(command)) return __('Look through its working files');
             return __('Run a step in its workspace');
         }
-        case 'write': return path ? __('Write the file “:name”').replace(':name', path) : __('Write a file');
-        case 'edit': return path ? __('Edit the file “:name”').replace(':name', path) : __('Edit a file');
-        case 'read': return path ? __('Read the file “:name”').replace(':name', path) : __('Read one of its files');
+        case 'write': return path ? __('Write the file “:name”').replace(':name', path) : __('Prepare its work');
+        case 'edit': return path ? __('Edit the file “:name”').replace(':name', path) : __('Prepare its work');
+        case 'read':
+            if (path) return __('Read the file “:name”').replace(':name', path);
+            return /\.(?:png|jpe?g|webp)$/i.test(file) ? __('Look at the result') : __('Read one of its files');
         case 'glob':
         case 'grep': return __('Search its working files');
         case 'web_fetch': {
@@ -48,6 +57,16 @@ export function plainAction(name, args = {}) {
             return host ? __('Read the page :site').replace(':site', host) : __('Read a web page');
         }
         case 'web_search': return args.query ? __('Search the web for “:query”').replace(':query', args.query) : __('Search the web');
+        // A change in Portia says itself what it does, in the person's words.
+        case 'write_in_portia':
+        case 'write_with_approval_in_portia': return unbreak(String(args.what || '').replace(/[\s.…]+$/, '')) || null;
+        // What it sets going besides its work (lot 6).
+        case 'entrust_to_agent': return args.agent ? __('Hand a job to “:agent”').replace(':agent', args.agent) : __('Hand a job to another Agent');
+        case 'propose_routine': return __('Propose the Routine “:name”').replace(':name', args.label || '');
+        case 'remind_person':
+            if (args.cancel) return __('Cancel a reminder');
+            return args.text ? __('Reminder: “:title”').replace(':title', args.text) : __('Read the reminders');
+        // What it keeps for the next time reads as it is: the person sees at once what will be remembered.
         default: return null;
     }
 }
@@ -55,6 +74,7 @@ export function plainAction(name, args = {}) {
 // Les réglages d'une génération se lisent dans la langue de la personne, pas par leur clé
 // (« model », « params · aspect ratio », « title », « work_folder » s'affichaient).
 const KEY_LABELS = {
+    agent: () => __('Agent'), task: () => __('Instructions'), budget_credits: () => __('Maximum budget, in credits'),
     model: () => __('Model'), prompt: () => __('Description'), description: () => __('Description'),
     title: () => __('Title'), document_title: () => __('Title'), doc_title: () => __('Title'),
     text: () => __('Text'), content: () => __('Content'), document_content: () => __('Content'), markdown: () => __('Content'),
@@ -67,7 +87,7 @@ const KEY_LABELS = {
     start_date: () => p__('label', 'Start date'), end_date: () => p__('label', 'End date'),
     assignee: () => __('Assignee'), assignee_name: () => __('Assignee'),
     priority: () => p__('label', 'Priority'), status: () => p__('label', 'Status'),
-    tags: () => __('Tags'), visibility: () => __('Visibility'),
+    tags: () => __('Tags'), visibility: () => __('Visibility'), scope: () => __('Shared with'),
     command: () => __('Command'), note: () => p__('label', 'Note'), notes: () => p__('label', 'Note'),
     aspect_ratio: () => __('Format'), duration: () => __('Duration'), resolution: () => __('Resolution'),
     negative_prompt: () => __('To avoid'), style: () => __('Style'), preset: () => __('Preset'),
@@ -89,13 +109,24 @@ const looksLikeMarkdown = (text) => {
         || /(^|\n)\|.+\|/.test(value);
 };
 // Une valeur se lit comme on la dit : 30 s plutôt que 30000 ms, oui plutôt que true.
-const STATUSES = { todo: () => __('To do'), in_progress: () => __('In progress'), done: () => __('Done') };
+const VALUES = {
+    status: { todo: () => __('To do'), in_progress: () => __('In progress'), done: () => __('Done'), active: () => p__('status', 'Active'), archived: () => __('Archived') },
+    priority: { low: () => p__('input-value', 'Minor'), normal: () => p__('input-value', 'Normal'), high: () => p__('input-value', 'Major'), urgent: () => p__('input-value', 'Urgent') },
+    type: { project: () => __('Project'), team: () => __('Team') },
+    scope: { project: () => __('Project'), team: () => __('Team') },
+};
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const readableValue = (key, value) => {
-    if (key === 'status' && STATUSES[value]) return STATUSES[value]();
-    // A day as the person writes it (essai 17/12: « 2027-01-29 »).
+    if (Object.hasOwn(VALUES[key] || {}, value)) return VALUES[key][value]();
+    // A day as the person writes it (essai 17/12: « 2027-01-29 »), and an hour on their clock (24/12: « T09:00:00Z »).
     const day = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (day) return new Date(+day[1], day[2] - 1, +day[3]).toLocaleDateString(document.documentElement.lang || undefined);
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(String(value)) && !Number.isNaN(Date.parse(value))) {
+        const moment = new Date(value);
+        // Midnight is how a day alone is written: « 28 décembre 2026 à 00:00 » (essai 25/12).
+        return moment.toLocaleString(document.documentElement.lang || undefined,
+            { dateStyle: 'long', ...(moment.getHours() || moment.getMinutes() ? { timeStyle: 'short' } : {}) });
+    }
     if (typeof value === 'boolean') return value ? __('Yes') : __('No');
     if (String(key).endsWith('_ms') && Number.isFinite(Number(value))) return __(':count s').replace(':count', Math.round(Number(value) / 1000));
     if (key === 'duration' && /^\d+(\.\d+)?$/.test(String(value))) return __(':count s').replace(':count', value);
@@ -187,7 +218,7 @@ export function readableKey(key) {
 }
 
 // Ce qui sert à la machine et ne dit rien à la personne qui autorise.
-const TECHNICAL_KEYS = new Set(['key', 'parent_key', 'voice_id', 'brief_override', 'media', 'output_format', 'rendering_speed', 'enable_safety_checker', 'sync_mode', 'num_images', 'seed', 'app', 'action', 'what', 'is_html', 'user_id']);
+const TECHNICAL_KEYS = new Set(['key', 'parent_key', 'voice_id', 'brief_override', 'media', 'output_format', 'rendering_speed', 'enable_safety_checker', 'sync_mode', 'num_images', 'seed', 'app', 'action', 'what', 'is_html', 'user_id', 'sort_order']);
 // Un conteneur dont le nom n'apporte rien : ses champs se lisent directement.
 const TRANSPARENT_KEYS = new Set(['blueprint', 'params', 'cinema', 'arguments']);
 const SOURCE_KEYS = { source_index: 'target', file_source_index: 'file' };
@@ -250,13 +281,25 @@ export function operationFields(operation) {
 
         // An internal number names nobody (essai 17/12: « assignee ids 019f50c7… »).
         if (value === null || value === undefined || value === '' || ID.test(String(value))
-            || (Array.isArray(value) && value.length && value.every(entry => ID.test(String(entry))))) {
+            || (Array.isArray(value) && value.every(entry => ID.test(String(entry))))) {
             return;
         }
 
         if (key !== null && COUNTED_KEYS.has(key)) {
             const count = Array.isArray(value) ? value.length : 1;
             if (count) rows.push({ key: path, value: String(count) });
+            return;
+        }
+
+        // A correction: each passage, and what takes its place.
+        if (key === 'edits' && Array.isArray(value)) {
+            value.forEach(edit => {
+                const [before, after] = [edit?.old_string, edit?.new_string].map(text => String(text ?? ''));
+                const added = before && after.startsWith(before) ? after.slice(before.length).trim() : '';
+                rows.push(...(added
+                    ? [{ key: p__('label', 'After'), value: before.trim().split('\n').at(-1), long: true }, { key: __('Add'), value: added, long: true }]
+                    : [{ key: __('Replace'), value: before, long: true }, { key: p__('label', 'By'), value: after || __('Nothing'), long: true }]));
+            });
             return;
         }
 
@@ -288,10 +331,10 @@ export function operationFields(operation) {
     if (call?.target) rows.push({ key: __('Item'), value: readableKey(call.target) });
     walk(call ? call.fields : operation.arguments || {}, '');
 
-    const isLong = (value) => value.length > 120 || value.includes('\n');
+    const isLong = row => row.long || row.value.length > 120 || row.value.includes('\n');
     const first = FIRST_KEYS.map(readableKey);
     const rank = row => {
-        const long = isLong(row.value);
+        const long = isLong(row);
         const idx = first.indexOf(row.key);
         if (idx !== -1 && !long) return idx;
         if (!long) return first.length;
@@ -303,7 +346,7 @@ export function operationFields(operation) {
     // and long Markdown/multi-paragraph content renders in a compact collapsible preview.
     return rows.sort((a, b) => rank(a) - rank(b))
         .map((row, index) => {
-            const long = isLong(row.value);
+            const long = isLong(row);
             const lines = row.value.split('\n').length;
             return {
                 ...row,
@@ -313,4 +356,10 @@ export function operationFields(operation) {
                 collapsible: long && (row.value.length > 260 || lines > 6),
             };
         });
+}
+
+/** Credits to propose for a work its budget stopped: what it lacks for one more turn (the server knows), and some more. */
+export function nextTranche(mission) {
+    const more = Math.max(450, (Number(mission?.committed_credits) || 0) * 0.25);
+    return Math.ceil(((Number(mission?.budget_missing) || 0) + more) / 50) * 50;
 }

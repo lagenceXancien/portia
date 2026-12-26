@@ -5,6 +5,7 @@ import { getHighlighter, normalizeHighlightLanguage } from '../base/highlight.js
 import { linkify } from 'remarkable/linkify';
 import katex from 'katex';
 import { __ } from '../base/translate.js';
+import { unbreak } from '../base/helpers.js';
 
 const hljs = getHighlighter();
 
@@ -399,13 +400,6 @@ function enhanceTables(root) {
     });
 }
 
-/** « 1 441 000 FCFA »: the spaces inside an amount, and before its unit, never break the line. */
-export function unbreakAmounts(text) {
-    return text
-        .replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, '$1\u00a0')
-        .replace(/(\d)[ \u202f](?=(?:F ?CFA|XOF|EUR|USD|€|\$|%)(?![\p{L}\p{N}]))/gu, '$1\u00a0');
-}
-
 /** A cell that holds a figure and nothing else, with or without its unit. */
 export function isFigure(text) {
     return /^[+\-−~≈]?\s*[€$]?\s*\d[\d\s.,]*(?:\s*(?:F ?CFA|XOF|EUR|USD|€|\$|%|[kM]€))?$/u.test(text.trim());
@@ -421,7 +415,7 @@ function keepAmountsWhole(root) {
     while (walker.nextNode()) {
         const node = walker.currentNode;
         if (!node.parentElement?.closest('code, pre, math')) {
-            const text = unbreakAmounts(node.data);
+            const text = unbreak(node.data);
             if (text !== node.data) node.data = text;
         }
     }

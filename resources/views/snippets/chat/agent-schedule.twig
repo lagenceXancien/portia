@@ -1,6 +1,6 @@
 {# Une routine proposée par le chat : coquille unifiée Claude Duet (`duet-ask-card`).
    Elle ne tourne qu'après « Activer » ; refusée, elle se replie en pilule grise + « Vous avez choisi … ». #}
-<div x-data="agentSchedule(group.part)" class="w-full" data-testid="agent-schedule-card">
+<div x-data="agentSchedule({{ part|default('group.part') }})" class="w-full" data-testid="agent-schedule-card">
 	{# Declined / cancelled state: exact Duet collapsed grey pill + centered receipt line. #}
 	<template x-if="proposal?.status === 'declined' || proposal?.status === 'cancelled'">
 		<div class="flex flex-col gap-1.5 w-full">

@@ -48,6 +48,28 @@ final class GenerationDurabilityTest extends TestCase
         }
     }
 
+    /** 25/12: leaving the page no longer stops an answer, so the person's stop has to reach it by itself. */
+    public function testAStopReachesTheAnswerUnderWayInThatConversationAlone(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $connection = $this->connection();
+        $this->createRunTable($connection);
+        $service = new GenerationRunService($this->entityManager($connection));
+        $stopped = Fixtures::conversation($workspace, $user);
+        $other = Fixtures::conversation($workspace, $user);
+        $run = $service->start($stopped, $workspace, $user, $this->uuid());
+        $beside = $service->start($other, $workspace, $user, $this->uuid());
+        self::assertTrue($service->heartbeat($run->id));
+
+        $service->stop((string) $stopped->getId());
+        self::assertFalse($service->heartbeat($run->id));
+        self::assertTrue($service->heartbeat($beside->id));
+
+        // Sent right after the stop, before the first answer has noticed.
+        $next = $service->start($stopped, $workspace, $user, $this->uuid());
+        self::assertTrue($service->heartbeat($next->id), 'the next answer is not stopped by it');
+    }
+
     public function testCreditReservationSettlesExactlyOnce(): void
     {
         [, $workspace] = Fixtures::userAndWorkspace();

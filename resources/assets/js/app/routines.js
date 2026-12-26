@@ -17,6 +17,8 @@ export function routinesView() {
     routinesTab: 'mine',
     agentRoutines: [],
     agentRoutinesLoading: true,
+    // What Portia will remind the person of (lot 6): said, never run.
+    reminders: [],
     routineBusy: false,
     routineDeleteTarget: null,
     // « Nouvelle routine » : le formulaire copié de Claude, ouvert à la place de la liste.
@@ -40,7 +42,7 @@ export function routinesView() {
     error: '',
 
     async init() {
-      await Promise.all([this.loadAgentRoutines(), this.loadRoutineTemplates()]);
+      await Promise.all([this.loadAgentRoutines(), this.loadRoutineTemplates(), this.loadReminders()]);
       if (this.initialProposalId) await this.openProposal(this.initialProposalId);
       const params = new URLSearchParams(globalThis.location?.search || '');
       // A link to one Agent routine (r06): the editor's « Edit », the e-mails.
@@ -109,6 +111,23 @@ export function routinesView() {
       } finally {
         this.agentRoutinesLoading = false;
       }
+    },
+
+    async loadReminders() {
+      try { this.reminders = (await agentApi.get('/missions/reminders')).data?.data || []; } catch { this.reminders = []; }
+    },
+
+    reminderWhen(reminder) {
+      const at = new Date(reminder.next_at * 1000).toLocaleString(document.documentElement.lang || undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const every = { day: __('Every day'), weekdays: __('Weekdays'), week: __('Every week'), month: __('Every month') }[reminder.repeat];
+      return [at, every, reminder.agent].filter(Boolean).join(' · ');
+    },
+
+    async cancelReminder(reminder) {
+      try {
+        await agentApi.post(`/missions/reminders/${reminder.id}/cancel`);
+        this.reminders = this.reminders.filter((row) => row.id !== reminder.id);
+      } catch (error) { globalThis.toast?.error(friendlyError(error)); }
     },
 
     /**

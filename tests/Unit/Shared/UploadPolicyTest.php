@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Shared;
 
+use AgentWork\Application\MissionUploads;
 use Laminas\Diactoros\Stream;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UploadedFileInterface;
@@ -11,6 +12,7 @@ use Shared\Infrastructure\Uploads\UploadKind;
 use Shared\Infrastructure\Uploads\UploadPolicy;
 use Shared\Infrastructure\Uploads\UploadValidationException;
 use Shared\Infrastructure\Uploads\ValidatedUpload;
+use ZipArchive;
 
 final class UploadPolicyTest extends TestCase
 {
@@ -46,6 +48,47 @@ final class UploadPolicyTest extends TestCase
         yield 'html' => ['payload.html', '<script>alert(1)</script>'];
         yield 'executable' => ['payload.exe', "MZ\x90\x00"];
         yield 'fake pdf' => ['report.pdf', 'not a pdf'];
+    }
+
+    /** @dataProvider officeFiles */
+    public function testTheChatTakesTheOfficeFilesAnAgentOpensWhenTheyAreWhatTheirNameSays(
+        string $extension,
+        string $part,
+        string $content,
+    ): void {
+        $archive = (string) tempnam(sys_get_temp_dir(), 'office');
+        $zip = new ZipArchive();
+        $zip->open($archive, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<Types/>');
+        $zip->addFromString($part, $content);
+        $zip->close();
+        $bytes = (string) file_get_contents($archive);
+        unlink($archive);
+
+        $policy = new UploadPolicy();
+        $taken = $policy->validate($this->upload('ventes.' . $extension, $bytes), UploadKind::CHAT);
+        self::assertSame($extension, $taken->extension);
+
+        $this->expectException(UploadValidationException::class);
+        $policy->validate($this->upload('ventes.docx', $bytes), UploadKind::CHAT);
+    }
+
+    /** @return iterable<string,array{string,string,string}> */
+    public static function officeFiles(): iterable
+    {
+        yield 'Excel' => ['xlsx', 'xl/workbook.xml', '<workbook/>'];
+        yield 'PowerPoint' => ['pptx', 'ppt/presentation.xml', '<presentation/>'];
+        yield 'OpenDocument' => ['ods', 'mimetype', 'application/vnd.oasis.opendocument.spreadsheet'];
+    }
+
+    /** The composer offers an Agent what both doors accept: with the first message, and while it works. */
+    public function testThePageOffersAnAgentOnlyWhatTheServerAccepts(): void
+    {
+        $page = (string) file_get_contents(__DIR__ . '/../../../resources/assets/js/app/chat.js');
+        self::assertSame(1, preg_match('/AGENT_TYPES = \[(.*?)\];/s', $page, $list));
+        preg_match_all("/'(?:\.|image\/)([a-z]+)'/", $list[1], $offered);
+        self::assertContains('xlsx', $offered[1]);
+        self::assertSame([], array_diff($offered[1], MissionUploads::FORMATS));
     }
 
     public function testRejectsDeclaredFileLargerThanPolicyBeforeReading(): void

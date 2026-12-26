@@ -51,7 +51,7 @@ class MessageResource implements JsonSerializable
         // not a reason to fail the whole response.
         foreach ($res->getLibraryItems() as $item) {
             match (true) {
-                // An image a person attaches shows as an attachment; one the answer made, as its card only (audit 22/12).
+                // An image a person attaches shows as an attachment; one the answer made, as its card only.
                 $item instanceof ImageEntity
                     && ($made || !$this->isAttachedImageItem($item, $fileIds)) =>
                 $items[] = new ImageResource($item),
@@ -137,6 +137,8 @@ class MessageResource implements JsonSerializable
             'agent' => self::agentView($res->getMeta('agent')),
             'speaker' => self::speakerView($res->getMeta('speaker')),
             'deliverables' => self::deliverablesView($res->getMeta('deliverables')),
+            // The Agent the person wrote to: reopened, the conversation goes on with it.
+            'agent_id' => $res->getMeta('agent_request')['agent_id'] ?? null,
             'process_handoff' => (bool) $res->getMeta('process_handoff'),
             'process_user_action' => (bool) ($res->getMeta('process_user_action') || $res->getMeta('process_choice_turn')),
             'timeline_event' => (bool) $res->getMeta('timeline_event'),

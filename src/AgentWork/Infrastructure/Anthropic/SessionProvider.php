@@ -11,8 +11,12 @@ final class SessionProvider implements SessionProviderInterface
     public function stopped(string $id): bool
     {
         $s = $this->session($id);
-        return in_array($s['status'] ?? '', ['idle', 'terminated'], true)
-            && (EventHistory::stopReason(iterator_to_array($this->client->pages('/sessions/' . ManagedAgentsClient::id($id) . '/events', ['order' => 'asc']), false))['type'] ?? '') !== 'requires_action';
+        if (!in_array($s['status'] ?? '', ['idle', 'terminated'], true)) {
+            return false;
+        }
+        $reason = EventHistory::stopReason([EventHistory::lastStop($this->client, $id)]);
+
+        return ($reason['type'] ?? '') !== 'requires_action';
     }
     public function interrupt(string $id, string $key): void
     {

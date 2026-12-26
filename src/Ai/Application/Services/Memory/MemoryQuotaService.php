@@ -68,6 +68,7 @@ class MemoryQuotaService
             ->filterByWorkspace($workspace)
             ->filterByUser($user, Visibility::PRIVATE)
             ->filterByType(ItemType::MEMORY)
+            ->excludeMetaKey('memory_agent')
             ->count();
 
         return new MemoryUsage($used, $this->limitFor($workspace));

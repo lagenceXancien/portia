@@ -1,9 +1,10 @@
 {# Where the next message goes while an Agent works (26/09): one compact
    control. Shown under the bar once something is typed, or in the queue's
-   header when there is a queue. Takes composer_testid. #}
+   header when there is a queue. « Interrupt » (23/12): it leaves what it is
+   doing and follows the message at once. Takes composer_testid. #}
 <template x-if="agentWorking && !resumingMessageId">
 	<div class="relative shrink-0" data-testid="{{ composer_testid }}-route" @click.outside="routeOpen = false"
-		x-data="{ routeOpen: false, routes: { queue: {{ __('After the work')|json_encode|e('html_attr') }}, agent: {{ __('Tell the Agent')|json_encode|e('html_attr') }}, chat: {{ __('Chat')|json_encode|e('html_attr') }} } }">
+		x-data="{ routeOpen: false, routes: { agent: {{ __('Tell the Agent')|json_encode|e('html_attr') }}, interrupt: {{ __('Interrupt the Agent')|json_encode|e('html_attr') }}, queue: {{ __('After the work')|json_encode|e('html_attr') }}, chat: {{ __('Chat')|json_encode|e('html_attr') }} } }">
 		<button type="button" class="flex items-center gap-1 px-2 h-7 text-xs font-medium rounded-lg transition-colors duration-150 text-content/85 hover:bg-intermediate hover:text-content" @click="routeOpen = !routeOpen" :aria-expanded="routeOpen.toString()" aria-haspopup="menu"
 			x-tooltip.raw="{{ __('Your next message') }}" :aria-label="{{ __('Your next message')|json_encode|e('html_attr') }} + ' : ' + routes[composerRoute]">
 			<i class="ti ti-corner-down-right" aria-hidden="true"></i><span x-text="routes[composerRoute]"></span><i class="ti ti-chevron-down" aria-hidden="true"></i>
@@ -11,7 +12,7 @@
 		<div class="w-max min-w-56 menu menu-tr" :data-open="routeOpen ? '' : null" role="menu">
 			<ul>
 				<template x-for="(label, key) in routes" :key="key">
-					<li><button type="button" class="menu-item" role="menuitemradio" :aria-checked="(composerRoute === key).toString()" @click="composerRoute = key; routeOpen = false">
+					<li x-show="key !== 'interrupt' || listeningThread?.canPause?.()"><button type="button" class="menu-item" role="menuitemradio" :aria-checked="(composerRoute === key).toString()" @click="composerRoute = key; routeOpen = false; $nextTick(() => $refs.prompt?.focus())">
 						<i class="ti" :class="composerRoute === key ? 'ti-check' : 'invisible ti-check'" aria-hidden="true"></i><span class="whitespace-nowrap" x-text="label"></span>
 					</button></li>
 				</template>
