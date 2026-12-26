@@ -585,13 +585,14 @@ final class MissionService
     /**
      * The credits to add for a work stopped by its budget to go on by at least one turn (audit 22/12: 10 credits were
      * added blind, and it stopped again six seconds later). Null when the rate is unknown.
-     * ponytail: one turn is taken at 20 cents, the most Profile::budget keeps aside for one; measure it if works still stop at once.
+     * ponytail: one turn is taken at 20 cents, the most Profile::budget keeps aside for one;
+     * measure it if works still stop at once.
      */
-    public static function missing(array $p): ?int
+    private static function missing(array $payload): ?int
     {
-        $rate = (float) ($p['configuration']['profile']['credits']['credits_per_usd'] ?? 0);
-        if ($rate <= 0) { return null; }
-        return (int) max(1, ceil($rate * 0.2 / 0.75 - ((float) ($p['credit_cap'] ?? 0) - self::committed($p))));
+        $rate = (float) ($payload['configuration']['profile']['credits']['credits_per_usd'] ?? 0);
+        $left = (float) ($payload['credit_cap'] ?? 0) - self::committed($payload);
+        return $rate <= 0 ? null : (int) max(1, ceil($rate * 0.2 / 0.75 - $left));
     }
 
     public static function publicView(array $mission, ?string $userId = null): array
@@ -613,7 +614,8 @@ final class MissionService
             // Ce qui est déjà engagé (réflexion et générations), comme MissionMedia::budget : l'ajout
             // à l'aveugle laissait le travail bloqué juste après, faute de savoir combien il manquait (26/09).
             'committed_credits' => self::committed($p),
-            'budget_missing' => ($p['execution_status'] ?? $mission['status']) === 'waiting_budget' ? self::missing($p) : null,
+            'budget_missing' => ($p['execution_status'] ?? $mission['status']) === 'waiting_budget'
+                ? self::missing($p) : null,
             'authorization_mode' => $p['authorization_mode'] ?? AuthorizationMode::DEFAULT,
             'context_left' => $p['context_left'] ?? null,
             'observed_credits' => $p['observed_credits'], 'charged_credits' => $p['charged_credits'],

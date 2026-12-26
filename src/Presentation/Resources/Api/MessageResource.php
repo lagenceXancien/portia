@@ -51,7 +51,8 @@ class MessageResource implements JsonSerializable
         // not a reason to fail the whole response.
         foreach ($res->getLibraryItems() as $item) {
             match (true) {
-                // An image a person attaches shows as an attachment; one the answer made, as its card only (audit 22/12).
+                // An image a person attaches shows as an attachment;
+                // one the answer made, as its card only (audit 22/12).
                 $item instanceof ImageEntity
                     && ($made || !$this->isAttachedImageItem($item, $fileIds)) =>
                 $items[] = new ImageResource($item),

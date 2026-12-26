@@ -112,7 +112,7 @@ class ProcessRuns
             'phases' => (array) ($process['phases'] ?? []),
             'working_days' => ($process['working_days'] ?? false) === true,
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
-            'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
+            'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone, false),
             'alone' => $alone,
         ] + ($agentsAs === $launcher ? [] : ['agents_as' => (string) $agentsAs->getId()])
             + ($conversationId === '' ? [] : ['conversation_id' => $conversationId]);
@@ -745,7 +745,8 @@ class ProcessRuns
                 array_map('strval', (array) ($node['config']['options'] ?? [])),
                 static fn (string $o): bool => trim($o) !== '',
             ));
-            // The accent goes to the answer already known or concluded, to none otherwise (audit 22/12: always the first).
+            // The accent goes to the answer already known or concluded, to none otherwise
+            // (audit 22/12: always the first).
             $suggested = self::answeredOption($options, $answers) ?? $composed['option'] ?? null;
             $items = [];
             foreach (array_slice($options, 0, 4) as $optIdx => $optLabel) {
@@ -786,7 +787,15 @@ class ProcessRuns
         $edges = (array) ($payload['edges'] ?? []);
         $launcherId = (string) $launcher->getId();
 
-        $buildHumanStepContext = function (string $nodeId, array $node, array $step) use ($run, $launcherId, $knownAnswers): array {
+        $buildHumanStepContext = function (
+            string $nodeId,
+            array $node,
+            array $step
+        ) use (
+            $run,
+            $launcherId,
+            $knownAnswers
+        ): array {
             $type = (string) ($node['type'] ?? '');
             $label = trim((string) ($node['label'] ?? ''));
             $assignees = array_map('strval', (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null])));
@@ -875,7 +884,10 @@ class ProcessRuns
                 $items = [
                     [
                         'id' => 'fu-cli-yes-' . substr(sha1($nodeId), 0, 6),
-                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Answer: yes')),
+                        'label' => $this->steps->localized(
+                            $launcher,
+                            static fn (): string => p__('button', 'Answer: yes')
+                        ),
                         'kind' => 'process_client',
                         'run_id' => $runId,
                         'node_id' => $nodeId,
@@ -885,7 +897,10 @@ class ProcessRuns
                     ],
                     [
                         'id' => 'fu-cli-chg-' . substr(sha1($nodeId), 0, 6),
-                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Answer: changes asked')),
+                        'label' => $this->steps->localized(
+                            $launcher,
+                            static fn (): string => p__('button', 'Answer: changes asked')
+                        ),
                         'kind' => 'process_client',
                         'run_id' => $runId,
                         'node_id' => $nodeId,
@@ -897,7 +912,10 @@ class ProcessRuns
                 if ($canRefuse) {
                     $items[] = [
                         'id' => 'fu-cli-no-' . substr(sha1($nodeId), 0, 6),
-                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Answer: no')),
+                        'label' => $this->steps->localized(
+                            $launcher,
+                            static fn (): string => p__('button', 'Answer: no')
+                        ),
                         'kind' => 'process_client',
                         'run_id' => $runId,
                         'node_id' => $nodeId,
@@ -1020,8 +1038,9 @@ class ProcessRuns
             // with a natural colleague message + localized Claude Artifact deliverable card!
             if ($doneType === 'agent' && !empty($doneStep['mission_id'])) {
                 $mark($doneKey);
-                // Its own card already holds its answer and its files (audit 22/12): signed a second time, the Agent gave
-                // two opinions and every document came twice. What follows is said once, by Portia, below.
+                // Its own card already holds its answer and its files (audit 22/12): signed a second time,
+                // the Agent gave two opinions and every document came twice.
+                // What follows is said once, by Portia, below.
                 $report = $this->steps->missionReport($workspaceId, (string) $doneStep['mission_id'], $launcher);
                 if (isset($known['agent:' . $doneStep['mission_id']])) {
                     $lastStep += array_filter(['report_summary' => $report['summary'] ?? '']);
@@ -1098,7 +1117,14 @@ class ProcessRuns
                     ] + $bundledContext, $launcher);
 
                     if ($bundledChoice !== null) {
-                        $agentFollowUps = $buildChoiceFollowUps($bundledChoice[0], $bundledChoice[1], (string) $run['id'], $folderId, $composed);
+                        [$choiceId, $choiceNode] = $bundledChoice;
+                        $agentFollowUps = $buildChoiceFollowUps(
+                            $choiceId,
+                            $choiceNode,
+                            (string) $run['id'],
+                            $folderId,
+                            $composed
+                        );
                     }
                     if ($bundledTaskInfo !== null) {
                         $agentFollowUps = $buildHumanStepFollowUps(
@@ -1260,7 +1286,13 @@ class ProcessRuns
                             ));
                             $messagesToPost[] = [
                                 'text' => $composed['message'] ?? $fallback,
-                                'followUps' => $buildChoiceFollowUps((string) $nodeId, $node, (string) $run['id'], $folderId, $composed),
+                                'followUps' => $buildChoiceFollowUps(
+                                    (string) $nodeId,
+                                    $node,
+                                    (string) $run['id'],
+                                    $folderId,
+                                    $composed
+                                ),
                                 'deliverables' => [],
                                 'speaker' => null,
                             ];
@@ -1320,7 +1352,10 @@ class ProcessRuns
     private static function answeredOption(array $options, array $answers): ?int
     {
         $given = array_diff(
-            array_map(static fn (mixed $value): string => ProcessTags::plain((string) $value), array_column($answers, 'value')),
+            array_map(
+                static fn (mixed $value): string => ProcessTags::plain((string) $value),
+                array_column($answers, 'value')
+            ),
             ['', 'oui', 'non', 'yes', 'no'],
         );
         $matching = array_keys(array_intersect(array_map(ProcessTags::plain(...), $options), $given));
@@ -1372,7 +1407,7 @@ class ProcessRuns
     /** Public validator for launch answers (reused by ProcessWebhookService before creating target projects). */
     public static function validateAnswers(array $questions, array $answers, bool $byHand = true): array
     {
-        return self::answered($questions, $answers, $byHand);
+        return self::answered($questions, $answers, $byHand, false);
     }
 
     /**
@@ -1381,7 +1416,7 @@ class ProcessRuns
      *
      * @return list<array{label: string, type: string, value: string}>
      */
-    private static function answered(array $questions, array $answers, bool $byHand, bool $launched = false): array
+    private static function answered(array $questions, array $answers, bool $byHand, bool $launched): array
     {
         $given = [];
         foreach ($answers as $label => $value) {
@@ -1659,7 +1694,10 @@ class ProcessRuns
             }
             $due = trim((string) ($row['due'] ?? ''));
             if ($due !== '') {
-                if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $due, $day) !== 1 || !checkdate((int) $day[2], (int) $day[3], (int) $day[1])) {
+                if (
+                    preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $due, $day) !== 1
+                    || !checkdate((int) $day[2], (int) $day[3], (int) $day[1])
+                ) {
                     throw new ValidationException(__('Choose a valid date.'), 'tasks');
                 }
                 // Noon: the same day whatever the reader's time zone.
@@ -2675,7 +2713,8 @@ class ProcessRuns
             'process_id' => $payload['process_id'], 'folder_id' => $payload['folder_id'],
             'task_folder_id' => $payload['task_folder_id'], 'launcher_id' => $payload['launcher_id'],
             'nodes' => array_values(array_map(
-                // « expects »: the way an « If » still ahead will take, so the ways left out are not shown as to come.
+                // « expects »: the way an « If » still ahead will take,
+                // so the ways left out are not shown as to come.
                 static fn (array $node): array => ProcessSteps::filled($node, (array) ($payload['answers'] ?? []))
                     + array_filter(['expects' => ProcessSteps::foreseen($node, (array) ($payload['answers'] ?? []))]),
                 $payload['nodes'],

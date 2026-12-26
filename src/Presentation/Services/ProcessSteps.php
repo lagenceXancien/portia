@@ -330,7 +330,8 @@ class ProcessSteps
             return null;
         }
         foreach ($answers as $answer) {
-            $asked = ProcessTags::key((string) $answer['label']) === ProcessTags::key((string) $node['config']['question']);
+            $question = ProcessTags::key((string) $node['config']['question']);
+            $asked = ProcessTags::key((string) $answer['label']) === $question;
             if ($asked && trim((string) $answer['value']) !== '') {
                 return self::decided($node['config'], $answers);
             }
@@ -1148,7 +1149,8 @@ class ProcessSteps
             $step = (array) ($steps[(string) ($entry['node'] ?? '')] ?? []);
             $ids = array_filter([(string) ($step['document_id'] ?? '')]);
             if ((string) ($step['mission_id'] ?? '') !== '') {
-                foreach ($this->store->all('artifact', (string) $run['workspace_id'], (string) $step['mission_id']) as $artifact) {
+                $workspaceId = (string) $run['workspace_id'];
+                foreach ($this->store->all('artifact', $workspaceId, (string) $step['mission_id']) as $artifact) {
                     $ids[] = (string) ($artifact['payload']['document_id'] ?? '');
                 }
             }

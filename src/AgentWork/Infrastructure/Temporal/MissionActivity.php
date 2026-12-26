@@ -19,7 +19,8 @@ final class MissionActivity implements MissionActivityInterface
         if ($this->tick($runId)) { return 0; }
         $run = $this->store->get($runId);
         $mission = $this->store->get($run['parent_id']);
-        return self::delayFor((string) ($mission['status'] ?? ''), $pollSeconds, time() - (int) ($mission['payload']['waiting_since'] ?? 0));
+        $waited = time() - (int) ($mission['payload']['waiting_since'] ?? 0);
+        return self::delayFor((string) ($mission['status'] ?? ''), $pollSeconds, $waited);
     }
 
     /**

@@ -41,9 +41,11 @@ class ToolCollection implements IteratorAggregate
         . 'Do not look for a way round it. Never do it in another application through one of '
         . 'the workspace\'s connections unless the person named that application. Always answer in the language the person '
         . 'wrote in. '
-        . 'HOW YOU SAY IT: write for someone who has never written code. Never mention an API, a route, an endpoint, a request, '
-        . 'a payload, an identifier or a tool\'s name, unless the person is asking about programming: say what it changes for them. '
-        . 'Cards and documents show themselves in the conversation: never say where they are (above, below), nor describe their buttons.';
+        . 'HOW YOU SAY IT: write for someone who has never written code. '
+        . 'Never mention an API, a route, an endpoint, a request, a payload, an identifier or a tool\'s name, '
+        . 'unless the person is asking about programming: say what it changes for them. '
+        . 'Cards and documents show themselves in the conversation: '
+        . 'never say where they are (above, below), nor describe their buttons.';
 
     /**
      * Recette 12/12: asked « which documents does project X hold? » outside a project, the Chat

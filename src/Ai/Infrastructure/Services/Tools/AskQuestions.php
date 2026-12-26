@@ -92,17 +92,13 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                             ],
                             'multiple' => [
                                 'type' => 'boolean',
-                                'description' => 'True if the user may pick '
-                                    . 'more than one answer, because the '
-                                    . 'options genuinely combine. False when '
-                                    . 'the options are mutually exclusive.',
+                                'description' => 'True if the user may pick more than one answer, because the '
+                                    . 'options genuinely combine. False when the options are mutually exclusive.',
                             ],
                             'allow_other' => [
                                 'type' => 'boolean',
-                                'description' => 'True to offer a free-form '
-                                    . '"Something else" answer alongside the '
-                                    . 'options. False only when the options '
-                                    . 'are genuinely exhaustive.',
+                                'description' => 'True to offer a free-form "Something else" answer alongside the '
+                                    . 'options. False only when the options are genuinely exhaustive.',
                             ],
                             'type' => [
                                 'type' => 'string',
@@ -126,11 +122,9 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
                                         ],
                                         'description' => [
                                             'type' => 'string',
-                                            'description' => 'One short line '
-                                                . 'under the label spelling '
+                                            'description' => 'One short line under the label spelling '
                                                 . 'out what picking it means. '
-                                                . 'Include it whenever it adds '
-                                                . 'real information.',
+                                                . 'Include it whenever it adds real information.',
                                         ],
                                         // e16: the person decides faster when the agent says which it would pick.
                                         'recommended' => [

@@ -64,7 +64,8 @@ final class MissionDeliverableSharing
     /** The first words of a document, for its card: its own, not its author's message (audit 22/12). */
     public static function excerpt(string $content): string
     {
-        $plain = preg_replace(['/^[\s|:-]+$/m', '/[#*`>\[\]|]+/', '/\s+/u'], ['', ' ', ' '], strip_tags(mb_substr($content, 0, 4000)));
+        $start = strip_tags(mb_substr($content, 0, 4000));
+        $plain = preg_replace(['/^[\s|:-]+$/m', '/[#*`>\[\]|]+/', '/\s+/u'], ['', ' ', ' '], $start);
         return mb_substr(trim((string) $plain), 0, 160);
     }
 

@@ -203,7 +203,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         if ($this->schedules) {
             $static[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead '
                 . '(write first_run in the person\'s local time using the current UTC timestamp given in the turn context). '
-                . 'It only prepares the automation: say in one sentence what it will do and that nothing runs until they agree. '
+                . 'It only prepares the automation: say in one sentence what it will do '
+                . 'and that nothing runs until they agree. '
                 // The sentence stays when the card is refused: a button named there no longer exists (audit, 22/12).
                 . 'Never name the card\'s buttons nor say where the card is. '
                 . 'Each run never spends more than its budget: when the person gives an amount in credits per run, pass it as budget_credits.';
