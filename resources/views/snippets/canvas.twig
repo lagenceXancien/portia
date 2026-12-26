@@ -69,7 +69,7 @@
 			</template>
 
 			{# Consolidated Duet `⋯` actions menu (Copy, Edit, Open in editor, Download formats & templates) #}
-			<div class="relative" x-show="!isProcessing && !pageOpen" @click.outside="menuOpen = false">
+			<div class="relative" x-show="!isProcessing && !pageOpen" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 				<button type="button"
 					class="flex size-7 items-center justify-center rounded-lg transition-colors text-content-dimmed hover:bg-chat-ink-5 hover:text-content cursor-pointer"
 					data-testid="canvas-more-menu"

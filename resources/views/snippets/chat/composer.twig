@@ -51,7 +51,7 @@
 						<span class="min-w-0 truncate grow" x-text="item.text" x-tooltip="item.text"></span>
 						<span class="badge badge-alert shrink-0" x-show="item.commandKey">{{ __('Agent · sending to check') }}</span>
 						<span class="badge badge-alert shrink-0" x-show="item.chatKey">{{ __('Chat · sending to check') }}</span>
-						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
+						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey" x-text="agentWorking ? '{{ __('Chat after the work')|e('js') }}' : '{{ __('Leaves after this answer')|e('js') }}'"></span>
 						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
 							<button type="button" class="{{ composer_icon_button }}" @click="sendQueuedNow(item)" :aria-label="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'" x-tooltip="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'"><i class="ti ti-corner-down-left"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="editQueued(item)" x-tooltip.raw="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>
@@ -143,7 +143,7 @@
 			<template x-if="!recording && mentionMatches().length">
 				<div class="relative -mb-2 w-full h-0">
 					<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-						<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
+						<div class="px-2.5 pt-1.5 pb-1 text-xs font-medium text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
 						<ul>
 							<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
 								<li>
@@ -388,17 +388,6 @@
 								</button>
 							</li>
 
-							{% if header_model_controls|default(false) %}
-							<template x-if="adapter">
-								<li>
-									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-plus-model" @click="panel = null; $dispatch('chat-open-model-menu')">
-										<i class="ti ti-sparkles" aria-hidden="true"></i>
-										<span class="whitespace-nowrap">{{ __('Model') }}</span>
-										<span class="ms-auto max-w-28 text-xs truncate text-content-dimmed" x-text="adapter.model.name"></span>
-									</button>
-								</li>
-							</template>
-							{% endif %}
 						</ul>
 					</div>
 
@@ -496,7 +485,7 @@
 							@input="prompt = $event.target.value; mentionIndex = 0"
 							@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
 							@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
-							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (quote ? `{{ __('Reply to this message')|e('html_attr') }}` : ($data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`))))))"
+							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (quote ? `{{ __('Reply to this message')|e('html_attr') }}` : ($data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|e('html_attr') }}`.replace(':name', $data.selectedAgent?.()?.name || '{{ option.site.name|default('Avatawork')|e('js')|e('html_attr') }}')))))))"
 							:disabled="isRecording || !canContinueConversation"
 							@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 							@paste="paste"></x-composer-input>
@@ -617,7 +606,7 @@
 								<template x-for="(m, i) in featuredAdapters()" :key="m.key + '-' + m.model.key">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-											<span class="truncate" x-text="m.model.name"></span>
+											<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 											<template x-if="m.model.key === config.model">
 												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 											</template>
@@ -658,7 +647,7 @@
 								<template x-for="m in moreAdapters()" :key="m.key + '-' + m.model.key">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; chooseAdapter(m)">
-											<span class="truncate" x-text="m.model.name"></span>
+											<span class="flex flex-col min-w-0"><span class="truncate" x-text="m.model.name"></span><span class="text-xs whitespace-normal line-clamp-2 text-content-dimmed" x-show="m.model.description" x-text="m.model.description"></span></span>
 											<template x-if="m.model.key === config.model">
 												<span class="shrink-0 px-1.5 rounded-md text-xs bg-line-dimmed text-content-dimmed">{{ __('Default') }}</span>
 											</template>

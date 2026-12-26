@@ -168,6 +168,7 @@ export function markdownToHtml(text, animate = false, scope = '') {
     sanitizeRenderedMarkdown(elem);
     enhanceTaskLists(elem);
     enhanceTables(elem);
+    keepAmountsWhole(elem);
     scopeFootnotes(elem, scope);
     labelFootnoteBackrefs(elem);
 
@@ -395,6 +396,45 @@ function enhanceTables(root) {
         scroll.appendChild(table);
         card.appendChild(bar);
         card.appendChild(scroll);
+    });
+}
+
+/** « 1 441 000 FCFA »: the spaces inside an amount, and before its unit, never break the line. */
+export function unbreakAmounts(text) {
+    return text
+        .replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, '$1\u00a0')
+        .replace(/(\d)[ \u202f](?=(?:F ?CFA|XOF|EUR|USD|€|\$|%)(?![\p{L}\p{N}]))/gu, '$1\u00a0');
+}
+
+/** A cell that holds a figure and nothing else, with or without its unit. */
+export function isFigure(text) {
+    return /^[+\-−~≈]?\s*[€$]?\s*\d[\d\s.,]*(?:\s*(?:F ?CFA|XOF|EUR|USD|€|\$|%|[kM]€))?$/u.test(text.trim());
+}
+
+/**
+ * Keep amounts on one line, and line up the columns of figures on their last
+ * digit so that they compare at a glance. The first column names the rows, and
+ * a column the author aligned stays as it is.
+ */
+function keepAmountsWhole(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.parentElement?.closest('code, pre, math')) {
+            const text = unbreakAmounts(node.data);
+            if (text !== node.data) node.data = text;
+        }
+    }
+
+    root.querySelectorAll('table').forEach((table) => {
+        const rows = [...table.querySelectorAll('tbody tr')];
+        [...table.querySelectorAll('thead th')].forEach((head, column) => {
+            const cells = rows.map((row) => row.children[column]).filter(Boolean);
+            const filled = cells.filter((cell) => !['', '-', '–', '—'].includes(cell.textContent.trim()));
+            if (column > 0 && !head.style.textAlign && filled.length && filled.every((cell) => isFigure(cell.textContent))) {
+                [head, ...cells].forEach((cell) => cell.classList.add('duet-figure'));
+            }
+        });
     });
 }
 

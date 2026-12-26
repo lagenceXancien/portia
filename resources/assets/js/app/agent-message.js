@@ -106,6 +106,20 @@ export function agentStepSegments(steps = [], creations = []) {
     return segments;
 }
 
+/** A message as it reads, for « Replying to: »: its words on one line, without the Markdown signs. */
+export function quoteText(markdown) {
+    return String(markdown || '')
+        .replace(/^\s*```.*$/gm, '')
+        .replace(/^\s*\|?[\s:|-]*-{3,}[\s:|-]*$/gm, '')
+        .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?)/gm, '')
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)(.*?)\1/g, '$2')
+        .replace(/(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])/g, '$1')
+        .replace(/\s*\|\s*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 /**
  * Merge consecutive activity groups (e.g. two reasoning blocks that became adjacent once
  * call_agent moved after the Chat's intro text) and drop empty finished reasoning rows.
@@ -188,6 +202,7 @@ export function agentMessageFiles(artifacts = []) {
         name: artifact.path?.split('/').pop() || '',
         extension: artifact.path?.split('.').pop() || '',
         documentId: artifact.document_id || null,
+        ...(artifact.excerpt ? { excerpt: artifact.excerpt } : {}),
         canvasArtifactId: artifact.canvas_artifact_id || null,
         canvasVersion: artifact.canvas_version || null,
         libraryItemId: artifact.library_item_id || null,

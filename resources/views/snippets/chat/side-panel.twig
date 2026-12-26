@@ -29,9 +29,9 @@
 			@click="openPanel('{{ key }}')">
 			<span>{{ label }}</span>
 			{% if key == 'work' %}
-				<span class="inline-flex items-center gap-1 text-[11px] font-medium text-duet-waiting" x-show="$store.waiting?.agents?.length > 0" x-cloak>
+				<span class="inline-flex items-center gap-1 text-[11px] font-medium text-duet-waiting" x-show="$store.waiting?.attention() > 0" x-cloak>
 					<span class="rounded-full size-1.5 bg-duet-waiting shrink-0" aria-hidden="true"></span>
-					<span class="tabular-nums" x-text="$store.waiting?.agents?.length"></span>
+					<span class="tabular-nums" x-text="$store.waiting?.attention()"></span>
 				</span>
 			{% elseif key == 'routines' %}
 				<span class="text-[11px] tabular-nums text-content-dimmed" x-show="panelAutomationsLoaded && panelAutomations.length > 0" x-cloak x-text="panelAutomations.length"></span>
@@ -44,7 +44,7 @@
 <div class="flex flex-col min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4 pt-0.5">
 {# Duet serene flat task rows: 20px SVG status ring + title + coloured status line + crisp 28px secondary CTA. #}
 {% macro agentRow(kind) %}
-	<a :href="href(row)" class="chat-pane-row"{{ kind == 'yours' ? ' data-yours' : '' }}>
+	<a :href="href(row)" @click="if (focusRow(row)) { $event.preventDefault(); }" class="chat-pane-row"{{ kind == 'yours' ? ' data-yours' : '' }}>
 		{% if kind == 'yours' %}
 			{% include "snippets/icons/duet-status-ring.twig" with { status: 'waiting', size: 20 } only %}
 		{% elseif kind == 'busy' %}
@@ -69,14 +69,27 @@
 		{% else %}
 			<span class="text-xs text-content-dimmed shrink-0 tabular-nums"
 				x-show="credits(row) > 0 || cap(row)"
-				:title="`${cap(row) ? credits(row) + ' / ' + cap(row) : credits(row)} {{ __('credits')|e('html_attr') }}`"
-				x-text="cap(row) ? credits(row) + '/' + cap(row) : credits(row)"></span>
+				x-text="creditsText(row)"></span>
 		{% endif %}
+	</a>
+{% endmacro %}
+{# A task opens in the task card, beside the conversation, with Back to this list; a late one is red, as in « My tasks ». #}
+{% macro taskRow() %}
+	<a :href="taskHref(task)" class="chat-pane-row"
+		@click.prevent="window.dispatchEvent(new CustomEvent('task-open', { detail: { id: task.id, task, returnPane: 'work' } }))">
+		{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "(late(task) || task.metadata?.process_kind === 'incident') ? 'blocked' : (awaits(task) ? 'waiting' : 'review')", size: 20 } only %}
+		<span class="min-w-0 grow">
+			<span class="block text-[13.5px] leading-[18px] font-medium truncate text-content" x-text="task.title"></span>
+			<span class="block text-[12.5px] leading-[17px] truncate text-content-dimmed mt-0.5">
+				<span x-show="late(task)" class="font-medium text-failure">{{ __('Late') }} · </span><span x-show="awaits(task)" class="font-medium" :class="task.metadata?.process_kind === 'incident' ? 'text-failure' : 'text-duet-waiting'" x-text="(task.metadata?.process_kind === 'incident' ? '{{ __('Incident')|e('js') }}' : '{{ __('Response needed')|e('js') }}') + (taskMeta(task) ? ' · ' : '')"></span><span x-text="taskMeta(task)"></span>
+			</span>
+		</span>
 	</a>
 {% endmacro %}
 {% import _self as agentsUi %}
 <div class="flex flex-col gap-2.5 pb-4" x-show="panelTab === 'work' && !isAgentFocused && !focusedProcess" x-cloak
-	x-data="agentsAtWork" x-effect="if (panelTab === 'work' && panelOpen()) { load(); }" @task-changed.window="loaded && load()" data-testid="agents-at-work">
+	x-data="agentsAtWork" x-effect="if (panelTab === 'work' && panelOpen()) { $nextTick(() => load()); }" @task-changed.window="loaded && load()"
+	@process-run-updated.window="loaded && load()" @process-thread-sync.window="loaded && load()" data-testid="agents-at-work">
 	{# Crisp Duet loading skeleton while initial tasks/missions load so the drawer never appears blank. #}
 	<template x-if="!loaded">
 		<div class="flex flex-col gap-2 pt-1" aria-busy="true" data-testid="work-loading-skeleton">
@@ -92,38 +105,32 @@
 			</template>
 		</div>
 	</template>
-	<template x-if="yours().length">
-		<details open class="chat-pane-group">
-			<summary>{{ __('Your turn') }} <span class="font-normal tabular-nums" x-text="'· ' + yours().length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
-			<div class="flex flex-col gap-0.5 mt-0.5">
-				<template x-for="row in yours()" :key="row.id">{{ agentsUi.agentRow('yours') }}</template>
-			</div>
-		</details>
-	</template>
-	{# To do: Duet status rings + inline open into right task-pane with Back to Tasks. #}
-	<template x-if="todo.length">
-		<details open class="chat-pane-group" data-testid="work-todo">
-			<summary>{{ __('To do') }} <span class="font-normal tabular-nums" x-text="'· ' + todo.length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
-			<div class="flex flex-col gap-0.5 mt-0.5">
-			<template x-for="task in todo.slice(0, 5)" :key="task.id">
-				<a :href="taskHref(task)" class="chat-pane-row"
-					@click.prevent="window.dispatchEvent(new CustomEvent('task-open', { detail: { id: task.id, task, returnPane: 'work' } }))">
-					{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "task.metadata?.process_kind === 'incident' ? 'blocked' : (task.metadata?.process_kind ? 'waiting' : 'review')", size: 20 } only %}
-					<span class="min-w-0 grow">
-						<span class="block text-[13.5px] leading-[18px] font-medium truncate text-content" x-text="task.title"></span>
-						<span class="block text-[12.5px] leading-[17px] truncate text-content-dimmed mt-0.5">
-							<span x-show="task.metadata?.process_kind" class="font-medium" :class="task.metadata?.process_kind === 'incident' ? 'text-failure' : 'text-duet-waiting'" x-text="task.metadata?.process_kind === 'incident' ? '{{ __('Incident')|e('js') }}' : '{{ __('Response needed')|e('js') }}'"></span><span x-show="task.metadata?.process_kind && taskMeta(task)"> · </span><span x-text="taskMeta(task)"></span>
-						</span>
-					</span>
-				</a>
-			</template>
-			<a href="app/tasks" class="inline-flex items-center gap-1 px-2.5 pt-1.5 text-xs text-content-dimmed hover:text-content transition-colors" x-show="todo.length > 5">
-				<span x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', todo.length - 5)"></span>
-				<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
-			</a>
-		</div>
-		</details>
-	</template>
+	{# Three groups (audit 22/12): this conversation's process first, then whoever waits for an answer, then the rest. #}
+	{% set groups = [
+		{ key: 'here', label: __('This conversation'), rows: 'waitingIn(true, conversation?.id)' },
+		{ key: 'yours', label: __('Your turn'), rows: 'waitingIn(false, conversation?.id)' },
+		{ key: 'todo', label: __('To do'), rows: '[]' },
+	] %}
+	{% for group in groups %}
+		<template x-if="({{ group.rows }}).length + tasksOf('{{ group.key }}', runIds()).length">
+			<details open class="chat-pane-group" data-testid="work-{{ group.key }}">
+				<summary>{{ group.label }} <span class="font-normal tabular-nums" x-text="'· ' + (({{ group.rows }}).length + tasksOf('{{ group.key }}', runIds()).length)"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
+				<div class="flex flex-col gap-0.5 mt-0.5">
+					{% if group.key != 'todo' %}
+						<template x-for="row in {{ group.rows }}" :key="row.id">{{ agentsUi.agentRow('yours') }}</template>
+					{% endif %}
+					<template x-for="task in tasksOf('{{ group.key }}', runIds()){{ group.key == 'todo' ? '.slice(0, showAllTodo ? undefined : 5)' : '' }}" :key="task.id">{{ agentsUi.taskRow() }}</template>
+					{% if group.key == 'todo' %}
+						<button type="button" class="inline-flex items-center gap-1 px-2.5 pt-1.5 text-xs text-content-dimmed hover:text-content transition-colors cursor-pointer"
+							x-show="!showAllTodo && tasksOf('todo', runIds()).length > 5" @click="showAllTodo = true">
+							<span x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', tasksOf('todo', runIds()).length - 5)"></span>
+							<i class="ti ti-chevron-down text-xs" aria-hidden="true"></i>
+						</button>
+					{% endif %}
+				</div>
+			</details>
+		</template>
+	{% endfor %}
 	<template x-if="busy().length">
 		<details open class="chat-pane-group">
 			<summary>{{ __('In progress') }} <span class="font-normal tabular-nums" x-text="'· ' + busy().length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
@@ -133,7 +140,7 @@
 		</details>
 	</template>
 	<template x-if="ended().length">
-		<details :open="!yours().length && !todo.length && !busy().length" class="chat-pane-group">
+		<details x-init="$el.open = !yours().length && !todo.length && !busy().length" class="chat-pane-group">
 			<summary>{{ __('Ended · 7 days') }} <span class="font-normal tabular-nums" x-text="'· ' + ended().length"></span><i class="ti ti-chevron-down text-xs" aria-hidden="true"></i></summary>
 			<div class="flex flex-col gap-0.5 mt-0.5">
 			<template x-for="row in (showAll ? ended() : ended().slice(0, 5))" :key="row.id">{{ agentsUi.agentRow('ended') }}</template>
@@ -204,7 +211,7 @@
 								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="(view?.thread?.elapsed || 0) > 0 && (view?.thread?.elapsed || 0) < 86400" x-text="view?.thread?.elapsedLabel()"></p>
 							</div>
 							<template x-if="view?.thread?.canSteer()">
-								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="confirmStop(view?.thread)" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
+								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="view?.thread?.stop()" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
 							</template>
 						</div>
 					</template>
@@ -216,6 +223,7 @@
 								<p class="text-[13px] font-medium"
 									:class="['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()) ? 'text-duet-waiting' : 'text-content'"
 									x-text="view?.thread?.label(view?.thread?.executionStatus())"></p>
+								<p class="text-xs text-content-dimmed tabular-nums" data-testid="agent-totals" x-show="agentTotalsOf(view?.thread)" x-text="agentTotalsOf(view?.thread)"></p>
 								<p class="text-xs text-content-dimmed" x-show="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()" x-text="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()"></p>
 							</div>
 						</div>
@@ -274,6 +282,18 @@
 				</div>
 			</template>
 
+			<template x-if="!view?.step && agentDocumentsOf(view?.thread).length">
+				<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed" data-testid="agent-documents">
+					<template x-for="document in agentDocumentsOf(view?.thread)" :key="document.id">
+						<a class="duet-artifact-link w-full" :href="`/app/editor/${document.id}`"
+							@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(document.id, document.title); }">
+							<span class="duet-artifact-thumb" aria-hidden="true"><i class="text-[11px] ti ti-file-text"></i></span>
+							<span class="duet-artifact-link-title truncate" x-text="document.title"></span>
+						</a>
+					</template>
+				</div>
+			</template>
+
 			{# Deliverables produced by this Agent — Duet inline link style, opening straight in Split Pane Canvas. #}
 			<template x-if="(view?.thread?.boundMessage?.files || []).some(f => f.agent)">
 				<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed">
@@ -310,6 +330,7 @@
 <div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && focusedProcess" x-cloak data-testid="work-process">
 	<template x-if="focusedProcess">
 		<div class="flex flex-col gap-3" x-data="processSidePane(focusedProcess)" x-effect="syncTarget(focusedProcess)">
+			<div class="sticky top-0 z-10 flex flex-col gap-2 pb-2 bg-main">
 			<div class="flex gap-2 items-center justify-between text-sm">
 				<button type="button" class="inline-flex gap-1 items-center h-7 -ms-1.5 px-1.5 rounded-lg text-xs font-medium shrink-0 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click="clearAgentFocus()">
 					<i class="ti ti-arrow-left text-sm" aria-hidden="true"></i>
@@ -326,6 +347,7 @@
 			<div class="flex gap-2.5 items-start text-sm min-w-0">
 				{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "!run ? 'running' : (run.status === 'blocked' ? (phasesInfo(run).onPath.some(i => i.step?.status === 'blocked' && isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (phasesInfo(run).onPath.some(i => mine(i) && stepDot(i) === 'now') ? 'waiting' : 'running')))", size: 20, class: 'mt-0.5' } only %}
 				<span class="text-[15px] font-semibold leading-snug break-words grow text-content" x-text="run?.name || fallbackName || '{{ __('Process')|e('js') }}'"></span>
+			</div>
 			</div>
 
 			<template x-if="!run && loading">
@@ -516,7 +538,16 @@
 			</div>
 		</article>
 	</template>
-	<div class="flex flex-col gap-2.5 items-center py-10 px-2 text-center" x-show="!panelDeliverables.length">
+	{# Documents of the Canvas, reports and images made without an Agent (audit 22/12), as « Created here » lists them. #}
+	<template x-for="entry in createdBeside" :key="entry.key">
+		<button type="button" class="chat-pane-row text-start cursor-pointer" data-testid="work-created" @click="openCreated(entry)">
+			<span class="grid place-items-center rounded-lg size-7 shrink-0 bg-(--duet-card-inset) border border-line-dimmed text-content-dimmed">
+				<i class="ti text-sm" :class="entry.format === 'svg' ? 'ti-photo' : (entry.media === 'video' ? 'ti-movie' : (entry.media ? 'ti-music' : 'ti-file-text'))" aria-hidden="true"></i>
+			</span>
+			<span class="block min-w-0 grow truncate text-[13.5px] font-medium text-content" x-text="entry.title"></span>
+		</button>
+	</template>
+	<div class="flex flex-col gap-2.5 items-center py-10 px-2 text-center" x-show="!panelDeliverables.length && !createdBeside.length">
 		<i class="ti ti-files text-2xl text-content-dimmed/70 self-center" aria-hidden="true"></i>
 		<p class="text-xs text-content-dimmed leading-relaxed">{{ __('Documents the assistant produces in this conversation will appear here.') }}</p>
 		<a href="app/library" class="inline-flex items-center gap-1.5 text-xs font-medium text-content-dimmed hover:text-content transition-colors">

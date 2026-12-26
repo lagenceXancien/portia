@@ -1,0 +1,6 @@
+{# How long the same line has been there, from 5 seconds on: a wait that says nothing looks stuck (audit 22/12).
+   Takes: watch (the expression of the line; when it changes, the count starts again). #}
+<span class="text-xs tabular-nums shrink-0 text-content-dimmed" aria-hidden="true" x-cloak
+	x-data="{ at: Date.now(), s: 0, timer: null, init() { this.timer = setInterval(() => { this.s = Math.floor((Date.now() - this.at) / 1000); }, 1000); }, destroy() { clearInterval(this.timer); } }"
+	x-effect="{{ watch }}; at = Date.now(); s = 0"
+	x-show="s >= 5" x-text="s >= 60 ? '{{ __(':count min')|e('js') }}'.replace(':count', Math.floor(s / 60)) : '{{ __(':count s')|e('js') }}'.replace(':count', s)"></span>

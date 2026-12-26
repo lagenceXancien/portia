@@ -67,6 +67,7 @@
 						</template>
 					</span>
 					<span class="min-w-0 truncate" :class="!thread()?.isStopping() && 'shimmer'" x-text="phase() === 'loading' ? activity(group.steps) : liveActivity()"></span>
+					{% include "/snippets/chat/waited.twig" with { watch: "phase() === 'loading' ? activity(group.steps) : liveActivity()" } %}
 					<i class="ti ti-chevron-right text-xs shrink-0 opacity-60" aria-hidden="true"></i>
 				</button>
 				<template x-if="queuedHref()">
@@ -130,9 +131,9 @@
 		<template x-if="waiting() && (!yourTurn() || phase() === 'waiting_budget')">
 			<div class="flex flex-wrap gap-2 items-center">
 				<p class="text-content-dimmed" x-text="stateLine() || (agentName + ' ' + headline())"></p>
-				{# Only show inline button when the composer budget bar is not already offering "Ajouter". #}
-				<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget() || budgetBannerDismissed?.[missionId])">
-					<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits() === 'raise' && (budgetBannerDismissed[missionId] = true)">{{ __('Add credits') }}</button>
+				{# A signed budget is raised by the field below or on the strip: a second button did nothing (audit 22/12). #}
+				<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget())">
+					<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits()">{{ __('Add credits') }}</button>
 				</template>
 			</div>
 		</template>
@@ -164,8 +165,23 @@
 		{# Agent's own answer and deliverables, styled in the exact Claude Duet assistant grey bubble. #}
 		<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
 			<template x-for="part in group.answer" :key="part.id">
-				<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
-					<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+				{# Its own toolbar: the message's one sits on Portia's bubble above and copies Portia's words (audit, 22/12). #}
+				<div class="relative duet-agent-answer" x-data="{ copied: false }">
+					<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+						<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+					</div>
+					<template x-if="(part.text || '').trim() && !{{ ref }}.isProcessing && ownText({{ ref }}).trim()">
+					<div class="duet-floating-actions" data-testid="agent-answer-actions">
+						<button type="button" class="duet-floating-btn" @click="copy({ content: part.text }); copied = true; setTimeout(() => copied = false, 1500)"
+							aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+							<i class="ti text-[15px] leading-none" :class="copied ? 'ti-check text-success' : 'ti-copy'" aria-hidden="true"></i>
+						</button>
+						<button type="button" class="duet-floating-btn" x-show="typeof replyToMessage === 'function'" @click="replyToMessage({ content: part.text })"
+							aria-label="{{ p__('button', 'Reply') }}" x-tooltip.raw="{{ p__('button', 'Reply') }}">
+							<i class="ti ti-corner-up-left text-[15px] leading-none" aria-hidden="true"></i>
+						</button>
+					</div>
+					</template>
 				</div>
 			</template>
 
@@ -187,7 +203,7 @@
 						<template x-for="file in ({{ ref }}.files || []).filter(f => f.agent && f.media !== 'audio')" :key="'card-' + file.url">
 							<div class="duet-doc-card overflow-visible group/deliv"
 								x-data="{ menuOpen: false, get shareable() { const work = thread(); const artifact = (work?.mission?.artifacts || []).find(row => row.id === file.id); return work?.canSteer() && artifact?.share_fingerprint && !artifact.review_required ? artifact : null; } }"
-								@click.outside="menuOpen = false">
+								@click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
 								<button type="button" class="duet-doc-card-trigger" @click="openDeliverable(file)">
 									<div class="duet-doc-preview rounded-t-[15px]" aria-hidden="true">
 										<template x-if="file.object == 'image_file'">
@@ -196,7 +212,7 @@
 										<template x-if="file.object != 'image_file'">
 											<div class="duet-doc-sheet">
 												<div class="duet-doc-sheet-title" x-text="(file.name || '').replace(/\.(md|txt|html|docx?|pdf|csv|json)$/i, '').replace(/[-_]+/g, ' ')"></div>
-												<div class="duet-doc-sheet-excerpt" x-text="((group.answer || []).map(p => p.text || '').join(' ')).replace(/[#*`>\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 150)"></div>
+												<div class="duet-doc-sheet-excerpt" x-text="file.excerpt || ''"></div>
 											</div>
 										</template>
 									</div>
@@ -238,6 +254,29 @@
 							</div>
 						</template>
 					</div>
+				</div>
+			</template>
+
+			{# What it wrote in the project along the way (a note, a document): one click opens it (audit 22/12). #}
+			<template x-for="doc in (thread()?.writtenDocuments() || [])" :key="'written-' + doc.id">
+				<div>
+					<template x-if="doc.body === undefined">
+						<a :href="`/app/editor/${doc.id}`" class="duet-ask-card flex-row gap-2.5 items-center hover:no-underline" data-testid="agent-written-document"
+							@click="if ($store.canvas?.isAvailable && !$event.ctrlKey && !$event.metaKey) { $event.preventDefault(); $store.canvas.openDocument(doc.id, doc.title); }">
+							<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-file-text"></i></span>
+							<span class="min-w-0 truncate chat-card-title" x-text="doc.title"></span>
+						</a>
+					</template>
+					<template x-if="doc.body !== undefined">
+						<details class="duet-ask-card" data-testid="agent-written-note">
+							<summary class="flex gap-2.5 items-center min-w-0 cursor-pointer list-none">
+								<span class="duet-doc-icon" aria-hidden="true"><i class="ti ti-note"></i></span>
+								<span class="min-w-0 truncate grow chat-card-title" x-text="doc.title"></span>
+								<i class="ti ti-chevron-down text-content-dimmed" aria-hidden="true"></i>
+							</summary>
+							<x-markdown class="mt-3" x-effect="$el.setContent(doc.body)"></x-markdown>
+						</details>
+					</template>
 				</div>
 			</template>
 

@@ -38,13 +38,13 @@
 							@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
 							data-testid="workflow-progress-summary">
 							<span class="flex items-center gap-2 min-w-0 grow" data-testid="workflow-speaker">
-								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
+								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 && !waitsOutside(run) ? 'waiting' : 'running'))", size: 18 } only %}
 								<span class="font-medium text-[13px] text-content truncate min-w-0" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
 								{# Over: said in words, the ring alone is read by no screen reader. #}
 								<span class="text-xs text-content-dimmed shrink-0" x-show="isPast(run)" x-text="'· ' + runLabel(run)"></span>
 								<span class="hidden md:inline text-xs text-content-dimmed shrink-0 tabular-nums"
 									x-show="yourTurnItems(run).length > 0 || isPast(run) || !liveSummary(run)"
-									x-text="`· ${progress(run).done}/${progress(run).total}`"></span>
+									x-text="'· ' + (phaseName(run) || `${progress(run).done}/${progress(run).total}`)"></span>
 								<span class="hidden sm:inline text-xs truncate min-w-0"
 									x-show="!isPast(run) && yourTurnItems(run).length === 0 && liveSummary(run)"
 									:class="agentAsksMe(run) ? 'font-medium text-duet-waiting' : 'text-content-dimmed'"
@@ -55,11 +55,12 @@
 
 						<template x-if="!isPast(run) && yourTurnItems(run).length > 0">
 							<button type="button"
-								class="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-duet-waiting/10 hover:bg-duet-waiting/15 text-xs font-medium text-duet-waiting shrink-0 transition-colors cursor-pointer max-w-[40%] sm:max-w-[38%]"
+								class="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer max-w-[40%] sm:max-w-[38%]"
+								:class="waitsOutside(run) ? 'bg-chat-ink-5 hover:bg-chat-ink-10 text-content-dimmed' : 'bg-duet-waiting/10 hover:bg-duet-waiting/15 text-duet-waiting'"
 								@click="actionsOpen = !actionsOpen"
 								:aria-expanded="actionsOpen.toString()"
 								data-testid="workflow-compact-toggle">
-								<span class="truncate" x-text="`{{ __('Your turn: :step')|e('js') }}`.replace(':step', title(yourTurnItems(run)[0].node))"></span>
+								<span class="truncate" x-text="turnLabel(run)" :title="turnLabel(run)"></span>
 								<i class="ti ti-chevron-down text-xs shrink-0 transition-transform duration-150"
 									:class="actionsOpen && 'rotate-180'" aria-hidden="true"></i>
 							</button>
@@ -89,9 +90,9 @@
 						@click="focusProcessRun({ runId: run.id, folderId: run.folder_id, name: run.name })"
 						data-testid="workflow-progress-summary">
 						<div class="flex gap-2 items-center min-w-0" data-testid="workflow-speaker">
-							{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 ? 'waiting' : 'running'))", size: 18 } only %}
+							{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'waiting' : 'blocked') : (isPast(run) ? 'done' : (yourTurnItems(run).length > 0 && !waitsOutside(run) ? 'waiting' : 'running'))", size: 18 } only %}
 							<span class="font-medium text-[13.5px] text-content truncate" data-testid="workflow-mention" x-text="run.name || launchedName"></span>
-							<span class="hidden sm:inline text-xs text-content-dimmed truncate" x-text="'· ' + summaryLine(run)"></span>
+							<span class="hidden sm:inline text-xs text-content-dimmed truncate" x-text="'· ' + cardLine(run)"></span>
 							<span class="inline-flex gap-0.5 items-center shrink-0 ms-auto text-xs font-medium text-content-dimmed">
 								<span>{{ __('Phases') }}</span>
 								<i class="ti ti-chevron-right text-xs" aria-hidden="true"></i>
@@ -99,7 +100,7 @@
 						</div>
 
 						<div class="flex flex-col gap-1 min-w-0">
-							<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="summaryLine(run)"></span>
+							<span class="sm:hidden text-[11px] text-content-dimmed truncate" x-text="cardLine(run)"></span>
 							<span class="block overflow-hidden h-[3px] w-full rounded-full bg-line-dimmed/80" aria-hidden="true">
 								<span class="block h-full rounded-full transition-all duration-300"
 									:class="run.status === 'blocked' ? (yourTurnItems(run).some(i => isInfoRequest(i.step)) ? 'bg-duet-waiting' : 'bg-failure') : (isPast(run) ? 'bg-duet-review' : 'bg-duet-running')"
@@ -124,13 +125,14 @@
 					</div>
 				</template>
 
-				{# The step(s) waiting for whoever reads, with their gestures (unfolded cleanly on demand). #}
+				{# The step(s) waiting for whoever reads, with their gestures (unfolded cleanly on demand).
+				   On a phone they open above the line, which stays under the thumb that folds them again. #}
 				<template x-if="actionsOpen && yourTurnItems(run).length > 0">
-					<div class="{{ isDocked ? 'max-h-[38vh] overflow-y-auto scrollbar-hairline bg-(--duet-popover)' : '' }} flex flex-col text-sm">
+					<div class="{{ isDocked ? 'max-h-[38vh] max-sm:max-h-[26vh] max-sm:order-first overflow-y-auto scrollbar-hairline bg-(--duet-popover)' : '' }} flex flex-col text-sm">
 						<template x-for="item in yourTurnItems(run)" :key="item.node.id">
 							<section class="flex flex-col gap-2.5 px-4 py-3.5 border-t border-line-dimmed" data-testid="workflow-step-yours" :aria-label="title(item.node)">
 								<div class="flex flex-wrap gap-2 items-center min-w-0">
-									{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "item.step?.status === 'blocked' ? (isInfoRequest(item.step) ? 'waiting' : 'blocked') : 'waiting'", size: 16 } only %}
+									{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "item.step?.status === 'blocked' ? (isInfoRequest(item.step) ? 'waiting' : 'blocked') : (item.node.type === 'client' ? 'running' : 'waiting')", size: 16 } only %}
 									<span class="font-semibold text-[13.5px] break-words grow text-content" x-text="title(item.node)"></span>
 									<template x-if="stepTask(item) && item.step?.assignee !== me && item.step?.assignee_name">
 										<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
@@ -159,16 +161,35 @@
 									</a>
 								</template>
 
+								{# What the earlier steps produced (audit 22/12): read, sent or checked from here. #}
+								<template x-if="stepDocuments(run, item).length">
+									<div class="flex flex-wrap gap-x-3 gap-y-1" data-testid="process-step-documents">
+										<template x-for="document in stepDocuments(run, item)" :key="document.id">
+											<a class="inline-flex gap-1.5 items-center max-w-full text-xs font-medium text-duet-link hover:underline"
+												:href="`/app/editor/${document.id}`"
+												@click="if ($store.canvas?.isAvailable) { $event.preventDefault(); $store.canvas.openDocument(document.id, document.title); }">
+												<i class="ti ti-file-text text-sm shrink-0" aria-hidden="true"></i>
+												<span class="truncate" x-text="document.title || '{{ __('Untitled document')|e('js') }}'"></span>
+											</a>
+										</template>
+									</div>
+								</template>
+
+								<template x-if="item.node.type === 'client' && item.step?.status === 'active'">
+									<p class="text-xs text-content-dimmed" x-text="meta(item)"></p>
+								</template>
+
 								<template x-if="actionable(item)">
 									<div class="flex flex-col gap-3">
 										{% include "/snippets/process-step-actions.twig" %}
 									</div>
 								</template>
 
-								<template x-if="item.node.type === 'task' && mine(item) && stepTask(item)">
+								{# Every step with a task opens it (audit 22/12): a meeting's or an optional one's showed nothing. #}
+								<template x-if="stepTask(item)">
 									<div class="flex flex-wrap gap-2 justify-between items-center pt-0.5">
-										<span class="text-xs text-content-dimmed" x-text="meta(item)"></span>
-										<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" @click="openStepTask(item)">
+										<span class="text-xs text-content-dimmed" x-text="item.node.type === 'client' ? '' : meta(item)"></span>
+										<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" :class="(actionable(item) || item.node.type !== 'task') && 'button-outline'" @click="openStepTask(item)" data-testid="process-step-open-task">
 											{{ p__('button', 'Open task') }}
 										</button>
 									</div>

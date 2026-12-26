@@ -73,7 +73,10 @@ final class SuggestFollowUpsTool implements ToolInterface
                         'properties' => [
                             'label' => [
                                 'type' => 'string',
-                                'description' => 'Natural, concise, context-tailored action label in the user\'s language (max 90 chars).',
+                                'description' => 'Natural, concise, context-tailored action label '
+                                    . 'in the user\'s language (max 90 chars). '
+                                    . 'For kind="prompt" it is sent as written: '
+                                    . 'word it as the person\'s own request, complete on its own.',
                             ],
                             'kind' => [
                                 'type' => 'string',
@@ -92,10 +95,6 @@ final class SuggestFollowUpsTool implements ToolInterface
                                     'link',
                                 ],
                                 'description' => 'Action type the server will wire behind the click.',
-                            ],
-                            'prompt' => [
-                                'type' => 'string',
-                                'description' => 'For kind="prompt": the exact follow-up message sent when clicked (defaults to label).',
                             ],
                             'prefill' => [
                                 'type' => 'string',
@@ -229,7 +228,8 @@ TXT;
             }
 
             $action = match ($kind) {
-                'prompt' => $this->buildPrompt($raw, $label),
+                // What leaves is what the button says (audit, 22/12).
+                'prompt' => ['kind' => 'prompt', 'prompt' => $label],
                 'reply' => $this->buildReply($raw, $label),
                 'open_folder' => $this->buildOpenFolder($raw, $label, $folder, $workspace, $user),
                 'open_task' => $this->buildOpenTask($raw, $label, $project, $workspace, $user),
@@ -262,20 +262,6 @@ TXT;
         }
 
         return $compiled;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function buildPrompt(array $raw, string $label): ?array
-    {
-        $prompt = trim((string) ($raw['prompt'] ?? $label));
-        if ($prompt === '') {
-            return null;
-        }
-
-        return [
-            'kind' => 'prompt',
-            'prompt' => mb_substr($prompt, 0, 1000),
-        ];
     }
 
     /** @return array<string, mixed> */

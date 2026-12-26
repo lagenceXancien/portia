@@ -84,6 +84,12 @@ export function questions() {
             return this.effectiveOptions.length === 0;
         },
 
+        /** A day is picked in a calendar, never typed: said by the call, or by the format an older one wrote. */
+        get isDate() {
+            return this.isFreeTextOnly && (this.current.type === 'date'
+                || /AAAA-MM-JJ|JJ\/MM\/AAAA|YYYY-MM-DD/i.test(this.current.question || ''));
+        },
+
         get hasDescriptions() {
             return this.effectiveOptions.some((opt) => Boolean(opt?.description && String(opt.description).trim()));
         },

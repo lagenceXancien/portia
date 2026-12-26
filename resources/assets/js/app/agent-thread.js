@@ -6,6 +6,14 @@ import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
 
+/** What a finished work took: its duration, then its cost. */
+export function missionTotals(mission) {
+  const spent = mission.charged_credits ?? mission.observed_credits;
+  const seconds = mission.finished_at ? mission.finished_at - mission.created_at : null;
+  const duration = seconds > 0 ? (seconds < 60 ? __(':count s').replace(':count', seconds) : __(':count min').replace(':count', Math.round(seconds / 60))) : '';
+  return [duration, spent != null && spent > 0 ? __(':count credits').replace(':count', Math.ceil(spent).toLocaleString()) : ''].filter(Boolean).join(' · ');
+}
+
 /**
  * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
  * while it started. An engine or worker briefly away is not one: the server tries again by itself.
@@ -468,6 +476,35 @@ export function agentThread() {
       return this.executionStatus() === 'waiting_budget';
     },
 
+    /** Why its budget holds it, and how much is missing: too small to begin is not « all used » (audit 22/12). */
+    budgetSentence(name) {
+      const count = value => Math.ceil(Number(value) || 0).toLocaleString();
+      const spent = Number(this.mission?.committed_credits) || 0;
+      const said = spent > 0
+        ? __(':name has reached its budget: :spent of :cap credits used.').replace(':spent', count(spent)).replace(':cap', count(this.mission?.credit_cap))
+        : __(':name can’t start: its budget is too small.');
+      const missing = this.mission?.budget_missing;
+      return said.replace(':name', name) + (missing ? ' ' + __('Add at least :count credits.').replace(':count', count(missing)) : '');
+    },
+
+    /** The documents it wrote in Portia itself (a note in the project), from its own changes. */
+    writtenDocuments() {
+      const found = new Map();
+      for (const operation of this.mission?.operations || []) {
+        if (operation.status !== 'done' || !['write_in_portia', 'write_with_approval_in_portia'].includes(operation.name)) continue;
+        try {
+          const output = JSON.parse(operation.result?.output || 'null');
+          const made = typeof output?.answer === 'string' ? JSON.parse(output.answer) : output?.answer;
+          const doc = made?.data || made;
+          if (!output?.ok || !doc?.id) continue;
+          if (doc.object === 'document') found.set(doc.id, { id: doc.id, title: doc.title || __('Document') });
+          // A project's note has no page of its own: its card unfolds it where it is.
+          if (doc.object === 'work_folder_item' && doc.type === 'note') found.set(doc.id, { id: doc.id, title: doc.title || __('Note'), body: doc.body || '' });
+        } catch { /* An answer cut short names no document. */ }
+      }
+      return [...found.values()];
+    },
+
     /** Un budget signé ne grandit qu'avec l'accord de la personne, montant à l'appui. */
     signedBudget() {
       return this.mission?.auto_budget === false;
@@ -692,7 +729,8 @@ export function agentThread() {
       }
       this.stopRequested = true;
       if (await this.command('cancel', {})) {
-        this.notice = __('Stop requested.');
+        // Ended meanwhile: nothing is being stopped any more, its result is there.
+        this.notice = this.isRunning() ? __('Stop requested.') : '';
       } else {
         this.stopRequested = false;
       }
@@ -732,6 +770,7 @@ export function agentThread() {
       })) {
         this.confirmResume = false;
         this.resumePrompt = null;
+        this.stopRequested = false;
         this.notice = __('Resume prepared.');
       }
     },
@@ -786,6 +825,8 @@ export function agentThread() {
           this.clockOffset = Math.floor(Date.now() / 1000) - Number(snapshot.server_now);
         }
         this.mission = snapshot;
+        // The stop asked for is over with the run it stopped: resumed, it said « Stopping… » for 40 seconds (audit 22/12).
+        if (!this.isRunning()) this.stopRequested = false;
         this.tick();
         await history;
         if (Object.keys(this.pendingKeys).length && Date.now() - this.lastReceiptCheck > 15000) {
@@ -1369,10 +1410,7 @@ export function agentThread() {
       if (thread.isRunning() || this.waiting()) {
         return [creations, mission.committed_credits > 0 ? credits(mission.committed_credits) : ''].filter(Boolean).join(' · ');
       }
-      const spent = mission.charged_credits ?? mission.observed_credits;
-      const seconds = mission.finished_at ? mission.finished_at - mission.created_at : null;
-      const duration = seconds > 0 ? (seconds < 60 ? __(':count s').replace(':count', seconds) : __(':count min').replace(':count', Math.round(seconds / 60))) : '';
-      return [creations, duration, spent != null && spent > 0 ? credits(spent) : ''].filter(Boolean).join(' · ');
+      return [creations, missionTotals(mission)].filter(Boolean).join(' · ');
     },
 
     unavailableReason() {
@@ -1429,7 +1467,7 @@ export function agentThread() {
       return {
         waiting_approval: __('Waits for your approval to go on.'),
         waiting_user: __('Waits for your answer to go on.'),
-        waiting_budget: __('Its budget is not enough: add credits for it to go on.'),
+        waiting_budget: thread?.mission && !thread.outOfCredits() ? thread.budgetSentence(this.agentName) : __('Its budget is not enough: add credits for it to go on.'),
       }[this.phase()] || '';
     },
 
@@ -1575,6 +1613,15 @@ export function agentThread() {
 
     unavailableReason() {
       return this.result?.status === 'unavailable' ? friendlyError({ code: this.result.reason }) : '';
+    },
+
+    /** The end date and the limit nobody asked for, said as such before turning on. */
+    defaultsNote() {
+      const defaults = this.result?.defaults || [];
+      return [
+        defaults.includes('until') && this.proposal?.every !== 'once' && __('You gave no end date: the one above is Portia’s, and you can renew the Routine when it comes.'),
+        defaults.includes('budget') && __('You gave no budget: this one is a safety limit, not a price. Change it as you like.'),
+      ].filter(Boolean).join(' ');
     },
 
     budgetValid() {

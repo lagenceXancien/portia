@@ -37,6 +37,12 @@
 			return ({{ ref }}.items || []).filter(i => i?.id && ['image', 'video', 'composition', 'speech'].includes(i.object));
 		},
 
+		/** What was attached; not the file of an image the answer already shows as its card (audit 22/12). */
+		get attachedFiles() {
+			const shown = {{ ref }}.role === 'assistant' ? ({{ ref }}.items || []).map(i => i?.output_file?.id).filter(Boolean) : [];
+			return ({{ ref }}.files || []).filter(f => !f.agent && !shown.includes(f.id));
+		},
+
 		get unclaimedItems() {
 			const claimed = new Set(
 				({{ ref }}.parts || [])
@@ -150,7 +156,7 @@
 					<div class="flex flex-wrap gap-2 items-center justify-between px-1">
 						<p class="text-[11.5px] text-content-dimmed flex items-center gap-1">
 							<i class="ti ti-info-circle text-xs shrink-0" aria-hidden="true"></i>
-							<span>{{ __('Editing message creates a new branch. Switch between branches using the arrows.') }}</span>
+							<span>{{ __('Your message will be sent again, for a new answer. The earlier one stays: the arrows under the message bring it back.') }}</span>
 						</p>
 
 						<div class="flex gap-1.5 items-center ms-auto">
@@ -159,7 +165,7 @@
 							</button>
 
 							<button type="submit" :disabled="isProcessing" class="button h-7 px-3 rounded-lg text-xs font-medium">
-								{{ p__('button', 'Save') }}
+								{{ p__('button', 'Send again') }}
 							</button>
 						</div>
 					</div>
@@ -211,9 +217,9 @@
 
 			{# Les livrables d'un Agent se lisent dans son bloc de travail.
 			   Claude-style message attachments: crisp image previews + compact rounded-xl file tiles. #}
-			<template x-if="!editing && ({{ ref }}.files || []).some(f => !f.agent)">
+			<template x-if="!editing && attachedFiles.length > 0">
 				<div class="flex flex-wrap gap-2" :class="{{ ref }}.role == 'user' && 'justify-end'">
-					<template x-for="file in {{ ref }}.files.filter(f => !f.agent)" :key="file.url">
+					<template x-for="file in attachedFiles" :key="file.url">
 						<div class="max-w-full">
 							{# Attached image: clean direct thumbnail preview (like Claude), not a cramped text box. #}
 							<template x-if="file.object == 'image_file'">
@@ -300,6 +306,7 @@
 					<div class="duet-live-pill">
 						<span class="duet-thinking-dot" x-show="{{ ref }}.isProcessing" aria-hidden="true"></span>
 						<span class="truncate" :class="{{ ref }}.isProcessing ? 'text-content-dimmed' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+						<template x-if="{{ ref }}.isProcessing">{% include "/snippets/chat/waited.twig" with { watch: ref ~ '.status_label' } %}</template>
 					</div>
 				</div>
 			</template>
@@ -751,6 +758,7 @@
 											<i class="ti text-sm text-duet-running shrink-0" :class="getToolIcon(activeToolPart)" aria-hidden="true"></i>
 										</template>
 										<span class="min-w-0 truncate" :class="isLive && activeToolPart && 'shimmer'" x-text="getGroupSummary(group, {{ ref }}.isProcessing)"></span>
+										<template x-if="isLive">{% include "/snippets/chat/waited.twig" with { watch: 'getGroupSummary(group, true)' } %}</template>
 
 										<i x-show="opens" class="ti ti-chevron-right text-xs shrink-0 transition-transform duration-200 inline-flex opacity-70" :class="expanded && 'rotate-90'"></i>
 									</button>
@@ -1166,7 +1174,7 @@
 							<div class="duet-doc-preview" aria-hidden="true">
 								<div class="duet-doc-sheet">
 									<div class="duet-doc-sheet-title" x-text="(doc.title || '').replace(/\.(md|txt|html|docx?)$/i, '')"></div>
-									<div class="duet-doc-sheet-excerpt" x-text="doc.excerpt || messagePlainText({{ ref }}).replace(/\s+/g, ' ').trim().slice(0, 140)"></div>
+									<div class="duet-doc-sheet-excerpt" x-text="doc.excerpt || ''"></div>
 								</div>
 							</div>
 							<div class="duet-doc-footer">
@@ -1218,7 +1226,7 @@
 					<template x-if="!{{ ref }}.silent">
 						<div class="contents">
 							{# Embedded Brainstorm / Editor direct quick-apply controls stay immediately reachable below the bubble. #}
-							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && (brainstorm || embedded)">
+							<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.isProcessing && messagePlainText({{ ref }}).trim().length > 0 && (brainstorm || (embedded && !{{ ref }}.parts?.some(p => p.name === 'editor_document_edit' && p.result)))">
 								<div class="flex flex-wrap gap-1.5 items-center mt-1 text-xs">
 									<template x-if="brainstorm">
 										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="button button-xs button-outline" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'">
@@ -1243,7 +1251,7 @@
 								</div>
 							</template>
 
-							{# Claude Duet floating corner toolbar pill: pinned directly to the bubble corner (assistant) or left of user bubble,
+							{# Claude Duet floating corner toolbar pill (an Agent's answer has its own, agent-call.twig): pinned directly to the bubble corner (assistant) or left of user bubble,
 							   with an invisible hover bridge so moving the cursor onto it never closes it. #}
 							<div class="duet-floating-actions"
 								data-testid="duet-floating-actions"
@@ -1352,9 +1360,12 @@
 										</ul>
 
 										<div class="avata-message-meta mt-1 pt-1.5 px-2.5 pb-1 border-t border-line-dimmed flex items-center justify-between gap-2 text-[11px] text-content-dimmed"
-											x-show="({{ ref }}.role == 'assistant' && {{ ref }}.model) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
+											x-show="({{ ref }}.role == 'assistant' && ({{ ref }}.model || Number({{ ref }}.cost) > 0)) || (typeof formatMessageTime === 'function' && formatMessageTime({{ ref }}))">
 											<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 												<span class="truncate" x-text="{{ ref }}.model === 'agent' ? '{{ __('Agent')|e('js') }}' : (findAdapter({{ ref }}.model)?.model.name || {{ ref }}.model)"></span>
+											</template>
+											<template x-if="{{ ref }}.role == 'assistant' && Number({{ ref }}.cost) > 0">
+												<span class="shrink-0 tabular-nums" data-testid="message-cost" x-text="`{{ __(':count credits')|e('js') }}`.replace(':count', Number({{ ref }}.cost) < 1 ? '< 1' : Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
 											</template>
 											<span class="shrink-0 ms-auto tabular-nums" x-show="typeof formatMessageTime === 'function' && formatMessageTime({{ ref }})" x-text="typeof formatMessageTime === 'function' ? formatMessageTime({{ ref }}) : ''"></span>
 										</div>

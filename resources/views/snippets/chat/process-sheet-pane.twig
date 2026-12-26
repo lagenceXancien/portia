@@ -228,6 +228,7 @@
 					<span x-text="s.sheet.process_id ? '{{ p__('button', 'Save the changes')|e('js') }}' : '{{ p__('button', 'Make the process')|e('js') }}'"></span>
 				</button>
 				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+				<button type="button" class="w-full button button-outline" @click="window.sidebar?.close()">{{ p__('sheet', 'Not now') }}</button>
 				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
 			</div>
 		</div>

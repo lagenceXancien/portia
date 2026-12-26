@@ -1,6 +1,7 @@
 import api from './agent-api.js';
 import { __, p__ } from '../base/translate.js';
 import sidebar from '../base/sidebar.js';
+import { opensAlone } from './chat-sheets.js';
 import { resizablePanel } from '../base/panel-resize.js';
 
 /**
@@ -10,16 +11,16 @@ import { resizablePanel } from '../base/panel-resize.js';
  */
 
 /** The card under the chat's answer: the process's name, how it starts, and « See the sheet ». */
-export function processSheetCard(part) {
+export function processSheetCard(part, live = true) {
     let result = null;
     try { result = JSON.parse(part?.result || 'null'); } catch (_) { result = null; }
     return {
         sheet: result?.status === 'prepared' ? result.sheet : null,
         init() {
-            if (this.sheet) this.$store.processSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
+            if (this.sheet && opensAlone(live)) this.$store.processSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
         },
-        open() {
-            this.$store.processSheet?.show(this.sheet);
+        open(sheet = this.sheet) {
+            this.$store.processSheet?.show(sheet);
         },
     };
 }

@@ -18,7 +18,8 @@
     font-size: 0.875rem;
   }
 
-  .avata-editor-chat-scroll {
+  .avata-editor-chat-scroll,
+  #content:has(.duet-chat) {
     scrollbar-gutter: stable;
   }
 

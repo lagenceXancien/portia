@@ -4,6 +4,7 @@ import api from './api';
 import { confirmWindow } from '../base/confirm';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
+import { runMovesOn } from './process-moves.js';
 
 /**
  * Parses and executes server-verified dynamic follow-up actions proposed by the LLM
@@ -48,7 +49,8 @@ export function followUpsMixin() {
                 if (this.isProcessing || this.hasActiveGeneration || this.canContinueConversation === false) {
                     return;
                 }
-                this.prompt = String(item.prompt || item.label || '').trim();
+                // What leaves is what the button says (audit, 22/12), older answers' hidden prompt included.
+                this.prompt = String(item.label || '').trim();
                 if (this.prompt) {
                     this.$nextTick(() => this.submit());
                 }
@@ -81,6 +83,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_adapt' && item.run_id && item.action) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(`/processes/runs/${item.run_id}/${item.action}`, { node: item.node_id || '' }, { errorHandler: false });
                     window.dispatchEvent(new CustomEvent('process-run-updated', {
@@ -97,6 +100,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_choose' && item.run_id && item.node_id && Number.isInteger(Number(item.option))) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/choose`,
@@ -106,7 +110,7 @@ export function followUpsMixin() {
                     window.dispatchEvent(new CustomEvent('process-run-updated', {
                         detail: { runId: item.run_id, folderId: item.folder_id || this.selectedWorkFolderId },
                     }));
-                    toast.success(__('Answer recorded.'));
+                    // No message: the thread shows the choice at once, and a floating one covered the head bar.
                 } catch (error) {
                     toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
                 } finally {
@@ -117,6 +121,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_designate' && item.run_id && item.node_id && item.person_id) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/designate`,
@@ -137,6 +142,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_client' && item.run_id && item.node_id && item.answer) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/client`,
@@ -157,6 +163,7 @@ export function followUpsMixin() {
 
             if (item.kind === 'process_approve' && item.run_id && item.node_id) {
                 this.followUpBusy = item.id;
+                runMovesOn(item.run_id, item.folder_id || this.selectedWorkFolderId);
                 try {
                     await api.post(
                         `/processes/runs/${item.run_id}/approve`,

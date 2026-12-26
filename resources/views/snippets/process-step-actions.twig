@@ -18,7 +18,7 @@
 </template>
 {# « Share out » (11/11): the tasks handed to people chosen here; what follows waits for all of them. #}
 <template x-if="canShare(run, item)">
-	<div class="flex flex-col gap-2 {{ pad }}" x-data="{ rows: [{ title: '', person: '' }, { title: '', person: '' }], wait: true }">
+	<div class="flex flex-col gap-2 {{ pad }}" x-data="{ rows: [{ title: '', person: '', due: '', message: '' }, { title: '', person: '', due: '', message: '' }], wait: true }">
 		<template x-for="(row, index) in rows" :key="index">
 			<div class="flex flex-wrap gap-2 items-center">
 				<input type="text" class="input grow min-w-48" maxlength="120" placeholder="{{ __('A task to hand out')|e('html_attr') }}" x-model="row.title">
@@ -31,6 +31,8 @@
 				<button type="button" class="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label="{{ p__('button', 'Remove')|e('html_attr') }}" x-show="rows.length > 1" @click="rows.splice(index, 1)">
 					<i class="ti ti-x"></i>
 				</button>
+				<input type="date" class="input w-40" x-model="row.due" aria-label="{{ p__('label', 'Due date')|e('html_attr') }}">
+				<input type="text" class="input grow min-w-48" maxlength="2000" placeholder="{{ __('What you expect (optional)')|e('html_attr') }}" x-model="row.message">
 			</div>
 		</template>
 		<label class="flex gap-2 items-center text-xs text-content-dimmed cursor-pointer">
@@ -38,7 +40,7 @@
 			<span>{{ __('Wait until all these tasks are done before going on') }}</span>
 		</label>
 		<div class="flex flex-wrap gap-2 justify-between items-center">
-			<button type="button" class="button button-sm button-outline" :disabled="rows.length >= 12" @click="rows.push({ title: '', person: '' })">
+			<button type="button" class="button button-sm button-outline" :disabled="rows.length >= 12" @click="rows.push({ title: '', person: '', due: '', message: '' })">
 				<i class="ti ti-plus"></i>{{ p__('button', 'Add a task') }}
 			</button>
 			<button type="button" class="button button-sm" :disabled="busy" @click="share(run, item.node.id, rows, wait)">{{ p__('button', 'Hand out') }}</button>
@@ -54,7 +56,7 @@
 </template>
 {# « Ask » (08/11): the questions answered here, the process goes on with them. #}
 <template x-if="run.status === 'active' && item.node.type === 'ask' && item.step?.status === 'active'">
-	<div class="grid gap-3 {{ pad }} sm:grid-cols-2" x-data="{ values: {} }">
+	<div class="grid gap-3 {{ pad }} sm:grid-cols-2" x-data="{ values: {}, missing: '' }">
 		<template x-for="question in (item.node.config.questions || [])" :key="question.label">
 			<div class="flex flex-col gap-1.5">
 				<label class="label" x-text="question.label"></label>
@@ -80,10 +82,11 @@
 				<template x-if="!['yesno', 'choice', 'date'].includes(question.type)">
 					<input type="text" class="input" maxlength="500" x-model="values[question.label]">
 				</template>
+				<p class="text-xs text-failure" role="alert" x-show="missing === question.label && !String(values[question.label] || '').trim()">{{ __('Answer this question to go on.') }}</p>
 			</div>
 		</template>
 		<div class="flex justify-end sm:col-span-2">
-			<button type="button" class="button button-sm" :disabled="busy" @click="fillAsked(run, item.node.id, values)">{{ p__('button', 'Send the answers') }}</button>
+			<button type="button" class="button button-sm" :disabled="busy" @click="missing = (item.node.config.questions || []).find(q => !String(values[q.label] || '').trim())?.label || ''; missing || fillAsked(run, item.node.id, values)">{{ p__('button', 'Send the answers') }}</button>
 		</div>
 	</div>
 </template>
@@ -205,9 +208,11 @@
 {# A presentation delivered live in a meeting (08/12): date + optional note. #}
 <template x-if="run.status === 'active' && item.node.type === 'present' && item.step?.status === 'active'">
 	<div class="flex flex-col gap-2 {{ pad }}" data-testid="process-step-present">
-		<div class="flex flex-wrap gap-2 items-center">
-			<input type="date" class="input input-sm w-40" aria-label="{{ p__('label', 'Meeting date')|e('html_attr') }}"
-				x-model="presentDates[run.id + item.node.id]">
+		<div class="flex flex-wrap gap-2 items-end">
+			<label class="flex flex-col gap-1">
+				<span class="text-xs text-content-dimmed">{{ p__('label', 'Meeting date') }}</span>
+				<input type="date" class="input input-sm w-40" required x-model="presentDates[run.id + item.node.id]">
+			</label>
 			<input type="text" class="input grow" maxlength="1000"
 				placeholder="{{ __('Note (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
@@ -215,6 +220,7 @@
 				<i class="ti ti-presentation"></i>{{ p__('button', 'Presented in a meeting') }}
 			</button>
 		</div>
+		<p class="text-xs text-content-dimmed" x-show="!presentDates[run.id + item.node.id]">{{ __('Give the date of the meeting to confirm the presentation.') }}</p>
 	</div>
 </template>
 {# The answer came by e-mail or on the phone (08/11), from whoever the process names: noted here, it goes on. #}
@@ -225,9 +231,9 @@
 			<input type="text" class="input grow" maxlength="1000"
 				placeholder="{{ __('Note (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
-			<button type="button" class="button button-sm" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'The client said yes') }}</button>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'The client asks for changes') }}</button>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'The client said no') }}</button>
+			<button type="button" class="button button-sm" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'Answer: yes') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'Answer: changes asked') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'Answer: no') }}</button>
 		</div>
 	</div>
 </template>

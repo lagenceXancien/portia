@@ -2,6 +2,7 @@ import api from './agent-api.js';
 import base from './api.js';
 import { __ } from '../base/translate.js';
 import sidebar from '../base/sidebar.js';
+import { opensAlone } from './chat-sheets.js';
 import { resizablePanel } from '../base/panel-resize.js';
 import { stepsOf } from './owned-agents.js';
 
@@ -12,16 +13,16 @@ import { stepsOf } from './owned-agents.js';
  */
 
 /** The card under the chat's answer: what the savoir-faire will be, and « See the sheet ». */
-export function savoirFaireCard(part) {
+export function savoirFaireCard(part, live = true) {
     let result = null;
     try { result = JSON.parse(part?.result || 'null'); } catch (_) { result = null; }
     return {
         sheet: result?.status === 'prepared' ? result.sheet : null,
         init() {
-            if (this.sheet) this.$store.savoirFaire?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
+            if (this.sheet && opensAlone(live)) this.$store.savoirFaire?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
         },
-        open() {
-            this.$store.savoirFaire?.show(this.sheet);
+        open(sheet = this.sheet) {
+            this.$store.savoirFaire?.show(sheet);
         },
     };
 }

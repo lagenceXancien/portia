@@ -23,6 +23,7 @@ export function routinesView() {
     routineForm: null,
     routineFormTab: 'behaviour',
     routineFormError: '',
+    cameFromChat: '',
     routineAgents: null,
     // Les exécutions de la routine ouverte, chacune avec sa conversation.
     routineRuns: null,
@@ -52,6 +53,17 @@ export function routinesView() {
         if (this.initialFolderId && this.routineForm) this.routineForm.folder_id = this.initialFolderId;
         this.syncUrl();
       }
+      // Opened from a conversation (audit 22/12): « Cancel » goes back to it, not to the list.
+      const from = globalThis.document?.referrer || '';
+      this.cameFromChat = this.routineForm && from.startsWith(`${globalThis.location?.origin}/app/chat`) ? from : '';
+    },
+
+    cancelRoutineForm() {
+      if (this.cameFromChat) {
+        globalThis.location.assign(this.cameFromChat);
+        return;
+      }
+      this.closeRoutineForm();
     },
 
     /** The links that opened the form leave the address, so a reload shows the list. */
@@ -235,6 +247,21 @@ export function routinesView() {
       }
     },
 
+    runningRoutines() { return this.agentRoutines.filter((routine) => routine.status === 'active'); },
+
+    /** Everything stops in one gesture (audit 22/12); each one resumes from its own menu. */
+    async pauseAllRoutines() {
+      if (this.routineBusy) return;
+      this.routineBusy = true;
+      const running = this.runningRoutines();
+      const done = await Promise.allSettled(running.map((routine) => agentApi.post('/missions/triggers/' + routine.id + '/pause', {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } })));
+      const failed = done.find((result) => result.status === 'rejected');
+      await this.loadAgentRoutines();
+      this.routineBusy = false;
+      if (failed) globalThis.toast?.error(friendlyError(failed.reason));
+      else globalThis.toast?.success(__('All your routines are paused.'));
+    },
+
     deleteRoutine(routine) { this.routineDeleteTarget = routine; globalThis.modal?.open('routine-delete-modal'); },
 
     /** Les Agents qu'une routine peut mobiliser : ceux que l'admin laisse travailler sans témoin. */
@@ -340,6 +367,7 @@ export function routinesView() {
     // still ran every binding of the form once against null before x-if released them.
     routineFormLeaving: false,
     closeRoutineForm() {
+      this.cameFromChat = '';
       this.routineFormLeaving = true;
       this.$nextTick(() => { if (this.routineFormLeaving) { this.routineForm = null; this.routineFormError = ''; this.routineFormLeaving = false; } });
     },

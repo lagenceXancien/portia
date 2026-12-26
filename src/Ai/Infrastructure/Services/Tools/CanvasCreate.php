@@ -73,7 +73,7 @@ class CanvasCreate extends AbstractTool implements ToolInterface
 
         Say what kind of document it is, because that decides where the user
         reads it. An email, a message to send elsewhere, a post or a letter is
-        shown in the conversation itself, right under your reply, so the user
+        shown in the conversation itself, so the user
         can read it without leaving the thread. A long-form document — a
         report, an article, an essay, a specification — is shown in the side
         panel. Choose by what the thing *is*, never by how long it is: a long
@@ -152,7 +152,8 @@ class CanvasCreate extends AbstractTool implements ToolInterface
                 "title" => [
                     "type" => "string",
                     "description" => "A human readable title shown above the "
-                        . "document.",
+                        . "document, never a file name. For an \"email\", its exact "
+                        . "subject line, not repeated in the content.",
                 ],
                 "format" => [
                     "type" => "string",

@@ -468,7 +468,7 @@ export function myTasksView() {
             const note = (this.reasons[task.id] || '').trim();
             const canRefuse = Boolean(task.metadata?.process_client?.can_refuse);
             const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
-            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            const finalNote = choice === 'no' && !canRefuse && !note ? p__('button', 'Answer: no') : note;
             return this.respond(task, 'client', { answer, note: finalNote });
         },
 

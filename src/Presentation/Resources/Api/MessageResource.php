@@ -43,14 +43,18 @@ class MessageResource implements JsonSerializable
             $files
         );
 
+        $made = $res->getRole() === MessageRole::ASSISTANT;
+
         // Every kind the chat can generate, so a turn's output survives a
         // reload whatever it was. An unmapped kind is skipped rather than
         // fatal -- a message referencing something the client cannot draw is
         // not a reason to fail the whole response.
         foreach ($res->getLibraryItems() as $item) {
             match (true) {
+                // An image a person attaches shows as an attachment;
+                // one the answer made, as its card only (audit 22/12).
                 $item instanceof ImageEntity
-                    && !$this->isAttachedImageItem($item, $fileIds) =>
+                    && ($made || !$this->isAttachedImageItem($item, $fileIds)) =>
                 $items[] = new ImageResource($item),
 
                 $item instanceof VideoEntity =>
@@ -70,6 +74,19 @@ class MessageResource implements JsonSerializable
 
                 default => null,
             };
+        }
+
+        if ($made) {
+            $shown = [];
+            foreach ($res->getLibraryItems() as $item) {
+                if ($item instanceof ImageEntity && $item->getOutputFile() !== null) {
+                    $shown[] = (string) $item->getOutputFile()->getId();
+                }
+            }
+            $files = array_values(array_filter(
+                $files,
+                static fn($file): bool => !in_array((string) $file->getId(), $shown, true)
+            ));
         }
 
         $parts = $res->getParts()->toArray();
@@ -198,7 +215,7 @@ class MessageResource implements JsonSerializable
     /**
      * Claude-style deliverable cards attached directly to an Agent's message in the thread.
      *
-     * @return list<array{id: string, title: string, subtitle: string, href: string}>
+     * @return list<array{id: string, title: string, subtitle: string, href: string, excerpt: string}>
      */
     private static function deliverablesView(mixed $raw): array
     {
@@ -227,6 +244,7 @@ class MessageResource implements JsonSerializable
                 'title' => $title,
                 'subtitle' => $subtitle,
                 'href' => trim((string) ($entry['href'] ?? '')) ?: '/app/editor/' . $id,
+                'excerpt' => trim((string) ($entry['excerpt'] ?? '')),
             ];
         }
 

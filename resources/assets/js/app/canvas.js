@@ -30,6 +30,9 @@ const MIN_PANEL = 360;
  */
 const MIN_CHAT = 520;
 
+/** The same floor once the person asks for the document to be enlarged: at 520 it gained 43 px (audit 22/12). */
+const MIN_CHAT_ENLARGED = 360;
+
 /** The left nav's own width (w-64 in sections/aside.twig). */
 const NAV_WIDTH = 256;
 
@@ -60,7 +63,8 @@ const CODE_EXTENSIONS = {
 /**
  * How long a compose URL each provider will actually carry. Past these the
  * body is silently truncated, which would hand the user a half-written email
- * — so the provider is offered only while it can take the whole thing.
+ * — so the draft then opens with its subject alone, and `paste` says the text
+ * goes through the clipboard.
  */
 const MAIL_LIMITS = {
     gmail: 8000,
@@ -76,9 +80,18 @@ const MAIL_LIMITS = {
  * Three links rather than a share sheet, so the behaviour is the same on every
  * OS and the user picks their own provider instead of taking the machine's.
  *
- * @return {{key: string, label: string, url: string}[]}
+ * @return {{key: string, label: string, url: string, paste: boolean}[]}
  */
 export function mailTargetsFor(subject, body) {
+    const targets = mailUrls(subject, body);
+    const bare = mailUrls(subject, '');
+
+    return targets.map((target, i) => target.url.length <= MAIL_LIMITS[target.key]
+        ? { ...target, paste: false }
+        : { ...bare[i], paste: true });
+}
+
+function mailUrls(subject, body) {
     const su = encodeURIComponent(subject || '');
     const bo = encodeURIComponent(body || '');
 
@@ -91,14 +104,32 @@ export function mailTargetsFor(subject, body) {
         {
             key: 'outlook',
             label: __('Outlook'),
-            url: `https://outlook.live.com/mail/0/deeplink/compose?subject=${su}&body=${bo}`,
+            // The company's Microsoft 365, not the personal Outlook.com.
+            url: `https://outlook.office.com/mail/deeplink/compose?subject=${su}&body=${bo}`,
         },
         {
             key: 'mailto',
             label: __('Default mail app'),
             url: `mailto:?subject=${su}&body=${bo}`,
         },
-    ].filter((t) => t.url.length <= MAIL_LIMITS[t.key]);
+    ];
+}
+
+/**
+ * The subject and the text of an e-mail draft. The title is often a file name
+ * (« email-relance.md ») while the real subject opens the text (« Objet : … »):
+ * that line wins, and leaves the body, since the mail software has a field for it.
+ *
+ * @return {{subject: string, body: string}}
+ */
+export function mailDraft(title, content) {
+    const lines = String(content || '').split('\n');
+    const at = lines.slice(0, 8).findIndex((line) => /^[\s#>*_]*(?:objet|sujet|subject)[\s*_]*:/i.test(line));
+    const subject = at < 0 ? '' : lines[at].replace(/^[^:]*:/, '').replace(/^[\s*_]+|[\s*_]+$/g, '');
+
+    return subject === ''
+        ? { subject: String(title || ''), body: String(content || '') }
+        : { subject, body: lines.filter((_, i) => i !== at).join('\n').trim() };
 }
 
 /** Best-effort file extension for a document. */
@@ -479,7 +510,7 @@ export function canvasView() {
 
         rememberReturnPane() {
             const current = sidebar.isOpen?.() ? sidebar.key : null;
-            if (current && current !== 'canvas') {
+            if (current !== 'canvas') {
                 this.returnPane = current;
             }
         },
@@ -491,12 +522,12 @@ export function canvasView() {
         backToTasks() {
             const target = this.returnPane || (sidebar.hasPane?.('work') ? 'work' : null);
             this.returnPane = null;
-            this.restoreNav();
             if (target) {
                 sidebar.open(target);
             } else {
                 sidebar.close?.();
             }
+            this.restoreNav();
         },
 
         /**
@@ -516,9 +547,9 @@ export function canvasView() {
             this.requestedVersion = version;
             this.isProcessing = false;
             this.rememberBody(artifact);
-            this.collapseNav();
-
+            // The panel first: it takes the place to hold before the column moves.
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /**
@@ -530,9 +561,9 @@ export function canvasView() {
             this.rememberReturnPane();
             this.artifact = { title: title || '', format: 'markdown' };
             this.isProcessing = true;
-            this.collapseNav();
-
+            // The panel first: it takes the place to hold before the column moves.
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /** Preview an Agent image or video in the same right-hand chat pane. */
@@ -543,8 +574,8 @@ export function canvasView() {
                 media: { kind: file.kind, url: file.previewUrl || file.url }, version: 1 };
             this.requestedVersion = null;
             this.isProcessing = false;
-            this.collapseNav();
             sidebar.open('canvas');
+            this.collapseNav();
         },
 
         /**
@@ -581,8 +612,12 @@ export function canvasView() {
             }
         },
 
+        /** Closing a document opened from a pane (the Tasks panel, a task) gives that pane back. */
         close() {
-            this.returnPane = null;
+            if (this.returnPane) {
+                this.backToTasks();
+                return;
+            }
             sidebar.close();
             this.restoreNav();
         },
@@ -1185,6 +1220,8 @@ export function canvasView() {
 
         toggleExpand() {
             this.expanded = !this.expanded;
+            this.enlarged = this.expanded;
+            if (this.enlarged) this.collapseNav();
 
             // Expanded means "as wide as the chat column can spare", which
             // setWidth clamps — not the whole window.
@@ -1265,7 +1302,7 @@ export function canvasView() {
 
             return Math.max(
                 MIN_PANEL,
-                window.innerWidth - MIN_CHAT - (navOpen ? NAV_WIDTH : 0)
+                window.innerWidth - (this.enlarged ? MIN_CHAT_ENLARGED : MIN_CHAT) - (navOpen ? NAV_WIDTH : 0)
             );
         },
 
@@ -1460,7 +1497,13 @@ export function canvasView() {
                 return [];
             }
 
-            return mailTargetsFor(this.card?.title, this.content);
+            const { subject, body } = mailDraft(this.card?.title, this.content);
+
+            return mailTargetsFor(subject, body);
+        },
+
+        get mailSubject() {
+            return mailDraft(this.card?.title, this.content).subject;
         },
 
         /**
@@ -1497,9 +1540,14 @@ export function canvasView() {
             downloadArtifact(this.card, this.content, format);
         },
 
-        openMail(url) {
-            window.open(url, '_blank', 'noopener');
+        openMail(target) {
             this.menuOpen = false;
+            if (target.paste) {
+                navigator.clipboard.writeText(mailDraft(this.card?.title, this.content).body)
+                    .then(() => toast.success(__('Text copied: paste it into the message that opens.')))
+                    .catch(() => toast.error(__('Copy is not supported in this browser')));
+            }
+            window.open(target.url, '_blank', 'noopener');
         },
     }));
 

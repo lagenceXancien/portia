@@ -613,7 +613,7 @@ test('The client answer received outside Portia is noted in the folder', async (
   await expect(run).toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
   await run.getByPlaceholder('Note (facultatif)').fill('Trop cher, au téléphone');
   await run.screenshot({ path: 'test-results/processes/42-avis-hors-portia.png' });
-  await run.getByRole('button', { name: 'Le client demande des changements' }).click();
+  await run.getByRole('button', { name: 'Réponse : changements demandés' }).click();
   await expect(run).not.toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
   const phases = await openPhases(page);
   await expect(phases).toContainText('Modifications demandées, notées par', { timeout: 30000 });
@@ -1155,7 +1155,7 @@ test('A form to fill waits folded, and what follows tasks handed out may start w
   await page.screenshot({ path: 'test-results/processes/40-formulaire-replie.png' });
   await toggle.click();
   await run.getByTestId('workflow-step-yours').locator('input').first().fill('5 M FCFA');
-  await run.getByTestId('workflow-step-yours').locator('button.button').last().click();
+  await run.getByTestId('workflow-step-yours').getByRole('button', { name: 'Envoyer les réponses' }).click();
 
   await expect(toggle).toContainText('Répartir les livrables', { timeout: 30000 });
   await toggle.click();
@@ -1164,7 +1164,7 @@ test('A form to fill waits folded, and what follows tasks handed out may start w
   await step.locator('select').first().selectOption({ index: 1 });
   await step.getByText('Attendre que toutes ces tâches').click();
   await page.screenshot({ path: 'test-results/processes/41-repartir-sans-attendre.png' });
-  await step.locator('button.button').last().click();
+  await step.getByRole('button', { name: 'Confier ces tâches' }).click();
 
   await expect(toggle).toContainText('Présenter au client', { timeout: 30000 });
   await openYourTurn(page);

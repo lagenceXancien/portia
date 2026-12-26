@@ -203,7 +203,10 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
         if ($this->schedules) {
             $static[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead '
                 . '(write first_run in the person\'s local time using the current UTC timestamp given in the turn context). '
-                . 'It only prepares the automation: say they can turn it on with the "Activer" button on the card shown just above your text. '
+                . 'It only prepares the automation: say in one sentence what it will do '
+                . 'and that nothing runs until they agree. '
+                // The sentence stays when the card is refused: a button named there no longer exists (audit, 22/12).
+                . 'Never name the card\'s buttons nor say where the card is. '
                 . 'Each run never spends more than its budget: when the person gives an amount in credits per run, pass it as budget_credits.';
             $dynamic[] = 'Current UTC time for schedule_agent: '
                 . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC.';
@@ -388,7 +391,12 @@ final class AgentToolProvider implements DynamicToolProviderInterface, SplitTool
 
         return ['status' => 'awaiting_confirmation', 'schedule_id' => $proposal['id'], 'agent' => $proposal['agent'],
             'every' => $proposal['every'], 'first_run' => $proposal['first_run'], 'until' => $proposal['until'],
-            'credit_cap' => $proposal['credit_cap']];
+            'credit_cap' => $proposal['credit_cap'],
+            // What nobody asked for, said as such on the card: every Routine needs an end and a limit.
+            'defaults' => array_keys(array_filter([
+                'until' => ($params['until'] ?? '') === '',
+                'budget' => !isset($params['budget_credits']),
+            ]))];
     }
 
     /** Un fichier joint au chat, remis à l'Agent par le même dépôt que tout document de travail. */
