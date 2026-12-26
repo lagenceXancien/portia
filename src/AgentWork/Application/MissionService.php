@@ -949,13 +949,14 @@ final class MissionService
     /**
      * The credits to add for a work stopped by its budget to go on by at least one turn (audit 22/12: 10 credits were
      * added blind, and it stopped again six seconds later). Null when the rate is unknown.
-     * ponytail: one turn is taken at 20 cents, the most Profile::budget keeps aside for one; measure it if works still stop at once.
+     * ponytail: one turn is taken at 20 cents, the most Profile::budget keeps aside for one;
+     * measure it if works still stop at once.
      */
-    public static function missing(array $p): ?int
+    private static function missing(array $payload): ?int
     {
-        $rate = (float) ($p['configuration']['profile']['credits']['credits_per_usd'] ?? 0);
-        if ($rate <= 0) { return null; }
-        return (int) max(1, ceil($rate * 0.2 / 0.75 - ((float) ($p['credit_cap'] ?? 0) - self::committed($p))));
+        $rate = (float) ($payload['configuration']['profile']['credits']['credits_per_usd'] ?? 0);
+        $left = (float) ($payload['credit_cap'] ?? 0) - self::committed($payload);
+        return $rate <= 0 ? null : (int) max(1, ceil($rate * 0.2 / 0.75 - $left));
     }
 
     /**

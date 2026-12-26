@@ -17,10 +17,17 @@ final class BudgetMissingTest extends TestCase
         foreach ([[2, 0], [12, 12], [250, 300]] as [$cap, $spent]) {
             $payload = ['credit_cap' => $cap, 'budget_prior_provider_credits' => $spent,
                 'configuration' => ['profile' => ['credits' => ['credits_per_usd' => 600]]]];
-            $payload['credit_cap'] += MissionService::missing($payload);
+            $payload['credit_cap'] += self::missing($payload);
             self::assertGreaterThanOrEqual(19, (int) Profile::budget(['payload' => $payload])['max_list_cost']['amount']);
         }
-        self::assertNull(MissionService::missing(['credit_cap' => 2]));
+        self::assertNull(self::missing(['credit_cap' => 2]));
+    }
+
+    /** Read as the banner reads it: from what the work shows of itself. */
+    private static function missing(array $payload): ?int
+    {
+        return MissionService::publicView(['id' => 'm', 'status' => 'waiting_budget', 'revision' => 1, 'created_at' => 0,
+            'payload' => $payload + ['observed_credits' => 0, 'charged_credits' => null, 'collaborators' => []]])['budget_missing'];
     }
 
     public function testTheCapAskedForSomeCentsGivesThemBack(): void

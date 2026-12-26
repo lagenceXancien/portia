@@ -546,7 +546,7 @@ final class AgentGesturesTest extends TestCase
         self::assertCount(2, $this->claude->heard(), 'told once');
 
         // What the last turn cost beyond the limit is made up for first.
-        $missing = $this->missions::missing($mission['payload']);
+        $missing = $this->missions::publicView($mission)['budget_missing'];
         $input = ['additional_credits' => $missing, 'accept_credit_cap' => true];
         $mission = $this->pass($this->gesture($mission, 'budget', $input), 2);
         $this->assertState('running', $mission);

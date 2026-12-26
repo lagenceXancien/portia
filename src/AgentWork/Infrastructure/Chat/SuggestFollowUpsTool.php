@@ -73,8 +73,10 @@ final class SuggestFollowUpsTool implements ToolInterface
                         'properties' => [
                             'label' => [
                                 'type' => 'string',
-                                'description' => 'Natural, concise, context-tailored action label in the user\'s language (max 90 chars). '
-                                    . 'For kind="prompt" it is sent as written: word it as the person\'s own request, complete on its own.',
+                                'description' => 'Natural, concise, context-tailored action label '
+                                    . 'in the user\'s language (max 90 chars). '
+                                    . 'For kind="prompt" it is sent as written: '
+                                    . 'word it as the person\'s own request, complete on its own.',
                             ],
                             'kind' => [
                                 'type' => 'string',
