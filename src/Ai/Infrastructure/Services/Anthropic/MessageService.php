@@ -25,8 +25,10 @@ use Ai\Infrastructure\Services\PromptCacheTokenCalculator;
 use Ai\Infrastructure\Services\TurnContextFormatter;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\ParkedCalls;
 use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
+use Ai\Infrastructure\Services\Tools\ToolListChangingInterface;
 use Ai\Infrastructure\Services\Tools\MessageContextToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolResponseStream;
 use Billing\Domain\ValueObjects\CreditCount;
@@ -414,6 +416,16 @@ class MessageService extends AbstractBaseService implements
                     unset($body['tools'], $body['tool_choice']);
                 }
                 $finalRound = true;
+                foreach ($calls as $call) {
+                    $decoded = json_decode((string) $call->input);
+                    $call->input = is_object($decoded) ? $decoded : new \stdClass();
+                }
+                $body['messages'][] = ['role' => 'assistant', 'content' => $this->assistantTurn($blocks)];
+                $body['messages'][] = ['role' => 'user', 'content' => array_map(static fn (\stdClass $call): array => [
+                    'type' => 'tool_result',
+                    'tool_use_id' => $call->id,
+                    'content' => ParkedCalls::NO_STEP_LEFT,
+                ], array_values($calls))];
                 continue;
             }
 
@@ -505,14 +517,19 @@ class MessageService extends AbstractBaseService implements
                         'exception' => $th,
                     ]);
                     $content = sprintf(
-                        'The "%s" tool failed and returned no result. '
-                            . 'Answer with what you already have and tell the user it was unavailable.',
+                        'The "%s" tool broke down: nothing came back. '
+                            . 'Try another way if there is one; otherwise '
+                            . 'answer with what you have and say what is missing.',
                         $call->name
                     );
                 }
 
                 $content = $knowledgeCitations->normalize($call->name, $content);
                 yield new ToolResultPart($callId, $call->name, $arguments, $content);
+
+                if ($tool instanceof ToolListChangingInterface) {
+                    $body['tools'] = $this->getTools($message, $model);
+                }
 
                 if ($handledInUi) {
                     $contents = [];
@@ -528,17 +545,12 @@ class MessageService extends AbstractBaseService implements
             }
 
             if ($interactive) {
-                // The user resolves this one. Persist it pending and end the
+                // The user resolves these. Persist them pending and end the
                 // turn; the answer arrives as a separate request that resumes
-                // from this message. Only the first suspends — a message
-                // carries at most one pending interactive part.
-                $call = $interactive[0];
-
-                yield new ToolCallPart(
-                    $call['id'],
-                    $call['name'],
-                    $call['params']
-                );
+                // from this message.
+                foreach (ParkedCalls::of($interactive, $this->tools) as $call) {
+                    yield new ToolCallPart($call['id'], $call['name'], $call['params']);
+                }
 
                 return;
             }

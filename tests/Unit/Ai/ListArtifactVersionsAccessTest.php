@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Ai\Application\CommandHandlers\RestoreArtifactVersionCommandHandler;
+use Ai\Application\Commands\RestoreArtifactVersionCommand;
 use Ai\Domain\Entities\ArtifactEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\{ArtifactFormat, Content, Model, Title};
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\Exceptions\NotFoundException;
-use Presentation\RequestHandlers\Api\Library\ListArtifactVersionsRequestHandler;
+use Presentation\RequestHandlers\Api\Library\{ListArtifactVersionsRequestHandler, RestoreArtifactVersionRequestHandler};
+use Presentation\Validation\Validator;
+use Somnambulist\Components\Validation\Factory;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\{Email, FirstName, LastName};
@@ -41,6 +46,38 @@ final class ListArtifactVersionsAccessTest extends TestCase
         } catch (NotFoundException $error) {
             self::assertSame('id', $error->param);
         }
+    }
+
+    public function testOnlyWhoMayChangeTheDocumentGoesBackToAVersion(): void
+    {
+        $owner = $this->user('versions-owner@example.test');
+        $artifact = $this->artifact($owner);
+        try {
+            $this->restore($artifact, $this->user('versions-stranger@example.test'));
+            self::fail('Knowing its id is not enough to change a document.');
+        } catch (NotFoundException) {
+            self::assertSame('Second draft', $artifact->getContent()->value);
+        }
+
+        $this->restore($artifact, $owner);
+        self::assertSame('First draft', $artifact->getContent()->value);
+        self::assertCount(3, $artifact->getVersions(), 'going back is one more version');
+    }
+
+    private function restore(ArtifactEntity $artifact, UserEntity $user): void
+    {
+        $dispatcher = $this->createStub(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            fn (object $command): ArtifactEntity => $command instanceof RestoreArtifactVersionCommand
+                ? (new RestoreArtifactVersionCommandHandler($this->createStub(LibraryItemRepositoryInterface::class)))
+                    ->handle($command)
+                : $artifact,
+        );
+        (new RestoreArtifactVersionRequestHandler(
+            new LibraryItemAccessControl($this->createStub(Dispatcher::class), new LibraryItemReadPolicy()),
+            $dispatcher,
+            new Validator(new Factory()),
+        ))->handle($this->request($user, $artifact)->withParsedBody(['version' => 1]));
     }
 
     private function handler(ArtifactEntity $artifact): ListArtifactVersionsRequestHandler

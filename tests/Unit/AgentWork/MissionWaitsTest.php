@@ -56,7 +56,7 @@ final class MissionWaitsTest extends TestCase
         self::assertNotContains(MissionGestures::WAIT, MissionGestures::names($routine, ['work_folder']));
         $none = $this->mission;
         $none['payload']['configuration']['gestures'] = [];
-        self::assertSame([], MissionGestures::names($none, ['work_folder']));
+        self::assertNotContains(MissionGestures::WAIT, MissionGestures::names($none, ['work_folder']));
     }
 
     public function testItWaitsOnlyForItsOwnTasksAndIsDueOnceTheyAreAllClosed(): void

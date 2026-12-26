@@ -62,7 +62,7 @@ final class MessageHistoryBuilder
     public function buildInput(
         MessageEntity $message,
         ?int $maxMessages = null,
-        int $maxImages = 2,
+        ?int $maxImages = null,
         ?int $maxContextChars = null,
         bool $withImages = true,
         ?Model $model = null,
@@ -75,6 +75,7 @@ final class MessageHistoryBuilder
             maxContextChars: $maxContextChars,
             countImages: $withImages,
         );
+        $maxImages ??= $context->images();
 
         $input = [];
         $chars = 0;

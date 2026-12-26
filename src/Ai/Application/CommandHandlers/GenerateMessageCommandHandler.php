@@ -7,8 +7,10 @@ namespace Ai\Application\CommandHandlers;
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\ValueObjects\AccessPolicyMode;
+use AgentWork\Infrastructure\Chat\SuggestFollowUpsTool;
 use Ai\Application\Services\AnnouncedHandover;
 use Ai\Application\Services\ChatCreationFiler;
+use Ai\Application\Services\Context\LocalTime;
 use Ai\Application\Services\PrivateModeContext;
 use Ai\Application\Services\Titler;
 use Ai\Application\Commands\GenerateMessageCommand;
@@ -100,6 +102,7 @@ use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Uploads\UploadKind;
+use Shared\Infrastructure\Uploads\Picture;
 use Shared\Infrastructure\Uploads\UploadPolicy;
 use Shared\Infrastructure\Uploads\ValidatedUpload;
 use Throwable;
@@ -177,7 +180,7 @@ class GenerateMessageCommandHandler
         }
         if ($tool === null || !in_array($agentId, $tool->getDefinitions()['properties']['agent_id']['enum'] ?? [], true)) { return null; }
 
-        return self::handover($tool, $message, $model, $agentId, true);
+        return self::handover($tool, $message, $model, $agentId);
     }
 
     private function callAgentTool(MessageEntity $message, Model $model): ?MessageContextToolInterface
@@ -188,23 +191,32 @@ class GenerateMessageCommandHandler
         return null;
     }
 
+    /** A sentence of the Chat's own, in the person's language: LocaleMiddleware registers it for a chat request. */
+    private static function said(string $text): string
+    {
+        try {
+            return TranslatorFunctions::getTranslator()->gettext($text);
+        } catch (\Error) {
+            return $text;
+        }
+    }
+
     /**
-     * Hands the person's request to an Agent, as call_agent would, and says how it went. Without $say, the
-     * chat's own sentence already said who takes it: only what differs from it is added.
+     * Hands the person's request to an Agent, as call_agent would. The Agent then speaks for itself, under its own
+     * name: the chat only says what keeps it from starting.
      *
      * @return Generator<int,StreamPartInterface,mixed,CreditCount>
      */
-    private static function handover(MessageContextToolInterface $tool, MessageEntity $message, Model $model, string $agentId, bool $say): Generator
-    {
-        // Registered by LocaleMiddleware for a chat request; the source text otherwise.
-        $t = new class {
-            public function gettext(string $text): string
-            {
-                try { return TranslatorFunctions::getTranslator()->gettext($text); } catch (\Error) { return $text; }
-            }
-        };
-        $task = trim((string) $message->getContent()->value);
-        $params = ['agent_id' => $agentId, 'task' => $task !== '' ? $task : $t->gettext('Work on the files attached to this message.')];
+    private static function handover(
+        MessageContextToolInterface $tool,
+        MessageEntity $message,
+        Model $model,
+        string $agentId,
+    ): Generator {
+        // A dictated message has its words in its parts only.
+        $task = trim((string) $message->getText());
+        $task = $task !== '' ? $task : self::said('Work on the files attached to this message.');
+        $params = ['agent_id' => $agentId, 'task' => $task];
         $id = uniqid('call_', true);
         yield new ToolCallPart($id, 'call_agent', $params);
         $response = $tool->callForMessage($message, $model, null, $params);
@@ -212,11 +224,18 @@ class GenerateMessageCommandHandler
         $result = json_decode($response->content, true) ?: [];
         $agent = (string) ($result['agent'] ?? '');
         $line = match ($result['status'] ?? '') {
-            'started' => $say ? sprintf($t->gettext('I’m handing this to %s, who is starting on it now.'), $agent) : '',
-            'awaiting_confirmation' => sprintf($t->gettext('I’ve prepared this for %s: check the estimate below, then start it with « Lancer ».'), $agent),
-            default => $t->gettext('I couldn’t hand this to the Agent right now. Please try again, or ask me directly.'),
+            // Its card says it all, the reason of a refusal included.
+            'started', 'passed_on', 'already_at_work', 'unavailable' => '',
+            'awaiting_confirmation' => sprintf(
+                self::said('I’ve prepared this for %s: check the estimate below, then start it with « Lancer ».'),
+                $agent,
+            ),
+            default => self::said('I couldn’t hand this to the Agent right now. Please try again, or ask me directly.'),
         };
-        if ($line !== '') { yield new TextDeltaPart(($say ? '' : "\n\n") . $line); }
+        if ($line !== '') {
+            yield new TextDeltaPart($line);
+        }
+
         return $response->cost;
     }
 
@@ -242,13 +261,13 @@ class GenerateMessageCommandHandler
 
     /**
      * t26 (02/10): the chat said an Agent was taking the work but never called it, and the person waited for
-     * nothing. When an answer announces a named Agent without a call_agent in the same turn, the handover it
-     * announced is made here, with the person's request.
+     * nothing. A sentence does not start a work, and cannot be left untrue either: the answer then says that nothing
+     * has started, with the button that hands the work over. The person decides.
      *
      * @param Generator<int,mixed,mixed,mixed> $answer
      * @return Generator<int,mixed,mixed,mixed>
      */
-    private function keepAnnouncedHandover(Generator $answer, MessageEntity $message, Model $model): Generator
+    private function offerAnnouncedHandover(Generator $answer, MessageEntity $message, Model $model): Generator
     {
         $text = '';
         $skip = false;
@@ -270,18 +289,24 @@ class GenerateMessageCommandHandler
             yield $part;
         }
         $cost = $answer->getReturn();
-        // Never auto-handover when the turn already delegated, touched a workflow, or paused on an interactive tool.
+        // Nothing to offer when the turn already delegated, touched a workflow, or paused on an interactive tool.
         if ($skip || $pendingCallIds !== []) {
             return $cost;
         }
         $tool = $this->callAgentTool($message, $model);
-        $agentId = $tool !== null && method_exists($tool, 'agents') ? AnnouncedHandover::agentFor($text, $tool->agents()) : null;
+        $agents = $tool !== null && method_exists($tool, 'agents') ? $tool->agents() : [];
+        $agentId = AnnouncedHandover::agentFor($text, $agents);
         if ($agentId !== null) {
-            $this->logger?->warning('The chat announced an Agent without calling it: handed over by the server.', ['agent_id' => $agentId, 'model' => $model->value]);
-            $handed = self::handover($tool, $message, $model, $agentId, false);
-            yield from $handed;
-            $extra = $handed->getReturn();
-            if ($cost instanceof CreditCount && (float) $extra->value > 0) { $cost = new CreditCount((float) $cost->value + (float) $extra->value); }
+            $context = ['agent_id' => $agentId, 'model' => $model->value];
+            $this->logger?->warning('The chat announced an Agent without calling it: a button offers it.', $context);
+            $label = sprintf(self::said('Yes, hand it to %s'), array_column($agents, 'name', 'id')[$agentId]);
+            $item = ['label' => $label, 'kind' => 'prompt', 'prompt' => $label, 'agent_id' => $agentId];
+            $params = ['items' => [$item + ['primary' => true]]];
+            $offerId = uniqid('call_', true);
+            yield new TextDeltaPart("\n\n" . self::said('Nothing has started yet: confirm below and it begins.'));
+            yield new ToolCallPart($offerId, SuggestFollowUpsTool::KEY, $params);
+            $offer = SuggestFollowUpsTool::buildPayload([['id' => $offerId] + $params['items'][0]]);
+            yield new ToolResultPart($offerId, SuggestFollowUpsTool::KEY, $params, $offer);
         }
         return $cost;
     }
@@ -753,7 +778,8 @@ class GenerateMessageCommandHandler
             $message = $resolver->resolve(
                 $conversation,
                 $cmd->parent,
-                $cmd->answers
+                $cmd->answers,
+                $this->em->flush(...),
             );
 
             $this->em->flush();
@@ -813,10 +839,11 @@ class GenerateMessageCommandHandler
             $gen = $this->getFileEntity(
                 $uploadedFile,
                 $conversation,
+                $cmd->agentId !== null,
                 $user,
                 $runId,
                 (int) $fileIndex,
-                $validatedChatUploads[$fileIndex] ?? null
+                $validatedChatUploads[$fileIndex] ?? null,
             );
             foreach ($gen as $chunk) {
                 if ($chunk instanceof CreditCount) {
@@ -904,7 +931,9 @@ class GenerateMessageCommandHandler
         // abandoned or failed stream is still visible after a reload. A stream
         // the user walks away from is left PROCESSING and swept to FAILED by
         // the EndFailedGenerations cron listener.
+        // Saved at once: a page opened again meanwhile must know that the answer is being written (25/12).
         $conversation->setState(State::PROCESSING);
+        $this->em->flush();
 
         try {
             if (
@@ -918,11 +947,11 @@ class GenerateMessageCommandHandler
             yield $this->generationPhase('model', $entity->getId());
             $turn['model_ms'] = $turnMark();
 
-            $resp = $this->chosenAgentTurn($message, $cmd->model) ?? $this->keepAnnouncedHandover($service->generateMessage(
-                $cmd->model,
+            $resp = $this->chosenAgentTurn($message, $cmd->model) ?? $this->offerAnnouncedHandover(
+                $service->generateMessage($cmd->model, $message, $params),
                 $message,
-                $params
-            ), $message, $cmd->model);
+                $cmd->model,
+            );
 
             foreach ($resp as $part) {
                 $turn['first_part_ms'] ??= $turnMark();
@@ -932,9 +961,13 @@ class GenerateMessageCommandHandler
                 if ($timed instanceof CallResult || $timed instanceof ToolResultPart) { $turn['tools'] .= '-' . $turnMark(); }
                 if (
                     $cmd->generationRunId !== null
-                    && microtime(true) - $lastHeartbeatAt >= 30.0
+                    && microtime(true) - $lastHeartbeatAt >= 3.0
                 ) {
-                    $this->generationRuns?->heartbeat($runId);
+                    if ($this->generationRuns?->heartbeat($runId) === false) {
+                        throw new GenerationCancelledException();
+                    }
+                    // What is written so far: a page opened again reads it, and a stop keeps it.
+                    $this->em->flush();
                     $lastHeartbeatAt = microtime(true);
                 }
 
@@ -1131,7 +1164,12 @@ class GenerateMessageCommandHandler
             $parts = ($this->assembler ??= new StreamPartAssembler())->fold(
                 $parts,
                 $failure === null
-                    ? new ErrorPart('The response was interrupted before it finished.')
+                    ? new ErrorPart(
+                        'The response was interrupted before it finished.',
+                        'generation_cancelled',
+                        true,
+                        $runId,
+                    )
                     : new ErrorPart(
                         $failure->message,
                         $failure->code,
@@ -1166,7 +1204,6 @@ class GenerateMessageCommandHandler
             if (
                 is_null($conversation->getTitle()->value)
                 && $streamError === null
-                && !connection_aborted()
             ) {
                 $titleModel = $this->titler->getModel();
 
@@ -1386,6 +1423,10 @@ class GenerateMessageCommandHandler
             $message->addMeta('project_style', true);
         }
 
+        if ($cmd->timezone !== null) {
+            $message->addMeta(LocalTime::META, $cmd->timezone);
+        }
+
         if ($cmd->authorizationMode === null && $cmd->agentId === null) {
             return;
         }
@@ -1489,6 +1530,7 @@ class GenerateMessageCommandHandler
     private function getFileEntity(
         UploadedFileInterface $file,
         ConversationEntity $conversation,
+        bool $isForAgent,
         ?UserEntity $user = null,
         string $runId = '',
         int $fileIndex = 0,
@@ -1513,10 +1555,8 @@ class GenerateMessageCommandHandler
         $workspace = $conversation->getWorkspace();
 
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            $gdimg = @imagecreatefromstring($contents);
-            if (!$gdimg instanceof GdImage) {
-                throw new InvalidArgumentException('The image file is invalid or corrupted.');
-            }
+            $gdimg = Picture::open($contents)
+                ?? throw new InvalidArgumentException('The image file is invalid or corrupted.');
 
             $width = imagesx($gdimg);
             $height = imagesy($gdimg);
@@ -1560,8 +1600,6 @@ class GenerateMessageCommandHandler
 
         try {
             yield new ToolCallPart(uniqid('call_', true), 'file_analyse', []);
-            $embedable = $this->reader->read($contents, $ext);
-
             $file = new FileEntity(
                 $storage,
                 new ObjectKey($name),
@@ -1570,38 +1608,17 @@ class GenerateMessageCommandHandler
             );
             if ($clientName !== '') { $file->addMeta('name', $clientName); }
 
-            if ($embedable) {
-                $model = new Model($this->embeddingModel);
-                $reservation = $this->reserveCost(
-                    $workspace,
-                    $model,
-                    'embedding:' . $fileIndex,
-                    $runId
-                );
-                $actual = null;
-
-                try {
-                    $service = $this->factory->create(EmbeddingServiceInterface::class, $model);
-                    $resp = $service->generateEmbedding($model, $embedable);
-                    $actual = $resp->cost;
-
-                    $embedding = $resp->embedding;
-                    $this->store->upsert($file->getId(), $embedding);
-                    $file->markAsVectorized();
-
-                    yield $resp->cost;
-                } finally {
-                    if ($actual instanceof CreditCount) {
-                        $this->settleCost(
-                            $reservation,
-                            $workspace,
-                            $actual,
-                            $model
-                        );
-                    } else {
-                        $this->reservations?->release($reservation, $workspace);
-                    }
+            try {
+                yield from $this->index($file, $contents, $ext, $workspace, 'embedding:' . $fileIndex, $runId);
+            } catch (Throwable $unread) {
+                // An Agent opens the file itself: it does not wait for the chat's own way of reading it.
+                if (!$isForAgent) {
+                    throw $unread;
                 }
+                $this->logger?->warning('A file given to an Agent could not be indexed for the chat.', [
+                    'extension' => $ext,
+                    'exception' => $unread,
+                ]);
             }
 
             return $file;
@@ -1614,6 +1631,46 @@ class GenerateMessageCommandHandler
             }
             throw $th;
         }
+    }
+
+    /**
+     * Makes the text of a file searchable in its conversation; one without text is left as it is.
+     *
+     * @return Generator<int,CreditCount>
+     */
+    private function index(
+        FileEntity $file,
+        string $contents,
+        string $ext,
+        WorkspaceEntity $workspace,
+        string $operation,
+        string $runId,
+    ): Generator {
+        $embedable = $this->reader->read($contents, $ext);
+        if (!$embedable) {
+            return;
+        }
+
+        $model = new Model($this->embeddingModel);
+        $reservation = $this->reserveCost($workspace, $model, $operation, $runId);
+        try {
+            $service = $this->factory->create(EmbeddingServiceInterface::class, $model);
+            $resp = $service->generateEmbedding($model, $embedable);
+        } catch (Throwable $unavailable) {
+            $this->reservations?->release($reservation, $workspace);
+            // The message does not fail for it: the file is still read page by page (essai 25/12).
+            $this->logger?->warning('A joined file could not be indexed.', [
+                'extension' => $ext,
+                'exception' => $unavailable,
+            ]);
+
+            return;
+        }
+        $this->settleCost($reservation, $workspace, $resp->cost, $model);
+        $this->store->upsert($file->getId(), $resp->embedding);
+        $file->markAsVectorized();
+
+        yield $resp->cost;
     }
 
     private function assertChatUploadSize(UploadedFileInterface $file): void

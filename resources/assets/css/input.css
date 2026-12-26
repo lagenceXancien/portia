@@ -176,7 +176,8 @@ x-composer-input {
 /* A deliverable or folder named in an answer is a calm Duet inline link (zero boxy grey pill),
    opening straight where it lives (Split Pane Canvas / folder via chat.js openMention). */
 x-markdown a[href^="#open:"] {
-  @apply inline-flex gap-1 items-center align-baseline font-medium transition-colors;
+  /* Inline: a long title wraps within its sentence, and what follows comes right after it (essai 25/12). */
+  @apply inline font-medium transition-colors;
   color: var(--duet-link, var(--color-accent));
   text-decoration: none !important;
 
@@ -188,12 +189,12 @@ x-markdown a[href^="#open:"] {
   &::before {
     font-family: "tabler-icons";
     content: "\eaa2";
-    @apply text-[15px] leading-none font-normal opacity-80;
+    @apply me-1 text-[15px] leading-none font-normal opacity-80;
     color: currentColor;
   }
 
   &[href^="#open:folder"] {
-    @apply inline-flex gap-1 items-center align-middle px-1.5 py-0.5 text-sm leading-5 font-medium rounded-md border border-line-dimmed bg-(--duet-popover,var(--color-main)) text-content transition-colors hover:border-line;
+    @apply inline box-decoration-clone px-1.5 py-0.5 text-sm leading-5 font-medium rounded-md border border-line-dimmed bg-(--duet-popover,var(--color-main)) text-content transition-colors hover:border-line;
 
     &:hover {
       text-decoration: none !important;

@@ -10,6 +10,14 @@ const profile=()=>({provider:'openai_agents',label:'Agent',instructions:'Origina
  native_tools:[{type:'web_search',allowed_domains:['example.test']}],text:{verbosity:'high'},reasoning:{effort:'medium',summary:'detailed'},
  credits:{input:0.001,cached_input:0.002,output:0.003,sandbox:1,web_search:2},extra_setting:{keep:true}});
 describe('Unified administration',()=>{
+ it('says what the base lacks and completes it in one press',async()=>{
+  const patch=vi.fn().mockResolvedValue({data:{resources:[],client_base:{},base_missing:['reviewer']}});
+  const state=agentAdministrationData({patch});state.baseMissing=['skill_docx','reviewer'];
+  expect(state.baseCanComplete()).toBe(true);expect(state.baseMissingText('skill_docx')).toBe('Word documents');
+  await state.completeBase();
+  expect(patch).toHaveBeenCalledWith('/agents/settings',{complete_base:true});
+  expect(state.baseMissing).toEqual(['reviewer']);expect(state.baseCanComplete()).toBe(false);expect(state.completingBase).toBe(false);
+ });
  it('loads existing rates and resources into the guided editor without dropping unknown fields',async()=>{
   const p=profile(); const state=agentAdministrationData({get:vi.fn().mockResolvedValue({data:{profile:p}})});
   state.report={model_choices:[{id:'model',provider:'openai_agents'}],components:[]};state.scheduleFingerprint=vi.fn();

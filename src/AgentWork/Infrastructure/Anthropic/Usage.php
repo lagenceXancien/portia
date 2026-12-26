@@ -5,6 +5,18 @@ namespace AgentWork\Infrastructure\Anthropic;
 /** Session snapshots are cumulative. Never sum them or mix them with thread totals. */
 final class Usage
 {
+    /** What a session cost since a work took it over: the works before have paid their part. */
+    public static function since(?array $usage, ?array $before, array $rates): ?float
+    {
+        $total = self::quote($usage, $rates);
+        if ($before === null || $total === null) {
+            return $total;
+        }
+        $paid = isset($usage['list_cost']) ? self::quote($before, $rates) : null;
+
+        return $paid === null ? null : max(0.0, $total - $paid);
+    }
+
     public static function quote(?array $usage, array $rates): ?float
     {
         if ($usage === null) { return null; }

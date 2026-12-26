@@ -11,7 +11,8 @@ vi.hoisted(() => { globalThis.document = { addEventListener() {}, documentElemen
 import { mailDraft, mailTargetsFor } from '../../resources/assets/js/app/canvas.js';
 import { quoteText } from '../../resources/assets/js/app/agent-message.js';
 import { modelLabel } from '../../resources/assets/js/app/media-card.js';
-import { isFigure, unbreakAmounts } from '../../resources/assets/js/app/markdown.js';
+import { isFigure } from '../../resources/assets/js/app/markdown.js';
+import { unbreak } from '../../resources/assets/js/base/helpers.js';
 
 it('takes the subject written in an e-mail out of its body', () => {
     expect(mailDraft('mail-client.md', '**Objet : Votre devis**\n\nBonjour,')).toEqual({ subject: 'Votre devis', body: 'Bonjour,' });
@@ -40,7 +41,9 @@ it('names a model instead of showing its key', () => {
 });
 
 it('keeps an amount whole and tells a figure from a text', () => {
-    expect(unbreakAmounts('1 250 000 FCFA')).toBe('1\u00a0250\u00a0000\u00a0FCFA');
+    expect(unbreak('1 250 000 FCFA')).toBe('1\u00a0250\u00a0000\u00a0FCFA');
+    expect(unbreak('Le projet « Ventes » : créé !')).toBe('Le projet «\u00a0Ventes\u00a0»\u00a0: créé\u00a0!');
+    expect(unbreak('voir :smile: ou ?a=1')).toBe('voir :smile: ou ?a=1');
     expect(isFigure('1\u00a0250\u00a0000\u00a0FCFA')).toBe(true);
     expect(isFigure('12 mars')).toBe(false);
 });

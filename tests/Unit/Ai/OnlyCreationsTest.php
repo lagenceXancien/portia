@@ -15,6 +15,7 @@ use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Proxy\ProxyFactory;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\TestCase;
+use Presentation\Resources\Api\ConversationResource;
 use Ramsey\Uuid\Doctrine\UuidBinaryType;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
@@ -56,12 +57,43 @@ final class OnlyCreationsTest extends TestCase
         self::assertEqualsCanonicalizing($expected, $ids($memory->onlyCreations()));
     }
 
+    public function testAConversationIsFoundByWhatWasSaidInIt(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $document = Fixtures::document($workspace, $user, 'Plan');
+        $talked = Fixtures::conversation($workspace, $user);
+        $other = Fixtures::conversation($workspace, $user);
+
+        $em = $this->database();
+        $said = [Fixtures::userMessage($talked, $user, 'Le devis des Dupont est à 1 200 euros'), Fixtures::userMessage($other, $user, 'Hello')];
+        foreach ([$user, $workspace, $document, $talked, $other, ...$said] as $entity) {
+            $em->persist($entity);
+        }
+        $em->flush();
+
+        $found = static fn (LibraryItemRepository $items): array => array_map(static fn ($item): string => (string) $item->getId(), iterator_to_array($items, false));
+        $items = new LibraryItemRepository($em);
+        self::assertSame([(string) $talked->getId()], $found($items->search('devis des dupont')->onlyCreations()));
+        self::assertSame([(string) $talked->getId()], $found($items->search('devis des dupont')->filterByType(ItemType::CONVERSATION)));
+        self::assertSame([], $found($items->search('devis des dupont')->filterByType(ItemType::DOCUMENT)));
+        self::assertSame([(string) $document->getId()], $found($items->search('plan')));
+
+        // The search says where: its title alone would not tell why it is there.
+        $shown = static fn (string $searched): array => (new ConversationResource($talked, searched: $searched))->jsonSerialize();
+        self::assertSame('Le devis des Dupont est à 1 200 euros', $shown('des dupont')['excerpt']);
+        self::assertSame('…devis des Dupont est à 1 200 euros', $shown('euros')['excerpt']);
+        self::assertNull($shown('Hello')['excerpt']);
+        self::assertArrayNotHasKey('excerpt', $shown(''));
+    }
+
     private function database(): EntityManager
     {
         if (!Type::getTypeRegistry()->has('uuid_binary')) {
             Type::getTypeRegistry()->register('uuid_binary', new UuidBinaryType());
         }
-        $config = ORMSetup::createAttributeMetadataConfiguration(paths: [dirname(__DIR__, 3) . '/src'], isDevMode: true);
+        // The entities alone: read from the whole of src/, it loads thousands of files.
+        $entities = glob(dirname(__DIR__, 3) . '/src/*/Domain/Entities', GLOB_ONLYDIR);
+        $config = ORMSetup::createAttributeMetadataConfiguration(paths: $entities, isDevMode: true);
         $config->setAutoGenerateProxyClasses(ProxyFactory::AUTOGENERATE_EVAL);
         $em = new EntityManager(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config), $config);
         $em->getConnection()->getDatabasePlatform()->registerDoctrineTypeMapping('uuid_binary', 'binary');

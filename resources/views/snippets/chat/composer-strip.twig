@@ -22,24 +22,22 @@
 
 			{# Un Agent bloqué par son budget ou les crédits (25/09, comme le bandeau de quota d'Atoms). #}
 			<template x-if="notice === 'budget'">
-				<span class="flex gap-2 justify-between items-center w-full min-w-0" data-testid="{{ composer_testid }}-budget" x-data="{ get thread() { return budgetBlocked; } }">
-					<span class="flex gap-2 items-center min-w-0">
+				{# On a phone the sentence has its own line, whole; the gesture comes under it. #}
+				<span class="flex gap-2 justify-between items-center w-full min-w-0 max-sm:flex-wrap" data-testid="{{ composer_testid }}-budget" x-data="{ get thread() { return budgetBlocked; } }">
+					<span class="flex gap-2 items-center min-w-0 max-sm:basis-full">
 						<i class="text-base ti ti-coins text-alert" aria-hidden="true"></i>
-						<span class="truncate" x-text="thread.outOfCredits() ? {{ __('Your workspace is out of credits: :name is paused.')|json_encode|e('html_attr') }}.replace(':name', agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }}) : thread.budgetSentence(agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }})"></span>
+						<span class="truncate max-sm:whitespace-normal" x-text="thread.outOfCredits() ? thread.budgetSentence(agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }}) : {{ __(':agent has reached its budget')|json_encode|e('html_attr') }}.replace(':agent', agentOf(thread)?.name || {{ __('the Agent')|json_encode|e('html_attr') }})"></span>
 					</span>
-					<span class="flex gap-2 items-center shrink-0">
-						<template x-if="thread.outOfCredits()">
-							<a href="app/billing" class="button button-xs">{{ __('Add credits') }}</a>
+					<span class="flex gap-2 items-center shrink-0 max-sm:ms-auto">
+						<template x-if="!thread.raisable()">
+							{% include 'snippets/chat/budget-gesture.twig' with { work: 'thread' } %}
 						</template>
-						<template x-if="!thread.outOfCredits() && thread.signedBudget()">
-							<span class="flex gap-2 items-center">
+						<template x-if="thread.raisable()">
+							<span class="flex gap-2 items-center" x-init="thread.extraBudget ??= thread.nextTranche()">
 								<label class="sr-only" :for="'budget-strip-' + thread.missionId">{{ __('Credits to add') }}</label>
-								<input :id="'budget-strip-' + thread.missionId" type="number" min="0" step="any" inputmode="decimal" class="w-24 input input-sm" x-model="thread.extraBudget" :placeholder="thread.mission?.budget_missing || '{{ __('Credits')|e('js') }}'">
+								<input :id="'budget-strip-' + thread.missionId" type="number" min="0" step="any" inputmode="decimal" class="w-24 input input-sm" x-model="thread.extraBudget" placeholder="{{ __('Credits') }}">
 								<button type="button" class="button button-xs" :disabled="thread.busy || !(Number(thread.extraBudget) > 0)" @click="thread.extendBudget()">{{ __('Add') }}</button>
 							</span>
-						</template>
-						<template x-if="!thread.outOfCredits() && !thread.signedBudget()">
-							<button type="button" class="button button-xs" :disabled="thread.busy" @click="thread.continueBudget()">{{ __('Continue') }}</button>
 						</template>
 						<button type="button" class="{{ composer_icon_button }}" @click="budgetBannerDismissed = { ...budgetBannerDismissed, [thread.missionId]: true }" aria-label="{{ p__('label', 'Close') }}"><i class="ti ti-x"></i></button>
 					</span>

@@ -3,7 +3,9 @@ declare(strict_types=1);
 namespace Tests\Unit\AgentWork;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\Services\{AccessDecisionService, AccessResourceDescriptorFactory};
-use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionMembership, MissionToolRegistryInterface, OperationGateway, MissionRunner, MissionArtifacts, MissionBillingInterface};
+use AgentWork\Application\{ConnectionGrants, MissionAccess, MissionMembership, MissionToolRegistryInterface, MissionTools, OperationGateway, MissionRunner, MissionArtifacts, MissionBillingInterface};
+use AgentWork\Infrastructure\Anthropic\Profile;
+use AgentWork\Infrastructure\Anthropic\SessionConfiguration as ClaudeSession;
 use AgentWork\Infrastructure\OpenAi\{AgentsClient, SessionConfiguration};
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use AgentWork\Infrastructure\RuntimeProfile;
@@ -20,6 +22,38 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 final class ClaudeSessionConfigurationTest extends TestCase
 {
+    /** A list of tools that changes makes Claude read the whole conversation again at full price. */
+    public function testADocumentThatJoinsTheConversationLeavesTheToolsAsTheyWere(): void
+    {
+        $class = new \ReflectionClass(MissionTools::class);
+        $tools = $class->newInstanceArgs(array_map(
+            static fn (\ReflectionParameter $one): mixed => $one->isOptional()
+                ? null : self::hollow((string) $one->getType()),
+            $class->getConstructor()->getParameters(),
+        ));
+        $offered = static fn (string $environment, array $sources): array => array_column($tools->definitions([
+            'payload' => ['sources' => $sources, 'configuration' => [
+                'model' => 'claude-opus-5-6', 'tools' => ['read_selected_document'],
+                'profile' => ['environment' => ['type' => $environment], 'tools' => ['read_selected_document' => [
+                    'handler' => 'source', 'description' => 'Reads one document.', 'credits' => 0,
+                    'parameters' => ['type' => 'object', 'properties' => []],
+                ]]],
+            ]],
+        ]), 'name');
+        $document = ['type' => 'library_item', 'id' => 'd1'];
+
+        self::assertSame($offered('anthropic_hosted', []), $offered('anthropic_hosted', [$document]));
+        // A knowledge base's document is no file of the sandbox, and an Agent without one has no files at all.
+        self::assertContains('read_selected_document', $offered('anthropic_hosted', [['type' => 'data_unit']]));
+        self::assertContains('read_selected_document', $offered('none', [$document]));
+    }
+
+    /** An instance nothing asks anything of. */
+    private static function hollow(string $class): object
+    {
+        return (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+    }
+
     private MissionStore $store;
     private array $requests = [];
     private array $mission;
@@ -48,12 +82,14 @@ final class ClaudeSessionConfigurationTest extends TestCase
             if ($path === '/v1/vaults/vault_1/credentials') return new MockResponse('{"id":"credential_1"}');
             if ($path === '/v1/files') return new MockResponse('{"id":"file_1"}');
             if ($path === '/v1/environments') return new MockResponse('{"id":"env_new"}');
+            if ($path === '/v1/sessions/sesn_1') return new MockResponse('{"id":"sesn_1"}');
             throw new \RuntimeException('Unexpected path ' . $path);
         });
         $openai = new AgentsClient($http, 'test'); $client = new \AgentWork\Infrastructure\Anthropic\ManagedAgentsClient($http, 'test');
         $registry = new \AgentWork\Application\Provider\ProviderRegistry(new \AgentWork\Infrastructure\OpenAi\SessionProvider($openai), new \AgentWork\Infrastructure\Anthropic\SessionProvider($client));
         $inputs = new \AgentWork\Application\MissionInputs($access, $this->createMock(\File\Infrastructure\FileService::class), $this->store, $openai, providers: $registry);
-        $tools = $this->createMock(MissionToolRegistryInterface::class); $tools->method('definitions')->willReturn([['name' => 'write_report']]);
+        $tools = $this->createMock(MissionToolRegistryInterface::class); $tools->method('definitions')->willReturn([['name' => 'write_report',
+            'description' => 'Writes the report.', 'inputSchema' => ['type' => 'object', 'properties' => []]]]);
         $this->config = new \AgentWork\Infrastructure\Anthropic\SessionConfiguration($runtime, new \AgentWork\Infrastructure\Anthropic\Resources($this->store, $client), $client, new \AgentWork\Application\MissionGatewayToken(), $inputs, $tools);
         $profile = ['provider' => 'anthropic_managed_agents', 'environment' => ['type' => 'anthropic_hosted', 'environment_id' => 'env_1', 'files' => [['type' => 'inline', 'path' => 'brief.txt', 'data' => base64_encode('Brief')]]],
             'credits' => array_fill_keys(['input','cached_input','output','cache_write_5m','cache_write_1h','runtime_second','web_search','credits_per_usd'], 1),
@@ -62,10 +98,15 @@ final class ClaudeSessionConfigurationTest extends TestCase
         $this->mission = $this->store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'test', ['sources' => [], 'collaborators' => [], 'context_revoked' => false, 'credit_cap' => 10,
             'attempt_id' => 'attempt_1', 'configuration' => ['model' => 'claude-alias', 'instructions' => 'Coordinator', 'sources' => [], 'profile' => $profile]], status: 'queued');
     }
+    /** A message as the runner hands it over, its context read once. */
+    private function said(string $text): array
+    {
+        return ['payload' => ['text' => $text, 'context' => $this->config->context($this->mission)]];
+    }
     protected function tearDown(): void { if ($this->oldSecret === null) unset($_ENV['AGENT_WORK_MCP_SECRET']); else $_ENV['AGENT_WORK_MCP_SECRET'] = $this->oldSecret; }
     public function testTeamHasAttemptScopedMcpAndPinnedModelSkillsFilesAndOutcome(): void
     {
-        $session = $this->config->build($this->mission, 'Produce report');
+        $session = $this->config->build($this->mission);
         $agents = array_values(array_filter($this->requests, fn ($r) => $r[1] === '/v1/agents'));
         self::assertCount(2, $agents);
         foreach ($agents as $agent) {
@@ -74,23 +115,46 @@ final class ClaudeSessionConfigurationTest extends TestCase
             self::assertSame('always_ask', $agent[2]['tools'][0]['default_config']['permission_policy']['type']);
         }
         self::assertSame('Spécialiste : Specialist', $agents[0][2]['description'], 'the coordinator chooses a specialist by its name and job');
-        self::assertSame('advisor', $agents[1][2]['multiagent']['agents'][1]['type']);
+        $team = $agents[1][2]['multiagent'];
+        self::assertSame('multiagent_20261001', $team['type']);
+        self::assertSame(['agent'], array_column($team['subagents']['predefined_agents'], 'type'));
+        self::assertSame('disabled', $team['workflows']['type'], 'nothing we send could stop one');
+        self::assertSame('disabled', $team['advisor']['type'], 'an advisor no stronger than the Agent adds nothing');
         self::assertSame('123', $agents[1][2]['skills'][0]['version']);
         // 16/11: a page watched is read live with curl; web_fetch served a stale copy.
         self::assertStringContainsString('lis-la avec curl', $agents[1][2]['system']);
-        self::assertSame('user.define_outcome', $session['initial_events'][0]['type']);
+        self::assertStringContainsString('La personne te lit', $agents[1][2]['system']);
+        self::assertStringNotContainsString('La personne te lit', $agents[0][2]['system'], 'a specialist reports to the Agent');
+        self::assertStringEndsWith('Specialist', $agents[0][2]['system'], 'its own job comes last');
+        // Its first message leaves once the session is open, with the outcome expected.
+        self::assertArrayNotHasKey('initial_events', $session);
+        self::assertSame('user.define_outcome', $this->config->opening($this->mission, $this->said('Produce report'))[0]['type']);
         self::assertSame('/brief.txt', $session['resources'][0]['mount_path']);
         self::assertSame(['vault_1'], $session['vault_ids']);
-        $count = count($this->requests); self::assertSame($session, $this->config->build($this->mission, 'Produce report')); self::assertCount($count, $this->requests);
+        $count = count($this->requests); self::assertSame($session, $this->config->build($this->mission)); self::assertCount($count, $this->requests);
+    }
+    public function testOnlyAStrongerModelAdvisesAndAnAgentAloneHasNoTeam(): void
+    {
+        $agents = [['type' => 'self'], ['type' => 'advisor', 'model' => 'claude-opus-5-6']];
+        self::assertSame('claude-opus-5-6', Profile::advisor($agents, 'claude-sonnet-5-6'));
+        self::assertSame('claude-opus-5-6', Profile::advisor($agents, 'claude-haiku-5-5'));
+        self::assertNull(Profile::advisor($agents, 'claude-opus-5-6'));
+        self::assertNull(Profile::advisor($agents, 'claude-fable-5-2'));
+
+        self::assertSame([], ClaudeSession::team([], null));
+        $advised = ClaudeSession::team([], 'claude-opus-5-6')['multiagent'];
+        self::assertSame(['type' => 'disabled'], $advised['subagents']);
+        self::assertSame(['type' => 'enabled', 'model' => 'claude-opus-5-6'], $advised['advisor']);
     }
     public function testManualModeAsksForThePersonsThingsNotForTheSandbox(): void
     {
-        $this->config->build($this->mission, 'Produce report');
+        $this->config->build($this->mission);
         $agent = array_values(array_filter($this->requests, fn ($r) => $r[1] === '/v1/agents'))[0][2];
         $policies = array_column(array_map(fn ($c) => ['name' => $c['name'], 'type' => $c['permission_policy']['type'] ?? null], $agent['tools'][0]['configs']), 'type', 'name');
         self::assertSame('always_ask', $agent['tools'][0]['default_config']['permission_policy']['type']);
         foreach (['write', 'edit', 'read', 'web_search'] as $name) { self::assertSame('always_allow', $policies[$name], $name); }
         self::assertSame('auto', $policies['bash'], 'on the open web, Anthropic judges each command');
+        self::assertSame('auto', $policies['web_fetch'], 'and each address opened');
     }
     public function testWebSearchNeedsTheOpenWebUnlessTheAgentListsItsSites(): void
     {
@@ -99,7 +163,7 @@ final class ClaudeSessionConfigurationTest extends TestCase
             unset($profile['environment']['environment_id']);
             $payload = ['attempt_id' => bin2hex(random_bytes(4))] + $this->mission['payload']; $payload['configuration']['profile'] = $profile;
             $mission = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], bin2hex(random_bytes(4)), $payload, status: 'queued');
-            $this->requests = []; $this->config->build($mission, 'Search');
+            $this->requests = []; $this->config->build($mission);
             return array_values(array_filter($this->requests, fn ($r) => $r[1] === '/v1/environments'))[0][2]['config']['networking']; };
         $profile = $this->mission['payload']['configuration']['profile'];
         self::assertSame(['type' => 'unrestricted'], $environment($profile));
@@ -117,7 +181,7 @@ final class ClaudeSessionConfigurationTest extends TestCase
         // 23/09 : Anthropic refuse de monter des fichiers sans l'outil de lecture.
         $this->mission['payload']['configuration']['profile']['native_tools'] = [];
         unset($this->mission['payload']['configuration']['profile']['anthropic']['agents']);
-        $this->config->build($this->mission, 'Read');
+        $this->config->build($this->mission);
         $agent = array_values(array_filter($this->requests, fn ($r) => $r[1] === '/v1/agents'))[0][2];
         $toolset = array_values(array_filter($agent['tools'], fn ($t) => ($t['type'] ?? '') === 'agent_toolset_20260401'))[0];
         self::assertFalse($toolset['default_config']['enabled']);
@@ -125,14 +189,20 @@ final class ClaudeSessionConfigurationTest extends TestCase
         self::assertTrue($configs['read']['enabled']);
         self::assertArrayNotHasKey('enabled', $configs['grep'], 'rien d’autre n’est activé');
     }
-    public function testPlanModeDisablesNativeFilesystemWrites(): void
+    /** A plan may open a spreadsheet in the sandbox, and the work that follows it finds the same tools (24/12). */
+    public function testEveryModeOffersTheSameTools(): void
     {
-        $this->mission['payload']['authorization_mode'] = 'plan';
-        $this->config->build($this->mission, 'Read');
-        foreach ($this->requests as $request) {
-            if ($request[1] !== '/v1/agents') continue;
-            $configs = array_column($request[2]['tools'][0]['configs'], null, 'name');
-            self::assertFalse($configs['bash']['enabled']); self::assertFalse($configs['write']['enabled']); self::assertFalse($configs['edit']['enabled']);
+        $offered = [];
+        foreach (\AgentWork\Domain\AuthorizationMode::ALL as $mode) {
+            $this->mission['payload']['authorization_mode'] = $mode;
+            $this->mission['payload']['session_id'] = 'sesn_1';
+            $this->config->allow($this->mission);
+            $tools = $this->requests[array_key_last($this->requests)][2]['agent']['tools'];
+            array_walk_recursive($tools, static function (mixed &$value, string|int $key): void {
+                $value = $key === 'type' && in_array($value, ['always_allow', 'always_ask', 'auto'], true) ? '' : $value;
+            });
+            $offered[$mode] = $tools;
         }
+        self::assertCount(1, array_unique(array_map('json_encode', $offered)));
     }
 }

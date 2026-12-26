@@ -36,6 +36,14 @@ class MemoryResource implements JsonSerializable
             'valid_until' => new DateTimeResource($memory->getValidUntil()),
             'is_expired' => $memory->isExpired(),
             'is_pinned' => $memory->isPinned(),
+            // What an Agent remembers says whose it is, whom it serves, and the conversation it comes from.
+            'agent' => $memory->hasMeta('memory_agent') ? [
+                'id' => $memory->getMeta('memory_agent'),
+                'name' => $memory->getMeta('memory_agent_name'),
+            ] : null,
+            'scope' => $memory->getMeta('memory_scope') ?? 'person',
+            'project' => $memory->getWorkFolder()?->getName(),
+            'conversation_id' => $memory->getMeta('memory_from'),
             'user' => new UserResource($memory->getUser()),
         ];
     }

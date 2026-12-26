@@ -30,6 +30,19 @@ final class BudgetMissingTest extends TestCase
             'payload' => $payload + ['observed_credits' => 0, 'charged_credits' => null, 'collaborators' => []]])['budget_missing'];
     }
 
+    public function testTheCapAskedForSomeCentsGivesThemBack(): void
+    {
+        $mission = ['payload' => ['budget_prior_provider_credits' => 40, 'tool_committed_credits' => 3,
+            'session_base' => ['usage' => ['list_cost' => ['amount' => '500']]],
+            'configuration' => ['profile' => ['credits' => ['credits_per_usd' => 1100]]]]];
+        foreach ([501, 520, 560, 561, 9000] as $cents) {
+            $mission['payload']['credit_cap'] = Profile::capFor($mission, $cents) + 0.01;
+            self::assertSame($cents, Profile::ceiling($mission));
+        }
+        $mission['payload']['credit_cap'] = 40;
+        self::assertSame(500, Profile::ceiling($mission), 'nothing more than what its conversation had spent');
+    }
+
     public function testACardShowsTheFirstWordsOfItsOwnDocument(): void
     {
         self::assertSame('Devis Portail en acier 450 000', MissionDeliverableSharing::excerpt("# Devis\n\n| Portail **en acier** | 450 000 |\n|---|---|\n"));

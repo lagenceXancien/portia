@@ -401,6 +401,18 @@
   inset-inline-end: var(--duet-actions-end, 0.5rem);
 }
 
+/* What the person says to an Agent while it works: their own bubble, at its place in the Agent's message. */
+.duet-said {
+  align-self: flex-end;
+  max-width: min(78%, 36rem);
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-chat-bubble);
+  background-color: var(--duet-bubble-user);
+  color: var(--color-content);
+  font-size: 0.9375rem;
+  line-height: 1.4375rem;
+}
+
 /* An Agent's answer inside Portia's message: its own toolbar, shown on its own bubble only. */
 .duet-agent-answer > .duet-floating-actions {
   opacity: 0;
@@ -654,6 +666,13 @@ x-markdown .fade-in-word {
 
 .message .content pre {
   overflow-wrap: normal;
+}
+
+/* A passage set apart, often a message ready to send, reads as it will be copied: no italics, no added marks (25/12). */
+.message .content blockquote {
+  font-weight: inherit;
+  font-style: normal;
+  quotes: none;
 }
 
 /* ---- Claude-like conversation compaction checkpoint ----

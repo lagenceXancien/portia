@@ -4,23 +4,39 @@ declare(strict_types=1);
 
 namespace AgentWork\Infrastructure\Temporal;
 
+use AgentWork\Infrastructure\Persistence\MissionStore;
 use Temporal\Client\ClientOptions;
 use Temporal\Client\Common\RpcRetryOptions;
 use Temporal\Client\GRPC\Context;
 use Temporal\Client\GRPC\ServiceClient;
 use Temporal\Client\WorkflowClient;
 use Temporal\Client\WorkflowOptions;
-use Temporal\Exception\Client\WorkflowExecutionAlreadyStartedException;
 
 /**
  * Starts a new mission's workflow as soon as it is created (recette 26/09):
  * waiting for the one-minute dispatch left the Agent "waiting for its turn"
  * with nobody ahead of it. Same workflow id and options as
  * app:missions:dispatch, which stays the fallback: whichever comes second
- * finds the workflow already started. Same shape as the SharePoint launcher.
+ * finds the workflow already started, and only wakes it. Same shape as the
+ * SharePoint launcher.
  */
 class MissionWorkflowLauncher
 {
+    /** Someone acted: their Agent goes on now, not at its next round. Never an obstacle to what they did. */
+    public function wake(MissionStore $store, array $mission, int $pollSeconds): void
+    {
+        foreach ($store->list('run', $mission['workspace_id'], $mission['id']) as $run) {
+            if ($run['status'] !== 'active') {
+                continue;
+            }
+            try {
+                $this->start($run['id'], $pollSeconds);
+            } catch (\Throwable $e) {
+                error_log('mission_immediate_start_failed: ' . $e->getMessage());
+            }
+        }
+    }
+
     public function start(string $runId, int $pollSeconds): void
     {
         $address = trim((string) env('TEMPORAL_ADDRESS', '127.0.0.1:7233')) ?: '127.0.0.1:7233';
@@ -63,9 +79,8 @@ class MissionWorkflowLauncher
                 // ne le permet qu'après un échec, et « Reprendre » restait en file pour toujours (recette 26/09).
                 ->withWorkflowIdReusePolicy(\Temporal\Common\IdReusePolicy::AllowDuplicate)->withTaskQueue($queue));
         try {
-            $client->start($stub, $runId, $pollSeconds);
-        } catch (WorkflowExecutionAlreadyStartedException) {
-            // The dispatcher got there first; the work must never start twice.
+            // Already started (by the dispatcher, or long ago), it is only woken: the work never runs twice.
+            $client->signalWithStart($stub, 'wake', [], [$runId, $pollSeconds]);
         } finally {
             $client->getServiceClient()->close();
         }

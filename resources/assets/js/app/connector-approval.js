@@ -23,6 +23,8 @@ export function connectorApproval() {
         messageId,
         part,
         isSubmitting: false,
+        refusing: false,
+        reason: '',
         // The card may land under a click meant for what was there: nothing is taken during its first second.
         armed: false,
 
@@ -64,18 +66,31 @@ export function connectorApproval() {
             return String(this.part.name).startsWith('composio__') ? name.split(' : ')[0] : name;
         },
 
-        /** "allow_once", "always" or "deny". */
+        /** "allow_once", "always" or "deny". Asked together with others, the answers leave once each has its own. */
         decide(decision) {
             if (this.isSubmitting || !this.armed) {
                 return;
             }
 
             this.isSubmitting = decision;
+            this.refusing = false;
+            const reason = decision === 'deny' ? this.reason.trim() : '';
 
             this.$dispatch('questions:submit', {
                 messageId: this.messageId,
-                payload: { decision },
+                callId: this.part.id,
+                payload: reason ? { decision, reason } : { decision },
             });
+        },
+
+        /** Answered, but others still wait: the person may change their mind until the last one. */
+        get isHeld() {
+            return !!this.isSubmitting && !!this.approvalAnswers?.[this.part.id];
+        },
+
+        reconsider() {
+            this.isSubmitting = false;
+            this.$dispatch('questions:reconsider', { callId: this.part.id });
         },
 
         /**

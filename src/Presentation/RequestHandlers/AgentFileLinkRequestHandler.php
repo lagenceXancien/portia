@@ -45,7 +45,9 @@ final class AgentFileLinkRequestHandler implements RequestHandlerInterface
         foreach ($document instanceof DocumentEntity ? $document->getFiles() : [] as $file) {
             if ((string) $file->getId() === $fileId) {
                 return new PrivateFileResponse(
-                    $this->files->getFileStream($file),
+                    Api\Library\DownloadLibraryFileRequestHandler::says($document, $file)
+                        ? (string) $document->getContent()->value
+                        : $this->files->getFileStream($file),
                     Api\Library\DownloadLibraryFileRequestHandler::filename($document, basename($file->getObjectKey()->value)),
                     false,
                 );

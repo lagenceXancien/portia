@@ -128,13 +128,29 @@
 										<input type="checkbox" class="sr-only peer" :checked="clientBase[engine.id].resources.includes(resource.id)" @change="toggleBaseResource(engine.id, resource.id, $event.target.checked)">
 										<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i><i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
 										<span class="grid min-w-0">
-											<span class="font-normal" x-text="resource.label"></span>
-											<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="resource.kind + (resource.description ? ' · ' + resource.description : '')"></span>
+											<span class="font-normal" x-text="resource.kind === 'native_tool' && resource.label.startsWith('agent_toolset') ? `{{ __('The terminal, the files and the web')|e('js') }}` : resource.label"></span>
+											<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="baseResourceText(resource)"></span>
 										</span>
 									</label>
 								</template>
 							</div>
 						</div>
+					</div>
+				</template>
+				<template x-if="baseLoaded && baseMissing.length">
+					<div class="flex flex-col gap-3 p-4 rounded-xl bg-intermediate" data-testid="agents-base-missing">
+						<div>
+							<strong class="block text-sm">{{ __('What the Claude Agents still lack') }}</strong>
+							<ul class="mt-2 text-sm list-disc ps-5 text-content-dimmed">
+								<template x-for="code in baseMissing" :key="code"><li x-text="baseMissingText(code)"></li></template>
+							</ul>
+						</div>
+						{% if admin_can_write() %}
+						<button type="button" class="self-start button button-sm button-outline" x-show="baseCanComplete()" @click="completeBase()" :disabled="completingBase" :processing="completingBase">
+							{% include "/snippets/spinner.twig" %}
+							{{ __('Complete the base') }}
+						</button>
+						{% endif %}
 					</div>
 				</template>
 				<div class="flex justify-end">

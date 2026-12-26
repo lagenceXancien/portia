@@ -98,7 +98,7 @@ final class AgentChatToolTest extends TestCase
 
         // Un mode que l'Agent n'autorise pas est refusé.
         $bypass = $this->message('Vas-y sans me demander.', ['authorization_mode' => AuthorizationMode::BYPASS]);
-        self::assertSame(['status' => 'unavailable', 'reason' => 'authorization_mode_not_allowed'],
+        self::assertSame(['status' => 'unavailable', 'agent' => 'Rapports', 'reason' => 'authorization_mode_not_allowed'],
             $provider->run($bypass, ['agent_id' => $this->agentId, 'task' => 'Envoie tout.']));
 
         // Au tour suivant, le chat sait ce que l'Agent a en cours.
@@ -167,7 +167,7 @@ final class AgentChatToolTest extends TestCase
         self::assertEquals(250, $this->store->get($given['mission_id'], (string) $this->workspace->getId())['payload']['credit_cap']);
 
         // Jamais au-delà de ce que l'espace peut engager.
-        self::assertSame(['status' => 'unavailable', 'reason' => 'credit_cap_exceeds_balance'],
+        self::assertSame(['status' => 'unavailable', 'agent' => 'Rapports', 'reason' => 'credit_cap_exceeds_balance'],
             $provider->run($this->message('Rapport à 5000 crédits.', ['authorization_mode' => AuthorizationMode::AUTO]),
                 ['agent_id' => $this->agentId, 'task' => 'Gros rapport.', 'budget_credits' => 5000]));
 
@@ -275,7 +275,8 @@ final class AgentChatToolTest extends TestCase
             ->launch($waiting['preparation_id'], $this->workspace, $this->owner, ['accepted' => true], 'ok', $this->missions());
 
         self::assertSame(['kind' => 'video', 'model' => 'kling', 'params' => ['duration' => '10'], 'negative_prompt' => 'texte'], $mission['payload']['studio_brief']);
-        self::assertStringContainsString('model « kling »', $mission['payload']['prompt']);
+        self::assertStringContainsString('model « kling »', $mission['payload']['notes']);
+        self::assertSame('Pub de 10 s.', $mission['payload']['prompt']);
     }
 
     public function testNoAgentMeansNoTool(): void
@@ -858,6 +859,8 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         $history = $tests->history($this->owner, $this->agentId);
         self::assertCount(1, $history);
         self::assertSame(['long', null], [$history[0]['mode'], $history[0]['conversation_id']]);
+        self::assertIsInt($history[0]['version'], 'two versions are compared on the same request');
+        self::assertNull($history[0]['seconds'], 'not finished');
     }
 
     private function thread(): AutomationThread

@@ -28,7 +28,7 @@
 
 		<div class="flex min-w-0 flex-1 items-center gap-2 px-1">
 			<span class="duet-artifact-thumb" aria-hidden="true">
-				<i class="text-[11px] ti" :class="({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo', image: 'ti-photo', video: 'ti-movie'})[artifact?.format] || 'ti-code'"></i>
+				<i class="text-[11px] ti" :class="({markdown: 'ti-file-text', html: 'ti-world', svg: 'ti-photo', image: 'ti-photo', video: 'ti-movie', file: 'ti-file'})[artifact?.format] || 'ti-code'"></i>
 			</span>
 			<h2 class="truncate text-sm font-semibold text-content" x-text="artifact?.title || (isProcessing ? `{{ __('New document') }}` : `{{ __('Untitled document') }}`)"></h2>
 			<span class="hidden xl:inline shrink-0 text-xs text-content-dimmed" x-text="formatLabel"></span>
@@ -213,7 +213,10 @@
     </template>
 	<template x-if="artifact">
 		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline" x-ref="body">
-			<template x-if="artifact.media">
+			<template x-if="artifact.media?.kind === 'page'">
+				<iframe :src="artifact.media.page" class="block h-full w-full border-0 bg-main" :title="artifact.title"></iframe>
+			</template>
+			<template x-if="artifact.media && artifact.media.kind !== 'page'">
 				<div class="flex min-h-full items-center justify-center p-4 bg-main">
 					<template x-if="artifact.media.kind === 'image'"><img :src="artifact.media.url" :alt="artifact.title" class="max-w-full max-h-[75dvh] object-contain rounded-lg"></template>
 					<template x-if="artifact.media.kind === 'video'"><video :src="artifact.media.url" controls playsinline preload="metadata" :aria-label="artifact.title" class="max-w-full max-h-[75dvh] rounded-lg"></video></template>

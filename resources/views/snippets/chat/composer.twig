@@ -25,13 +25,14 @@
    ask_questions / approval card is active in the thread so the person can always reply freely. #}
 <form @submit.prevent="{{ chat_enabled ? 'submit' : '' }}" class="bg-main">
 	{# La file d'attente (25/09, comme Atoms) : ce qui partira quand l'Agent aura fini. #}
-	<template x-if="queue.length">
+	<template x-if="waitingQueue.length">
 		<div class="mx-3 text-sm rounded-t-[12px] border border-b-0 border-line-dimmed/80 bg-duet-card-inset" data-testid="{{ composer_testid }}-queue">
-			<div class="flex gap-3 items-center py-1.5 ps-3.5 pe-1.5">
-				<span class="font-medium whitespace-nowrap">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
+			<div class="flex gap-x-3 items-center py-1.5 ps-3.5 pe-1.5 max-sm:flex-wrap">
+				<span class="font-medium whitespace-nowrap">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + waitingQueue.length + ')'"></span></span>
 				<span class="text-xs text-content-dimmed max-sm:hidden" x-show="queuePaused">{{ __('paused') }}</span>
-				<div class="flex gap-0.5 items-center ms-auto">
-					{% include "snippets/chat/composer-route.twig" %}
+				{# A phone gives the route its own line: beside the buttons, it pushed them off the screen. #}
+				<div class="ms-auto max-sm:order-last max-sm:basis-full max-sm:flex max-sm:justify-end">{% include "snippets/chat/composer-route.twig" %}</div>
+				<div class="flex gap-0.5 items-center max-sm:ms-auto">
 					<button type="button" class="{{ composer_icon_button }}" @click="clearQueue()" x-tooltip.raw="{{ __('Clear the queue') }}" aria-label="{{ __('Clear the queue') }}"><i class="ti ti-circle-x"></i></button>
 					<button type="button" class="{{ composer_icon_button }}" @click="queuePaused = !queuePaused" :aria-pressed="queuePaused.toString()"
 						x-tooltip="queuePaused ? {{ __('Resume sending queued messages')|json_encode|e('html_attr') }} : {{ __('Pause sending queued messages')|json_encode|e('html_attr') }}"
@@ -44,7 +45,7 @@
 				</div>
 			</div>
 			<ul class="flex flex-col gap-1 px-2 pb-2" x-show="queueOpen">
-				<template x-for="(item, index) in queue" :key="item.id">
+				<template x-for="(item, index) in waitingQueue" :key="item.id">
 					<li class="flex gap-2 items-center py-1 ps-2 pe-1 rounded-xl group bg-main" draggable="true"
 						@dragstart="queueDrag = index" @dragover.prevent @drop.prevent="moveQueued(queueDrag, index)">
 						<i class="ti ti-grip-vertical cursor-grab text-content-dimmed" aria-hidden="true"></i>
@@ -52,7 +53,7 @@
 						<span class="badge badge-alert shrink-0" x-show="item.commandKey">{{ __('Agent · sending to check') }}</span>
 						<span class="badge badge-alert shrink-0" x-show="item.chatKey">{{ __('Chat · sending to check') }}</span>
 						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey" x-text="agentWorking ? '{{ __('Chat after the work')|e('js') }}' : '{{ __('Leaves after this answer')|e('js') }}'"></span>
-						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-sm:opacity-100">
 							<button type="button" class="{{ composer_icon_button }}" @click="sendQueuedNow(item)" :aria-label="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'" x-tooltip="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'"><i class="ti ti-corner-down-left"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="editQueued(item)" x-tooltip.raw="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="removeQueued(item)" x-tooltip.raw="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="ti ti-trash"></i></button>
@@ -65,16 +66,16 @@
 
 	{% include "snippets/chat/composer-strip.twig" %}
 
-	<template x-if="adapter && adapter.file_types.length > 0">
+	<template x-if="fileTypes.length > 0">
 		<x-dropzone>
-			<input type="file" multiple @change="addFiles($refs.file.files).finally(() => $refs.file.value = null)" name="files[]" :accept="adapter.file_accept" class="hidden" x-ref="file">
+			<input type="file" multiple @change="addFiles($refs.file.files).finally(() => $refs.file.value = null)" name="files[]" :accept="fileAccept" class="hidden" x-ref="file">
 
 			<div class="flex flex-col gap-6 items-center">
 				<i class="text-6xl ti ti-upload text-content-dimmed"></i>
 				<div class="flex flex-col gap-2 text-center max-w-[30rem]">
 					<h2>{{ p__('heading', 'Drop files here') }}</h2>
 
-					<div class="text-sm text-content-dimmed" x-text="adapter.file_types.join(', ')"></div>
+					<div class="text-sm text-content-dimmed" x-text="fileTypes.join(', ')"></div>
 				</div>
 			</div>
 		</x-dropzone>
@@ -164,7 +165,7 @@
 
 			{# Claude-style staged file & library attachment cards strip (top of composer, only visible when files are attached). #}
 			<div class="flex flex-wrap gap-2 items-center pt-1 pb-0.5"
-				x-show="!recording && ((adapter && adapter.file_types.length > 0 && files.length > 0) || ($data.libraryAttachments || []).length > 0)"
+				x-show="!recording && (files.length > 0 || ($data.libraryAttachments || []).length > 0)"
 				x-cloak>
 				{% include "snippets/chat/attachment-stack.twig" %}
 
@@ -190,7 +191,7 @@
 
 			{# Active context chips (assistant, agent, folder, studio): only occupy vertical space when active. #}
 			<div class="flex flex-wrap gap-1.5 items-center px-1 pt-0.5"
-				x-show="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)){{ not hide_folder_line|default(false) ? ' || (!$store.privateMode?.active && selectedWorkFolderId && !conversation)' : '' }} || (!$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (studioMode && typeof $data.setStudioMode === 'function'))"
+				x-show="!recording && (assistant || showsAgentChip(){{ not hide_folder_line|default(false) ? ' || (!$store.privateMode?.active && selectedWorkFolderId && !conversation)' : '' }} || (!$store.privateMode?.active && selectedWorkFolderId && projectStyle) || (studioMode && typeof $data.setStudioMode === 'function'))"
 				x-cloak>
 				<template x-if="assistant">
 					<span class="flex items-center h-7 rounded-lg bg-chat-ink-5 text-xs font-medium min-w-0 max-w-60" data-testid="{{ composer_testid }}-assistant-chip">
@@ -202,13 +203,19 @@
 					</span>
 				</template>
 
-				<template x-if="showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
-					<div class="relative" x-data="{ agentMenu: false }" @click.outside="agentMenu = false" @keydown.escape="agentMenu = false" data-testid="{{ composer_testid }}-agent-chip">
-						<button type="button" class="flex gap-1.5 items-center px-2 h-7 rounded-lg bg-chat-ink-5 hover:bg-chat-ink-10 text-xs font-medium max-w-60 transition-colors cursor-pointer" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
-							<i class="ti text-content-dimmed" :class="agentPlanning ? 'ti-list-check' : 'ti-user-circle'"></i>
-							<span class="truncate" x-text="'@' + (selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }})"></span>
-							<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
-						</button>
+				<template x-if="showsAgentChip()">
+					<div class="relative" x-data="{ agentMenu: false, get chipName() { return selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }}; } }" @click.outside="agentMenu = false" @keydown.escape="agentMenu = false" data-testid="{{ composer_testid }}-agent-chip">
+						<span class="flex items-center h-7 rounded-lg bg-chat-ink-5 text-xs font-medium min-w-0 max-w-60">
+							<button type="button" class="flex gap-1.5 items-center ps-2 pe-1 min-w-0 h-full rounded-s-lg hover:bg-chat-ink-10 transition-colors cursor-pointer" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
+								<i class="ti text-content-dimmed" :class="agentModeId() === 'plan' ? 'ti-list-check' : 'ti-user-circle'"></i>
+								<span class="truncate" x-text="'@' + chipName"></span>
+								{# How far it goes alone is seen without opening the menu, once it is not « Ask for approval ». #}
+								<span class="font-normal whitespace-nowrap text-content-dimmed" x-show="agentModeId() !== 'manual'" x-text="agentModeLabel()"></span>
+								<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+							</button>
+							{# It stays from one message to the next: its cross hands back to the chat. #}
+							<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content cursor-pointer" @click="chooseAgent(null); agentPlanning = false; agentMode = null" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', chipName)" data-testid="{{ composer_testid }}-agent-remove"><i class="ti ti-x" aria-hidden="true"></i></button>
+						</span>
 						<div class="w-64 menu menu-tl whitespace-normal" x-anchored :data-open="agentMenu ? '' : null" data-testid="{{ composer_testid }}-agent-mode">
 							<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-content-dimmed">{{ __('Before acting') }}</div>
 							<ul>
@@ -216,7 +223,7 @@
 									<li>
 										<button type="button" class="menu-item" @click="setAgentModeValue(m.id); agentMenu = false" x-tooltip="m.help || ''">
 											<span x-text="m.label"></span>
-											<i class="ti ti-check ms-auto text-success" x-show="String(agentModeValue()) === String(m.id)"></i>
+											<i class="ti ti-check ms-auto text-success" x-show="String(agentModeId()) === String(m.id)"></i>
 										</button>
 									</li>
 								</template>
@@ -224,7 +231,6 @@
 							<hr class="my-1 border-line-dimmed">
 							<ul>
 								<li><button type="button" class="menu-item" @click="agentMenu = false; panel = 'agent'"><i class="ti ti-switch-horizontal"></i>{{ __('Change the Agent') }}</button></li>
-								<li><button type="button" class="menu-item" @click="agentMenu = false; chooseAgent(null); agentPlanning = false; agentMode = null"><i class="ti ti-x"></i>{{ __('Remove the Agent') }}</button></li>
 							</ul>
 						</div>
 					</div>
@@ -263,8 +269,11 @@
 				<span class="hidden" x-init="$el.closest('form, div').addEventListener('agent-plan-accepted', event => acceptPlan(event.detail))"></span>
 			</template>
 
-			{# Main Claude-style bar: [+] on left, growing input in center, [mic] + [send/stop] on right. #}
+			{# Main Claude-style bar: [+] on left, growing input in center, [mic] + [send/stop] on right.
+			   On a phone the route takes the room of the text: the text then has the whole width, the buttons under it. #}
+			{% set phone_rows = header_model_controls|default(false) %}
 			<div class="relative flex items-end gap-1.5 cursor-text [&>*]:cursor-auto"
+				{% if phone_rows %}:class="composerShowsRoute && 'max-sm:flex-wrap'"{% endif %}
 				@click.self="panel = null; $refs.prompt.focus()">
 				<div class="relative shrink-0 avata-composer-popover-anchor">
 					{# Primary Claude-style + menu: single-line entries, subtle dividers, desktop flyout submenus.
@@ -275,7 +284,7 @@
 						:style="{ maxHeight: menuMaxH + 'px' }"
 						:data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
 						<ul>
-							<template x-if="adapter && adapter.file_types.length > 0">
+							<template x-if="fileTypes.length > 0">
 								<li>
 									<button type="button" class="menu-item" @click="panel = null; $refs.file.click()" :disabled="files.length >= maxFiles || !canContinueConversation">
 										<i class="ti ti-upload" aria-hidden="true"></i>
@@ -284,7 +293,7 @@
 								</li>
 							</template>
 
-							<template x-if="adapter && adapter.file_types.length > 0 && typeof $data.openLibraryPicker === 'function'">
+							<template x-if="fileTypes.length > 0 && typeof $data.openLibraryPicker === 'function'">
 								<li>
 									<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
 										<i class="ti ti-photo" aria-hidden="true"></i>
@@ -293,7 +302,7 @@
 								</li>
 							</template>
 
-							<template x-if="adapter && adapter.file_types.length > 0">
+							<template x-if="fileTypes.length > 0">
 								<li role="separator" class="my-1 border-t border-line-dimmed"></li>
 							</template>
 
@@ -474,7 +483,8 @@
 				</div>
 
 				<template x-if="!recording">
-					<div class="overflow-y-auto max-h-36 scrollbar text-content grow min-w-0 py-1 px-0.5 cursor-text" @click="$refs.prompt.focus()">
+					<div class="overflow-y-auto max-h-36 scrollbar text-content grow min-w-0 py-1 px-0.5 cursor-text"
+						{% if phone_rows %}:class="composerShowsRoute && 'max-sm:order-first max-sm:basis-full max-sm:ps-2'"{% endif %} @click="$refs.prompt.focus()">
 						<x-composer-input
 							x-ref="prompt"
 							{# On the Chat page the box is ready to type in; not on a phone, where it would raise the keyboard. #}
@@ -485,16 +495,16 @@
 							@input="prompt = $event.target.value; mentionIndex = 0"
 							@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
 							@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
-							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (quote ? `{{ __('Reply to this message')|e('html_attr') }}` : ($data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|e('html_attr') }}`.replace(':name', $data.selectedAgent?.()?.name || '{{ option.site.name|default('Avatawork')|e('js')|e('html_attr') }}')))))))"
+							:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (quote ? `{{ __('Reply to this message')|e('html_attr') }}` : ($data.placeholderText ? placeholderText : (agentWorking && ['agent', 'interrupt'].includes(composerRoute) ? agentPlaceholder() : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : `{{ __('Write to :name…')|e('html_attr') }}`.replace(':name', $data.selectedAgent?.()?.name || '{{ option.site.name|default('Avatawork')|e('js')|e('html_attr') }}')))))))"
 							:disabled="isRecording || !canContinueConversation"
 							@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 							@paste="paste"></x-composer-input>
 					</div>
 				</template>
 
-				<div class="flex gap-1 items-center shrink-0">
-					{% if header_model_controls|default(false) %}
-						<template x-if="agentWorking && !queue.length && prompt?.trim()">
+				<div class="flex gap-1 items-center shrink-0" {% if phone_rows %}:class="composerShowsRoute && 'max-sm:ms-auto'"{% endif %}>
+					{% if phone_rows %}
+						<template x-if="composerShowsRoute">
 							<div>{% include "snippets/chat/composer-route.twig" %}</div>
 						</template>
 					{% endif %}
@@ -520,11 +530,26 @@
 							</template>
 						{% endif %}
 
+						{# An Agent at work: held here, or ended even while something is typed (23/12). #}
+						<template x-if="!hasActiveGeneration && !canSend && !isStoppingAgent && (pausableThreads.length || pausedThreads.length)">
+							<button type="button" class="{{ composer_icon_button }}" data-testid="{{ composer_testid }}-pause"
+								x-data="{ get held() { return !pausableThreads.length; }, get name() { return this.held ? {{ __('Resume')|json_encode|e('html_attr') }} : {{ __('Pause')|json_encode|e('html_attr') }}; } }"
+								:disabled="[...pausableThreads, ...pausedThreads].some(row => row.busy || row.isPausing())"
+								:aria-label="name" x-tooltip="name" @click.prevent.stop="held ? resumeActiveWork() : pauseActiveWork()">
+								<i class="ti text-base" :class="held ? 'ti-player-play' : 'ti-player-pause'" aria-hidden="true"></i>
+							</button>
+						</template>
+						<template x-if="!hasActiveGeneration && canSend && canStopAgent && !isStoppingAgent">
+							<button type="button" class="{{ composer_icon_button }}" data-testid="{{ composer_testid }}-stop-agent" aria-label="{{ __('Stop') }}" x-tooltip.raw="{{ __('Stop') }}" @click.prevent.stop="stopActiveWork()">
+								<i class="ti ti-player-stop text-base" aria-hidden="true"></i>
+							</button>
+						</template>
+
 						<template x-if="adapter">
 							<button type="button" data-testid="{{ composer_testid }}-compose-submit" class="p-0 size-8 button rounded-[10px]" :processing="isStoppingGeneration || isStoppingAgent || sendingAgentMessage" :disabled="isStoppingGeneration || isStoppingAgent || (!composerShowsStop && (!canContinueConversation || !canSend || sendingAgentMessage))" :aria-label="isStoppingAgent ? {{ __('Stopping…')|json_encode|e('html_attr') }} : (composerShowsStop ? {{ __('Stop')|json_encode|e('html_attr') }} : {{ __('Send')|json_encode|e('html_attr') }})" @click.prevent.stop="composerShowsStop ? stopActiveWork() : submit()">
 								{% include "/snippets/spinner.twig" %}
 
-								<template x-if="!isStoppingGeneration && !isStoppingAgent">
+								<template x-if="!isStoppingGeneration && !isStoppingAgent && !sendingAgentMessage">
 									<i class="ti" :class="composerShowsStop ? 'ti-player-stop-filled text-sm' : 'ti-arrow-up text-base'"></i>
 								</template>
 							</button>

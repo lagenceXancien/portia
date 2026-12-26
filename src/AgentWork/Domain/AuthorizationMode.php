@@ -7,9 +7,10 @@ namespace AgentWork\Domain;
 /**
  * Ce que l'agent a le droit de faire sans redemander.
  *
- * Le mode est choisi par la personne, figé sur la demande à sa création, et
- * recopié sur chaque opération au moment où elle naît : le changer plus tard
- * ne peut donc pas autoriser après coup une action déjà en attente.
+ * Le mode est choisi par la personne, qui peut en changer pendant le travail
+ * (MissionService::inMode). Il est recopié sur chaque opération au moment où
+ * elle naît : le changer plus tard n'autorise donc pas après coup une action
+ * déjà en attente.
  *
  * Il ne remplace ni `read_only` ni `preauthorized`, qui restent des propriétés
  * de l'outil publié : une lecture n'a jamais demandé d'accord, et un outil
@@ -62,18 +63,38 @@ final class AuthorizationMode
      * Refuser les écritures ne suffit pas : sans le dire, l'agent les tente,
      * les voit refusées et rend compte d'un échec au lieu d'un plan.
      */
-    public const PLAN_INSTRUCTIONS = 'Tu travailles en mode plan, en trois temps. '
-        . 'D’abord, prends connaissance de ce dont tu disposes, sans rien modifier. '
-        . 'Ensuite, interroge la personne avec l’outil ask_user : ce qu’elle attend vraiment, '
-        . 'à quoi elle reconnaîtra que c’est réussi, ce qui est hors sujet, et les arbitrages qu’il faut trancher. '
-        // 26/09 : posées une par une, quatre questions coûtaient quatre allers-retours ;
-        // la carte du chat les présente ensemble, comme chez Atoms.
-        . 'Pose toutes tes questions en une fois, trois au plus, dans un seul appel à ask_user (la première dans question et options, les autres dans more_questions), puis attends les réponses ; ne suppose pas ce que tu peux demander. '
-        // 26/09 : une question écrite dans la réponse finale clôt le travail sans réponse possible.
-        . 'Une question se pose toujours avec ask_user, jamais dans ta réponse : une question écrite en réponse finale met fin au travail sans que la personne puisse y répondre. '
-        . 'Enfin seulement, rends un plan d’action complet : ce que tu ferais, dans quel ordre, '
-        . 'avec quels documents et quels résultats attendus, sans laisser de décision en suspens. '
-        . 'N’effectue aucune modification, aucun envoi et aucune écriture — toute tentative sera refusée.';
+    public const PLAN_INSTRUCTIONS = 'Tu travailles en mode plan : tu prépares le travail sans rien modifier, ni '
+        . 'envoyer, ni remettre (ce serait refusé). '
+        . 'D’abord, prends connaissance de ce dont tu disposes ; ton terminal ne te sert qu’à lire et à calculer. '
+        // 26/09 : posées une par une, quatre questions coûtaient quatre allers-retours.
+        . 'Ensuite, s’il te manque ce qui changerait le plan (le résultat attendu, un arbitrage) et que tu ne peux pas '
+        . 'le trouver, interroge la personne avec ask_user, toutes tes questions en un seul appel, trois au plus ; '
+        . 'jamais dans ta réponse finale, qui met fin à la préparation. '
+        . 'Enfin, rends un plan complet et court : ce que tu feras, dans quel ordre, avec quels documents et pour '
+        . 'quels résultats, les hypothèses que tu prends, sans décision en suspens. La personne l’accepte ou le '
+        . 'corrige avant que tu commences.';
+
+    /** Told to an Agent that acts anyway: without the reason, it tried again (17/09). */
+    public const PLAN_REFUSAL = 'Mode Planifier : aucune écriture n’est permise dans cette demande. Ne réessaie pas ; '
+        . 'présente le plan et indique que la personne peut le faire exécuter en quittant le mode Planifier.';
+
+    /** From the one that leaves the least to the Agent to the one that leaves everything. */
+    private const REACH = [self::PLAN, self::MANUAL, self::AUTO, self::ACCEPT_EDITS, self::BYPASS];
+
+    /**
+     * Whether the turn under way has to end for the mode chosen since (`session_mode` is the one it began in): to plan
+     * instead of doing or the reverse, or to be asked again before a connection writes. Anything else goes on:
+     * Portia's own actions each read the mode as they are asked for, the engine's follow at the Agent's next stop.
+     */
+    public static function cutsShort(array $payload): bool
+    {
+        $from = $payload['session_mode'] ?? $payload['authorization_mode'] ?? self::DEFAULT;
+        $into = $payload['authorization_mode'] ?? self::DEFAULT;
+        $isPlan = in_array(self::PLAN, [$from, $into], true);
+
+        return $from !== $into && ($isPlan || !empty($payload['configuration']['mcp_connections'])
+            && array_search($into, self::REACH, true) < array_search($from, self::REACH, true));
+    }
 
     /** @throws MissionException */
     public static function accept(mixed $value, string $default = self::DEFAULT): string

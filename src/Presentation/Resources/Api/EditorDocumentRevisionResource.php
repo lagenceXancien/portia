@@ -19,6 +19,9 @@ final class EditorDocumentRevisionResource implements JsonSerializable
     #[Override]
     public function jsonSerialize(): array
     {
+        $file = $this->revision->getAttachment();
+        $files = '/api/library/documents/' . $this->revision->getDocument()->getId() . '/files/';
+
         return [
             'id' => $this->revision->getId(),
             'title' => $this->revision->getTitle(),
@@ -30,6 +33,8 @@ final class EditorDocumentRevisionResource implements JsonSerializable
                 ? new DateTimeResource($this->revision->getUpdatedAt())
                 : null,
             'user' => new UserResource($this->revision->getUser()),
+            // The file it was, when the document is a Word, an Excel, a PDF… (25/12).
+            'file' => $file === null ? null : new FileResource($file, $files . $file->getId() . '/content'),
         ];
     }
 }

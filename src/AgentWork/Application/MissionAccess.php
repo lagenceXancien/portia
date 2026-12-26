@@ -142,14 +142,38 @@ final class MissionAccess
         if ($mission['kind'] !== 'mission' || $mission['workspace_id'] !== (string) $workspace->getId()) { throw new MissionException('mission_not_found', 404); }
         $this->member($workspace, $user);
         $isOwner = $mission['owner_id'] === (string) $user->getId();
-        // A.1.4 (22/11): whoever may edit the work's project reads its card too, to answer it.
-        if (!$isOwner && ($ownerOnly || (!in_array((string) $user->getId(), $mission['payload']['collaborators'] ?? [], true) && !$this->projectEditor($mission, $user)))) { throw new MissionException('mission_not_found', 404); }
+        // A.1.4 (22/11): whoever may edit the work's project reads its card too, to answer it: nobody shared it with
+        // them, their right over the project is enough.
+        $isEditor = !$isOwner && !$ownerOnly && $this->projectEditor($mission, $user);
+        $isInvited = in_array((string) $user->getId(), $mission['payload']['collaborators'] ?? [], true);
+        if (!$isOwner && !$isEditor && ($ownerOnly || !$isInvited)) {
+            throw new MissionException('mission_not_found', 404);
+        }
         $owner = $this->em->find(UserEntity::class, new Id($mission['owner_id']));
-        if (!$owner || !$this->access->isGranted(AccessCapability::READ, $user, new \AgentWork\Domain\MissionResource(new Id($mission['id']), $workspace, $owner))) { throw new MissionException('mission_not_found', 404); }
+        $card = $owner === null ? null
+            : new \AgentWork\Domain\MissionResource(new Id($mission['id']), $workspace, $owner);
+        if ($card === null || (!$isEditor && !$this->access->isGranted(AccessCapability::READ, $user, $card))) {
+            throw new MissionException('mission_not_found', 404);
+        }
         if ($checkSources) {
-            $this->sources($mission['payload']['sources'] ?? [], $workspace, $user);
+            $sources = $isOwner ? $mission['payload']['sources'] ?? [] : self::chosen($mission);
+            $this->sources($sources, $workspace, $user);
             $this->connections($mission, $workspace);
         }
+    }
+
+    /**
+     * The documents whoever else follows a work must be allowed to read: all of them, except the conversation it was
+     * asked in, which the server adds by itself when it is long (MissionPreparations).
+     */
+    private static function chosen(array $mission): array
+    {
+        $payload = $mission['payload'];
+        $itself = ['type' => 'library_item', 'id' => $payload['conversation_id'] ?? null];
+        $isGiven = static fn (array $source): bool => ($payload['created_by_trigger'] ?? '') !== 'chat'
+            || $source != $itself;
+
+        return array_values(array_filter($payload['sources'] ?? [], $isGiven));
     }
 
     /**
@@ -167,11 +191,46 @@ final class MissionAccess
         return false;
     }
 
-    /** The first name of the person who launched the work, for the card's « whose turn ». */
-    public function ownerName(array $mission): ?string
+    /** Someone's first name, for « whose turn » on a work's card and for who wrote to its Agent. */
+    public function firstName(string $userId): ?string
     {
-        $owner = $this->em->find(UserEntity::class, new Id($mission['owner_id']));
-        return $owner ? (trim((string) $owner->getFirstName()->value) ?: null) : null;
+        $person = $this->em->find(UserEntity::class, new Id($userId));
+
+        return $person ? (trim((string) $person->getFirstName()->value) ?: null) : null;
+    }
+
+    /** Several people may write to one Agent: who wrote this to it, for a reader who is somebody else (25/12). */
+    public function otherWriter(array $command, UserEntity $reader): ?string
+    {
+        $writer = $command['actor_id'] ?? null;
+
+        return $writer === null || $writer === (string) $reader->getId() ? null : $this->firstName($writer);
+    }
+
+    /**
+     * Whether someone else than its owner may write to this work's Agent: people it is shared with, a process, or
+     * another editor of its project. What the Agent remembers of a person is then left out.
+     */
+    public function isFollowedByOthers(array $mission): bool
+    {
+        $payload = $mission['payload'];
+        if (
+            array_diff($payload['collaborators'] ?? [], [$mission['owner_id']]) !== []
+            || ($payload['created_by_trigger'] ?? '') === 'process'
+        ) {
+            return true;
+        }
+        if (!in_array('work_folder', array_column($payload['sources'] ?? [], 'type'), true)) {
+            return false;
+        }
+        [$workspace] = $this->identities($mission);
+        foreach ([$workspace->getOwner(), ...iterator_to_array($workspace->getUsers(), false)] as $member) {
+            if ((string) $member->getId() !== $mission['owner_id'] && $this->projectEditor($mission, $member)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Who may answer the work's questions and approvals: its owner, or (A.1.4) an editor of its project. */
@@ -181,6 +240,43 @@ final class MissionAccess
         if ($mission['kind'] !== 'mission' || $mission['workspace_id'] !== (string) $workspace->getId()) { throw new MissionException('mission_not_found', 404); }
         $this->member($workspace, $user);
         if (!$this->projectEditor($mission, $user)) { throw new MissionException('mission_not_found', 404); }
+    }
+
+    /** Whether this person's words count as an answer to the Agent: the rule of assertResponder(), by their id. */
+    public function responds(array $mission, string $userId): bool
+    {
+        if ($mission['owner_id'] === $userId) {
+            return true;
+        }
+        $user = $this->em->find(UserEntity::class, new Id($userId));
+
+        return $user !== null && $this->projectEditor($mission, $user);
+    }
+
+    /**
+     * Whether this person may write to the Agent at work: whoever answers it, and those the work is shared with, as
+     * long as they may read all it knows. Otherwise they only follow it.
+     */
+    public function speaks(array $mission, string $userId): bool
+    {
+        if ($mission['owner_id'] === $userId) {
+            return true;
+        }
+        // In the session it goes on in, the Agent remembers works that were not shared with them.
+        $isInvited = in_array($userId, $mission['payload']['collaborators'] ?? [], true)
+            && !isset($mission['payload']['session_base']);
+        $user = $isInvited || $this->responds($mission, $userId) ? $this->user($userId) : null;
+        // It was told what it remembers of its owner, when no one else followed the work: that stays between them.
+        if (preg_grep('/^' . AgentRecall::PERSON . ':/', array_keys($mission['payload']['session_told'] ?? []))) {
+            return false;
+        }
+        if ($user === null || self::chosen($mission) === ($mission['payload']['sources'] ?? [])) {
+            return $user !== null;
+        }
+        $conversation = $this->em
+            ->find(AbstractLibraryItemEntity::class, new Id((string) $mission['payload']['conversation_id']));
+
+        return $conversation !== null && $this->access->isGranted(AccessCapability::READ, $user, $conversation);
     }
 
     /**
@@ -289,7 +385,7 @@ final class MissionAccess
             $user = $this->em->find(UserEntity::class, new Id($id));
             if (!$user) { throw new MissionException('collaborator_unavailable', 403); }
             $this->member($workspace, $user);
-            $this->sources($mission['payload']['sources'], $workspace, $user);
+            $this->sources(self::chosen($mission), $workspace, $user);
         }
     }
 

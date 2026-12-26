@@ -476,6 +476,18 @@ final class OperationGatewayTest extends TestCase
         // Rien n'a été exécuté : son estimation ne reste pas engagée dans le plafond (22/09).
         self::assertEquals(0, $this->store->get($this->mission['id'])['payload']['tool_committed_credits']);
     }
+    public function testARefusalOfRightsIsAnAnswerNotAnUnknownOutcome(): void
+    {
+        $this->tools->expects(self::once())->method('execute')
+            ->willThrowException(new MissionException('folder_forbidden', 403, 'Vous ne pouvez pas écrire ici.'));
+        $r = $this->gateway->call($this->mission, 'write', [], 'key');
+        $op = $this->store->get($r['operation_id']);
+        $this->gateway->approve($op, $this->mission['owner_id'], $op['payload']['fingerprint'], true);
+        $result = $this->gateway->call($this->mission, 'write', [], 'key');
+        self::assertSame('failed', $result['status']);
+        self::assertStringContainsString('Vous ne pouvez pas écrire ici.', $result['reason']);
+        self::assertEquals(0, $this->store->get($this->mission['id'])['payload']['tool_committed_credits']);
+    }
     public function testRevocationAfterApprovalBlocksExecution(): void
     {
         $this->tools->expects(self::never())->method('execute');
@@ -678,6 +690,31 @@ final class OperationGatewayTest extends TestCase
         self::assertNull($granted['payload']['approved_by']);
     }
 
+    /** @dataProvider asked */
+    public function testAlwaysIsNeverGivenToWhatCannotBeTakenBack(string $name, array $tool, bool $lasts): void
+    {
+        $gateway = $this->gatewayFor([$name => $tool + ['read_only' => false, 'credits' => 0]]);
+        $mission = $this->missionInMode('manual');
+        $operation = $this->store->get($gateway->call($mission, $name, [], 'une')['operation_id']);
+        self::assertSame($lasts, $gateway->mayLast($operation));
+
+        // Whatever the page sends, only this one is allowed.
+        $gateway->approve($operation, $mission['owner_id'], $operation['payload']['fingerprint'], true, '', true);
+        $granted = $this->store->get($mission['id'])['payload']['preauthorized_tools'] ?? [];
+        self::assertSame($lasts ? [$name] : [], $granted);
+    }
+
+    public static function asked(): array
+    {
+        return [
+            'an image' => ['generate_image', [], true],
+            'a change in Portia' => ['write_in_portia', [], true],
+            'a mail' => ['composio__1', ['slug' => 'GMAIL_SEND_EMAIL'], false],
+            'a deletion in Portia' => ['write_with_approval_in_portia', ['asks' => true], false],
+            'any application' => ['act_in_app', [], false],
+        ];
+    }
+
     public function testThePersonCanEditAnActionBeforeApprovingIt(): void
     {
         $gateway = $this->gatewayFor(['generate_image' => ['read_only' => false, 'credits' => 0]]);
@@ -788,6 +825,16 @@ final class OperationGatewayTest extends TestCase
 
         self::assertSame('done', $answered['status']);
         self::assertSame(['selected' => ['Rapport complet'], 'text' => ''], json_decode($answered['payload']['result']['output'], true));
+
+        // Received twice, it is one answer; another one is refused aloud: taken in silence, it was lost (23/12).
+        $again = fn (string $choice): array => $gateway->answer($this->store->get($operation['id']), $mission['owner_id'], $operation['payload']['fingerprint'], [$choice]);
+        self::assertSame($answered['payload']['result'], $again('Rapport complet')['payload']['result']);
+        try {
+            $again('Note courte');
+            self::fail('A second answer is not taken.');
+        } catch (MissionException $late) {
+            self::assertSame('answer_stale', $late->reason);
+        }
 
         // Le travail reprend : le prochain passage rend le résultat à l'agent.
         $replayed = $gateway->call($mission, MissionTools::ELICITATION, $arguments, 'question-1');
@@ -1108,11 +1155,15 @@ final class OperationGatewayTest extends TestCase
 
         // Sans le dire, l'agent tente les écritures, les voit refusées et rend
         // compte d'un échec au lieu d'un plan.
-        self::assertStringContainsString('mode plan', $planned['payload']['configuration']['instructions']);
+        $tools = $this->createMock(\AgentWork\Application\MissionToolRegistryInterface::class); $tools->method('definitions')->willReturn([]);
+        $told = fn (array $mission): string => (new \AgentWork\Infrastructure\OpenAi\SessionConfiguration($profile, $tools))->build($mission)['agent']['instructions'];
+        self::assertStringContainsString('mode plan', $told($planned));
         // Un plan se fait avec la personne : sans cette consigne, l'agent
         // suppose ce qu'il pourrait demander.
-        self::assertStringContainsString('interroge la personne', $planned['payload']['configuration']['instructions']);
-        self::assertStringNotContainsString('mode plan', $working['payload']['configuration']['instructions']);
+        self::assertStringContainsString('interroge la personne', $told($planned));
+        self::assertStringNotContainsString('mode plan', $told($working));
+        // The Agent's own instructions stay the same from one mode to the other: the mode travels with the message.
+        self::assertSame($planned['payload']['configuration']['instructions'], $working['payload']['configuration']['instructions']);
     }
 
     public function testAnUnattendedRequestRefusesAModeThatWouldWaitForever(): void
@@ -1148,6 +1199,18 @@ final class OperationGatewayTest extends TestCase
     }
 
     /** @param array<string,array<string,mixed>> $definitions */
+    /** 25/12: a card asked to allow a hand-over to an Agent the person does not have; allowed, it failed. */
+    public function testNobodyIsAskedToAllowWhatCannotHappen(): void
+    {
+        $gateway = $this->gatewayFor(['entrust' => ['read_only' => false, 'credits' => 0, 'asks' => true]]);
+        $this->tools->method('check')->willThrowException(new MissionException('agent_not_available', 404, 'Aucun.'));
+        $this->tools->expects(self::never())->method('execute');
+        $told = $gateway->call($this->missionInMode('manual'), 'entrust', [], 'impossible-1');
+
+        self::assertSame('failed', $told['status']);
+        self::assertStringContainsString('Aucun.', (string) json_encode($told, JSON_UNESCAPED_UNICODE));
+    }
+
     private function gatewayFor(array $definitions, ?MissionApprovalReviewerInterface $reviewer = null): OperationGateway
     {
         $this->tools = $this->createMock(MissionToolRegistryInterface::class);

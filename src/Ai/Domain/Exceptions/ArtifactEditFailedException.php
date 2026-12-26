@@ -21,4 +21,10 @@ class ArtifactEditFailedException extends Exception
     ) {
         parent::__construct($message, $code, $previous);
     }
+
+    /** What to do about it: always our own words, never a caught error's, so it may be handed back as is. */
+    public function advice(): string
+    {
+        return $this->getMessage();
+    }
 }

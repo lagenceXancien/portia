@@ -36,6 +36,8 @@ final class MemoryCandidateStore
             ->filterByWorkspace($workspace)
             ->filterByUser($user, Visibility::PRIVATE)
             ->filterByType(ItemType::MEMORY)
+            // What an Agent remembers is its own: the Chat neither tells it nor merges with it.
+            ->excludeMetaKey('memory_agent')
             ->sort(
                 SortDirection::DESC,
                 SortParameter::CREATED_AT,

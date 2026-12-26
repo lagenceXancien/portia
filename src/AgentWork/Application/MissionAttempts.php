@@ -55,6 +55,21 @@ final class MissionAttempts
         }
         return $sum;
     }
+    /** The person speaks again: what the Agent said of the end of its last turn no longer holds. */
+    public function goOn(array $mission): array
+    {
+        foreach ($this->store->all('operation', $mission['workspace_id'], $mission['id']) as $operation) {
+            $reported = ($operation['payload']['name'] ?? '') === MissionTools::REPORT_FAILURE;
+            if ($reported && empty($operation['payload']['superseded'])) {
+                $operation['payload']['superseded'] = true;
+                $this->store->save($operation);
+            }
+        }
+        $ending = ['error', 'failure_reason', 'reported_status', 'interrupted'];
+        $mission['payload'] = array_diff_key($mission['payload'], array_flip($ending));
+
+        return $mission;
+    }
     /**
      * The same attempt goes on in its session, which is still there and remembers everything (t25):
      * a new attempt opens a blank one, and the Agent redid or lost what it had produced (30/09).
@@ -65,14 +80,15 @@ final class MissionAttempts
             if (in_array($operation['status'], ['executing', 'reconciliation'], true)) { throw new MissionException('operation_reconciliation_before_resume'); }
             // An agreement left unanswered when the work stopped is answered « refused » to the session.
             if (!in_array($operation['status'], ['done', 'failed', 'rejected'], true)) { $operation['status'] = 'rejected'; $this->store->save($operation); }
-            if (($operation['payload']['name'] ?? '') === MissionTools::REPORT_FAILURE && empty($operation['payload']['superseded'])) {
-                $operation['payload']['superseded'] = true; $this->store->save($operation);
-            }
         }
+        $mission = $this->goOn($mission);
         $mission['payload']['context_revoked'] = false; $mission['payload']['cancel_requested'] = false;
         $mission['payload']['execution_status'] = 'queued'; $mission['payload']['attempt_started_at'] = time();
         // The pause between the end and the resume is not work: the time allowance starts again.
-        foreach (['stop_reason', 'error', 'failure_reason', 'reported_status', 'repeated_error', 'stopped_on_repeated_error', 'finished_at', 'waiting_since', 'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after', 'claude_ended_at', 'delivery_reminded', 'review_reminded', 'unreviewed_films'] as $key) { unset($mission['payload'][$key]); }
+        $over = ['stop_reason', 'repeated_error', 'stopped_on_repeated_error', 'finished_at', 'waiting_since',
+            'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after',
+            'claude_ended_at', 'delivery_reminded', 'review_reminded', 'proofread', 'unreviewed_films', 'final_turn'];
+        $mission['payload'] = array_diff_key($mission['payload'], array_flip($over));
         $mission['status'] = 'queued';
         $attempt = $this->store->get($mission['payload']['attempt_id'], $mission['workspace_id']); $attempt['status'] = 'queued'; $this->store->save($attempt);
         return $this->store->save($mission, 'mission.reopened', ['attempt_id' => $attempt['id']]);
@@ -98,6 +114,12 @@ final class MissionAttempts
         $mission['payload']['configuration'] = $configuration; $mission['payload']['sources'] = $configuration['sources'];
         $mission['payload']['session_id'] = null; $mission['payload']['session_creation_started'] = false;
         unset($mission['payload']['initial_command_id']);
+        // A new session: nothing of the one before holds.
+        $session = ['continues', 'session_base', 'session_told', 'session_signature', 'session_compacted',
+            'session_mode', 'said', 'interrupted', 'final_turn'];
+        foreach ($session as $field) {
+            unset($mission['payload'][$field]);
+        }
         $mission['payload']['context_revoked'] = false; $mission['payload']['cancel_requested'] = false;
         unset($mission['payload']['gateway_suspended'], $mission['payload']['vault_operation_id']);
         $mission['payload']['execution_status'] = 'queued'; $mission['payload']['current_provider_credits'] = null;

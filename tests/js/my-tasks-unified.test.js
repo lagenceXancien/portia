@@ -203,8 +203,9 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
         status: 'waiting_budget',
         prompt: 'Générer une image verticale au format 9:16',
         conversation_id: 'conv-vid',
-        committed_credits: 242,
+        committed_credits: 200,
         credit_cap: 200,
+        budget_missing: 336,
         auto_budget: false,
         operations: [],
       };
@@ -216,7 +217,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(pane.task).toBeNull();
       expect(pane.agentHref()).toBe('/app/chat/conv-vid');
       // Signed budget top-up pre-fills a smart default so « Add and continue » is immediately enabled in 1 click.
-      expect(pane.agentExtraBudget).toBe('250');
+      expect(pane.agentExtraBudget).toBe('800');
 
       // Continue budget posts to /missions/:id/budget with the pre-filled amount and dispatches task-changed.
       mocks.post.mockResolvedValueOnce({ data: { ...budgetMission, status: 'running' } });
@@ -228,7 +229,7 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
 
       expect(mocks.post).toHaveBeenCalledWith(
         '/missions/m-video/budget',
-        expect.objectContaining({ additional_credits: 250, accept_credit_cap: true }),
+        expect.objectContaining({ additional_credits: 800, accept_credit_cap: true }),
         expect.objectContaining({ errorHandler: false }),
       );
       expect(changed.length).toBe(1);
@@ -403,4 +404,10 @@ describe('UX PR 4 — Unified My tasks list, Project To do rows & single right t
       expect(billingTpl).toContain('data-testid="billing-credit-alerts"');
     });
   });
+});
+
+it('loads every component of the Agents file by its name, on whichever page uses it', () => {
+    const source = readFileSync('resources/assets/js/app/agents-waiting.js', 'utf8');
+    const loader = readFileSync('resources/assets/js/app/index.js', 'utf8').match(/names: \[(.*)\],\s*load: \(\) => import\('\.\/agents-waiting\.js'\)/)[1];
+    for (const [, name] of source.matchAll(/Alpine\.data\('(\w+)'/g)) expect(loader).toContain(`'${name}'`);
 });

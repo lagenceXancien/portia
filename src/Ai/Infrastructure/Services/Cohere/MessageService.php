@@ -310,8 +310,9 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
                         'exception' => $th,
                     ]);
                     $content = sprintf(
-                        'The "%s" tool failed and returned no result. '
-                            . 'Answer with what you already have and tell the user it was unavailable.',
+                        'The "%s" tool broke down: nothing came back. '
+                            . 'Try another way if there is one; otherwise '
+                            . 'answer with what you have and say what is missing.',
                         $call->function->name
                     );
                 }
@@ -432,7 +433,7 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
     private function buildMessageHistory(
         MessageEntity $message,
         ?int $maxMessages = null,
-        int $maxImages = 2,
+        ?int $maxImages = null,
         ?Model $model = null,
         ?WorkingContext $context = null,
     ): array {
@@ -442,6 +443,7 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
             model: $model,
             maxMessages: $maxMessages,
         );
+        $maxImages ??= $context->images();
 
         $messages = [];
         $imageModels = [

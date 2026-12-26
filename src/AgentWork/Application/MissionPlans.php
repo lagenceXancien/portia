@@ -29,9 +29,12 @@ final class MissionPlans
         return [
             'handler' => 'gesture', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
             'label' => MissionGestures::LABELS[MissionGestures::PLAN],
-            'description' => 'Tient à jour ton plan dans le dossier, que l’équipe lit sans ouvrir la conversation. '
-                . 'Appelle-le au début avec toutes les étapes du travail, puis à chaque étape commencée, finie ou en attente, '
-                . 'en renvoyant toujours la liste complète, et avec log : ce que tu viens de faire et pourquoi, en une phrase.',
+            'description' => 'Montre les étapes de ton travail et où tu en es : la personne les voit cochées au fil du '
+                . 'travail, et l’équipe les lit dans le dossier s’il y en a un. Dès que le travail a au moins trois '
+                . 'étapes ou plusieurs documents à remettre ; jamais pour une demande simple. Donne toutes les étapes '
+                . 'au début, puis renvoie la liste complète quand une étape commence, finit ou attend, dans le même '
+                . 'envoi que ton action suivante plutôt que seul. log : ce que tu viens de faire et pourquoi, en une '
+                . 'phrase.',
             'parameters' => ['type' => 'object', 'properties' => [
                 'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 30, 'items' => [
                     'type' => 'object', 'properties' => [
@@ -46,10 +49,10 @@ final class MissionPlans
     }
 
     /** @return array<string,mixed> what the Agent is told */
-    public function keep(array $mission, array $arguments, WorkFolderEntity $folder): array
+    public function keep(array $mission, array $arguments, ?WorkFolderEntity $folder): array
     {
         $record = $this->store->create(self::KIND, $mission['workspace_id'], $mission['owner_id'], 'plan:' . $mission['id'], [
-            'mission_id' => (string) $mission['id'], 'folder_id' => (string) $folder->getId(),
+            'mission_id' => (string) $mission['id'], 'folder_id' => (string) $folder?->getId(),
             'agent' => (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent'), 'steps' => [], 'log' => [],
         ], (string) $mission['id'], 'active');
         $record['payload']['steps'] = array_map(static fn (array $step): array => [
@@ -126,7 +129,12 @@ final class MissionPlans
                 'mission_id' => (string) $mission['id'], 'agent' => $agent, 'owner_id' => (string) $mission['owner_id'],
                 'done' => count(array_filter($steps, static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true))),
                 'total' => count($steps),
-                'waiting' => in_array($state, [MissionState::WAITING_USER, MissionState::WAITING_APPROVAL, MissionState::WAITING_BUDGET], true),
+                'waiting' => in_array($state, [
+                    MissionState::WAITING_USER,
+                    MissionState::WAITING_APPROVAL,
+                    MissionState::WAITING_BUDGET,
+                    MissionState::PAUSED,
+                ], true),
             ];
         }
 

@@ -2,6 +2,9 @@
 declare(strict_types=1);
 namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
+use AgentWork\Infrastructure\Anthropic\ManagedAgentsClient;
+use AgentWork\Infrastructure\Anthropic\Profile;
+use AgentWork\Infrastructure\Anthropic\SessionConfiguration;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use AgentWork\Infrastructure\OpenAi\AgentsClient;
@@ -285,7 +288,9 @@ final class MissionAdministration
             $roster = [];
             foreach ($profile['anthropic']['agents'] ?? [] as $i => $spec) {
                 if ($spec['type'] === 'self') { $roster[] = ['type' => 'self']; continue; }
-                if ($spec['type'] === 'advisor') { $roster[] = ['type' => 'advisor', 'model' => $this->providerModelId($spec['model'])]; continue; }
+                if ($spec['type'] === 'advisor') {
+                    continue;
+                }
                 // Like a mission (SessionConfiguration): the coordinator's engine tools, and only the actions given to it.
                 // Without them a specialist that carries skills is refused, since skills need the `read` tool (t20, 29/09).
                 $specialistTools = [...array_values(array_filter($profile['native_tools'] ?? [], 'is_array')),
@@ -295,17 +300,23 @@ final class MissionAdministration
                 $created[] = '/agents/' . \AgentWork\Infrastructure\Anthropic\ManagedAgentsClient::id((string) ($specialist['id'] ?? ''));
                 $roster[] = ['type' => 'agent', 'id' => $specialist['id'], 'version' => $specialist['version'] ?? null];
             }
+            $advisor = Profile::advisor($profile['anthropic']['agents'] ?? [], $model);
             $agent = $this->claude->request('POST', '/agents', ['name' => $name,
                 'model' => ['id' => $this->providerModelId($model)] + ($profile['anthropic']['model_options'] ?? []),
                 'system' => 'Vérification Avatawork : ne réalisez aucune action.', 'tools' => $tools, 'skills' => $profile['anthropic']['skills'] ?? []]
-                + ($roster !== [] ? ['multiagent' => ['type' => 'coordinator', 'agents' => $roster]] : []));
+                + SessionConfiguration::team($roster, $advisor === null ? null : $this->providerModelId($advisor)));
             $created[] = '/agents/' . \AgentWork\Infrastructure\Anthropic\ManagedAgentsClient::id((string) ($agent['id'] ?? ''));
             $environment = $profile['environment'] ?? [];
             if (isset($environment['environment_id'])) {
                 $environmentId = \AgentWork\Infrastructure\Anthropic\ManagedAgentsClient::id((string) $environment['environment_id']);
             } else {
-                $created[] = '/environments/' . ($environmentId = \AgentWork\Infrastructure\Anthropic\ManagedAgentsClient::id((string) ($this->claude->request('POST', '/environments', ['name' => $name,
-                    'config' => ($environment['config'] ?? []) + ['type' => 'cloud', 'networking' => \AgentWork\Infrastructure\Anthropic\Profile::networking($profile)]])['id'] ?? '')));
+                $place = $this->claude->request('POST', '/environments', [
+                    'name' => $name,
+                    'config' => ($environment['config'] ?? [])
+                        + ['type' => 'cloud', 'networking' => Profile::networking($profile)],
+                ]);
+                $environmentId = ManagedAgentsClient::id((string) ($place['id'] ?? ''));
+                $created[] = '/environments/' . $environmentId;
             }
             $session = $this->claude->request('POST', '/sessions', ['agent' => ['type' => 'agent', 'id' => $agent['id'], 'version' => $agent['version'] ?? null],
                 'environment_id' => $environmentId, 'metadata' => ['avatawork_verification' => $name]]);

@@ -7,7 +7,7 @@
 	class="flex flex-col gap-1.5 mt-3 first:mt-0 -ms-8 text-sm min-w-0 w-full" data-testid="agent-card">
 	<div class="flex flex-col gap-2 min-w-0 w-full">
 		{# Peer participant micro-label directly above the bubble (matches `.duet-speaker-tag`). #}
-		<div class="duet-speaker-tag" data-testid="agent-speaker">
+		<div class="order-first duet-speaker-tag" data-testid="agent-speaker">
 			<x-avatar class="size-[18px] text-[9px] rounded-full shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
 			<button type="button"
 				class="font-medium text-xs text-content truncate text-start hover:underline cursor-pointer"
@@ -52,8 +52,26 @@
 			</div>
 		</template>
 
+		{# Joined to a work already under way: that one's card shows it. #}
+		<template x-if="phase() === 'elsewhere'">
+			<p class="flex flex-wrap gap-x-2 items-center text-content-dimmed" data-testid="agent-elsewhere">
+				<span x-text="result.status === 'passed_on' ? {{ __('Already at work here: your request was added to it.')|json_encode|e('html_attr') }} : {{ __('Already at work on this step: nothing was started again.')|json_encode|e('html_attr') }}"></span>
+				<button type="button" class="text-xs cursor-pointer text-duet-link hover:underline" x-show="workMessage()" @click="scrollToMessage(workMessage())">{{ __('See its work') }}</button>
+			</p>
+		</template>
+
+		{# What it last said on the way, above what it does now or asks for. #}
+		<template x-if="lastWords(group.steps, group.answer)">
+			<x-markdown class="block content text-content-dimmed break-words" x-effect="$el.setContent(lastWords(group.steps, group.answer))" :animate="false" data-testid="agent-last-words"></x-markdown>
+		</template>
+
+		{# The steps it set itself, ticked as it goes; its answer takes over once it is done. #}
+		<template x-if="plan().length > 0 && (running() || waiting())">
+			<div data-testid="agent-thread-plan">{% include "/snippets/chat/plan-steps.twig" with { steps: "plan()" } %}</div>
+		</template>
+
 		{# While actively working: Duet live status pill, clickable for details in the right pane; Stop lives in the composer. #}
-		<template x-if="(phase() === 'running' || (phase() === 'loading' && !(group.answer || []).some(part => (part.text || '').trim()) && !({{ ref }}.files || []).some(f => f.agent))) && !waiting()">
+		<template x-if="(phase() === 'running' || (phase() === 'loading' && !replied(group.answer) && !({{ ref }}.files || []).some(f => f.agent))) && !waiting()">
 			<div class="flex gap-2 items-center min-w-0" role="status" aria-live="polite" data-testid="agent-live-line">
 				<button type="button"
 					class="duet-live-pill hover:text-content cursor-pointer transition-colors"
@@ -131,9 +149,12 @@
 		<template x-if="waiting() && (!yourTurn() || phase() === 'waiting_budget')">
 			<div class="flex flex-wrap gap-2 items-center">
 				<p class="text-content-dimmed" x-text="stateLine() || (agentName + ' ' + headline())"></p>
-				{# A signed budget is raised by the field below or on the strip: a second button did nothing (audit 22/12). #}
-				<template x-if="phase() === 'waiting_budget' && yourTurn() && (thread()?.outOfCredits() || !thread()?.signedBudget())">
-					<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits()">{{ __('Add credits') }}</button>
+				{# One place to act: the strip above the composer, or here once it is closed. A signed budget has its field below. #}
+				<template x-if="phase() === 'waiting_budget' && yourTurn() && composerNotice() !== 'budget'">
+					{% include 'snippets/chat/budget-gesture.twig' with { work: 'thread()' } %}
+				</template>
+				<template x-if="phase() === 'paused' && thread()?.canAnswer()">
+					<button type="button" class="button button-sm button-outline" :disabled="thread()?.busy" @click="thread().resume()">{{ __('Resume') }}</button>
 				</template>
 			</div>
 		</template>
@@ -142,11 +163,14 @@
 		<template x-if="['failed', 'cancelled', 'dismissed', 'expired', 'load_failed', 'unavailable', 'gone'].includes(phase())">
 			<p class="flex gap-2 items-center" :class="phase() === 'failed' ? 'text-failure' : 'text-content-dimmed'">
 				<i class="text-base ti shrink-0" :class="icon()" aria-hidden="true"></i>
-				<span x-text="phase() === 'failed' ? (thread()?.mission?.failure_reason || thread()?.stoppedReason() || (agentName + ' ' + headline())) : (thread()?.stoppedReason() || (agentName + ' ' + headline()))"></span>
+				<span x-text="unavailableReason() || (phase() === 'failed' && thread()?.mission?.failure_reason) || thread()?.stoppedReason() || (agentName + ' ' + headline())"></span>
 			</p>
 		</template>
-		<template x-if="phase() === 'expired' && group.part.params?.task">
-			<button type="button" class="self-start button button-xs button-outline" @click="prompt = group.part.params.task; $nextTick(() => $refs.prompt?.focus())"><i class="ti ti-refresh" aria-hidden="true"></i>{{ p__('button', 'Ask again') }}</button>
+		<template x-if="['expired', 'unavailable'].includes(phase()) && group.part.params?.task">
+			<div class="flex flex-wrap gap-2 items-center">
+				<button type="button" class="button button-xs" x-show="needsCredits()" @click="window.modal?.open('usage-credits')">{{ __('Add credits') }}</button>
+				<button type="button" class="button button-xs button-outline" @click="prompt = group.part.params.task; $nextTick(() => $refs.prompt?.focus())"><i class="ti ti-refresh" aria-hidden="true"></i>{{ p__('button', 'Ask again') }}</button>
+			</div>
 		</template>
 		<template x-if="phase() === 'load_failed'">
 			<button type="button" class="self-start button button-xs button-outline" @click="loadFailed = false; resolve()">{{ p__('button', 'Retry') }}</button>
@@ -155,22 +179,34 @@
 		{# Host work actions (plan approval, resume, budget extension, notices/errors). #}
 		{% include 'snippets/chat/message-work-actions.twig' with { ref: ref, share_in_menu: true, suppress_stopped_reason: true } %}
 
-		<template x-if="unavailableReason()">
-			<p class="text-xs text-content-dimmed" x-text="unavailableReason()"></p>
-		</template>
 		<template x-if="error">
 			<p class="text-xs text-failure" role="alert" x-text="error"></p>
 		</template>
 
 		{# Agent's own answer and deliverables, styled in the exact Claude Duet assistant grey bubble. #}
-		<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
+		<div class="flex flex-col gap-2 min-w-0" :class="saidFirst(group.answer) && 'order-first'" x-show="missionId">
 			<template x-for="part in group.answer" :key="part.id">
 				{# Its own toolbar: the message's one sits on Portia's bubble above and copies Portia's words (audit, 22/12). #}
-				<div class="relative duet-agent-answer" x-data="{ copied: false }">
-					<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
-						<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
-					</div>
-					<template x-if="(part.text || '').trim() && !{{ ref }}.isProcessing && ownText({{ ref }}).trim()">
+				<div class="relative" :class="{ instruction: 'duet-said', text: 'duet-agent-answer' }[part.type]" x-data="{ copied: false }">
+					{# What the person said to it while it worked, as they wrote it. #}
+					<template x-if="part.type === 'instruction'">
+						<div class="flex flex-col gap-1.5 selection:bg-accent/50" data-testid="agent-said">
+							<span class="text-xs font-medium text-content-dimmed" x-show="part.author" x-text="part.author"></span>
+							<p class="whitespace-pre-wrap break-words" x-text="part.text"></p>
+							<template x-for="(name, index) in part.documents || []" :key="index">
+								<span class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed"><i class="ti ti-paperclip shrink-0" aria-hidden="true"></i><span class="truncate" x-text="name"></span></span>
+							</template>
+						</div>
+					</template>
+					<template x-if="part.type === 'asked'">
+						{% include 'snippets/chat/answered-questions.twig' with { rows: 'part.rows' } %}
+					</template>
+					<template x-if="part.type === 'text'">
+						<div class="content message-text selection:bg-accent/50" @click="openMention($event, {{ ref }})">
+							<x-markdown x-effect="$el.setContent(linkDeliverables(part.text || '', {{ ref }}))"></x-markdown>
+						</div>
+					</template>
+					<template x-if="part.type === 'text' && (part.text || '').trim() && !{{ ref }}.isProcessing && ownText({{ ref }}).trim()">
 					<div class="duet-floating-actions" data-testid="agent-answer-actions">
 						<button type="button" class="duet-floating-btn" @click="copy({ content: part.text }); copied = true; setTimeout(() => copied = false, 1500)"
 							aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
@@ -231,7 +267,13 @@
 										<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-chat-ink-5 hover:text-content transition-colors cursor-pointer" @click.stop="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="text-base ti ti-dots" aria-hidden="true"></i></button>
 										<div class="w-60 menu menu-tr" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 											<ul>
-												<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+												{# A text leaves as a file everyone can open (25/12). #}
+												<template x-for="format in file.documentId && ['md', 'txt'].includes(file.extension?.toLowerCase()) ? ['docx', 'pdf'] : []" :key="format">
+													<li><a class="menu-item" :href="`/api/editor/documents/${file.documentId}/export/${format}`" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i><span x-text="format === 'pdf' ? '{{ p__('button', 'Download as PDF')|e('js') }}' : '{{ p__('button', 'Download as Word')|e('js') }}'"></span></a></li>
+												</template>
+												<template x-if="!file.documentId || !['md', 'txt'].includes(file.extension?.toLowerCase())">
+													<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+												</template>
 												<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
 													<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
 												</template>
@@ -280,8 +322,13 @@
 				</div>
 			</template>
 
+			{# A Routine it proposes: nothing runs before « Turn on » (lot 6). #}
+			<template x-for="routine in (thread()?.proposedRoutines() || [])" :key="'routine-' + routine.id">
+				<div>{% include "/snippets/chat/agent-schedule.twig" with { part: 'routine' } %}</div>
+			</template>
+
 			{# Quiet fallback only if an Agent finished silently with neither reply text nor deliverables nor a plan card. #}
-			<template x-if="phase() === 'succeeded' && !thread()?.planReady() && !(group.answer || []).some(part => (part.text || '').trim()) && !({{ ref }}.files || []).some(f => f.agent)">
+			<template x-if="phase() === 'succeeded' && !thread()?.planReady() && !replied(group.answer) && !({{ ref }}.files || []).some(f => f.agent)">
 				<p class="text-content-dimmed">{{ __('Done') }}</p>
 			</template>
 		</div>

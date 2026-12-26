@@ -86,7 +86,7 @@ final class ArtifactPageRequestHandler extends LibraryApi implements RequestHand
             $cmd->setContent($markdown);
             $artifact = $this->dispatcher->dispatch($cmd);
             // An Agent's deliverable edited in the chat's Canvas (measure, 26/09).
-            $this->deliverableEdits?->record($artifact);
+            $this->deliverableEdits?->record($artifact, $user);
         }
         $this->pages->saved($page, $artifact);
 

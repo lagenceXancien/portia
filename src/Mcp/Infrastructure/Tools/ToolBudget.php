@@ -29,6 +29,8 @@ final class ToolBudget
 {
     public const PER_CONNECTION = 24;
     public const TOTAL = 48;
+    /** A search brings in this many at most. */
+    public const FOUND = 8;
     public const MAX_BYTES = 48 * 1024;
 
     /** Words too common in requests and tool names to say anything. */
@@ -107,6 +109,25 @@ final class ToolBudget
         } while ($progress);
 
         return $selected;
+    }
+
+    /**
+     * The tools that share a word with what is looked for, best first.
+     *
+     * @param list<ToolEntity> $tools
+     * @return list<ToolEntity>
+     */
+    public function search(array $tools, string $query): array
+    {
+        $words = self::words($query);
+        $matching = array_values(array_filter($tools, static fn (ToolEntity $tool): bool => array_intersect_key(
+            self::words($tool->getConnection()->getConnector()->getName()->value . ' '
+                . $tool->getRemoteName()->value . ' ' . $tool->getLabel() . ' '
+                . $tool->getDescription()->value),
+            $words
+        ) !== []));
+
+        return array_slice(self::rank($matching, $words), 0, self::FOUND);
     }
 
     /**

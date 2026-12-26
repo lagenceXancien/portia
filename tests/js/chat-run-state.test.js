@@ -17,6 +17,7 @@ vi.mock('../../resources/assets/js/app/api.js', () => ({
 }));
 
 import Alpine from 'alpinejs';
+import { reactive } from '@vue/reactivity';
 import api from '../../resources/assets/js/app/api.js';
 import { toast } from '../../resources/assets/js/base/toast.js';
 import { chat } from '../../resources/assets/js/app/chat.js';
@@ -53,12 +54,38 @@ it('refreshes the authoritative conversation cost without replacing agent messag
     expect(instance.conversation.cost).toBe(3);
 });
 
+it('gives back what was typed and joined when it was lost before the server saved it', () => {
+    post.mockResolvedValue({ data: {} });
+    const instance = chatWith([persisted('a1', 'assistant')]);
+    const [brief, note] = [new File(['x'], 'brief.pdf'), { id: 'l1' }];
+    const send = () => instance.startActiveRun({ prompt: 'Résume', parentId: 'a1', quote: 'cité', files: [brief], libraryAttachments: [note] });
+    const composer = () => [instance.prompt, instance.files, instance.libraryAttachments, instance.quote];
+
+    // Received, and the thread read again after the failure does not have it.
+    Object.assign(send(), { userAccepted: true, userMessageId: 'u1' });
+    instance.stopActiveRun({ failed: true });
+    expect(composer()).toEqual(['Résume', [brief], [note], 'cité']);
+    expect(ids(instance)).toEqual(['a1']);
+
+    // Refused before it left the page: what is still joined comes back once.
+    Object.assign(instance, { prompt: '', quote: null });
+    send();
+    instance.stopActiveRun({ failed: true });
+    expect(composer()).toEqual(['Résume', [brief], [note], 'cité']);
+
+    // Saved: it is read in the thread, nothing comes back.
+    Object.assign(instance, { prompt: '', quote: null, files: [], libraryAttachments: [] });
+    Object.assign(send(), { userAccepted: true, userMessageId: 'a1' });
+    instance.stopActiveRun({ failed: true });
+    expect(composer()).toEqual(['', [], [], null]);
+});
+
 it('keeps Agent work running when the chat stop control is used', async () => {
     const message = { ...persisted('agent-answer', 'assistant'), agent: {}, isProcessing: true };
     const instance = chatWith([message]);
-    const controller = { isRunning: () => true, canSteer: () => true, stop: vi.fn().mockResolvedValue(), error: '' };
+    const controller = { isRunning: () => true, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'running', stop: vi.fn().mockResolvedValue(), error: '' };
     instance.messageController = () => controller;
-    expect(instance.composerShowsStop).toBe(false);
+    expect(instance.composerShowsStop).toBe(true);
     await instance.stopAllGenerations();
     expect(controller.stop).not.toHaveBeenCalled();
     expect(message.isProcessing).toBe(true);
@@ -67,11 +94,52 @@ it('keeps Agent work running when the chat stop control is used', async () => {
     expect(controller.stop).toHaveBeenCalledOnce();
 });
 
+it('stops on the server an answer whose page was left, and shows one that goes on without it', async () => {
+    vi.useFakeTimers();
+    post.mockReset().mockResolvedValue({ data: {} });
+    const instance = chatWith([persisted('u1', 'user')]);
+    instance.followServerRun('c1');
+    expect(instance.composerShowsStop).toBe(true);
+    await instance.stopAllGenerations();
+    expect(post.mock.calls.map(call => call[0])).toEqual(['/ai/conversations/c1/stop']);
+    expect(instance.composerShowsStop).toBe(false);
+
+    instance.followServerRun('c1');
+    const read = state => ({ data: { id: 'c1', state, meta: {}, messages: [persisted('u1', 'user'), persisted('a1', 'assistant', 'u1')] } });
+    Object.assign(instance, { $store: {}, selectAssistant: vi.fn(), applyModel: vi.fn() });
+    // The answer already begun reads as under way, not as one that failed.
+    // A connection lost for a moment does not end it.
+    api.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(read(2)).mockResolvedValueOnce(read(3));
+    await vi.runOnlyPendingTimersAsync();
+    await vi.runOnlyPendingTimersAsync();
+    expect(instance.getLastMessage().answering).toBe(true);
+    await vi.runOnlyPendingTimersAsync();
+    expect(instance.getLastMessage().answering).toBeFalsy();
+    expect(ids(instance)).toEqual(['u1', 'a1']);
+    expect(instance.composerShowsStop).toBe(false);
+    vi.useRealTimers();
+});
+
+it('answers together the actions asked together, a no with its reason', () => {
+    const ask = (id, result = null) => ({ type: 'tool', id, name: 'composio__gmail_send_email', params: {}, result });
+    const instance = chatWith([{ ...persisted('a1', 'assistant'), parts: [ask('p0', '{}'), ask('p1'), ask('p2')] }]);
+    const no = { decision: 'deny', reason: 'Plutôt demain' };
+    expect(instance.gatherAnswers('a1', 'p1', { decision: 'allow_once' })).toBeNull();
+    instance.reconsiderAnswer({ callId: 'p1' });
+    expect(instance.gatherAnswers('a1', 'p2', no)).toBeNull();
+    expect(instance.gatherAnswers('a1', 'p1', { decision: 'allow_once' }))
+        .toEqual({ calls: { p1: { decision: 'allow_once' }, p2: no } });
+    expect(instance.approvalAnswers).toEqual({});
+    // Alone, it leaves as before.
+    instance.map.get('a1').parts[2].result = '{}';
+    expect(instance.gatherAnswers('a1', 'p1', no)).toEqual(no);
+});
+
 it('resumes from the ordinary composer and preserves the prompt on failure', async () => {
     const message = { ...persisted('agent-answer', 'assistant'), agent: {} };
     const instance = chatWith([message]);
     const controller = {
-        canSteer: () => true, revoked: () => false, resumeInstruction: () => 'Créer le PDF',
+        canSteer: () => true, canAnswer: () => true, revoked: () => false, resumeInstruction: () => 'Créer le PDF',
         resume: vi.fn(), error: 'offline',
     };
     instance.messageController = () => controller;
@@ -92,7 +160,7 @@ it('routes a message explicitly to the queue while an Agent works', async () => 
     const message = { ...persisted('agent-answer', 'assistant'), agent: {} };
     const instance = chatWith([message]);
     let running = true;
-    instance.messageController = () => ({ isRunning: () => running, canSteer: () => true, executionStatus: () => 'running' });
+    instance.messageController = () => ({ isRunning: () => running, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'running' });
     instance.$nextTick = callback => callback();
     instance.composerRoute = 'queue';
     instance.prompt = 'Ajoute une section témoignages';
@@ -116,7 +184,7 @@ it('routes a message explicitly to the queue while an Agent works', async () => 
 it('keeps queued messages waiting when an Agent is paused for budget', () => {
     const message = { ...persisted('agent-answer', 'assistant'), agent: {} };
     const instance = chatWith([message]);
-    instance.messageController = () => ({ isRunning: () => true, canSteer: () => true, executionStatus: () => 'waiting_budget' });
+    instance.messageController = () => ({ isRunning: () => true, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'waiting_budget' });
     instance.$nextTick = callback => callback();
     instance.submit = vi.fn();
     instance.queue = [{ id: 'q1', text: 'Suite' }];
@@ -132,7 +200,7 @@ it('sends an explicit precision to the Agent and preserves a late one for chat',
     let running = true;
     const thread = {
         missionId: 'm1', pendingQuestions: () => [],
-        isRunning: () => running, canSteer: () => true, executionStatus: () => 'running',
+        isRunning: () => running, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'running',
         command: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(null),
         refresh: vi.fn(() => { running = false; }), errorCode: '',
     };
@@ -159,7 +227,7 @@ it('keeps an uncertain precision tied to its original Agent and key after reload
     const message = { ...persisted('agent-answer', 'assistant'), agent: {} };
     const instance = chatWith([message]);
     let running = true;
-    const thread = { missionId: 'm1', pendingQuestions: () => [], isRunning: () => running, canSteer: () => true,
+    const thread = { missionId: 'm1', pendingQuestions: () => [], isRunning: () => running, canSteer: () => true, canAnswer: () => true,
         executionStatus: () => running ? 'running' : 'succeeded',
         command: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ found: true }),
         refresh: vi.fn(), errorCode: 'connection_lost' };
@@ -256,7 +324,7 @@ it('does not send a queued precision twice when an Agent finishes during its del
     let running = true;
     let resolveCommand;
     const thread = {
-        isRunning: () => running, canSteer: () => true, executionStatus: () => 'running',
+        isRunning: () => running, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'running',
         command: vi.fn(() => new Promise(resolve => { resolveCommand = resolve; })),
     };
     instance.messageController = () => thread;
@@ -280,7 +348,7 @@ it('returns a rejected late precision to the chat once, and pauses uncertain sen
     const instance = chatWith([message]);
     let running = true;
     const thread = {
-        isRunning: () => running, canSteer: () => true, executionStatus: () => 'running',
+        isRunning: () => running, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'running',
         errorCode: 'create_new_mission_for_completed_work',
         command: vi.fn().mockResolvedValue(null),
         refresh: vi.fn(() => { running = false; }),
@@ -360,22 +428,33 @@ it('turns the deliverables and the folder an answer names into links, even wrapp
     instance.workFolder = { name: 'Client X', href: '/app/folders/1' };
     const message = { files: [{ id: 'f1', name: 'note.md' }, { id: 'f2', name: 'note.md.bak' }] };
     expect(instance.linkDeliverables('Voici **note.md**, `note.md.bak` et note.md, rangés dans Client X.', message))
-        .toBe('Voici [note.md](#open:f1), [note.md.bak](#open:f2) et [note.md](#open:f1), rangés dans [Client X](#open:folder).');
+        .toBe('Voici [note](#open:f1), [note.md.bak](#open:f2) et [note](#open:f1), rangés dans [Client X](#open:folder).');
+    // A text goes by its title: a link where it is named, never in the middle of an ordinary sentence.
+    const budget = { files: [{ id: 'f1', name: 'Budget', fileName: 'Budget.md' }] };
+    expect(instance.linkDeliverables('Budget prêt : « Budget », **Budget** ou Budget.md.', budget))
+        .toBe('Budget prêt : « [Budget](#open:f1) », [Budget](#open:f1) ou [Budget](#open:f1).');
 });
 
-it('opens an older Agent report in the chat Canvas once and reuses its document', async () => {
-    post.mockReset().mockResolvedValue({ data: { id: 'canvas-1', version: 1 } });
+it('opens an Agent report in the chat Canvas as it stands today, or the copy this person may read', async () => {
+    post.mockReset().mockResolvedValue({ data: { id: 'canvas-1', version: 3 } });
     const instance = chatWith([]);
-    instance.$store = { canvas: { isAvailable: true } };
+    instance.$store = { canvas: { isAvailable: true, openPending: vi.fn(), close: vi.fn() } };
     instance.openCanvas = vi.fn();
     vi.stubGlobal('crypto', { randomUUID: () => 'gesture-key-123' });
-    const file = { id: 'artifact-1', missionId: 'mission-1', name: 'rapport.md' };
+    const file = { id: 'artifact-1', missionId: 'mission-1', name: 'rapport.md', canvasArtifactId: 'canvas-1', canvasVersion: 2 };
     await instance.openAgentCanvas(file);
     expect(post).toHaveBeenCalledWith('/missions/mission-1/artifacts/artifact-1/canvas', {},
-        { headers: { 'Idempotency-Key': 'gesture-key-123' } });
-    expect(instance.openCanvas).toHaveBeenCalledWith({ id: 'canvas-1', version: 1, title: 'rapport.md' });
+        { headers: { 'Idempotency-Key': 'gesture-key-123' }, errorHandler: false });
+    // Corrected in the editor since: the third version, not the one the card was handed over with.
+    expect(instance.openCanvas).toHaveBeenLastCalledWith({ id: 'canvas-1', version: 3, title: 'rapport.md' });
+    // A colleague who may only read the conversation: the chat's copy.
+    post.mockRejectedValue(new Error('403'));
     await instance.openAgentCanvas(file);
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(instance.openCanvas).toHaveBeenLastCalledWith({ id: 'canvas-1', version: 2, title: 'rapport.md' });
+    // Nothing to open: said, and the panel closed.
+    await instance.openAgentCanvas({ id: 'artifact-2', missionId: 'mission-1', name: 'perdu.md' });
+    expect(instance.openCanvas).toHaveBeenCalledTimes(2);
+    expect(instance.$store.canvas.close).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
 });
 
@@ -729,7 +808,7 @@ it('asks all of an Agent’s questions in one card and answers even the skipped 
         { id: 'q2', arguments: { question: 'Longueur ?', options: ['Court', 'Long'], multiple: true } },
     ];
     const controller = {
-        canSteer: () => true, busy: false, answer: vi.fn().mockResolvedValue(),
+        canSteer: () => true, canAnswer: () => true, busy: false, answer: vi.fn().mockResolvedValue(),
         pendingQuestions: () => questions, pendingApprovals: () => [],
         askedIn: operation => [operation.arguments, ...(operation.arguments.more_questions || [])].map((asked, index) => ({
             key: index ? `${operation.id}#${index}` : operation.id, question: asked.question, options: asked.options, multiple: asked.multiple === true })),
@@ -820,21 +899,252 @@ describe('a process that moves while the chat writes (essai 17/12)', () => {
     });
 });
 
-it('sends a precision to an Agent asking several questions without answering any of them', async () => {
+it('sends what is written as a message, whatever the Agent asks: the server makes it the answer', async () => {
     const instance = chatWith([persisted('agent-answer', 'assistant')]);
-    const operation = { id: 'q1', arguments: { question: 'Ton ?', options: ['Sobre'], more_questions: [{ question: 'Public ?', options: ['Direction'] }] } };
-    const thread = { missionId: 'm1', pendingQuestions: () => [operation], isRunning: () => true, canSteer: () => true, canAnswer: () => true,
-        executionStatus: () => 'waiting_user', answer: vi.fn(), command: vi.fn().mockResolvedValue(true) };
+    const shown = [];
+    const thread = { missionId: 'm1', pendingQuestions: () => [{ id: 'q1', arguments: { question: 'Ton ?', options: ['Sobre'] } }],
+        isRunning: () => true, canSteer: () => true, canAnswer: () => true, executionStatus: () => 'waiting_user',
+        answer: vi.fn(), say: vi.fn(item => shown.push(item?.text ?? null)),
+        command: vi.fn(async () => { shown.push('sent'); return true; }) };
     instance.messageController = () => thread;
     instance.composerRoute = 'agent';
-    instance.prompt = 'Le client est pressé';
-    await instance.submit();
+    // The page can be late on the Agent: taken for a second answer to the same question, the next message was lost (23/12).
+    for (const words of ['Sobre, plutôt', 'Et pour vendredi']) {
+        instance.prompt = words;
+        await instance.submit();
+    }
     expect(thread.answer).not.toHaveBeenCalled();
-    expect(thread.command).toHaveBeenCalledWith('message', { text: 'Le client est pressé' }, { idempotencyKey: expect.any(String) });
+    expect(thread.command.mock.calls.map(call => call[1])).toEqual([{ text: 'Sobre, plutôt' }, { text: 'Et pour vendredi' }]);
+    expect(shown).toEqual(['Sobre, plutôt', 'sent', null, 'Et pour vendredi', 'sent', null]);
+});
 
-    // A single question is still answered by the words typed.
-    delete operation.arguments.more_questions;
-    instance.prompt = 'Sobre, plutôt';
-    await instance.submit();
-    expect(thread.answer).toHaveBeenCalledWith(operation, [], 'Sobre, plutôt', []);
+describe('a conversation with an Agent (23/12)', () => {
+    const agents = [{ id: 'a1', name: 'Rapports', modes: ['auto'] }, { id: 'a2', name: 'Veille', modes: ['auto'] }];
+    const at = (agentId, over = {}) => ({
+        missionId: 'm-' + agentId, mission: { agent_id: agentId }, error: '', errorCode: '', busy: false,
+        isRunning: () => true, canSteer: () => true, canAnswer: () => true, isStopping: () => false, isPausing: () => false, canPause: () => true,
+        pendingQuestions: () => [], pendingApprovals: () => [], executionStatus: () => 'running', answer: vi.fn(),
+        command: vi.fn().mockResolvedValue(true), refresh: vi.fn(), pause: vi.fn(), resume: vi.fn(), stop: vi.fn(), ...over,
+    });
+    const working = (...threads) => {
+        const instance = chatWith(threads.map((_, index) => ({ ...persisted('r' + index, 'assistant'), agent: {} })));
+        instance.agents = agents;
+        instance.messageController = message => threads[Number(message.id.slice(1))];
+        instance.composerRoute = 'agent';
+        instance.scrollToBottom = instance.scrollToMessage = vi.fn();
+        return instance;
+    };
+    beforeEach(() => post.mockReset());
+
+    it('goes on with the Agent it was with when it is reopened, until its cross is clicked', () => {
+        const call = { type: 'tool', name: 'call_agent', params: { agent_id: 'a1' } };
+        const reopened = (askedFor, { meta = {}, answer = {}, after = [] } = {}) => {
+            const instance = chatWith([{ ...persisted('u1', 'user'), agent_id: askedFor },
+                { ...persisted('r1', 'assistant', 'u1'), parts: [call], ...answer }, ...after]);
+            instance.conversation.meta = meta;
+            instance.agents = agents;
+            instance.resumeAgent();
+            return instance;
+        };
+        const instance = reopened('a1');
+        expect(instance.selectedAgentId).toBe('a1');
+        instance.chooseAgent(null);
+        instance.resumeAgent();
+        expect([instance.selectedAgentId, instance.composerRoute]).toEqual([null, 'chat']);
+
+        // Called by the chat on its own: the chat stays in charge, except in a project's.
+        expect(reopened(null).selectedAgentId).toBeNull();
+        expect(reopened(null, { meta: { work_folder_id: 'p1' } }).selectedAgentId).toBe('a1');
+        // Something else was said since, or a process had started it.
+        expect(reopened('a1', { after: [persisted('u2', 'user', 'r1'), persisted('r2', 'assistant', 'u2')] }).selectedAgentId).toBeNull();
+        const step = { type: 'tool', name: 'call_agent', params: { task: 'Relire' } };
+        expect(reopened(null, { answer: { process_handoff: true, parts: [step] } }).selectedAgentId).toBeNull();
+        // The person gave this Agent the work themselves (25/12): the next message is for it.
+        expect(reopened(null, { answer: { process_handoff: true } }).selectedAgentId).toBe('a1');
+    });
+
+    it('writes to the Agent chosen, else to the last one that asks', () => {
+        const [reports, watch] = [at('a1'), at('a2', { executionStatus: () => 'waiting_user', pendingQuestions: () => [{ id: 'q1' }] })];
+        const instance = working(watch, reports);
+        expect([instance.agentListens, instance.listeningThread]).toEqual([true, watch]);
+        instance.selectedAgentId = 'a1';
+        expect([instance.agentListens, instance.listeningThread]).toEqual([true, reports]);
+        // Another Agent than those at work: the message starts a request for that one.
+        expect(Object.assign(working(reports), { selectedAgentId: 'a2' }).agentListens).toBe(false);
+    });
+
+    it('leaves nothing in the queue once the Agent has the message', async () => {
+        let arrived;
+        const thread = at('a1', { command: vi.fn(() => new Promise(resolve => { arrived = resolve; })) });
+        // As on screen: Alpine's proxies, which a row read back from the list is, and the object put in it is not.
+        const instance = reactive(working(thread));
+        instance.prompt = 'Ajoute octobre';
+        const sending = instance.submit();
+        await vi.waitFor(() => expect(thread.command).toHaveBeenCalledOnce());
+        expect([instance.queue.length, instance.waitingQueue.length]).toEqual([1, 0]);
+        arrived(true);
+        await sending;
+        expect(instance.queue).toHaveLength(0);
+    });
+
+    it('gives the documents joined during the work, and keeps them when the Agent had just finished', async () => {
+        const thread = at('a1');
+        const instance = working(thread);
+        const brief = new File(['x'], 'brief.pdf');
+        instance.files = [brief];
+        instance.libraryAttachments = [{ id: 'l1', title: 'Charte' }];
+        // The network fails once: the second try files the same document, not a second one.
+        post.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ data: { id: 'up1' } });
+        instance.prompt = 'Voici le brief';
+        await instance.submit();
+        expect([thread.command.mock.calls.length, instance.prompt, instance.files.length]).toEqual([0, 'Voici le brief', 1]);
+        await instance.submit();
+        expect(post.mock.calls.map(call => call[0])).toEqual(['/missions/uploads', '/missions/uploads']);
+        expect(post.mock.calls[1][1].get('file').name).toBe('brief.pdf');
+        expect(post.mock.calls[1][2].headers).toEqual(post.mock.calls[0][2].headers);
+        expect(thread.command).toHaveBeenCalledWith('message', {
+            text: 'Voici le brief', sources: [{ type: 'library_item', id: 'l1' }, { type: 'library_item', id: 'up1' }],
+        }, { idempotencyKey: expect.any(String) });
+        expect([instance.prompt, instance.files, instance.libraryAttachments, instance.queue]).toEqual(['', [], [], []]);
+
+        // Without a word, a document of the Library still goes.
+        instance.libraryAttachments = [{ id: 'l2' }];
+        expect(instance.canSend).toBe(true);
+        thread.command.mockResolvedValueOnce(null);
+        thread.errorCode = 'create_new_mission_for_completed_work';
+        await instance.submit();
+        expect([instance.prompt, instance.libraryAttachments, instance.composerRoute]).toEqual(['', [{ id: 'l2' }], 'chat']);
+
+        // With words, it asks for the next work by itself, and nothing is said to have failed.
+        Object.assign(instance, { composerRoute: 'agent', prompt: 'Avec 5 % de remise' });
+        thread.command.mockResolvedValueOnce(null);
+        thread.error = 'La demande n’a pas abouti.';
+        const submit = instance.submit.bind(instance);
+        instance.submit = vi.fn();
+        await submit();
+        expect(instance.submit).toHaveBeenCalledOnce();
+        expect([instance.prompt, instance.composerRoute, instance.queue, thread.error]).toEqual(['Avec 5 % de remise', 'chat', [], '']);
+    });
+
+    it('takes the files the Agent opens, whatever the model of the chat reads', () => {
+        const instance = working(at('a1'));
+        instance.adapter = { file_types: ['audio/mpeg'] };
+        expect(instance.fileTypes).toContain('.xlsx');
+        expect(instance.fileTypes).not.toContain('audio/mpeg');
+        instance.composerRoute = 'chat';
+        expect(instance.fileTypes).toEqual(['audio/mpeg']);
+        // Nobody at work: the model's own, until an Agent is chosen.
+        const alone = Object.assign(chatWith([persisted('u1', 'user')]), { adapter: { file_types: ['audio/mpeg'] } });
+        expect(alone.fileTypes).toEqual(['audio/mpeg']);
+        alone.selectedAgentId = 'a1';
+        expect(alone.fileTypes).toContain('.docx');
+    });
+
+    it('interrupts the Agent for one message only', async () => {
+        const thread = at('a1');
+        const instance = working(thread);
+        instance.composerRoute = 'interrupt';
+        instance.prompt = 'Laisse, fais d’abord le devis';
+        await instance.submit();
+        expect(thread.command.mock.calls[0][1]).toEqual({ text: 'Laisse, fais d’abord le devis', interrupt: true });
+        expect(instance.composerRoute).toBe('agent');
+    });
+
+    it('sends the passage answered and the notes left on a document with the words', async () => {
+        const thread = at('a1');
+        const instance = working(thread);
+        const canvas = { comments: [], toPayload: () => [{ text: 'Budget 2026', comment: 'À revoir', artifact_title: 'Devis' }] };
+        instance.$store = { canvas };
+        instance.quote = 'Deux lignes\nà reprendre';
+        instance.prompt = 'Corrige';
+        await instance.submit();
+        expect(thread.command.mock.calls[0][1].text).toBe('> Deux lignes\n> à reprendre\n\nDevis\n> Budget 2026\n\nÀ revoir\n\nCorrige');
+        expect(instance.quote).toBeNull();
+    });
+
+    it('holds the work and sets it going again; words typed meanwhile still reach it', async () => {
+        const [busy, held] = [at('a1'), at('a2', { executionStatus: () => 'paused', canPause: () => false })];
+        const instance = working(busy, held);
+        await instance.pauseActiveWork();
+        await instance.resumeActiveWork();
+        expect([busy.pause.mock.calls.length, held.pause.mock.calls.length, busy.resume.mock.calls.length, held.resume.mock.calls.length]).toEqual([1, 0, 0, 1]);
+        const paused = working(held);
+        expect([paused.agentWorking, paused.agentPlaceholder()]).toEqual([true, 'Write to it and it goes on']);
+        // What it waits for says what to write (essai 25/12).
+        const hint = more => working(at('a3', more)).agentPlaceholder();
+        expect([hint({ pendingQuestions: () => [{}] }), hint({ pendingApprovals: () => [{}] }), hint({})])
+            .toEqual(['Answer here, or on the card', 'Allow it, or say what to change', 'Add details to the ongoing work']);
+    });
+
+    it('lets a teammate speak to the Agent, and leaves Stop to the person who launched it', async () => {
+        const thread = at('a1', { canSteer: () => false });
+        const instance = working(thread);
+        expect([instance.agentWorking, instance.composerShowsStop, instance.canStopAgent]).toEqual([true, false, false]);
+        await instance.stopAllGenerations(true);
+        expect(thread.stop).not.toHaveBeenCalled();
+        instance.prompt = 'Ajoute la TVA';
+        await instance.submit();
+        expect(thread.command).toHaveBeenCalledOnce();
+    });
+
+    it('changes at once how far the Agent at work goes alone, and shows what it goes by', async () => {
+        const mission = { agent_id: 'a1', authorization_mode: 'plan' };
+        const thread = at('a1', { mission });
+        const instance = working(thread);
+        instance.agents = [{ id: 'a1', name: 'Rapports', modes: ['manual', 'auto', 'bypass', 'plan'], default_mode: 'auto' }, agents[1]];
+        instance.selectedAgentId = 'a1';
+        expect(instance.agentModeId()).toBe('plan');
+        await instance.setAgentModeValue('plan');
+        expect(thread.command).not.toHaveBeenCalled();
+        instance.agentPlanning = false;
+        await instance.setAgentModeValue('bypass');
+        expect(thread.command.mock.calls).toEqual([['mode', { authorization_mode: 'bypass' }]]);
+        expect(instance.agentModeId()).toBe('bypass');
+
+        // It ended meanwhile: the choice is for the next request, and nothing looks broken.
+        thread.command = vi.fn(async () => { Object.assign(thread, { error: 'x', errorCode: 'create_new_mission_for_completed_work' }); return null; });
+        await instance.setAgentModeValue('manual');
+        expect([instance.agentModeId(), thread.error]).toEqual(['manual', '']);
+        expect(toast.show).toHaveBeenCalledWith('This choice applies from your next request.');
+
+        // Chosen just after sending: the work that message starts takes it, and only that one (24/12, « Full access »
+        // chosen in time, and four approvals asked).
+        const born = at('a1', { mission: { agent_id: 'a1', authorization_mode: 'manual' } });
+        const early = Object.assign(working(born), { selectedAgentId: 'a1' });
+        const controller = early.messageController;
+        Object.assign(early, { messageController: () => null, activeRun: { conversationId: early.conversation.id } });
+        await early.setAgentModeValue('bypass');
+        Object.assign(early, { messageController: controller, activeRun: null });
+        const home = early.conversation;
+        early.conversation = { ...home, id: 'elsewhere' };
+        early.passModeOn();
+        expect(born.command).not.toHaveBeenCalled();
+        early.conversation = home;
+        early.passModeOn();
+        early.passModeOn();
+        expect(born.command.mock.calls).toEqual([['mode', { authorization_mode: 'bypass' }]]);
+
+        // Somebody else's work, or another Agent than the one at work: only the next requests change.
+        const theirs = at('a1', { mission, canSteer: () => false });
+        await Object.assign(working(theirs), { selectedAgentId: 'a1' }).setAgentModeValue('auto');
+        const other = at('a2');
+        const elsewhere = Object.assign(working(other), { selectedAgentId: 'a1' });
+        await elsewhere.setAgentModeValue('auto');
+        expect([theirs.command.mock.calls, other.command.mock.calls, elsewhere.agentModeId()]).toEqual([[], [], 'auto']);
+    });
+
+    it('writes nothing to an Agent that is being stopped', () => {
+        const thread = at('a1', { mission: { agent_id: 'a1', hears: false } });
+        const instance = working(thread);
+        expect([instance.agentWorking, instance.agentListens, instance.listeningThread]).toEqual([false, false, null]);
+    });
+
+    it('keeps documents out of what waits for the end of the work', async () => {
+        const instance = working(at('a1'));
+        instance.composerRoute = 'queue';
+        instance.libraryAttachments = [{ id: 'l1' }];
+        instance.prompt = 'Puis relis';
+        await instance.submit();
+        expect([instance.queue, instance.prompt, toast.error.mock.calls.length > 0]).toEqual([[], 'Puis relis', true]);
+    });
 });

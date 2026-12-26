@@ -91,7 +91,7 @@ export function agentAdministrationData(client = api) {
             this.newEngine(parameters.get('provider') === 'anthropic_managed_agents' ? 'anthropic_managed_agents' : 'openai_agents', false);
         },
         async loadSettings() {
-            try { const result = (await client.get('/agents/settings')).data; this.resources = result.resources; this.runtimeModels = result.runtime_models || []; this.limits = { platform: result.limits?.max_concurrent_missions ?? '', workspace: result.limits?.max_concurrent_workspace_missions ?? '', minutes: result.limits?.max_mission_seconds ? Math.round(result.limits.max_mission_seconds / 60) : '' }; this.limitsLoaded = Boolean(result.limits); this.applyActivation(result.activation); this.applyBase(result.client_base); }
+            try { const result = (await client.get('/agents/settings')).data; this.resources = result.resources; this.runtimeModels = result.runtime_models || []; this.limits = { platform: result.limits?.max_concurrent_missions ?? '', workspace: result.limits?.max_concurrent_workspace_missions ?? '', minutes: result.limits?.max_mission_seconds ? Math.round(result.limits.max_mission_seconds / 60) : '' }; this.limitsLoaded = Boolean(result.limits); this.applyActivation(result.activation); this.applyBase(result.client_base); this.baseMissing = result.base_missing || []; }
             catch (error) { this.settingsError = error?.response?.data?.message || __('Settings are unavailable.'); }
         },
         // Activation, étape et espaces des Agents, réglés ici plutôt que dans le fichier du serveur (27/09).
@@ -146,11 +146,38 @@ export function agentAdministrationData(client = api) {
         // Combien de travaux d'Agent tournent en même temps : par espace, et sur la plateforme (26/09). Vide : sans limite.
         limits: { platform: '', workspace: '' }, limitsLoaded: false, savingLimits: false,
         // The base the workspaces' own Agents run on (14/11): set once, per engine; the owners never see it.
-        clientBase: {}, baseLoaded: false, savingBase: false,
+        clientBase: { anthropic_managed_agents: { environment: '', resources: [] }, openai_agents: { environment: '', resources: [] } }, baseLoaded: false, savingBase: false, baseMissing: [], completingBase: false,
+        /** A tool of the base in words: its kind, then what it does. */
+        baseResourceText(resource) {
+            const kind = { native_tool: __('Built-in tool'), skill: __('Skill'), collaborator: __('Collaborator') };
+            return [kind[resource.kind] || resource.kind, resource.description].filter(Boolean).join(' · ');
+        },
         applyBase(base) {
-            const engines = ['anthropic_managed_agents', 'openai_agents'];
-            this.clientBase = Object.fromEntries(engines.map(id => [id, { environment: base?.[id]?.environment || '', resources: [...(base?.[id]?.resources || [])] }]));
+            this.clientBase = Object.fromEntries(Object.keys(this.clientBase).map(id => [id, { environment: base?.[id]?.environment || '', resources: [...(base?.[id]?.resources || [])] }]));
             this.baseLoaded = base !== undefined;
+        },
+        /** What the Claude base lacks for an Agent to do every kind of work (25/12). */
+        baseMissingText(code) {
+            return ({
+                environment: __('A place where the Agents run'),
+                terminal: __('The terminal, the files and the web'),
+                skill_docx: __('Word documents'), skill_xlsx: __('Excel workbooks'), skill_pptx: __('PowerPoint presentations'), skill_pdf: __('PDF files'),
+                helpers: __('Copies of the Agent, to share a big job'),
+                advisor: __('A stronger model to ask, for Agents on an economical model. It must be allowed to read your documents.'),
+                unavailable: __('A tool of this base is no longer available'),
+                reviewer: __('A model that reads documents again before they are handed over: switch on Claude Sonnet in the models'),
+            })[code] || code;
+        },
+        // The model that reads again is switched on elsewhere: this button cannot do it.
+        baseCanComplete() { return this.baseMissing.some(code => code !== 'reviewer'); },
+        async completeBase() {
+            this.completingBase = true;
+            try {
+                const result = (await client.patch('/agents/settings', { complete_base: true })).data;
+                this.resources = result.resources; this.applyBase(result.client_base); this.baseMissing = result.base_missing || [];
+                window.toast?.success(__('Saved.'));
+            } catch (error) { window.toast?.error(error?.response?.data?.code === 'agent_environment_required' ? __('Make a Claude model ready first: the base takes its place to run from it.') : __('The base could not be completed. Check the Anthropic key, then try again.')); }
+            finally { this.completingBase = false; }
         },
         baseChoices(provider, kind) {
             return (this.resources || []).filter(r => (r.provider === provider || r.provider === 'all') && (kind === 'environment' ? r.kind === 'environment' : r.kind !== 'environment'));

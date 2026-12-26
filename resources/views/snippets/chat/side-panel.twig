@@ -48,15 +48,20 @@
 		{% if kind == 'yours' %}
 			{% include "snippets/icons/duet-status-ring.twig" with { status: 'waiting', size: 20 } only %}
 		{% elseif kind == 'busy' %}
-			{% include "snippets/icons/duet-status-ring.twig" with { status: 'running', size: 20 } only %}
+			<template x-if="row.status !== 'paused'">
+				{% include "snippets/icons/duet-status-ring.twig" with { status: 'running', size: 20 } only %}
+			</template>
+			<template x-if="row.status === 'paused'">
+				<i class="flex justify-center text-base size-5 shrink-0 ti ti-player-pause text-content-dimmed" aria-hidden="true"></i>
+			</template>
 		{% else %}
-			{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "row.status === 'succeeded' ? 'done' : 'blocked'", size: 20 } only %}
+			{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "({ succeeded: 'done', cancelled: 'stopped' })[row.status] || 'blocked'", size: 20 } only %}
 		{% endif %}
 		<span class="min-w-0 grow">
 			<span class="block text-[13.5px] leading-[18px] font-medium truncate text-content" x-text="title(row)"></span>
 			{# Status leads the subline in Duet's semantic tint so it is never truncated out of view. #}
 			<span class="block text-[12.5px] leading-[17px] truncate text-content-dimmed mt-0.5">
-				<span class="{{ kind == 'yours' ? 'font-medium text-duet-waiting' : (kind == 'busy' ? 'font-medium text-duet-running' : '') }}" x-text="state(row)"></span>{% if kind == 'yours' %}<span x-show="where(row, conversation?.id)" x-text="' · ' + where(row, conversation?.id)"></span>{% endif %}<span x-show="row.folder" x-text="' · ' + row.folder"></span>
+				<span class="{{ kind == 'yours' ? 'font-medium text-duet-waiting' : (kind == 'busy' ? 'font-medium' : '') }}"{% if kind == 'busy' %} :class="row.status !== 'paused' && 'text-duet-running'"{% endif %} x-text="state(row)"></span>{% if kind == 'yours' %}<span x-show="where(row, conversation?.id)" x-text="' · ' + where(row, conversation?.id)"></span>{% endif %}<span x-show="row.folder" x-text="' · ' + row.folder"></span>
 			</span>
 			{% if kind == 'busy' %}
 				<span class="block overflow-hidden mt-1.5 rounded-full w-full h-[2px] bg-line-dimmed" x-show="cap(row)"><span class="block h-full bg-duet-running" :style="`width: ${share(row)}%`"></span></span>
@@ -137,6 +142,12 @@
 			<div class="flex flex-col gap-0.5 mt-0.5">
 				<template x-for="row in busy()" :key="row.id">{{ agentsUi.agentRow('busy') }}</template>
 			</div>
+			<button type="button" class="button button-sm button-outline mt-2 mx-2.5" x-data="stopEverything" x-show="busy().length + yours().length > 1" :processing="stopping"
+				:class="armed && '!text-failure'" @click="stopAll()" @blur="armed = false" data-testid="stop-everything">
+				{% include "/snippets/spinner.twig" %}
+				<i class="ti ti-player-stop" aria-hidden="true"></i>
+				<span x-text="armed ? {{ __('Stop all my works? Click again')|json_encode|e('html_attr') }} : {{ __('Stop everything')|json_encode|e('html_attr') }}"></span>
+			</button>
 		</details>
 	</template>
 	<template x-if="ended().length">
@@ -173,6 +184,9 @@
 			<div class="flex gap-2.5 items-center text-sm">
 				<x-avatar class="avatar-sm shrink-0" :title="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || ''" :src="agentOf(view?.thread)?.avatar || view?.meta?.avatar"></x-avatar>
 				<span class="text-[15px] font-semibold truncate text-content" x-text="agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}'"></span>
+				<template x-if="view?.thread?.mission?.agent_id">
+					<a class="ms-auto text-xs whitespace-nowrap text-content-dimmed hover:text-content" :href="`/app/agents/${view.thread.mission.agent_id}`" data-testid="agent-page-link">{{ p__('button', 'Its page') }}</a>
+				</template>
 			</div>
 
 			{# Focused single step clicked from an expanded steps disclosure. #}
@@ -196,7 +210,7 @@
 			{# Plain-language Agent detail view (Duet Progress vertical rail, soft inset running strip). #}
 			<template x-if="!view?.step">
 				<div class="flex flex-col gap-3.5 text-sm" role="status" aria-live="polite">
-					<template x-if="view?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus())">
+					<template x-if="view?.thread?.isRunning() && !view?.thread?.isWaiting()">
 						<div class="duet-pane-inset flex flex-wrap gap-2.5 items-start min-w-0">
 							<span class="flex justify-center items-center pt-0.5 shrink-0">
 								<template x-if="!view?.thread?.isStopping()">
@@ -210,22 +224,36 @@
 								<p class="text-[13px] font-medium text-content" :class="!view?.thread?.isStopping() && 'shimmer'" x-text="view?.thread?.summary(agentOf(view?.thread)?.name || view?.meta?.name || view?.thread?.mission?.agent_label || '{{ __('Agent')|e('js') }}')"></p>
 								<p class="mt-0.5 text-xs tabular-nums text-content-dimmed" x-show="(view?.thread?.elapsed || 0) > 0 && (view?.thread?.elapsed || 0) < 86400" x-text="view?.thread?.elapsedLabel()"></p>
 							</div>
+							<template x-if="view?.thread?.canPause()">
+								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy || view?.thread?.isPausing()" @click="view?.thread?.pause()">{{ __('Pause') }}</button>
+							</template>
 							<template x-if="view?.thread?.canSteer()">
 								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy || view?.thread?.isStopping()" :processing="view?.thread?.isStopping()" @click="view?.thread?.stop()" x-text="view?.thread?.isStopping() ? '{{ __('Stopping…')|e('js') }}' : '{{ __('Stop')|e('js') }}'"></button>
 							</template>
 						</div>
 					</template>
 
-					<template x-if="view?.thread?.mission && (!view?.thread?.isRunning() || ['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()))">
+					<template x-if="view?.thread?.mission && (!view?.thread?.isRunning() || view?.thread?.isWaiting())">
 						<div class="flex items-start gap-2.5">
-							{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()) ? 'waiting' : (view?.thread?.executionStatus() === 'succeeded' ? 'done' : 'blocked')", size: 18, class: 'mt-0.5' } only %}
-							<div class="flex flex-col gap-0.5 min-w-0">
+							<template x-if="view?.thread?.executionStatus() !== 'paused'">
+								{% include "snippets/icons/duet-status-ring.twig" with { status_expr: "view?.thread?.isWaiting() ? 'waiting' : (({ succeeded: 'done', cancelled: 'stopped' })[view?.thread?.executionStatus()] || 'blocked')", size: 18, class: 'mt-0.5' } only %}
+							</template>
+							<template x-if="view?.thread?.executionStatus() === 'paused'">
+								<i class="mt-0.5 text-base leading-none shrink-0 ti ti-player-pause text-content-dimmed" aria-hidden="true"></i>
+							</template>
+							<div class="flex flex-col gap-0.5 min-w-0 grow">
 								<p class="text-[13px] font-medium"
-									:class="['waiting_user', 'waiting_approval', 'waiting_budget'].includes(view?.thread?.executionStatus()) ? 'text-duet-waiting' : 'text-content'"
+									:class="view?.thread?.isWaiting() && view?.thread?.executionStatus() !== 'paused' ? 'text-duet-waiting' : 'text-content'"
 									x-text="view?.thread?.label(view?.thread?.executionStatus())"></p>
 								<p class="text-xs text-content-dimmed tabular-nums" data-testid="agent-totals" x-show="agentTotalsOf(view?.thread)" x-text="agentTotalsOf(view?.thread)"></p>
 								<p class="text-xs text-content-dimmed" x-show="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()" x-text="view?.thread?.mission?.failure_reason || view?.thread?.stoppedReason()"></p>
 							</div>
+							<template x-if="view?.thread?.executionStatus() === 'paused' && view?.thread?.canAnswer()">
+								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy" @click="view?.thread?.resume()">{{ __('Resume') }}</button>
+							</template>
+							<template x-if="view?.thread?.isRunning() && view?.thread?.canSteer()">
+								<button type="button" class="duet-pane-btn" :disabled="view?.thread?.busy || view?.thread?.isStopping()" @click="view?.thread?.stop()">{{ __('Stop') }}</button>
+							</template>
 						</div>
 					</template>
 
@@ -241,16 +269,7 @@
 					<template x-if="(view?.thread?.mission?.plan || []).length > 0">
 						<div class="flex flex-col gap-2 pt-3 border-t border-line-dimmed" data-testid="agent-plan">
 							<p class="text-xs font-medium text-content-dimmed">{{ p__('agent', 'Plan') }}</p>
-							<ul class="relative flex flex-col gap-2.5 m-0 p-0 ps-4 list-none border-s border-line-dimmed ms-1.5">
-								<template x-for="(step, idx) in (view?.thread?.mission?.plan || [])" :key="idx">
-									<li class="relative text-[13px] leading-snug"
-										:class="{ 'font-medium text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
-										<span class="absolute -start-[20px] top-1.5 rounded-full size-2" aria-hidden="true"
-											:class="step.status === 'waiting' ? 'bg-duet-waiting ring-2 ring-main' : (step.status === 'doing' ? 'bg-duet-running ring-2 ring-main' : (['done', 'skipped'].includes(step.status) ? 'bg-duet-review ring-2 ring-main' : 'bg-line ring-2 ring-main'))"></span>
-										<span class="block break-words" x-text="step.label" :title="step.note || step.label"></span>
-									</li>
-								</template>
-							</ul>
+							{% include "/snippets/chat/plan-steps.twig" with { steps: "(view?.thread?.mission?.plan || [])" } %}
 						</div>
 					</template>
 
@@ -513,8 +532,8 @@
 					<i class="ti text-sm" :class="artifact.kind === 'image' ? 'ti-photo' : (artifact.kind === 'video' ? 'ti-movie' : 'ti-file-text')" aria-hidden="true"></i>
 				</span>
 				<span class="min-w-0 grow">
-					<span class="block truncate text-[13.5px] font-medium text-content" x-text="artifact.path?.split('/').pop() || '{{ __('Open deliverable')|e('js') }}'"></span>
-					<span class="block truncate text-xs text-content-dimmed" x-text="[((artifact.format || artifact.path?.split('.').pop() || '').toUpperCase()), artifact.version ? ('v' + artifact.version) : '', artifact.prompt].filter(Boolean).join(' · ')"></span>
+					<span class="block truncate text-[13.5px] font-medium text-content" x-text="deliverableTitle(artifact.path) || '{{ __('Open deliverable')|e('js') }}'"></span>
+					<span class="block truncate text-xs text-content-dimmed" x-text="[deliverableType(artifact).label, artifact.version ? ('v' + artifact.version) : '', artifact.prompt].filter(Boolean).join(' · ')"></span>
 				</span>
 				<i class="ti ti-arrow-up-right text-sm text-content-dimmed opacity-0 group-hover:opacity-100 transition-opacity shrink-0" aria-hidden="true"></i>
 			</a>

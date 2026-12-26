@@ -496,6 +496,7 @@
     "This Anthropic schedule starts without reserving credits first. Use an Avatawork automation.",
     "Memory consolidation isn’t approved yet for this Agent.",
     "This shared memory is read-only.",
+    "You can follow this work. Only the person who asked for it can write to the Agent.",
     "This memory is no longer accessible.",
     "This memory must be reviewed or its retention period renewed.",
     "The previous attempt’s usage must be checked before resuming. Your input has been kept.",
@@ -578,6 +579,12 @@
     "This provider has no catalog.",
     "The provider did not give its list of models.",
     "The Agent reported that it could not complete this work.",
-    "The Agent reported that it is blocked and cannot continue."
+    "The Agent reported that it is blocked and cannot continue.",
+    "The Agent can’t open this type of file. Send it as a PDF, Word, Excel, PowerPoint, text or image file.",
+    "This Agent can’t take new documents while it works. Wait for it to finish, then send them.",
+    "An Agent works with 50 documents at most. Remove some, then send again.",
+    "This Agent can’t be paused. You can stop it.",
+    "Someone changed it since: undo it by hand.", "Portia could not undo it: it may have been removed, or your rights changed.", "This action cannot be undone.", "An Agent is already working on this task.",
+    "This reminder no longer exists."
   ]
 }

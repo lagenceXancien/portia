@@ -593,6 +593,14 @@ export function canvasView() {
                     throw new Error('Document missing');
                 }
                 const rawTitle = typeof doc.title === 'string' ? doc.title : (doc.title?.value || '');
+                if (doc.is_file) {
+                    // Its own page: what it says, its download, its versions.
+                    this.open({
+                        id: `doc:${doc.id}`, documentId: doc.id, title: rawTitle || title, format: 'file', version: 1, readonly_document: true,
+                        media: { kind: 'page', url: doc.file?.url, page: `/app/editor/${doc.id}?embed=canvas` },
+                    });
+                    return true;
+                }
                 const rawContent = typeof doc.content === 'string' ? doc.content : (doc.content?.value ?? '');
                 this.open({
                     id: `doc:${doc.id}`,
@@ -1059,7 +1067,7 @@ export function canvasView() {
                 return '';
             }
 
-            return { markdown: __('Text'), html: __('Web page'), svg: __('Image') }[artifact.format]
+            return { markdown: __('Text'), html: __('Web page'), svg: __('Image'), file: __('File') }[artifact.format]
                 || artifact.language
                 || __('Code');
         },

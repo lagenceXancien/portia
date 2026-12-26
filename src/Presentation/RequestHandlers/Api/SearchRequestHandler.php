@@ -129,7 +129,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
                 $list->pushData(new SpeechResource($item)),
 
                 $item instanceof ConversationEntity =>
-                $list->pushData(new ConversationResource($item)),
+                $list->pushData(new ConversationResource($item, searched: trim((string) $query))),
 
                 $item instanceof IsolatedVoiceEntity =>
                 $list->pushData(new IsolatedVoiceResource($item)),

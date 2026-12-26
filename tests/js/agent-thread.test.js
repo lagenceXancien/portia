@@ -41,10 +41,33 @@ describe('agent call card in a chat answer', () => {
         const thread = panel();
         thread.mission = {
             operations: [wrote({ object: 'work_folder_item', type: 'note', id: 'n1', title: 'Questions', body: '1. Quand ?' }), wrote({ object: 'work_folder_task', id: 't1' }), wrote({ object: 'document', id: 'd1', title: 'Brief' }), wrote({ object: 'document', id: 'd2' }, 'refused')],
-            committed_credits: 0, credit_cap: 2, budget_missing: 158,
+            execution_status: 'waiting_budget', auto_budget: false, committed_credits: 0, credit_cap: 2, budget_missing: 158,
         };
         expect(thread.writtenDocuments()).toEqual([{ id: 'n1', title: 'Questions', body: '1. Quand ?' }, { id: 'd1', title: 'Brief' }]);
         expect(thread.budgetSentence('Awa')).toBe('Awa can’t start: its budget is too small. Add at least 158 credits.');
+        // What is proposed is always enough to go on (24/12: 500 were proposed where 578 were missing).
+        thread.mission = { ...thread.mission, committed_credits: 90, credit_cap: 90, budget_missing: 578 };
+        expect(thread.budgetSentence('Awa')).toBe('Awa has reached its budget: 90 of 90 credits used. Add at least 578 credits.');
+        expect(thread.nextTranche()).toBe(1050);
+    });
+
+    it('shows what the Agent last said on the way, until its answer takes over', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Awa' });
+        const steps = [{ type: 'text', text: 'Je lis les ventes.', at: 10 }, { type: 'tool' }, { type: 'text', text: 'Je vérifie les totaux. ', at: 20 }, { type: 'thinking', text: '…' }];
+        let phase = 'running';
+        view.running = () => phase === 'running'; view.waiting = () => phase === 'waiting_approval';
+        expect(view.lastWords(steps, [])).toBe('Je vérifie les totaux.');
+        phase = 'waiting_approval';
+        expect(view.lastWords(steps, [{ type: 'text', text: 'Un premier point.', at: 15 }])).toBe('Je vérifie les totaux.');
+        expect(view.lastWords(steps, [{ type: 'text', text: 'Voici les ventes.', at: 30 }])).toBe('');
+        // What it handed over since says more than words older than it (essai 25/12).
+        const handedAt = moment => { view.thread = () => ({ mission: { artifacts: [{ id: 'a', created_at: moment }] } }); };
+        handedAt(25);
+        expect(view.lastWords(steps, [])).toBe('');
+        handedAt(12);
+        expect(view.lastWords(steps, [])).toBe('Je vérifie les totaux.');
+        phase = 'succeeded';
+        expect(view.lastWords(steps, [])).toBe('');
     });
 
     // Chat V2 (23/11): the calm card shows one gesture, the one the Agent waits for, and only to whom may make it.
@@ -155,11 +178,16 @@ describe('agent call card in a chat answer', () => {
         view.refresh = vi.fn();
         view.mission = { execution_status: 'waiting_budget', auto_budget: false, credit_cap: 30 };
         expect(view.signedBudget()).toBe(true);
-        // Un solde inconnu (espace illimité) n'est pas un solde vide.
+        // The server alone knows what the workspace can still pay for; told once, in the Agent's card or on the strip.
         expect(view.outOfCredits()).toBe(false);
-        mocks.store.mockImplementation(name => (name === 'workspace' ? { credit_balance: 0 } : undefined));
-        expect(view.outOfCredits()).toBe(true);
-        mocks.store.mockReset();
+        view.mission.can_steer = true;
+        expect(view.raisable()).toBe(true);
+        expect(view.hasVisibleActions({ suppressStoppedReason: true, budgetHere: false })).toBe(false);
+        expect(view.hasVisibleActions({ suppressStoppedReason: true, budgetHere: true })).toBe(true);
+        view.mission.out_of_credits = true;
+        expect(view.raisable()).toBe(false);
+        expect(view.budgetSentence('Awa')).toBe('Your workspace is out of credits: Awa is paused.');
+        view.mission.out_of_credits = false;
         mocks.post.mockResolvedValue({ data: { id: 'mis-9' } });
         vi.stubGlobal('crypto', { randomUUID: () => 'key-9' });
         view.extraBudget = '20';
@@ -179,7 +207,7 @@ describe('agent call card in a chat answer', () => {
         view.projectMessage();
         expect(message.parts[0]).toBe(answer);
         expect(message.parts[1]).toMatchObject({ type: 'text', text: 'Rapport déposé.' });
-        expect(message.files[0]).toMatchObject({ name: 'rapport.md' });
+        expect(message.files[0]).toMatchObject({ name: 'rapport', fileName: 'rapport.md' });
         // Le composeur reste libre : le message du chat n'est pas « en cours ».
         expect(message.isProcessing).toBeUndefined();
     });
@@ -272,6 +300,18 @@ describe('agent turn inside the conversation', () => {
         expect(message.isProcessing).toBe(false);
     });
 
+    it('does not say twice words the history already keeps, even before the work lists them', async () => {
+        const view = panel();
+        view.missionId = 'm1';
+        view.mission = { execution_status: 'running', items: [] };
+        view.boundMessage = {};
+        view.liveParts = { part: { answer: true, itemId: 'said', text: 'Je cherche.' } };
+        mocks.get.mockResolvedValue({ data: { data: [{ id: 'row', item_id: 'said', role: 'commentary', text: 'Je cherche.', created_at: 1 }] } });
+        await view.loadHistory();
+        expect(view.liveText).toBe('');
+        expect(view.boundMessage.parts).toHaveLength(1);
+    });
+
     it('clears native output and closes the stream when access is revoked', async () => {
         const view = panel();
         view.missionId = 'm1';
@@ -289,6 +329,46 @@ describe('agent turn inside the conversation', () => {
         expect(view.boundMessage.files).toEqual([]);
         expect(view.boundMessage.isProcessing).toBe(false);
         expect(view.liveParts).toEqual({});
+    });
+
+    it('keeps up with an Agent that moves faster than the network: one look at a time, then a last one', async () => {
+        vi.stubGlobal('window', new EventTarget());
+        const view = panel();
+        view.missionId = 'm1';
+        const answers = [];
+        let status = 'running';
+        mocks.get.mockImplementation(path => path !== '/missions/m1' ? Promise.resolve({ data: { data: [] } })
+            : new Promise(resolve => answers.push(() => resolve({ data: { id: 'm1', status, execution_status: status } }))));
+        const looks = [view.refresh(), view.refresh(), view.refresh()];
+        expect(answers).toHaveLength(1);
+        status = 'paused';
+        answers[0]();
+        await looks[0];
+        // What was seen is shown, however many looks were asked for since; they are one, asked after them all.
+        expect(view.mission.status).toBe('paused');
+        status = 'succeeded';
+        await vi.waitFor(() => expect(answers).toHaveLength(2));
+        answers[1]();
+        await Promise.all(looks);
+        expect([view.mission.status, answers.length]).toEqual(['succeeded', 2]);
+        view.destroy();
+        vi.unstubAllGlobals();
+    });
+
+    it('tells the rest of the page about a work just given, not about an older one it opens', async () => {
+        const told = vi.fn();
+        vi.stubGlobal('window', new EventTarget());
+        window.addEventListener('task-changed', told);
+        for (const age of [2, 600]) {
+            const view = panel();
+            view.missionId = 'm1';
+            mocks.get.mockImplementation(async path => ({ data: path.endsWith('/history') ? { data: [] }
+                : { id: 'm1', status: 'queued', execution_status: 'queued', server_now: 5000, created_at: 5000 - age } }));
+            await view.refresh();
+            view.destroy();
+        }
+        vi.unstubAllGlobals();
+        expect(told).toHaveBeenCalledOnce();
     });
 
     it('never carries an amount: the request is already running when the answer arrives', () => {
@@ -316,6 +396,26 @@ describe('agent turn inside the conversation', () => {
         // The same state arriving again must not restart the follow-up.
         view.attach({ id: 'answer', agent: { state: 'running', mission_id: 'mission-1' } }, 'conv');
         expect(view.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks once, at once, when the stream says that something happened', async () => {
+        vi.useFakeTimers();
+        const view = panel();
+        view.missionId = 'mission-1';
+        view.refresh = vi.fn();
+        const frame = (id, type, payload = {}) => `id: ${id}\nevent: mission\ndata: ${JSON.stringify({ type, payload })}\n\n`;
+        mocks.get.mockResolvedValueOnce(new Response(frame(1, 'mission.live', { item_id: 'i', type: 'output_text.delta', delta: 'Novembre' })
+            + frame(2, 'mission.updated') + frame(3, 'mission.updated'), { headers: { 'Content-Type': 'text/event-stream' } }))
+            .mockRejectedValue(new Error('cut'));
+
+        const following = view.follow('mission-1');
+        await vi.advanceTimersByTimeAsync(400);
+        expect(view.liveText).toBe('Novembre');
+        expect(view.refresh).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2000);
+        await following;
+        expect(view.refresh).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
     });
 
     it('stops following a request that is no longer running', async () => {
@@ -355,6 +455,15 @@ describe('agent turn inside the conversation', () => {
         expect(view.isRunning()).toBe(false);
     });
 
+    it('says that its service does not answer, and that it goes on by itself', () => {
+        const view = panel();
+        view.mission = { id: 'mission-1', status: 'running', execution_status: 'running', provider_session_ready: true, items: [{}],
+            repeated_error: { code: 'connection_timeout', count: 1 } };
+        expect([view.isAway(), view.summary('Portia')]).not.toContain('Its service isn’t responding: it goes on by itself');
+        view.mission = { ...view.mission, status: 'reconciliation', repeated_error: { code: 'connection_timeout', count: 2 } };
+        expect([view.isAway(), view.summary('Portia')]).toEqual([true, 'Its service isn’t responding: it goes on by itself']);
+    });
+
     it('ends a check the engine refused for good, so it can be resumed (A.1.5)', () => {
         const view = panel();
         view.mission = { id: 'mission-1', status: 'reconciliation', execution_status: 'reconciliation', error: 'provider_resource_configuration_changed' };
@@ -364,6 +473,19 @@ describe('agent turn inside the conversation', () => {
         expect(view.stalled()).toBe(true);
         view.mission = { id: 'mission-1', status: 'reconciliation', error: 'anthropic_http_503' };
         expect(view.stalled()).toBe(false);
+    });
+
+    it('goes on looking while the server still tries a refused start: it ends the work itself', () => {
+        const view = panel();
+        const refusal = (count, age) => ({ id: 'mission-1', status: 'reconciliation', execution_status: 'reconciliation',
+            error: 'anthropic_http_400', repeated_error: { code: 'anthropic_http_400', count, last_at: Date.now() / 1000 - age } });
+        view.mission = refusal(1, 3);
+        expect([view.isRunning(), view.resumable(), view.isAway()]).toEqual([true, false, false]);
+        view.mission = refusal(2, 3);
+        expect([view.isRunning(), view.resumable(), view.isAway()]).toEqual([true, false, false]);
+        // Nobody has tried for a while: it is an end, to be resumed.
+        view.mission = refusal(2, 600);
+        expect([view.isRunning(), view.stalled()]).toEqual([false, true]);
     });
 
     it('explains an unavailable agent instead of answering as a plain chat', () => {
@@ -591,6 +713,11 @@ describe('agent turn inside the conversation', () => {
         view.mission.execution_status = 'running';
         view.history.push({ id: '4', role: 'action', type: 'command_execution', text: 'du délégué', detail: '', subagent_id: 'sub-1' });
         expect(view.currentAction()).toBe('principal');
+
+        // Seen in the real trial of 25/12: three helpers at work, and the screen only said « Portia travaille… ».
+        expect(view.helpersAtWork()).toBeNull();
+        view.mission.subagents = ['running', 'running', 'idle'].map((status, id) => ({ id, status }));
+        expect(view.helpersAtWork()).toBe('2 helpers are working');
     });
 
     it('warns before the credit wall, as a share and never as an amount', () => {
@@ -749,7 +876,7 @@ describe('agent turn inside the conversation', () => {
         expect(view.summary()).toBe('The Agent is checking that it started…');
         view.mission = { execution_status: 'running', provider_session_ready: true, created_at: Math.floor(Date.now() / 1000) - 40 };
         view.tick();
-        expect(view.summary('Rapports')).toBe('Rapports is ready and about to start…');
+        expect(view.summary('Rapports')).toBe('Rapports is thinking…');
         view.history = [{ id: 'done', role: 'action', status: 'done', text: 'Ancienne commande', created_at: Math.floor(Date.now() / 1000) - 25 }];
         expect(view.currentAction()).toBeNull();
         expect(view.summary('Rapports')).toBe('Rapports is still working · last activity 25 s ago');
@@ -822,6 +949,16 @@ describe('agent turn inside the conversation', () => {
 
     it('names what will be written instead of showing source indexes and internal keys', () => {
         // Vu le 17/09 : « source index 0 », « blueprint · blocks 1 · key ».
+        // A correction of a document: each passage, then what takes its place (25/12).
+        const corrected = panel().operationFields({ name: 'write_in_portia', arguments: {
+            title: 'Mémo', edits: [{ old_string: 'Deux jours.', new_string: 'Trois jours, le temps de réunir les pièces.' }, { old_string: 'À confirmer.', new_string: '' }] } });
+        expect(corrected.map(field => [field.key, field.value])).toEqual([['Title', 'Mémo'],
+            ['Replace', 'Deux jours.'], ['By', 'Trois jours, le temps de réunir les pièces.'], ['Replace', 'À confirmer.'], ['By', 'Nothing']]);
+        // A passage that only grows: where, and what is added, not the same lines twice (essai 25/12).
+        const grown = panel().operationFields({ name: 'write_in_portia', arguments: {
+            edits: [{ old_string: '- Statuts\n- Pièce d’identité', new_string: '- Statuts\n- Pièce d’identité\n- Frais : 25 000 F CFA' }] } });
+        expect(grown.map(field => [field.key, field.value])).toEqual([['After', '- Pièce d’identité'], ['Add', '- Frais : 25 000 F CFA']]);
+
         const fields = panel().operationFields({
             name: 'fill_work_folder',
             context: { source_index_label: 'Dossier Dupont' },
@@ -893,17 +1030,33 @@ describe('automation proposed in a chat answer', () => {
 });
 
 describe('questions asked together', () => {
-    it('splits one call into its questions and folds all their answers', () => {
+    it('splits one call into its questions', () => {
         const view = panel();
         const operation = { id: 'op', status: 'waiting_answer', arguments: { question: 'Ton ?', options: ['Sobre', 'Vif'],
             more_questions: [{ question: 'Sections ?', options: ['Chiffres', 'Risques'], multiple: true }] } };
         expect(view.askedIn(operation).map(asked => [asked.key, asked.question, asked.options, asked.multiple]))
-            .toEqual([['op', 'Ton ?', ['Sobre', 'Vif'], false], ['op#1', 'Sections ?', ['Chiffres', 'Risques'], true]]);
+            .toEqual([['op', 'Ton\u00a0?', ['Sobre', 'Vif'], false], ['op#1', 'Sections\u00a0?', ['Chiffres', 'Risques'], true]]);
+    });
 
-        view.mission = { operations: [{ ...operation, status: 'done', result: { output: JSON.stringify({ selected: ['Vif'], text: '',
-            more: [{ question: 'Sections ?', selected: ['Chiffres', 'Risques'], text: '' }] }) } }] };
-        expect(view.answeredQuestions().map(row => [row.question, row.answer]))
-            .toEqual([['Ton ?', 'Vif'], ['Sections ?', 'Chiffres, Risques']]);
+    it('shows what is written at once', () => {
+        const view = panel();
+        view.boundMessage = {};
+        view.history = [{ id: 'said', role: 'assistant', text: 'Quelle remise ?', created_at: 1 }];
+        view.say({ id: 'k', text: 'Aucune', documents: ['prix.pdf'] });
+        expect(view.boundMessage.parts.map(part => [part.type, part.text])).toEqual([['text', 'Quelle remise ?'], ['instruction', 'Aucune']]);
+        expect(view.boundMessage.parts[1].documents).toEqual(['prix.pdf']);
+        view.say(null);
+        expect(view.boundMessage.parts).toHaveLength(1);
+    });
+
+    it('no longer shows as under way what the person has just answered otherwise', () => {
+        const view = panel();
+        view.boundMessage = {};
+        view.history = [{ id: 'send', role: 'action', status: 'running', text: 'Envoyer un e-mail' }];
+        view.mission = { operations: [{ id: 'op', status: 'waiting_approval' }] };
+        expect(view.currentAction()).toBe('Envoyer un e-mail');
+        view.say({ id: 'k', text: 'Demain plutôt' });
+        expect(view.currentAction()).toBeNull();
     });
 });
 
@@ -917,4 +1070,49 @@ it('says what a connected app will do, and shows no internal number (essai 17/12
     expect(appActionSentence('composio__notion_query_database')).toBeNull();
     const fields = operationFields({ arguments: { assignee: 'Awa', assignee_ids: ['019f50c7-1111-7000-8000-000000000000'], status: 'todo' } });
     expect(fields.map(f => `${f.key} = ${f.value}`)).toEqual(['Assignee = Awa', 'Status = To do']);
+});
+
+describe('a work held by the person (23/12)', () => {
+    beforeEach(() => mocks.store.mockReturnValue({ threads: {} }));
+
+    it('is paused then set going again, without being ended', async () => {
+        const thread = panel();
+        const mission = { id: 'mis-1', status: 'running', execution_status: 'running', can_pause: true, can_steer: true, can_answer: true };
+        Object.assign(thread, { missionId: 'mis-1', mission, command: vi.fn().mockResolvedValue(true) });
+        expect(thread.canPause()).toBe(true);
+        await thread.pause();
+        expect(thread.command).toHaveBeenLastCalledWith('pause', {});
+
+        // The action under way ends first: the click is already seen.
+        thread.mission = { ...mission, pausing: true };
+        expect([thread.isPausing(), thread.summary()]).toEqual([true, 'Pausing…']);
+        await thread.pause();
+        expect(thread.command).toHaveBeenCalledOnce();
+
+        thread.mission = { ...mission, status: 'paused', execution_status: 'paused' };
+        expect([thread.isRunning(), thread.isWaiting(), thread.isPausing(), thread.canPause()]).toEqual([true, true, false, false]);
+        await thread.resume();
+        expect(thread.command).toHaveBeenLastCalledWith('resume', {});
+        // An engine that cannot hold its work offers no pause.
+        thread.mission = { ...mission, can_pause: false };
+        expect(thread.canPause()).toBe(false);
+    });
+
+    it('says so on its card, calls nobody, and only tells how to go on to who may', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Awa' });
+        const thread = { mission: { owner_name: 'Yves' }, isRunning: () => true, executionStatus: () => 'paused', stalled: () => false, activityStage: () => 'paused', canAnswer: () => true, canSteer: () => false };
+        Object.assign(view, { missionId: 'mis-1', thread: () => thread });
+        expect([view.phase(), view.waiting(), view.yourTurn()]).toEqual(['paused', true, false]);
+        expect(view.stateLine()).toBe('Paused. Write to it, or resume: it goes on where it was.');
+        thread.canAnswer = () => false;
+        expect([view.stateLine(), view.headline()]).toEqual(['', 'is paused']);
+    });
+
+    it('points to the work a request joined, instead of a card of its own', async () => {
+        const view = card({ status: 'passed_on', mission_id: 'mis-1', agent: 'Awa' });
+        await view.resolve();
+        expect([view.phase(), view.workMessage()]).toEqual(['elsewhere', undefined]);
+        mocks.store.mockReturnValue({ threads: { 'm-0': { missionId: 'mis-1' } } });
+        expect(view.workMessage()).toBe('m-0');
+    });
 });

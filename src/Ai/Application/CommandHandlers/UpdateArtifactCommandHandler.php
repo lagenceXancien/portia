@@ -41,7 +41,7 @@ class UpdateArtifactCommandHandler
         }
 
         if ($cmd->edits) {
-            $artifact->setContent(new Content($this->applyEdits(
+            $artifact->setContent(new Content(self::applyEdits(
                 $artifact->getContent()->value ?? '',
                 $cmd->edits
             )));
@@ -60,7 +60,7 @@ class UpdateArtifactCommandHandler
      * @param list<array{old_string:string,new_string:string}> $edits
      * @throws ArtifactEditFailedException
      */
-    private function applyEdits(string $content, array $edits): string
+    public static function applyEdits(string $content, array $edits): string
     {
         foreach ($edits as $index => $edit) {
             $old = (string) ($edit['old_string'] ?? '');

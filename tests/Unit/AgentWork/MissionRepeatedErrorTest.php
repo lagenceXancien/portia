@@ -21,6 +21,7 @@ use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
 use Presentation\Services\{ProcessRuns, ProcessSteps, ProcessTemplates, TaskNotices};
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Tests\Support\Fixtures;
@@ -121,7 +122,7 @@ final class MissionRepeatedErrorTest extends TestCase
         self::assertSame('anthropic_http_400', $stopped['payload']['error']);
         self::assertTrue($stopped['payload']['stopped_on_repeated_error']);
         self::assertNotEmpty($stopped['payload']['failure_reason']);
-        self::assertStringContainsString('anthropic_http_400', $stopped['payload']['failure_reason']);
+        self::assertStringNotContainsString('anthropic_http_400', $stopped['payload']['failure_reason']);
         self::assertSame('done', $this->store->get($run['id'])['status']);
         self::assertSame(3, $calls);
     }
@@ -232,6 +233,29 @@ final class MissionRepeatedErrorTest extends TestCase
         self::assertSame(1, $r2['count']);
         $cleared = MissionErrorLimit::clear($r2['mission']);
         self::assertArrayNotHasKey('repeated_error', $cleared['payload']);
+    }
+
+    /** An outage is waited for, however it shows; it ends the work only when it lasts, or when the person stops it. */
+    public function testAnEngineThatDoesNotAnswerIsWaitedFor(): void
+    {
+        $mission = ['payload' => []];
+        foreach (['anthropic_http_503', 'connection_timeout', 'anthropic_http_529', 'anthropic_timeout'] as $code) {
+            $tracked = MissionErrorLimit::track($mission, $code, 3);
+            self::assertFalse($tracked['stopped']);
+            $mission = $tracked['mission'];
+        }
+        self::assertSame(4, $tracked['count']);
+
+        $stopping = $mission;
+        $stopping['payload']['cancel_requested'] = true;
+        self::assertTrue(MissionErrorLimit::track($stopping, 'anthropic_http_503', 3)['stopped']);
+
+        $mission['payload']['repeated_error']['first_at'] -= MissionErrorLimit::PATIENCE;
+        $over = MissionErrorLimit::track($mission, 'anthropic_http_503', 3);
+        self::assertTrue($over['stopped']);
+        self::assertStringNotContainsString('503', $over['readable']);
+        self::assertSame('connection_timeout', MissionErrorLimit::reason(new TransportException('reset')));
+        self::assertSame('provider_or_worker_unavailable', MissionErrorLimit::reason(new \TypeError('bug')));
     }
 
     /** An empty service account stops at the first refusal and says so without a technical code (20/12). */

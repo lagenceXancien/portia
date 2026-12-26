@@ -31,7 +31,10 @@ final class MissionDocumentCleanup
                         \Shared\Infrastructure\Persistence\ManagedEntityRefresh::refresh($this->em, $document, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
                         if (time() < $this->guard->documentNotBefore($document)) { throw new MissionException('retention_minimum_not_reached:deliverables'); }
                         if ((string) $document->getWorkspace()->getId() !== $job['workspace_id'] || $document->missionShareFingerprint() !== $job['payload']['fingerprint'] || $document->getMeta('agent_privacy_delete') !== $job['id']) { throw new MissionException('privacy_review_stale'); }
-                        $job['payload']['files'] = array_map(fn ($f) => (string) $f->getId(), iterator_to_array($document->getFiles(), false));
+                        $job['payload']['files'] = [
+                            ...array_map(static fn ($file) => (string) $file->getId(), [...$document->getFiles()]),
+                            ...array_keys($document->getFormerFiles()),
+                        ];
                         $job['payload']['provenance_status'] = 'verified';
                         $job = $this->store->save($job);
                         $this->library->remove($document); $this->em->flush();

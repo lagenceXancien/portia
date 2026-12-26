@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use AgentWork\Infrastructure\Anthropic\Profile;
 use Ai\Domain\ValueObjects\Model;
 use Rag\Application\Security\ApprovedKnowledgeModelPolicy;
 
@@ -60,8 +61,12 @@ final class PortiaAccess
     private function modelsReadDocuments(array $configuration): bool
     {
         $policy = new ApprovedKnowledgeModelPolicy();
-        $team = array_column($configuration['profile']['anthropic']['agents'] ?? [], 'model');
-        foreach ([(string) ($configuration['model'] ?? ''), ...$team] as $model) {
+        $own = (string) ($configuration['model'] ?? '');
+        $agents = $configuration['profile']['anthropic']['agents'] ?? [];
+        // Whoever reads what the Agent reads: its specialists, and its advisor when it really has one.
+        $specialists = array_filter($agents, static fn (array $one): bool => ($one['type'] ?? '') === 'specialist');
+        $team = array_filter([...array_column($specialists, 'model'), Profile::advisor($agents, $own)]);
+        foreach ([$own, ...$team] as $model) {
             if (!$policy->allows(new Model((string) $model))) {
                 return false;
             }
@@ -125,6 +130,7 @@ final class PortiaAccess
             MissionTools::TRACKING => ['folders', false],
             MissionTools::FOLDER_DOCUMENTS, MissionTools::FILE_LINK => ['documents', false],
             MissionTools::FILE_KEEP => ['documents', true],
+            MissionTools::OPEN => ['library', false],
             MissionTools::PAGE_READ => ['pages', false],
             MissionTools::PAGE_WRITE => ['pages', true],
             MissionTools::DELIVERABLE => ['library', true],

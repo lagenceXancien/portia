@@ -113,7 +113,7 @@ final class ChatFrontend41ContractTest extends TestCase
         self::assertStringContainsString('function normalizeImageFile(file)', $chat);
         self::assertStringContainsString("parts.push('image/*')", $chat);
         self::assertStringContainsString("['heic', 'heif'].includes(extension)", $chat);
-        self::assertStringContainsString(':accept="adapter.file_accept"', $template);
+        self::assertStringContainsString(':accept="fileAccept"', $template);
     }
 
     public function testChatComposerExposesTheScrollToBottomControl(): void

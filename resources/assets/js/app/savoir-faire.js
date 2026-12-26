@@ -27,11 +27,18 @@ export function savoirFaireCard(part, live = true) {
     };
 }
 
+/** The Agents this person may work with; none when the list cannot be read: the savoir-faire then serves them all. */
+const loadAgents = async () => {
+    try { return (await api.get('/missions/catalogue')).data.agents || []; } catch (_) { return []; }
+};
+
 /** The right pane: the sheet whole, its reach (for me / for the workspace), and « Make the savoir-faire ». */
 export function savoirFairePane() {
     return {
         sheet: null,
         shared: false,
+        agent: '',
+        agents: [],
         known: [],
         loaded: false,
         saving: false,
@@ -61,6 +68,8 @@ export function savoirFairePane() {
             }
             this.sheet = sheet;
             this.shared = sheet?.shared === true;
+            this.agent = '';
+            loadAgents().then((agents) => { this.agents = agents; });
             this.error = '';
             this.readAll = false;
             const made = this.existing(sheet);
@@ -85,7 +94,7 @@ export function savoirFairePane() {
             this.saving = true;
             this.error = '';
             try {
-                const data = (await api.post('/missions/savoir-faire', { sheet: { ...this.sheet, shared: this.shared } },
+                const data = (await api.post('/missions/savoir-faire', { sheet: { ...this.sheet, shared: this.shared, agent: this.agent } },
                     { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
                 this.known = data.savoir_faire || this.known;
                 this.made = data.made || null;
@@ -102,12 +111,18 @@ export function savoirFairePane() {
 export function savoirFaireList() {
     return {
         items: [],
+        agents: [],
         loaded: false,
         removing: null,
         armed: null,
         async init() {
             try { this.items = (await api.get('/missions/savoir-faire')).data.savoir_faire || []; } catch (_) { this.items = []; }
             this.loaded = true;
+            if (this.items.some((one) => one.agent)) this.agents = await loadAgents();
+        },
+        /** The Agent it is kept for; '' when it serves all of them, or when that Agent is not this person's to see. */
+        agentName(item) {
+            return this.agents.find((agent) => agent.id === item.agent)?.name || '';
         },
         // A first click arms, a second deletes (the share panel's pattern): nothing goes on a slip.
         async remove(item) {

@@ -58,10 +58,9 @@ class Streamer
         $this->isOpened = true;
 
         // Without this, PHP kills the script on the first flush() after the
-        // client hangs up, so connection_aborted() below is never reached and
-        // the generator's finally blocks never run: the run stays `running`
-        // (409 on the conversation for 5 minutes) and its credit reservation
-        // stays open until the cron sweeps it.
+        // client hangs up, and the generator's finally blocks never run: the
+        // run stays `running` (409 on the conversation for 5 minutes) and its
+        // credit reservation stays open until the cron sweeps it.
         ignore_user_abort(true);
 
         while (ob_get_level() > 0) {
@@ -117,9 +116,29 @@ class Streamer
     }
 
     /**
+     * An answer nobody waits for any more is dropped when its reader leaves.
+     *
      * @param Generator<int,Chunk|StreamPartInterface|MessageEntity> $generator
      */
     public function stream(Generator $generator): void
+    {
+        $this->send($generator, false);
+    }
+
+    /**
+     * An answer kept in a conversation goes on without its reader (25/12): a
+     * closed tab or a lost network finds it there on coming back. Stopping it
+     * is GenerationRunService::stop().
+     *
+     * @param Generator<int,Chunk|StreamPartInterface|MessageEntity> $generator
+     */
+    public function streamToTheEnd(Generator $generator): void
+    {
+        $this->send($generator, true);
+    }
+
+    /** @param Generator<int,Chunk|StreamPartInterface|MessageEntity> $generator */
+    private function send(Generator $generator, bool $goesOnAlone): void
     {
         $this->open();
         $terminalSent = false;
@@ -127,6 +146,10 @@ class Streamer
         try {
             foreach ($generator as $item) {
                 if (connection_aborted()) {
+                    if ($goesOnAlone) {
+                        continue;
+                    }
+
                     try {
                         $generator->throw(new GenerationCancelledException());
                         while ($generator->valid()) {

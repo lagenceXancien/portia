@@ -49,4 +49,24 @@ final class MissionPreparationCompactedContextTest extends TestCase
         self::assertStringNotContainsString('ABANDONED_BRANCH_TEXT', $context);
         self::assertStringNotContainsString('Old discarded request', $context);
     }
+
+    public function testALongConversationKeepsItsLatestSayingsAndShowsWhatItLeavesOut(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $last = null;
+        foreach (['Le tout début. ', 'Un. ', 'Deux. ', 'Trois. ', 'Quatre. ', 'Cinq. '] as $words) {
+            $last = MessageEntity::userMessage($conversation, new Content($words . str_repeat('x', 9000)), $user,
+                new Model('chat'), new CreditCount(0), $last);
+        }
+        MessageEntity::userMessage($conversation, new Content('Et la fin.'), $user, new Model('chat'), new CreditCount(0), $last);
+
+        $preparations = (new ReflectionClass(MissionPreparations::class))->newInstanceWithoutConstructor();
+        $context = (new ReflectionMethod(MissionPreparations::class, 'conversationContext'))->invoke($preparations, $conversation);
+        self::assertLessThanOrEqual(40000, mb_strlen($context));
+        self::assertStringStartsWith('[…]', $context);
+        self::assertStringNotContainsString('Le tout début.', $context);
+        self::assertStringContainsString("Cinq. " . str_repeat('x', 7980), $context);
+        self::assertStringContainsString("x […]\n\nUtilisateur : Et la fin.", $context);
+    }
 }

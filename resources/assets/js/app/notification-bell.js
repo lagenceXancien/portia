@@ -24,18 +24,24 @@ export function notificationBellView() {
         unread: 0,
         items: [],
         timer: null,
+        back: null,
 
         init() {
             this.count();
-            this.timer = setInterval(() => document.visibilityState === 'visible' && this.count(), 60000);
+            this.timer = setInterval(() => this.count(), 60000);
+            this.back = () => this.count();
+            document.addEventListener('visibilitychange', this.back);
         },
 
         destroy() {
             clearInterval(this.timer);
+            document.removeEventListener('visibilitychange', this.back);
         },
 
+        /** What still asks for a look; what points to the page in view has it already. */
         count() {
-            return api.get('/notifications', { count: 1 }, { errorHandler: false })
+            if (document.visibilityState !== 'visible') return Promise.resolve();
+            return api.post('/notifications/read', { here: window.location.pathname }, { errorHandler: false })
                 .then((response) => { this.unread = Number(response.data?.unread || 0); })
                 .catch(() => {});
         },

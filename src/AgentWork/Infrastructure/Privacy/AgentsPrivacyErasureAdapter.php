@@ -51,6 +51,13 @@ final class AgentsPrivacyErasureAdapter implements ExternalPrivacyErasureAdapter
         foreach ($this->db->fetchFirstColumn("SELECT id FROM agent_work_record WHERE kind IN ('mission', 'preparation')") as $id) { $this->store->indexDependencies($this->store->get($id)); }
         foreach ($this->store->affectedMissions('user', $subjectReference) as $dependent) { if ($dependent['kind'] === 'preparation') { $this->store->delete($dependent['id']); } }
         foreach ([...$this->store->owned($subjectReference), ...$this->store->affectedMissions('user', $subjectReference)] as $row) { if ($row['kind'] === 'mission') { $affected[$row['id']] = $row; } }
+        // Works of a conversation share a session: all are stopped before the first one deletes it.
+        foreach (array_keys($affected) as $id) {
+            $row = $this->store->get($id);
+            $row['payload']['context_revoked'] = true;
+            $row['status'] = 'cancelled';
+            $affected[$id] = $this->store->save($row);
+        }
         foreach ($affected as $row) {
             if ($row['kind'] !== 'mission') { continue; }
             $token = $this->store->claim($row['id'], 120);

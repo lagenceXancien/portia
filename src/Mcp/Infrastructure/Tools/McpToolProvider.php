@@ -6,6 +6,7 @@ namespace Mcp\Infrastructure\Tools;
 
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\MessageRole;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Mcp\Application\Services\ConnectorPolicy;
@@ -16,6 +17,7 @@ use Mcp\Domain\Repositories\ToolRepositoryInterface;
 use Mcp\Domain\ValueObjects\Permission;
 use Mcp\Domain\ValueObjects\ToolKey;
 use Mcp\Infrastructure\Client\ResultRenderer;
+use Mcp\Infrastructure\Security\UntrustedText;
 use Mcp\Infrastructure\Views\ViewService;
 use Override;
 use Shared\Domain\Exceptions\InvalidValueException;
@@ -33,6 +35,9 @@ use Shared\Domain\ValueObjects\SortDirection;
  */
 final class McpToolProvider implements DynamicToolProviderInterface
 {
+    /** How far back a tool used in the conversation is still offered. */
+    private const KEPT_MESSAGES = 12;
+
     /** @var array<string,array<string,ToolInterface>> Per message. */
     private array $offered = [];
 
@@ -95,16 +100,86 @@ final class McpToolProvider implements DynamicToolProviderInterface
 
         $offered = [];
         $connected = array_column($candidates, 'name');
+        $others = [];
+        foreach ($candidates as $candidate) {
+            foreach ($candidate['tools'] as $tool) {
+                $others[$tool->getToolKey()->value] = $tool;
+            }
+        }
 
-        foreach ($this->budget->select($candidates, self::request($message)) as $tool) {
-            $offered[$tool->getToolKey()->value] = $this->create(
-                $tool,
-                $tool->getPermission() === Permission::ASK,
-                $offered === [] ? $connected : null
+        $chosen = [
+            ...$this->budget->select($candidates, self::request($message)),
+            ...array_values(array_intersect_key($others, self::used($message))),
+        ];
+        foreach ($chosen as $tool) {
+            $key = $tool->getToolKey()->value;
+            $offered[$key] ??= $this->offer($tool, $offered === [] ? $connected : null);
+            unset($others[$key]);
+        }
+
+        if ($others !== []) {
+            $offered[FindConnectorToolsTool::LOOKUP_KEY] = new FindConnectorToolsTool(
+                fn (string $query): string => $this->add($id, $others, $query)
             );
         }
 
         return $this->offered[$id] = $offered;
+    }
+
+    /**
+     * Adds to a message's tools those the model looks for.
+     *
+     * @param array<string,ToolEntity> $others those the message does not carry
+     */
+    private function add(string $messageId, array $others, string $query): string
+    {
+        $others = array_diff_key($others, $this->offered[$messageId]);
+        $found = $this->budget->search(array_values($others), $query);
+        foreach ($found as $tool) {
+            $this->offered[$messageId][$tool->getToolKey()->value] = $this->offer($tool);
+        }
+
+        $line = static fn (ToolEntity $tool): string => UntrustedText::clean(
+            $tool->getConnection()->getConnector()->getName()->value . ': ' . $tool->getLabel(),
+            120
+        );
+        if ($found !== []) {
+            return "Now among your tools:\n" . implode("\n", array_map(
+                static fn (ToolEntity $tool): string => $tool->getToolKey()->value . ' (' . $line($tool) . ')',
+                $found
+            ));
+        }
+
+        return $others === []
+            ? 'Every tool of the connected services is already among your tools.'
+            : "Nothing matches these words. Search again with words from this list:\n"
+                . implode("\n", array_map($line, array_slice(array_values($others), 0, 150)));
+    }
+
+    /**
+     * The tools called in the last exchanges stay at hand, those of a turn resumed after its approval card included.
+     *
+     * @return array<string,true>
+     */
+    private static function used(MessageEntity $message): array
+    {
+        $used = [];
+        for ($from = $message, $back = 0; $from !== null && $back <= self::KEPT_MESSAGES; $back++) {
+            foreach ($from->getParts()->all() as $part) {
+                if ($part instanceof ToolPart && count($used) < ToolBudget::PER_CONNECTION) {
+                    $used[$part->name] = true;
+                }
+            }
+            $from = $from->getParent();
+        }
+
+        return $used;
+    }
+
+    /** @param null|list<string> $connected */
+    private function offer(ToolEntity $tool, ?array $connected = null): McpTool
+    {
+        return $this->create($tool, $tool->getPermission() === Permission::ASK, $connected);
     }
 
     /**

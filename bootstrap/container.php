@@ -292,5 +292,6 @@ $container->set(
 
 if ($authenticatedHarness && env('AVATAWORK_E2E_DETERMINISTIC_AGENTS') === '1') {
     $container->set(\AgentWork\Infrastructure\OpenAi\AgentsClient::class, require $rootDir . '/scripts/mission-e2e-client.php');
+    $container->set(\AgentWork\Infrastructure\Anthropic\ManagedAgentsClient::class, require $rootDir . '/scripts/claude-e2e-client.php');
 }
 return $container;

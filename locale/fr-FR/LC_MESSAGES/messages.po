@@ -31338,16 +31338,8 @@ msgid "Gérer dans Automatismes"
 msgstr "Gérer dans Automatismes"
 
 #: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
-msgid "Your workspace is out of credits. The work is paused: add credits, then continue."
-msgstr "Les crédits de votre espace sont épuisés. Le passage est en pause : ajoutez des crédits, puis continuez."
-
-#: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
 msgid "Add credits"
 msgstr "Ajouter des crédits"
-
-#: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
-msgid "The budget planned for this work has been reached. Continuing grants it another tranche."
-msgstr "Le budget prévu pour ce passage est atteint. « Continuer » lui donne un nouveau budget."
 
 #: C:/Program Files/Git/resources/views/snippets/chat/composer.twig
 msgid "Remove quote"
@@ -31474,9 +31466,6 @@ msgid "Loading tracking…"
 msgstr "Chargement du suivi…"
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
-msgid "Answer sent."
-msgstr "Réponse transmise."
-
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Action allowed. You won’t be asked again for this request."
 msgstr "Action autorisée. Elle ne vous sera plus demandée pour cette demande."
@@ -31488,10 +31477,6 @@ msgstr "Action autorisée."
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Action declined."
 msgstr "Action refusée."
-
-#: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
-msgid "Stop requested."
-msgstr "Arrêt demandé."
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Resume prepared."
@@ -32489,8 +32474,8 @@ msgstr "Automatisé"
 msgid "A request like in the chat, with its questions and approvals."
 msgstr "Une demande comme dans le chat, avec ses questions et ses accords."
 
-msgid "Multi-step work; the budget grows as long as your balance allows."
-msgstr "Un travail en plusieurs étapes ; le budget s’étend tant que votre solde le permet."
+msgid "Multi-step work; the budget follows the work, and the Agent asks before a large expense."
+msgstr "Un travail en plusieurs étapes ; le budget suit le travail, et l’Agent demande avant une grosse dépense."
 
 msgid "Exactly one routine run: no questions, no approvals, capped."
 msgstr "Exactement une exécution de routine : sans question, sans accord, bornée."
@@ -32534,8 +32519,8 @@ msgstr "plafond"
 msgid "cap"
 msgstr "plafond"
 
-msgid "budget that grows with your balance"
-msgstr "budget qui s’étend avec votre solde"
+msgid "budget that follows the work"
+msgstr "budget qui suit le travail"
 
 msgid "solde"
 msgstr "solde"
@@ -40442,6 +40427,9 @@ msgstr ":name attend son tour, après le travail d’une autre personne"
 msgid "Create the file “:name”"
 msgstr "Créer le fichier « :name »"
 
+msgid "Check the file “:name”"
+msgstr "Vérifier le fichier « :name »"
+
 msgid "Install the tools it needs"
 msgstr "Installer les outils nécessaires"
 
@@ -40454,20 +40442,20 @@ msgstr "Exécuter une étape dans son espace de travail"
 msgid "Write the file “:name”"
 msgstr "Écrire le fichier « :name »"
 
-msgid "Write a file"
-msgstr "Écrire un fichier"
+msgid "Prepare its work"
+msgstr "Préparer son travail"
 
 msgid "Edit the file “:name”"
 msgstr "Modifier le fichier « :name »"
-
-msgid "Edit a file"
-msgstr "Modifier un fichier"
 
 msgid "Read the file “:name”"
 msgstr "Lire le fichier « :name »"
 
 msgid "Read one of its files"
 msgstr "Lire un de ses fichiers"
+
+msgid "Look at the result"
+msgstr "Regarder le résultat"
 
 msgid "Search its working files"
 msgstr "Chercher dans ses fichiers de travail"
@@ -40645,9 +40633,6 @@ msgstr ":name démarre…"
 
 msgid ":name is preparing its workspace…"
 msgstr ":name se prépare…"
-
-msgid ":name is ready and about to start…"
-msgstr ":name est prêt et va commencer…"
 
 msgid ":name is still working · last activity :duration ago"
 msgstr ":name poursuit son travail · dernière activité il y a :duration"
@@ -41002,11 +40987,14 @@ msgstr "Passer à la nouvelle version"
 msgid "Work on the files attached to this message."
 msgstr "Traite les fichiers joints à ce message."
 
-msgid "I’m handing this to %s, who is starting on it now."
-msgstr "Je confie votre demande à %s, qui s’y met tout de suite."
-
 msgid "I’ve prepared this for %s: check the estimate below, then start it with « Lancer »."
 msgstr "J’ai préparé ce travail pour %s : vérifiez l’estimation ci-dessous, puis lancez-le avec « Lancer »."
+
+msgid "Yes, hand it to %s"
+msgstr "Oui, confiez-le à %s"
+
+msgid "Nothing has started yet: confirm below and it begins."
+msgstr "Rien n’est encore lancé : confirmez ci-dessous et le travail commence."
 
 msgid "I couldn’t hand this to the Agent right now. Please try again, or ask me directly."
 msgstr "Je n’ai pas pu confier votre demande à l’Agent pour l’instant. Réessayez, ou posez-moi directement la question."
@@ -41807,9 +41795,6 @@ msgstr "Demande reçue par l’Agent ; suivi actualisé."
 
 msgid "Getting the Agent’s tracking ready…"
 msgstr "Préparation du suivi de l’Agent…"
-
-msgid "Send the attachments to the chat, or remove them before adding details to the Agent’s work."
-msgstr "Envoyez les pièces jointes au Chat, ou retirez-les avant de préciser le travail de l’Agent."
 
 msgid "Where this detail went must be checked before sending again."
 msgstr "La destination de cette précision doit être vérifiée avant un nouvel envoi."
@@ -46741,6 +46726,31 @@ msgstr "Rien n'a encore été journalisé."
 msgctxt "label"
 msgid "By"
 msgstr "Par"
+
+msgctxt "label"
+msgid "After"
+msgstr "Après"
+
+msgid "A first try was cut short: it may have gone through."
+msgstr "Une première tentative a été coupée : elle a peut-être abouti."
+
+msgid "A first try did not go through."
+msgstr "Une première tentative n’a pas abouti."
+
+msgid ":agent could not finish"
+msgstr ":agent n’a pas pu terminer"
+
+msgid "allowed by you"
+msgstr "autorisé par vous"
+
+msgid "allowed by :name"
+msgstr "autorisé par :name"
+
+msgid "declined by you"
+msgstr "refusé par vous"
+
+msgid "declined by :name"
+msgstr "refusé par :name"
 
 msgid "Unknown account"
 msgstr "Compte inconnu"
@@ -52916,7 +52926,7 @@ msgid "Ended · 7 days"
 msgstr "Terminés · 7 jours"
 
 msgid "See the :count others"
-msgstr "Voir les :count autres"
+msgstr "Voir la suite (:count)"
 
 msgid "When you hand work to an Agent, you follow it here, whatever the project."
 msgstr "Quand vous confiez un travail à un Agent, vous le suivez ici, quel que soit le projet."
@@ -53078,9 +53088,6 @@ msgstr "Avant d'agir"
 
 msgid "Change the Agent"
 msgstr "Changer d'Agent"
-
-msgid "Remove the Agent"
-msgstr "Retirer l'Agent"
 
 msgctxt "heading"
 msgid "Edit"
@@ -54483,17 +54490,20 @@ msgstr "L’Agent a signalé qu’il ne pouvait pas mener ce travail à bien."
 msgid "The Agent reported that it is blocked and cannot continue."
 msgstr "L’Agent a signalé qu’il est bloqué et ne peut pas continuer."
 
-msgid "The Agent’s engine refused the request :count times in a row (:code). The work was stopped."
-msgstr "Le moteur de l’Agent a refusé la requête :count fois de suite (:code). Le travail a été arrêté."
+msgid "The Agent’s engine refused the request several times in a row. The work was stopped."
+msgstr "Le moteur de l’Agent a refusé la demande plusieurs fois de suite. Le travail a été arrêté."
 
-msgid "The Agent’s engine refused access :count times in a row (:code). The work was stopped."
-msgstr "Le moteur de l’Agent a refusé l’accès :count fois de suite (:code). Le travail a été arrêté."
+msgid "The Agent’s service no longer responds. The work was stopped; what it already made is kept."
+msgstr "Le service de l’Agent ne répond plus. Le travail a été arrêté ; ce qui était fait est conservé."
 
-msgid "The Agent’s service did not respond :count times in a row (:code). The work was stopped."
-msgstr "Le service de l’Agent n’a pas répondu :count fois de suite (:code). Le travail a été arrêté."
+msgid "The work stopped after the same error occurred several times in a row."
+msgstr "Le travail s’est arrêté après la même erreur plusieurs fois de suite."
 
-msgid "The work stopped after the same error occurred :count times in a row (:code)."
-msgstr "Le travail s’est arrêté après la même erreur :count fois de suite (:code)."
+msgid "Its service isn’t responding: it goes on by itself"
+msgstr "Son service ne répond pas : il reprendra seul"
+
+msgid "Its service isn’t responding"
+msgstr "Son service ne répond pas"
 
 msgid "Incident on “:step” (:process)"
 msgstr "Incident sur « :step » (:process)"
@@ -55609,9 +55619,6 @@ msgstr "Rangé dans :team : tout l’espace gagne l’accès"
 msgid "Put in :team: :count people of this team gain access"
 msgstr "Rangé dans :team : personnes de cette équipe qui gagnent l’accès : :count"
 
-msgid "Kept for the Agent: it reads it once its questions are answered."
-msgstr "Gardé pour l’Agent : il le lira quand ses questions auront une réponse."
-
 msgctxt "label"
 msgid "Referent"
 msgstr "Référent"
@@ -55711,3 +55718,281 @@ msgstr "Ce que vous attendez (facultatif)"
 
 msgid "This step is over: the process went on without this task."
 msgstr "Cette étape est terminée : le processus a continué sans cette tâche."
+
+msgid "Already at work here: your request was added to it."
+msgstr "Déjà au travail ici : votre demande s’y est ajoutée."
+
+msgid "Already at work on this step: nothing was started again."
+msgstr "Déjà au travail sur cette étape : rien n’a été relancé."
+
+msgid "See its work"
+msgstr "Voir son travail"
+
+msgid "Interrupt the Agent"
+msgstr "Interrompre l’Agent"
+
+msgid "Pausing…"
+msgstr "Mise en pause…"
+
+msgid "is paused"
+msgstr "est en pause"
+
+msgid "Paused. Write to it, or resume: it goes on where it was."
+msgstr "En pause. Écrivez-lui, ou reprenez : il continue là où il en était."
+
+msgid "Write to it and it goes on"
+msgstr "Écrivez-lui, il reprendra"
+
+msgid "Allow it, or say what to change"
+msgstr "Autorisez, ou dites quoi changer"
+
+msgid "Answer here, or on the card"
+msgstr "Répondez ici, ou sur la carte"
+
+msgid "Here are documents to add to this work."
+msgstr "Voici des documents à ajouter à ce travail."
+
+msgid "Only text can wait for the end of the work. Send the attachments now, or remove them."
+msgstr "Seul du texte peut attendre la fin du travail. Envoyez les pièces jointes maintenant, ou retirez-les."
+
+msgid "An Agent reads text and documents. Send the recording to the chat, or remove it."
+msgstr "Un Agent lit du texte et des documents. Envoyez l’enregistrement au chat, ou retirez-le."
+
+msgid "The Agent can’t open this type of file. Send it as a PDF, Word, Excel, PowerPoint, text or image file."
+msgstr "L’Agent ne peut pas ouvrir ce type de fichier. Envoyez-le en PDF, Word, Excel, PowerPoint, texte ou image."
+
+msgid "This Agent can’t take new documents while it works. Wait for it to finish, then send them."
+msgstr "Cet Agent ne peut pas recevoir de documents pendant qu’il travaille. Attendez qu’il ait fini, puis envoyez-les."
+
+msgid "An Agent works with 50 documents at most. Remove some, then send again."
+msgstr "Un Agent travaille avec 50 documents au maximum. Retirez-en, puis renvoyez."
+
+msgid "This Agent can’t be paused. You can stop it."
+msgstr "Cet Agent ne peut pas être mis en pause. Vous pouvez l’arrêter."
+
+msgid "This choice applies from your next request."
+msgstr "Ce choix vaudra pour votre prochaine demande."
+
+msgid "You can follow this work. Only the person who asked for it can write to the Agent."
+msgstr "Vous pouvez suivre ce travail. Seule la personne qui l’a demandé peut écrire à l’Agent."
+
+msgid "You are looking at a former version."
+msgstr "Vous regardez une version précédente."
+
+msgid "See the latest"
+msgstr "Voir la dernière"
+
+msgid "No preview for this file: download it to open it."
+msgstr "Pas d’aperçu pour ce fichier : téléchargez-le pour l’ouvrir."
+
+msgid "Only the beginning is shown here, without the layout. The file has everything."
+msgstr "Seul le début est affiché ici, sans la mise en page. Le fichier contient tout."
+
+msgid "The text is shown here without its layout: open the file to see it as it will print."
+msgstr "Le texte est affiché ici sans sa mise en page : ouvrez le fichier pour le voir tel qu’il s’imprimera."
+
+msgctxt "title"
+msgid "Document"
+msgstr "Document"
+
+msgid "Shared with"
+msgstr "Partagé avec"
+
+msgid "The whole team"
+msgstr "Toute l’équipe"
+
+msgid "Followed by"
+msgstr "Suivi par"
+
+msgid "This Agent follows it for everyone, and every member can read it."
+msgstr "Cet Agent le suit pour tout le monde, et chaque membre peut le lire."
+
+msgid "Only this Agent follows it, in your work. Nobody else sees it."
+msgstr "Seul cet Agent le suit, dans votre travail. Personne d’autre ne le voit."
+
+msgid "What the Claude Agents still lack"
+msgstr "Ce qui manque encore aux Agents Claude"
+
+msgid "Complete the base"
+msgstr "Compléter la base"
+
+msgid "A place where the Agents run"
+msgstr "Un endroit où les Agents travaillent"
+
+msgid "The terminal, the files and the web"
+msgstr "Le terminal, les fichiers et le web"
+
+msgid "Word documents"
+msgstr "Les documents Word"
+
+msgid "Excel workbooks"
+msgstr "Les classeurs Excel"
+
+msgid "PowerPoint presentations"
+msgstr "Les présentations PowerPoint"
+
+msgid "PDF files"
+msgstr "Les fichiers PDF"
+
+msgid "Copies of the Agent, to share a big job"
+msgstr "Des copies de l’Agent, pour se partager un gros travail"
+
+msgid "A stronger model to ask, for Agents on an economical model. It must be allowed to read your documents."
+msgstr "Un modèle plus fort à consulter, pour les Agents sur un modèle économique. Il doit avoir le droit de lire vos documents."
+
+msgid "A tool of this base is no longer available"
+msgstr "Un outil de cette base n’est plus disponible"
+
+msgid "A model that reads documents again before they are handed over: switch on Claude Sonnet in the models"
+msgstr "Un modèle qui relit les documents avant leur remise : activez Claude Sonnet dans les modèles"
+
+msgid "Make a Claude model ready first: the base takes its place to run from it."
+msgstr "Préparez d’abord un modèle Claude : la base reprend l’endroit où il travaille."
+
+msgid "The base could not be completed. Check the Anthropic key, then try again."
+msgstr "La base n’a pas pu être complétée. Vérifiez la clé Anthropic, puis réessayez."
+
+msgctxt "heading"
+msgid "Reminders"
+msgstr "Rappels"
+
+msgid "Cancel a reminder"
+msgstr "Annuler un rappel"
+
+msgid "Read the reminders"
+msgstr "Lire les rappels"
+
+msgid "Hand a job to “:agent”"
+msgstr "Confier un travail à « :agent »"
+
+msgid "Propose the Routine “:name”"
+msgstr "Proposer la Routine « :name »"
+
+msgid "Maximum budget, in credits"
+msgstr "Budget maximum, en crédits"
+
+msgctxt "button"
+msgid "Talk to this Agent"
+msgstr "Lui parler"
+
+msgctxt "heading"
+msgid "Its work"
+msgstr "Ses travaux"
+
+msgctxt "heading"
+msgid "What it remembers"
+msgstr "Ce qu’il retient"
+
+msgctxt "button"
+msgid "Correct or erase"
+msgstr "Corriger ou effacer"
+
+msgid "Only for you"
+msgstr "Pour vous seulement"
+
+msgctxt "button"
+msgid "Hand to an Agent"
+msgstr "Confier à un Agent"
+
+msgid "Handed to :name"
+msgstr "Confié à :name"
+
+msgctxt "button"
+msgid "Its page"
+msgstr "Sa page"
+
+msgid "An Agent is already working on this task."
+msgstr "Un Agent travaille déjà sur cette tâche."
+
+msgid "This reminder no longer exists."
+msgstr "Ce rappel n’existe plus."
+
+msgid "Nothing yet. Write to it in the Chat, or give it a task in a project."
+msgstr "Rien pour l’instant. Écrivez-lui dans le Chat, ou confiez-lui une tâche dans un projet."
+
+msgid "No Routine. Ask it in the Chat: “do it every Monday at 9”."
+msgstr "Aucune Routine. Demandez-lui dans le Chat : « fais-le chaque lundi à 9 h »."
+
+msgid "Nothing yet. It keeps what you ask it to remember, and you can erase it."
+msgstr "Rien pour l’instant. Il garde ce que vous lui demandez de retenir, et vous pouvez l’effacer."
+
+msgid "It receives the title and the description of the task, and works in this project. Only what it uses is charged. You close the task yourself."
+msgstr "Il reçoit le titre et la description de la tâche, et travaille dans ce projet. Seul ce qu’il utilise est débité. Vous terminez la tâche vous-même."
+
+msgid "Stop everything"
+msgstr "Tout arrêter"
+
+msgid "Stop all my works? Click again"
+msgstr "Arrêter tous mes travaux ? Cliquez encore"
+
+msgid "Stop it all? Click again"
+msgstr "Tout arrêter ? Cliquez encore"
+
+msgid "Works stopped: :count."
+msgstr "Travaux arrêtés : :count."
+
+msgid "Routines paused: :count."
+msgstr "Routines mises en pause : :count."
+
+msgid "Nothing was stopped. Try again."
+msgstr "Rien n’a été arrêté. Réessayez."
+
+msgid "Ends every work the Agents are doing in this workspace, whoever asked for it, and pauses all the Routines."
+msgstr "Met fin à tous les travaux en cours des Agents dans cet espace, quelle que soit la personne qui les a demandés, et met toutes les Routines en pause."
+
+msgctxt "heading"
+msgid "Emergency stop"
+msgstr "Arrêt d’urgence"
+
+msgid "Someone changed it since: undo it by hand."
+msgstr "Quelqu’un l’a modifié depuis : corrigez-le à la main."
+
+msgid "Portia could not undo it: it may have been removed, or your rights changed."
+msgstr "L’annulation n’a pas pu se faire : l’élément a pu être supprimé, ou vos droits ont changé."
+
+msgid "This action cannot be undone."
+msgstr "Cette action ne peut pas être annulée."
+
+msgid "Did not succeed"
+msgstr "N’a pas abouti"
+
+msgid "To be checked"
+msgstr "À vérifier"
+
+msgid "you allowed it"
+msgstr "vous l’avez autorisée"
+
+msgid "a colleague allowed it"
+msgstr "un collègue l’a autorisée"
+
+msgctxt "journal"
+msgid "Undone"
+msgstr "Annulée"
+
+msgctxt "heading"
+msgid "What it did for you"
+msgstr "Ce qu’il a fait pour vous"
+
+msgid "Nothing yet. Each thing it changes, sends or creates for you is written here."
+msgstr "Rien pour l’instant. Chaque chose qu’il modifie, envoie ou crée pour vous est notée ici."
+
+msgid "version :number"
+msgstr "version :number"
+
+msgid "Refused. The other requests still wait for your answer."
+msgstr "Refusée. Les autres demandes attendent encore votre réponse."
+
+msgid "Allowed. The other requests still wait for your answer."
+msgstr "Autorisée. Les autres demandes attendent encore votre réponse."
+
+msgid "Hand a job to another Agent"
+msgstr "Confier un travail à un autre Agent"
+
+msgid "Response stopped."
+msgstr "Réponse arrêtée."
+
+msgid ":count helpers are working"
+msgstr ":count aides travaillent"
+
+msgid "A helper is working"
+msgstr "Une aide travaille"

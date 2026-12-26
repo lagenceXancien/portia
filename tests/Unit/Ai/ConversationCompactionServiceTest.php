@@ -196,6 +196,49 @@ final class ConversationCompactionServiceTest extends TestCase
         self::assertNull($service->compactIfNeeded($conversation, $cursor, $model, 'run-err'));
     }
 
+    public function testALongConversationIsReadToItsEndInSeveralPasses(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $model = new Model('gpt-6-luna');
+        $cursor = null;
+        // Five messages of 70,000 characters, one of 350,000: each ends with a figure nobody may lose.
+        foreach ([70_000, 70_000, 70_000, 350_000, 70_000, 70_000, 10, 10] as $place => $length) {
+            $words = str_repeat('é', $length) . ' montant ' . $place . '.';
+            $cursor = MessageEntity::userMessage($conversation, new Content($words), $user, $model, new CreditCount(0), $cursor);
+        }
+        $read = [];
+        $completion = $this->createMock(TextCompletionServiceInterface::class);
+        $completion->method('complete')->willReturnCallback(
+            static function (Model $m, string $sys, string $input) use (&$read): TextCompletionResponse {
+                $read[] = $input;
+
+                return new TextCompletionResponse('Résumé ' . count($read) . '.', new CreditCount(2));
+            }
+        );
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($completion);
+        $service = new ConversationCompactionService(
+            factory: $factory,
+            compactions: $this->inMemoryRepository(),
+            configuredModel: 'gpt-6-luna',
+            chargeForCompaction: true,
+        );
+
+        $checkpoint = $service->compactManually($conversation, $cursor, $model, 'run-long');
+
+        self::assertGreaterThan(1, count($read));
+        foreach (range(0, 5) as $place) {
+            self::assertStringContainsString("montant {$place}.", implode("\n", $read));
+        }
+        self::assertStringNotContainsString('<previous_summary>', $read[0]);
+        foreach (array_slice($read, 1) as $before => $input) {
+            self::assertStringStartsWith("<previous_summary>\nRésumé " . ($before + 1) . '.', $input);
+        }
+        self::assertSame('Résumé ' . count($read) . '.', $checkpoint?->getSummaryText());
+        self::assertEqualsWithDelta(2.0 * count($read), (float) $checkpoint->getCost()->value, 0.0001);
+    }
+
     private function inMemoryRepository(): ConversationCompactionRepositoryInterface
     {
         return new class implements ConversationCompactionRepositoryInterface {

@@ -206,7 +206,7 @@ class UpdateItemRequestHandler extends LibraryApi implements
 
         // An Agent's deliverable edited in the chat's Canvas (measure, 26/09).
         if ($item instanceof ArtifactEntity && property_exists($payload, 'content')) {
-            $this->deliverableEdits?->record($item);
+            $this->deliverableEdits?->record($item, $request->getAttribute(UserEntity::class));
         }
 
         match (true) {

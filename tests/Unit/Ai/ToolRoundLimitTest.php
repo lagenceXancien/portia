@@ -22,6 +22,7 @@ use File\Infrastructure\FileService;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
+use Ai\Infrastructure\Services\Tools\ParkedCalls;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Tests\Support\Fixtures;
 use User\Domain\Entities\UserEntity;
@@ -54,6 +55,9 @@ final class ToolRoundLimitTest extends TestCase
         self::assertArrayHasKey('tools', $bodies[2]);
         self::assertArrayNotHasKey('tools', $bodies[3], 'the final round withdraws the tools');
         self::assertArrayNotHasKey('tool_choice', $bodies[3]);
+        // 25/12: the calls made at the limit vanished, and the model believed them made.
+        $last = end($bodies[3]['input']);
+        self::assertSame(['function_call_output', ParkedCalls::NO_STEP_LEFT], [$last['type'], $last['output']]);
         self::assertNotEmpty($parts);
     }
 

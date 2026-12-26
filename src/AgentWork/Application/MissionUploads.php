@@ -17,6 +17,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /** Reuses private storage and library documents; uploading never reserves credits. */
 final class MissionUploads
 {
+    /** What an Agent opens; svg and fonts (t13) are a client's logo and typefaces, for the video Agent's end card. */
+    public const FORMATS = [
+        'pdf', 'txt', 'md', 'csv', 'json', 'xml', 'docx', 'xlsx', 'pptx', 'odt', 'ods',
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', ...MissionMedia::FONT_EXTENSIONS,
+    ];
+
     public function __construct(private MissionStore $store, private MissionAccess $access, private EntityManagerInterface $em, private PrivateStorageInterface $storage) {}
     public function upload(WorkspaceEntity $workspace, UserEntity $user, UploadedFileInterface $upload, string $key): array
     {
@@ -24,8 +30,9 @@ final class MissionUploads
         if ($upload->getError() !== UPLOAD_ERR_OK || $upload->getSize() === null || $upload->getSize() < 1 || $upload->getSize() > 50 * 1024 * 1024) { throw new MissionException('mission_upload_size_invalid', 422); }
         $name = mb_substr(preg_replace('/[^\pL\pN._-]+/u', '-', basename(str_replace('\\', '/', $upload->getClientFilename() ?? 'document'))) ?: 'document', 0, 120);
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        // svg and fonts (t13): a client's logo and typefaces, for the video Agent's end card.
-        if (!in_array($extension, ['pdf', 'txt', 'md', 'csv', 'json', 'xml', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', ...MissionMedia::FONT_EXTENSIONS], true)) { throw new MissionException('mission_upload_format_unsupported', 422); }
+        if (!in_array($extension, self::FORMATS, true)) {
+            throw new MissionException('mission_upload_format_unsupported', 422);
+        }
         $input = $upload->getStream(); $input->rewind(); $stream = tmpfile();
         if ($stream === false) { throw new MissionException('mission_upload_unavailable'); }
         try {

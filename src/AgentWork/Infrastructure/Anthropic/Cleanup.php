@@ -1,11 +1,36 @@
 <?php
 declare(strict_types=1);
 namespace AgentWork\Infrastructure\Anthropic;
+use AgentWork\Application\{MissionRetentionRules, MissionService};
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 final class Cleanup
 {
     public function __construct(private MissionStore $store, private ManagedAgentsClient $client, private SessionProvider $sessions, private ?WorkerBridge $worker = null) {}
+    /**
+     * A session serves the works of a conversation one after the other, and goes with the first of them to reach its
+     * deadline: not under one still at work in it, nor before the time the last one must be kept.
+     */
+    private function assertLeft(array $mission, string $sessionId): void
+    {
+        $session = $this->store->sessionOf(
+            ['payload' => ['session_id' => $sessionId] + $mission['payload']] + $mission,
+        );
+        if ($session === null || $session['parent_id'] === $mission['id']) {
+            return;
+        }
+        try {
+            $holder = $this->store->get($session['parent_id']);
+        } catch (MissionException) {
+            return;
+        }
+        $live = in_array($holder['status'], MissionService::LIVE, true);
+        if ($live && empty($holder['payload']['provider_deleted_at'])) {
+            throw new MissionException('session_in_use');
+        }
+        MissionRetentionRules::assertMinimum($holder, 'provider', time());
+    }
+
     public function delete(array $mission): void
     {
         $this->worker?->cleanup($mission);
@@ -29,6 +54,7 @@ final class Cleanup
         }
         if ($ids === [] && !empty($mission['payload']['session_creation_started'])) { throw new MissionException('session_creation_requires_reconciliation'); }
         foreach (array_unique($ids) as $id) {
+            $this->assertLeft($mission, $id);
             try { $this->sessions->deleteSession($id); }
             catch (MissionException $e) { if ($e->reason !== 'anthropic_http_404') { throw $e; } }
         }

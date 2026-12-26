@@ -194,6 +194,8 @@ Ce que le socle sait faire mais que la conversation ne propose pas encore, ou pr
 - [x] La décision est écrite dans `assistant-agent-mode.md`, avec ce qu'il faudrait pour rouvrir la porte : réadmettre le contexte élargi et redemander un accord sur le nouveau plafond.
 - [x] Le message de refus dit quoi faire à la place : terminer cette demande, puis en démarrer une nouvelle avec les fichiers.
 
+**Rouvert le 23/12/2026**, à la demande d'Yves (l'Agent de base au niveau de Claude Code) : un document s'ajoute au travail en cours, avec un message. Il passe le même contrôle d'accès que les autres et reste dans le plafond déjà accepté, qui ne bouge jamais sans accord. Claude seulement ; voir `docs/claude-managed-agents.md`.
+
 ### B11 — Dictée, régénération et relance — **fait**
 
 **Constat.** La dictée est refusée (`src/Presentation/RequestHandlers/Api/Ai/MessageApi.php:205`). La régénération, qui envoie un parent sans demande, tombe sur la garde suivante et reçoit « Écrivez votre demande », qui n'explique rien puisque l'utilisateur n'a rien à écrire à ce moment-là.

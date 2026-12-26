@@ -15,6 +15,11 @@ final class MissionActivityPaceTest extends TestCase
         self::assertSame(5, MissionActivity::delayFor('waiting_budget', 5, 30));
         self::assertSame(60, MissionActivity::delayFor('waiting_budget', 5, 3600));
         self::assertSame(1, MissionActivity::delayFor('queued', 0));
+        // An engine that does not answer: 5 s, 10 s, 15 s… then once a minute.
+        self::assertSame([5, 10, 60], array_map(
+            static fn (int $missed): int => MissionActivity::delayFor('reconciliation', 5, PHP_INT_MAX, $missed),
+            [1, 2, 40],
+        ));
     }
 
     public function testATickNeverStartsOnATransactionLeftOpen(): void

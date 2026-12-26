@@ -73,6 +73,28 @@ class WorkflowThread
         return (string) $conversation->getId();
     }
 
+    /** A conversation of the project that opens with the person's own request: an Agent's card follows (lot 6). */
+    public function ask(string $title, string $words, WorkFolderEntity $project, UserEntity $person): string
+    {
+        $conversation = new ConversationEntity($project->getWorkspace(), $person);
+        $conversation->setTitle(new Title(mb_substr($title, 0, 120)));
+        $conversation->setWorkFolder($project);
+        $this->items->add($conversation);
+        $said = new PartCollection([new TextPart($words)]);
+        MessageEntity::userMessage($conversation, $said, $person, new Model('agent'), new CreditCount(0));
+        $this->em->flush();
+
+        return (string) $conversation->getId();
+    }
+
+    /** Takes back a conversation `ask()` just opened, when no work came of it. */
+    public function takeBack(string $conversationId): void
+    {
+        $conversation = $this->items->ofId(new Id($conversationId));
+        $this->items->remove($conversation);
+        $this->em->flush();
+    }
+
     /** Whether the conversation is still there, and the person's. */
     public function isOf(string $conversationId, UserEntity $person): bool
     {
@@ -177,10 +199,16 @@ class WorkflowThread
     /**
      * The card of an Agent a process step just started, in the process conversation (essai 15/12): the same card as
      * an Agent the chat calls itself, so its live work, its questions and the person's messages stay in the
-     * conversation, and the chat no longer starts a second Agent for the same work.
+     * conversation, and the chat no longer starts a second Agent for the same work. $agentId: the person gave this
+     * Agent the work, so their next message is for it; after a process step, it is for the chat.
      */
-    public function agentCard(string $conversationId, string $missionId, string $agent, string $task): void
-    {
+    public function agentCard(
+        string $conversationId,
+        string $missionId,
+        string $agent,
+        string $task,
+        ?string $agentId = null,
+    ): void {
         $conversation = $this->items->ofId(new Id($conversationId));
         if (!$conversation instanceof ConversationEntity) {
             return;
@@ -191,7 +219,9 @@ class WorkflowThread
         }
         $model = $last->getModel();
         $message = MessageEntity::assistantMessage($conversation, new PartCollection([
-            new ToolPart('agent-' . $missionId, CallAgentTool::KEY, ['task' => mb_substr(trim($task), 0, 2000)], 'result', (string) json_encode([
+            new ToolPart('agent-' . $missionId, CallAgentTool::KEY, array_filter([
+                'task' => mb_substr(trim($task), 0, 2000), 'agent_id' => $agentId,
+            ]), 'result', (string) json_encode([
                 'status' => 'started', 'mission_id' => $missionId, 'agent' => $agent,
             ], JSON_UNESCAPED_UNICODE)),
         ]), $last, new CreditCount(0), $model);

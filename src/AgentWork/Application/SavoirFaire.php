@@ -43,13 +43,18 @@ with the whole sheet each time it changes:
 - when: one sentence an Agent reads to know when to use it (« Quand un devis envoyé depuis plus de 7 jours n'est pas signé »).
 - steps: the whole procedure as numbered steps in plain words, in the person's language: what to check, what to do,
   what to write and where, what never to do. A joined document becomes these steps. 100 to 800 words.
-- shared: true when every Agent of the workspace may use it, false when only the person's own work does.
+- shared: true when it serves the whole workspace, false when it serves only the person's own work.
+When it is for one Agent only, say so: the person picks that Agent beside the sheet.
 Ask what you cannot guess (shared or not, a missing step) with ask_questions, at most one round. Never say it is
 made: the person makes it from the card.
 GUIDE;
     }
 
-    /** A sheet kept to what is saved. @return array{name:string,when:string,steps:string,shared:bool} */
+    /**
+     * A sheet kept to what is saved; without an Agent, it serves all of them.
+     *
+     * @return array{name:string,when:string,steps:string,shared:bool,agent:string}
+     */
     public static function sheet(array $data): array
     {
         return [
@@ -57,6 +62,7 @@ GUIDE;
             'when' => mb_substr(trim((string) ($data['when'] ?? '')), 0, 300),
             'steps' => mb_substr(trim((string) ($data['steps'] ?? '')), 0, 20000),
             'shared' => ($data['shared'] ?? false) === true,
+            'agent' => mb_substr(trim((string) ($data['agent'] ?? '')), 0, 36),
         ];
     }
 
@@ -74,7 +80,7 @@ GUIDE;
         }
         $document = new DocumentEntity($workspace, $user, new Model(null), new Title($sheet['name']));
         $document->setContent(new Content(self::content($sheet)));
-        $document->addMeta(self::META, ['when' => $sheet['when']]);
+        $document->addMeta(self::META, array_filter(['when' => $sheet['when'], 'agent' => $sheet['agent']]));
         $this->em->persist($document);
         $this->em->flush();
         if ($sheet['shared']) {
@@ -89,9 +95,10 @@ GUIDE;
     /**
      * The savoir-faire this person may read in this workspace, theirs and the shared ones.
      *
-     * @return list<array{id:string,name:string,when:string,mine:bool,updated_at:?int}>
+     * @return list<array{id:string,name:string,when:string,mine:bool,agent:string,updated_at:?int}> those kept
+     *     for one Agent are left out for another
      */
-    public function readableBy(UserEntity $user, WorkspaceEntity $workspace): array
+    public function readableBy(UserEntity $user, WorkspaceEntity $workspace, ?string $agent = null): array
     {
         $found = [];
         // ponytail: the 100 latest; a search when a workspace holds more.
@@ -101,10 +108,15 @@ GUIDE;
                 continue;
             }
             $meta = $item->getMeta(self::META);
+            $for = is_array($meta) ? (string) ($meta['agent'] ?? '') : '';
+            if ($agent !== null && $for !== '' && $for !== $agent) {
+                continue;
+            }
             $found[] = [
                 'id' => (string) $item->getId(),
                 'name' => (string) $item->getTitle()->value,
                 'when' => is_array($meta) ? (string) ($meta['when'] ?? '') : '',
+                'agent' => $for,
                 'mine' => $item->getUser()->getId()->equals($user->getId()),
                 'updated_at' => ($item->getUpdatedAt() ?? $item->getCreatedAt())?->getTimestamp(),
             ];

@@ -29,18 +29,33 @@ final class MissionNotifications
                 $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
                 $conversation = $mission['payload']['conversation_id'] ?? null;
                 $path = is_string($conversation) && $conversation !== '' ? '/app/chat/' . $conversation : '/app/missions?mission_id=' . rawurlencode($mission['id']);
-                // « À vous » (22/11): a question, an approval or a budget rings the bell once, at once.
+                // « À vous » (22/11): a question, an approval or a budget rings the bell once, at once. So does the
+                // end of a long work, for whoever left its conversation meanwhile (25/12).
                 $status = (string) $job['payload']['status'];
-                if (str_starts_with($status, 'waiting_') && empty($job['payload']['rung']) && $this->bell !== null) {
+                $waits = str_starts_with($status, 'waiting_');
+                if (($job['payload']['bell'] ?? $waits) && empty($job['payload']['rung']) && $this->bell !== null) {
                     $line = match ($status) {
                         'waiting_approval' => fn (): string => __(':agent needs your approval', [':agent' => $agent]),
                         'waiting_budget' => fn (): string => __(':agent has reached its budget', [':agent' => $agent]),
+                        'succeeded' => fn (): string => __(':agent has finished', [':agent' => $agent]),
+                        'failed' => fn (): string => __(':agent could not finish', [':agent' => $agent]),
                         default => fn (): string => __(':agent asks you a question', [':agent' => $agent]),
                     };
-                    $this->bell->notify((string) $user->getId(), $mission['workspace_id'], 'agent',
-                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(), $path);
+                    $this->bell->notify(
+                        (string) $user->getId(),
+                        $mission['workspace_id'],
+                        'agent',
+                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(),
+                        $path,
+                        $waits ? null : mb_substr((string) ($mission['payload']['prompt'] ?? ''), 0, 140),
+                    );
                     $job['payload']['rung'] = true;
                     $job = $this->store->save($job);
+                }
+                if (array_key_exists('mail_after', $job['payload']) && $job['payload']['mail_after'] === null) {
+                    $job['status'] = 'done';
+                    $this->store->save($job);
+                    continue;
                 }
                 // Its e-mail waits: still waiting after 30 minutes, the owner is not in Portia to see it.
                 $mailAt = (int) $job['created_at'] + (int) ($job['payload']['mail_after'] ?? 0);

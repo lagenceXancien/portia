@@ -116,10 +116,14 @@ final class ToolCollectionProviderTest extends TestCase
         }
 
         $this->assertSame(['acme__do'], $keys);
-        // Only the rules every model with tools gets (16/11), the person's language (15/12), and outside
+        // The day (25/12), the rules every model with tools gets (16/11), the person's language (15/12), and outside
         // a project the one saying no project can be read from here (12/12): the broken provider adds nothing.
         $instructions = $collection->getSystemInstructionsForMessage($this->message());
-        $this->assertCount(3, $instructions);
+        $this->assertCount(4, $instructions);
+        $isDay = static fn (string $line): bool => str_starts_with($line, 'It is ');
+        $day = array_values(array_filter($instructions, $isDay));
+        $this->assertCount(1, $day);
+        $instructions = array_values(array_diff($instructions, $day));
         $this->assertSame(\Ai\Infrastructure\Services\Tools\ToolCollection::LIMITS, $instructions[0]);
         $this->assertStringStartsWith('DEFAULT LANGUAGE: ', $instructions[1]);
         $this->assertStringStartsWith('PROJECTS: no project is attached', $instructions[2]);
@@ -155,7 +159,10 @@ final class ToolCollectionProviderTest extends TestCase
         }
 
         $this->assertSame([], $keys);
-        $this->assertSame([], $collection->getSystemInstructionsForMessage($this->message()));
+        // The day is all there is to say.
+        $instructions = $collection->getSystemInstructionsForMessage($this->message());
+        $this->assertCount(1, $instructions);
+        $this->assertStringStartsWith('It is ', $instructions[0]);
     }
 
     public function testWithoutAnyProviderNothingChanges(): void

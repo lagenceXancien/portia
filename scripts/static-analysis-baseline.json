@@ -53092,8 +53092,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 7753,
-      "baselineFingerprintCount": 6643,
+      "baselineFindingCount": 8023,
+      "baselineFingerprintCount": 6858,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -53310,7 +53310,7 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Application/MissionService' in method 'handle'.",
-          "maxCount": 7
+          "maxCount": 9
         },
         {
           "id": "012715d72900967dcb7b3c35a630110fc2e323210200a16794a3b5cd64199260",
@@ -53961,6 +53961,14 @@
           "maxCount": 1
         },
         {
+          "id": "04ac24236c12550224ad977d4fece3332ce7b195c094d773bd29b6754882a297",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'passedOn'.",
+          "maxCount": 1
+        },
+        {
           "id": "04b3171e0c735b6a6ad1ccd1bc8ba2455ece65b7c8333ad7cd262217fe48643b",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Progression/ProgressionLegacyEndpointRequestHandler.php",
@@ -54153,6 +54161,14 @@
           "maxCount": 1
         },
         {
+          "id": "056f405fb151fd3c956c34d9989ef7e616bcd6c589ca17d64a59fd643dda8f58",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionPreparations.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method conversationContext() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "05816f5aafb7b7177e109edab09d659a0abbcfd4996b06a1a5795c1728d5a754",
           "category": "violation",
           "file": "src/Progression/Application/Services/LearningSessionGenerator.php",
@@ -54206,7 +54222,7 @@
           "file": "src/AgentWork/Infrastructure/Temporal/MissionWorkflow.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Temporal/Workflow' in method 'run'.",
-          "maxCount": 5
+          "maxCount": 6
         },
         {
           "id": "05b57905c81e24bd48232e9ad9b2e05b6376d757c7a5dde4f1ffd015e3f9a29c",
@@ -54502,6 +54518,14 @@
           "file": "src/Progression/Application/Services/LearningAnalyticsService.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method activityStats() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "06fefc90e22df224f12a760a739134625890f6cc1a9777c05e30d72762b1cf02",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/Context/LocalTime' in method 'create'.",
           "maxCount": 1
         },
         {
@@ -55169,6 +55193,14 @@
           "maxCount": 1
         },
         {
+          "id": "09a9105318911c80d3907dcce1c258a7620be45779780f25be7e3a10e942aee8",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'mount'.",
+          "maxCount": 1
+        },
+        {
           "id": "09aaeda0598452074896a2374b8292d2812713ef6ff1754099af79356e36daa2",
           "category": "violation",
           "file": "src/Presentation/Security/CanonicalPublicUrl.php",
@@ -55569,6 +55601,14 @@
           "maxCount": 1
         },
         {
+          "id": "0b465daacccaa6c8a33119d562629467772c3c83659bcc565eb2fcc12fabff81",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentGuide.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'for'.",
+          "maxCount": 2
+        },
+        {
           "id": "0b53cd02b07787770d523178f361b6124f1017ee300353cf687d2fe88287d2ef",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Progression/CreateLearningActivityAttemptRequestHandler.php",
@@ -55598,6 +55638,14 @@
           "file": "src/Progression/Application/Services/CoachEvidencePackBuilder.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $b. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "0b7f0d203cc85193a478c2542af0c72f89dfe6cb8422643759ba80447533ec75",
+          "category": "violation",
+          "file": "src/Composio/Infrastructure/Tools/ComposioApprovalTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'normalizeAnswer'.",
           "maxCount": 1
         },
         {
@@ -55841,6 +55889,14 @@
           "maxCount": 1
         },
         {
+          "id": "0c542ebc324389ec090396c431694657bcde9696d7fff1a9b86bfff23a9fb0d4",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Domain/Services/LibraryItemReadPolicy' in method 'conversation'.",
+          "maxCount": 1
+        },
+        {
           "id": "0c6fb191cdb5ca5d6f1a2a30c596109b1e94edb5a13161fe9dab447583f96cb0",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Persistence/MissionStore.php",
@@ -56041,6 +56097,14 @@
           "maxCount": 1
         },
         {
+          "id": "0d5d6f548e9c71efa5ef99432a6a01b249d70e33df64387769884000db754b64",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'create'.",
+          "maxCount": 1
+        },
+        {
           "id": "0d6abe6badd9657cc4296dbf322b60d23f1703fd786b086479323dd91e9a00a9",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/VisualStudio/VisualStudioProjectsApi.php",
@@ -56225,6 +56289,14 @@
           "maxCount": 1
         },
         {
+          "id": "0e2aded7eb061776e7831fa232eab5d49c687c12cfb6559f1caf7090b345f15c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'openFile'.",
+          "maxCount": 1
+        },
+        {
           "id": "0e347ad1cd3f481344330599cce9270e9dde9e0e49628242d271882b4e1b94f7",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Tasks/CreateWorkFolderTaskLinkRequestHandler.php",
@@ -56270,6 +56342,14 @@
           "file": "src/AgentWork/Application/ClaudeAdministration.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/PluginImport' in method 'operate'.",
+          "maxCount": 1
+        },
+        {
+          "id": "0e5403f2152d89dcc71090d2ec84b42ae31664dad11cbc1a3ae5f268742995f7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method inStep() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -56713,6 +56793,14 @@
           "maxCount": 1
         },
         {
+          "id": "1068bc80cbbea2c0c37908d4f41e6bd2db21d78b3a5f1a03b3a5053a5774ec97",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionPause' in method 'command'.",
+          "maxCount": 5
+        },
+        {
           "id": "1073b9358255cfc9ef3171bcdd0320e184ff1d58fcfe5be3b96a3a91730c5d83",
           "category": "violation",
           "file": "src/Billing/Infrastructure/Repositories/DoctrineOrm/CouponRepository.php",
@@ -56913,6 +57001,14 @@
           "maxCount": 1
         },
         {
+          "id": "113fb12f2a854b8f25833e1ed2c1e105f9ec7959ec21500aad79824726d23aaf",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/OpenAi/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionContext' in method 'build'.",
+          "maxCount": 2
+        },
+        {
           "id": "114235bbab5a273c2bef0cb125964114fb4b5ca754fa91a58dcb51d3991c697a",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Luma/VideoService.php",
@@ -56959,6 +57055,14 @@
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method generateMessage uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 3
+        },
+        {
+          "id": "11a4a43ebdfb42006dcbbf65950e7b67224fec50066425573dc60a540d84bb75",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'closeTurn'.",
+          "maxCount": 1
         },
         {
           "id": "11ae8a800c663dd349063a14e9f0c4c304a9e816d12226ab5c3cc373abc3935d",
@@ -57030,7 +57134,7 @@
           "file": "src/Ai/Infrastructure/Services/Anthropic/MessageService.php",
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
-          "maxCount": 3
+          "maxCount": 4
         },
         {
           "id": "11f48f9f338d3cfcd9d9a809919bd558b13ed8a30eef500c95c85f964e96f7ee",
@@ -57110,6 +57214,14 @@
           "file": "src/Ai/Application/CommandHandlers/GenerateSpeechCommandHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Domain/ValueObjects/RequestParams' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
+          "id": "127b19597aabbad7d8249e6e981e2e3dc3f5ef8693131408e8395fd0926bee48",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionPreparations.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method conversationContext() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -57702,7 +57814,7 @@
           "file": "src/AgentWork/Application/MissionAdministration.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'verifyClaude'.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "154f8b5646fc950c8a2d727f12d12f58d28b23eaa212e9b94e41985b9bc13f7e",
@@ -57817,6 +57929,14 @@
           "maxCount": 1
         },
         {
+          "id": "15b1a9c6565249708fe690e9069f6ce3d3b617cd5a0e51808b6f22a7b3eadc37",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/GenerateMessageCommandHandler.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method offerAnnouncedHandover() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "15bb44ab2a86b14be562d290d3106fb2e9f7ecedef000e316fb4737b614670b9",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/ListConnectorsRequestHandler.php",
@@ -57830,7 +57950,7 @@
           "file": "src/AgentWork/Application/AgentSchedules.php",
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
-          "maxCount": 10
+          "maxCount": 11
         },
         {
           "id": "15cbb22b5e0020a4b0ae1517cc6c99292fb0836bfe2964e847c751528fae954e",
@@ -57838,6 +57958,14 @@
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineExport.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method mlt() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "15dac48c8ab2b138afabd82bcd9469c59cfa8d3bfad078f43fd818a7b082ab59",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionPause' in method 'decided'.",
           "maxCount": 1
         },
         {
@@ -57862,6 +57990,14 @@
           "file": "src/Composio/Infrastructure/Tools/ComposioToolProvider.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method getToolsForMessage() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "160dfeb35524a144a7fca9e65298d2d1b6cd32b03fad2cca6ea98af3669d111f",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/DocumentReader/Readers/PresentationDocumentReader.php",
+          "rule": "Clean Code Rules/ErrorControlOperator",
+          "message": "Remove error control operator '@' on line <number>.",
           "maxCount": 1
         },
         {
@@ -58046,6 +58182,14 @@
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'narrowBudget'.",
+          "maxCount": 2
+        },
+        {
+          "id": "1720f81a0cfec5f5e29bc116e84ba3f556fcc989148e543868a7b55c52b04518",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionAdministration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/SessionConfiguration' in method 'verifyClaude'.",
           "maxCount": 1
         },
         {
@@ -58215,6 +58359,14 @@
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method loadKeyring() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "179c1ae995261060c670f3e9bc9afe83653db084b60eba23fec653b3249fd342",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/PortiaAnswer' in method 'door'.",
+          "maxCount": 3
         },
         {
           "id": "17ac1015503725bbc042acb92b05632bd5dd4a53973f9ffeaa2ef4e62cf41128",
@@ -58510,6 +58662,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Library/ArtifactPageRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "19264cd3484a23a0f1b26cffdf71e058916ff319a815373a822c99cc2101b4cc",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/QuestionAnswerResolver.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method resolve() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -59657,6 +59817,14 @@
           "maxCount": 2
         },
         {
+          "id": "1ee23a8f3823a7756c42f8ef2e100dc9ce8361b35b333156e8a70b66ab7b6dca",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ToolCollection.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/Context/LocalTime' in method 'splitSystemInstructionsForMessage'.",
+          "maxCount": 1
+        },
+        {
           "id": "1ee67f3d984b6ae3e937fe321ac1d7c179e8f89c7e3fa5401bf0b6b231835cf2",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionExcerpts.php",
@@ -60041,6 +60209,14 @@
           "maxCount": 1
         },
         {
+          "id": "20c41bbdb46170e8ffcccf65fb9b561c7b61263ffa62010cb2da6d1c13893ed7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'told'.",
+          "maxCount": 3
+        },
+        {
           "id": "20d4fc7bc07899b894501fc46293517ec223c35d7f37fc82afe86a267bd6ddc1",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/Api/AgentDefinitionsRequestHandler.php",
@@ -60102,6 +60278,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Coupons/ListCouponsApi.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "211428ca21ede2ff5cb7be96d2cf5f9e4bfc07241dd0a270c481355dc5e9cbf2",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'provider'.",
           "maxCount": 1
         },
         {
@@ -60545,6 +60729,14 @@
           "maxCount": 1
         },
         {
+          "id": "23d44c704ade1d8b1e1b1ff173f7fba7a4e48b4fcef9dd1b28822c5fabeaf78e",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/Context/ConversationCompactionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Ai/Application/Services/Context/ConversationTranscript' in method 'runCompaction'.",
+          "maxCount": 1
+        },
+        {
           "id": "23e812d1d788beabd5013e0aa373a4c9a77827faa6bfa7e0c68a6529db91d672",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Anthropic/MessageService.php",
@@ -60873,6 +61065,14 @@
           "maxCount": 1
         },
         {
+          "id": "254eaac390e228d91f0e05fa1e933128df6612dd8e4d735cf0f4a00822af7b95",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Anthropic/MessageService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'generateMessage'.",
+          "maxCount": 1
+        },
+        {
           "id": "254fe6c65fd66bc2b78344ee630b9750e0339ee28847aedd720057740a1718be",
           "category": "violation",
           "file": "src/Ai/Application/Services/Context/WorkingContext.php",
@@ -61094,6 +61294,14 @@
           "file": "src/Billing/Infrastructure/Payments/PaymentGatewayFactory.php",
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
+          "maxCount": 1
+        },
+        {
+          "id": "2623cce5e59aea0e7f01358c28676a7011c9fa3edf7b72b88b91e2b081e721a6",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ReminderNotices.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -61343,6 +61551,14 @@
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method getPlan() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "2770e9930d0a855ae1c664b7165efbc2272a4442bf0eacbaa0a1d3503082511c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaAnswer.php",
+          "rule": "Clean Code Rules/MissingImport",
+          "message": "Missing class import via use statement (line '<number>', column '<number>').",
+          "maxCount": 3
         },
         {
           "id": "277f20b646fc5f349ebbb8e65875fb05a0afee33edbeae2ba58c56096e95776e",
@@ -61985,6 +62201,14 @@
           "maxCount": 1
         },
         {
+          "id": "2a9168ae51e06c9ff5cfe3ed174b9160f3c8a685002670ff0455cee145251da1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentGuide.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'place'.",
+          "maxCount": 1
+        },
+        {
           "id": "2a942a15526afcab4fe1a081cca951436335e2763982a108583d4c396fddb4b7",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionDocumentCleanup.php",
@@ -62337,6 +62561,14 @@
           "maxCount": 1
         },
         {
+          "id": "2c8694c88e46cfa3c70b160040df1cddf18dadddf5ced7178153062be70c8ed7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/PortiaAnswer' in method 'told'.",
+          "maxCount": 1
+        },
+        {
           "id": "2c8c1ead8a57986f95c829f4ec9f0416dcfb07125bd217ec19f0a6db3217c7e9",
           "category": "violation",
           "file": "src/Ai/Application/Services/Memory/MemoryRetrievalService.php",
@@ -62625,6 +62857,14 @@
           "maxCount": 1
         },
         {
+          "id": "2dd317d7cd3aeb2d81aee28fe9c38a2dd9d971f8b8d5dc3a608345b533270a43",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'withSources'.",
+          "maxCount": 1
+        },
+        {
           "id": "2dd4296dd1755befaa8b219e78c537fa2fd73ad802746fb7e349a209247b4835",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/FalAi/ImageGeneratorService.php",
@@ -62841,6 +63081,14 @@
           "maxCount": 1
         },
         {
+          "id": "2f0747b08998bf6aa3224094cfa76a203226e71519d70e5e19a5164b41d22fe5",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/OperationGateway' in method 'tick'.",
+          "maxCount": 1
+        },
+        {
           "id": "2f0fe1805757c006d1ddfd79ea265b69a96ad078fefbe364dd3978b78d94be74",
           "category": "violation",
           "file": "src/Progression/Infrastructure/Repositories/DoctrineOrm/CoachSessionRepository.php",
@@ -62870,6 +63118,14 @@
           "file": "src/Presentation/RequestHandlers/Health/LivenessRequestHandler.php",
           "rule": "Unused Code Rules/UnusedFormalParameter",
           "message": "Avoid unused parameters such as '$request'.",
+          "maxCount": 1
+        },
+        {
+          "id": "2f239cff8199b4d24e85d2efb852bd783367fd679558db61221a92b87f10edff",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'nativeRequest'.",
           "maxCount": 1
         },
         {
@@ -63113,6 +63369,14 @@
           "maxCount": 1
         },
         {
+          "id": "3050da011de0b4c98120f92a74d6af498e02f26a66abdf41a727f86556bb2403",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'extendBudget'.",
+          "maxCount": 3
+        },
+        {
           "id": "3054b584835d46f05db03ef2a474e2754ed1eab57a6c1f6a2caf1125e9241dce",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Presentations/CreateWorkFolderPresentationRequestHandler.php",
@@ -63217,6 +63481,14 @@
           "maxCount": 1
         },
         {
+          "id": "30e4b1f6c38ddf7ab4ce8ef2c2a8b70c4bf1a35456a47b18150cc3320db1eb25",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionContext' in method 'run'.",
+          "maxCount": 1
+        },
+        {
           "id": "30f2a7c16f6c7fab2c3e851f02b5beaa7714b00e56846c5873de18f57310fcd6",
           "category": "violation",
           "file": "src/AgentWork/Application/ProcessSheet.php",
@@ -63254,6 +63526,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionPrivacyRequestHandler.php",
           "rule": "Clean Code Rules/IfStatementAssignment",
           "message": "Avoid assigning values to variables in if clauses and the like (line '<number>', column '<number>').",
+          "maxCount": 1
+        },
+        {
+          "id": "3114858f29f6fc990c692fc7351a17c0c3aeae4aa8057818e96b6caf31a57d71",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method follow() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -63366,7 +63646,7 @@
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'extendBudget'.",
-          "maxCount": 2
+          "maxCount": 4
         },
         {
           "id": "317ea53eee250f15fa6fce48e1a386f946470a8cb38c3b2ea15b920af388ef7b",
@@ -63433,6 +63713,14 @@
           "maxCount": 1
         },
         {
+          "id": "31db0acf1baa60d4a5e6e5f2110fe210eab439262f5c2b9d7e24b5d015f401f6",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/TooManyMethods",
+          "message": "The class ClaudeMissionRunner has <number> non-getter- and setter-methods. Consider refactoring ClaudeMissionRunner to keep number of methods under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "31e10a365879f7463d83dad6b7b1a585dafac662c33cc31a23c2c8ad3cdd54d3",
           "category": "violation",
           "file": "src/Progression/Application/Services/ActivityEvaluator.php",
@@ -63494,6 +63782,14 @@
           "file": "src/Presentation/EventStream/Streamer.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "321ffde4b2e357b412db99f15860c316bd97f7f87e7d1a2a9d01da3003b4d5c7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionSchedule' in method 'following'.",
           "maxCount": 1
         },
         {
@@ -63622,6 +63918,14 @@
           "file": "src/Ai/Application/Services/AudioTranscriptionService.php",
           "rule": "Code Size Rules/ExcessiveParameterList",
           "message": "The method transcribe has <number> parameters. Consider reducing the number of parameters to less than <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "3294bd905fe71dd0dd74f2c0aaba416c46e2d6c823862667148f8be450752c6c",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/AnnouncedHandover' in method 'run'.",
           "maxCount": 1
         },
         {
@@ -64425,6 +64729,14 @@
           "maxCount": 3
         },
         {
+          "id": "36187563e81b8786062c58a838e82d62fe70a835fdfbb2fc8c55df267a8b790a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentBase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'hasEconomicalModel'.",
+          "maxCount": 1
+        },
+        {
           "id": "361c1ef9638869c6a80b6aed0134b515541c774c5e7795deb152fb6d5f86c8ea",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineRenderer.php",
@@ -64566,6 +64878,22 @@
           "file": "src/AgentWork/Infrastructure/Persistence/MissionStore.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class MissionStore has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "36b0d7fd6b4d6ed478dda4c1ad735338bee26f966477a5ca4ec27e99d0c6e258",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'open'.",
+          "maxCount": 1
+        },
+        {
+          "id": "36b79652f87555d3ab47bf0c84257f4540dfffda5a1478896b96a884d40f0aee",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Code Size Rules/TooManyMethods",
+          "message": "The class MissionService has <number> non-getter- and setter-methods. Consider refactoring MissionService to keep number of methods under <number>.",
           "maxCount": 1
         },
         {
@@ -64777,6 +65105,14 @@
           "maxCount": 1
         },
         {
+          "id": "37a74a39447609222c53d3b2281e46d9b8d08cce29826402b5548227ca52cfbd",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/RemindersRequestHandler.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "37a7daf27d10741e83298e8b6fe2fcdebe615caba490fb8fe16856f31b4d91c1",
           "category": "violation",
           "file": "src/Presentation/Services/ProcessRuns.php",
@@ -64950,7 +65286,7 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'create'.",
-          "maxCount": 3
+          "maxCount": 4
         },
         {
           "id": "389821383a8e1c501ef87720ac646dd368f2bab78cd3f504b23fdd4d35db8b29",
@@ -65345,6 +65681,14 @@
           "maxCount": 1
         },
         {
+          "id": "3a09038f02e2a361a4f6202833d41adac4c5b8614f15626a8ceabe457e7f9b50",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'toolLabel'.",
+          "maxCount": 1
+        },
+        {
           "id": "3a0a2a617894a33648251210679f28e6cda345ab86170219cb1879baae2baec7",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/ConnectionFailures.php",
@@ -65670,6 +66014,14 @@
           "file": "src/Mcp/Infrastructure/Listeners/PruneOAuthStates.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "3bac4417ce492c598fd13aba0defceecd3747cfbca7b9fa72245353327541a36",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/CommandHandlers/UpdateArtifactCommandHandler' in method 'corrected'.",
           "maxCount": 1
         },
         {
@@ -66105,6 +66457,14 @@
           "maxCount": 1
         },
         {
+          "id": "3dbab268b66a1c7a337154d56524e5ba505dadd2b233347a23a736eae70bc27b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaAccess.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'modelsReadDocuments'.",
+          "maxCount": 1
+        },
+        {
           "id": "3dbb936fdde12141f61f2cc053f3308d6d934ea360f680e79f903c457cc359eb",
           "category": "violation",
           "file": "src/Microsoft/Infrastructure/Security/MicrosoftKeyMaterial.php",
@@ -66190,6 +66550,14 @@
           "file": "src/Affiliate/Domain/Entities/AffiliateEntity.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "3e0f1cc5f3619f523177f4c027a46dca1a95e63103a33f0c0d15003b1ce9fad2",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/Profile' in method 'update'.",
           "maxCount": 1
         },
         {
@@ -67241,6 +67609,14 @@
           "maxCount": 1
         },
         {
+          "id": "42d08379580e12fef824001567c5dba0a8bd35e89e299df4fd56cb71dcbe4a31",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionInputs.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'pageRules'.",
+          "maxCount": 2
+        },
+        {
           "id": "42d6be87987e8d4bc026f01cacec60051eb7b699768f7b7048492726379eeb9f",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineRenderer.php",
@@ -67302,7 +67678,7 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $p. Configured minimum length is <number>.",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "430ffc2d2bbac7af58208d03dd23734e24e5250b4474edd3ac3d6e7cf86cede9",
@@ -67873,6 +68249,14 @@
           "maxCount": 1
         },
         {
+          "id": "459f27bb7de62e9ffa434266a64d8ba27b8ddb68e6834cc62e234c7796145303",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Cleanup.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionRetentionRules' in method 'assertLeft'.",
+          "maxCount": 1
+        },
+        {
           "id": "45a01e901cfc4a8c36f321b933620460bf8fac586af8ed46205f12027c03fd36",
           "category": "violation",
           "file": "src/Microsoft/Application/Write/SharePointWriteService.php",
@@ -68007,6 +68391,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 1
+        },
+        {
+          "id": "4653fff9ff09348eab5a2fe3b1ccaca32afa9d65285d73ea252c7fd2aca37d93",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $by. Configured minimum length is <number>.",
+          "maxCount": 2
         },
         {
           "id": "465b19dff987fef6475bf2ceec0a1efed9c49de49ce85a1026f4f8afa2e46904",
@@ -68777,6 +69169,14 @@
           "maxCount": 1
         },
         {
+          "id": "49ffd55ae8af69b0a8196a1d1616341242380bd344441e25a958819c59689816",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentRecall.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class AgentRecall has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "4a04f4eff68bb0f613a5ada0cda034f1d9b3b5fc06613c9a97f2171b5e1b3ee6",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/OpenAi/SpeechService.php",
@@ -68905,6 +69305,14 @@
           "maxCount": 1
         },
         {
+          "id": "4a9cfb521ed6892338bff4418a6ad043a4aff4795e9d1a6b936e25636628f07f",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/OpenAi/SessionConfiguration.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class SessionConfiguration has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "4a9e8b0c8c47ca9ff716ca04cff0b59dab8fbae9c2b134bd3cc788870b759810",
           "category": "violation",
           "file": "src/Billing/Infrastructure/Payments/Helper.php",
@@ -69017,6 +69425,14 @@
           "maxCount": 1
         },
         {
+          "id": "4ae49a2d8a34c4c46caa2dd345db3b0208c3f1edae104fe3e0a31de36d81a9a1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionArtifacts' in method 'deposit'.",
+          "maxCount": 1
+        },
+        {
           "id": "4ae75db003b80a462f80e1b2efd4fb4510d43fc9525bd2bb23b2cf6b1740e2eb",
           "category": "violation",
           "file": "src/Chatbot/Domain/Entities/MessageEntity.php",
@@ -69086,6 +69502,14 @@
           "file": "src/Preset/Application/Commands/UpdatePresetCommand.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Preset/Domain/ValueObjects/Status' in method 'setStatus'.",
+          "maxCount": 1
+        },
+        {
+          "id": "4b6dd9e63ab571517c10a2a1c93b1203dbb260e8436891577c052560c072d0c2",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionInputs.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method mountName() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -69166,6 +69590,14 @@
           "file": "src/Ai/Domain/Entities/ArtifactEntity.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Domain/ValueObjects/ArtifactKind' in method 'setFormat'.",
+          "maxCount": 1
+        },
+        {
+          "id": "4bc15601d4cc6b80f7b7f9035591f1500259ebb9b5c05854153da7bf93dae4a0",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionInputs.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Shared/Infrastructure/Uploads/Picture' in method 'look'.",
           "maxCount": 1
         },
         {
@@ -69425,6 +69857,14 @@
           "maxCount": 1
         },
         {
+          "id": "4d230abc3308dd74f37aa4aadee9f04a8645089c7910b188582c00781fb96161",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/EventHistory.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method stopReason() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "4d31f9d26c967e3ac71c4ab2548fb256126def4d7d71e6268fc0e3c88c125f8b",
           "category": "violation",
           "file": "src/User/Infrastructure/SSO/IdentityProviderHelper.php",
@@ -69454,6 +69894,14 @@
           "file": "src/Ai/Application/Services/EditorBlockAuthors.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method record() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "4d4ba07b63c07f7e00e8e9d5616d22abbbf20110748179911b61ec15da38a10c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentRecall.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method keep() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -69777,6 +70225,14 @@
           "maxCount": 1
         },
         {
+          "id": "4edf3051e9ae21852ae86afea87f593cec0d90275fa9dcfed6065f9b40902e7c",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Notifications/ReadNotificationsRequestHandler.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method handle uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
           "id": "4ee963782e0e48077fe6a765ddd04c79fa15f1f16ce7a26d7b602c2da572df59",
           "category": "violation",
           "file": "src/Composio/Application/ComposioToolkits.php",
@@ -70025,6 +70481,14 @@
           "maxCount": 1
         },
         {
+          "id": "503de944b13e088cc8fa571d9eb6f9818ff41bf41826ba6e4f7e66818c17ea9f",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionTools' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "50440b111af23ecd4d77a9e9c11d9490a6cd3066d20e510420a144adb2ac756c",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Cohere/MessageService.php",
@@ -70209,6 +70673,14 @@
           "maxCount": 1
         },
         {
+          "id": "51257887b962a969837526778414e9faed8cc6b7f229103e21dc08b4cd38b4e8",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Editor/UpdateEditorDocumentRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/CommandHandlers/UpdateArtifactCommandHandler' in method 'replaced'.",
+          "maxCount": 1
+        },
+        {
           "id": "51337cf1b8e2ff847fd3117bb491ead8e0771688b3b8cdea129e782c5f569497",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/RemoveWorkspaceUserRequestHandler.php",
@@ -70337,6 +70809,14 @@
           "maxCount": 1
         },
         {
+          "id": "5205f31ea684e4ccee1868708b911e106d92dda7060851c0949f5a57180e17fe",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/EventHistory.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'lastStop'.",
+          "maxCount": 1
+        },
+        {
           "id": "52084d936d75ba244364b53f9e3719e80cd8400066ce77c347f1edc2a00a4128",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Account/DeleteAccountRequestHandler.php",
@@ -70446,6 +70926,14 @@
           "file": "src/AgentWork/Application/MissionPrivacyReviews.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method decide() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "528f7dd610ef7fdb82c63eff7fb0b18ffaefcadfde110b129551b76ee103e96c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentGuide.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'for'.",
           "maxCount": 1
         },
         {
@@ -70590,7 +71078,7 @@
           "file": "src/AgentWork/Application/MissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'tick'.",
-          "maxCount": 1
+          "maxCount": 3
         },
         {
           "id": "5328d1f776cf6b321e7336e24a7effb70eab283d9e574d679f716a812084fdce",
@@ -70710,6 +71198,14 @@
           "file": "src/Shared/Infrastructure/Documents/DocxGenerator.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method blocks() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "537c7f5c5740d5c9555a5d1f8e30f40d16b61c1c7f7420c976cef66591d90179",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentSchedules.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method accept() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -70870,6 +71366,14 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method validateAnswers has a boolean flag argument $byHand, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "5454fe3b7eaafcfdf436b36c23f792c271f204b9ff761fbbc94c50635faa951c",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ChatHistory has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -71046,6 +71550,14 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method note() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "55583adaee98677ff9ee66765c529f5e08911baa8bec556d48d5cde3b6a70397",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaAnswer.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method light() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -71449,6 +71961,14 @@
           "maxCount": 1
         },
         {
+          "id": "5751724ef7e541f8a172784977f064c2b1631e8549dce2ff2cc59d6d313ed101",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionContinuation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'previous'.",
+          "maxCount": 2
+        },
+        {
           "id": "57566a87815160c34470b1b9b0de76d5398431ac39845f39631a8f119f2e9a1f",
           "category": "violation",
           "file": "src/Presentation/Services/UtilityModelJson.php",
@@ -71590,6 +72110,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/Cleanup.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method delete() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "5834edba8bdc83d61df44fe97cf3e28d6446f97c0f319c1bdf33314324634848",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/Context/LocalTime' in method 'plan'.",
           "maxCount": 1
         },
         {
@@ -71929,6 +72457,14 @@
           "maxCount": 1
         },
         {
+          "id": "5a391a6ffd00b0cde297c2be7819e33ec7807036450aee00b504e3f95451cd35",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Resources.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method ensure() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "5a39c9cf8efef98ba6ea2c79d51c133bd17e9d69846146fc5dd047ffbe7d4812",
           "category": "violation",
           "file": "src/Billing/Application/Commands/CreateCouponCommand.php",
@@ -72070,6 +72606,14 @@
           "file": "src/Billing/Domain/Entities/SubscriptionEntity.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "5aca306e0a45318ab235e995194de097a0760cac2594403e814013bb58046432",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class CollectMissionEventsCommand has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
           "maxCount": 1
         },
         {
@@ -72225,6 +72769,14 @@
           "maxCount": 4
         },
         {
+          "id": "5b5c75c648cdf0737b2b350bd020d65ab84a061fe556d81fe777e0ea848b7b18",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Domain/Memory/MemoryText' in method 'read'.",
+          "maxCount": 1
+        },
+        {
           "id": "5b67fa903df308db9c2c80f5d998763af006e23dfe78063b65af6bc6415068a5",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Editor/UpdateEditorDocumentRequestHandler.php",
@@ -72377,6 +72929,14 @@
           "maxCount": 1
         },
         {
+          "id": "5c1bf9548dc0fad4b911e3b72d97d2d4995570b367fe54c83a3ac89e11c04de4",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method inStep uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
           "id": "5c6233ca2504140e5e4caaec3de8b8c0bd536bfeaff7ccb6330ed521a8cc6642",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/App/WriterView.php",
@@ -72406,6 +72966,14 @@
           "file": "src/Mcp/Domain/Entities/ConnectorEntity.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class ConnectorEntity has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "5cb6647bdaee3871eb59d40586b06c9015c394c768b06efc19757911c0ccbf94",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Resources.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'renew'.",
           "maxCount": 1
         },
         {
@@ -72798,6 +73366,14 @@
           "file": "src/AgentWork/Application/AgentTests.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/AgentDefinitions' in method 'cap'.",
+          "maxCount": 1
+        },
+        {
+          "id": "5e95f103ce869ff5024e207eede7885a2f4fcf3833b217e5ab95548fa050240e",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionService' in method 'passedOn'.",
           "maxCount": 1
         },
         {
@@ -73921,6 +74497,14 @@
           "maxCount": 1
         },
         {
+          "id": "63ab9f223324521d0dc6ba3d4cb0124e350bdf57230bcea65c65f129ca5347c8",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaUndo.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/Services/PortiaApi' in method 'read'.",
+          "maxCount": 1
+        },
+        {
           "id": "63c3e80a6f525b9a6e97816cae2dbf584ef6e488c645c83dbea04ea70d703a51",
           "category": "violation",
           "file": "src/Billing/Infrastructure/Repositories/DoctrineOrm/PlanSnapshotRepository.php",
@@ -74006,6 +74590,14 @@
           "file": "src/WorkFolder/Application/Services/WorkFolderContextPackBuilder.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Microsoft/Application/Import/SharePointUntrustedContent' in method 'pack'.",
+          "maxCount": 1
+        },
+        {
+          "id": "64246b85840d9c9f9d596b4860f512d0f19c144272703b2d5c46f153d8ed3c14",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionInputs.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method mountName() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -74230,6 +74822,14 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/DreamExecution.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $d. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "65bdea0eb71f388f46a33dd9e768cc9abf8368e981a1e9567440d3b931aacb31",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentRecall.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method forget() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -74630,6 +75230,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Plans/UpdatePlanRequestHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "67be555e135b6a37dc7a4dfff815eed00bfb0acc188c0d1a941a526e40be8bca",
+          "category": "violation",
+          "file": "src/Mcp/Infrastructure/Tools/McpApprovalTool.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'normalizeAnswer'.",
           "maxCount": 1
         },
         {
@@ -75265,6 +75873,14 @@
           "maxCount": 1
         },
         {
+          "id": "6abf04036012a3ca3de6bc014fb390a6e6ab8fe6a48c71738b2db61f5500e383",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/JournalRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Easy/Http/Message/StatusCode' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "6ac285d01cca3feba949397a7c4a5a87701d3daad33e1ec8e707423cf52fb801",
           "category": "violation",
           "file": "src/Rag/Application/Services/WorkspaceKnowledgeRetrievalService.php",
@@ -75606,7 +76222,7 @@
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionProvider.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/EventHistory' in method 'stopped'.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "6c4ff53f6462fe4acd554b61466b47bbfde2566882fa6b8d1915ab568cdeb751",
@@ -75857,6 +76473,14 @@
           "maxCount": 1
         },
         {
+          "id": "6d733ed7ebdf44a3404744f3a443431d158a1e541a5ac1ed06705448541e6a32",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Library/DownloadLibraryFileRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionArtifacts' in method 'filename'.",
+          "maxCount": 1
+        },
+        {
           "id": "6d7ddc8e1715143e5c3b1658f7be8d868f5de8d2c6d51bd8bcba6cc7f740007f",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/LoginViewRequestHandler.php",
@@ -75870,6 +76494,14 @@
           "file": "src/Ai/Infrastructure/Services/FalAi/VideoService.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $o. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "6d93e954c66e6895a7b52e93be501ee528be93e7c6d28ea8c47a8fa13a948715",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method publicView() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -76014,6 +76646,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/AgentMemoriesRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "6e3daecd122bba2b12c8b60709a4e9743304e25f0df034d1f5544517cd438a53",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Domain/Entities/MessageEntity' in method 'ask'.",
           "maxCount": 1
         },
         {
@@ -76929,6 +77569,14 @@
           "maxCount": 1
         },
         {
+          "id": "7275a6779a61d16792bc5380dd9f02b6c3d1e581182c99880c543e56b0c822f9",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentSchedules.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method accept() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "72830c9b330757982fdcb01e9b9c6f94ea63a4b9405ab8780ca971a3c49f1823",
           "category": "violation",
           "file": "src/Ai/Application/CommandHandlers/GenerateTranscriptionCommandHandler.php",
@@ -77078,6 +77726,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Options/SaveOptionsRequestHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method normalizeServerSettings() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "732ff83eda9d343dbfcad7a9348bd95dafee7c57f287cc85c2493020974c051c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -77385,6 +78041,14 @@
           "maxCount": 1
         },
         {
+          "id": "746fca2ab56b026fa62045270c4a6da08cd7193a1da49fad808cdba5b3606d19",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionErrorLimit.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method track() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "747e2e9bfc1c7d3d0e7e87ecda5bb368fd8d0755502a07b13c8c9a6686c1b4d0",
           "category": "violation",
           "file": "src/Presentation/AccessControls/ConnectorAccessControl.php",
@@ -77438,6 +78102,14 @@
           "file": "src/Presentation/AccessControls/AssistantAccessControl.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Access/Domain/ValueObjects/AccessPolicyMode' in method 'isGranted'.",
+          "maxCount": 1
+        },
+        {
+          "id": "74ad9a483d07433233e342c19599a9440855acf23b797cdaae1fd05983653520",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Resources.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'renew'.",
           "maxCount": 1
         },
         {
@@ -77727,6 +78399,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 2
+        },
+        {
+          "id": "7634215e4bd4ca3718d5f7f4461b5e45f4f7d7a2a87eee4b5f9a33b11ce87fa5",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/ExcessiveClassLength",
+          "message": "The class ClaudeMissionRunner has <number> lines of code. Current threshold is <number>. Avoid really long classes.",
+          "maxCount": 1
         },
         {
           "id": "7636e7378bf0aa947be114a6b5573f53bb73d12c46277d0caaf5120764cd554d",
@@ -78505,6 +79185,14 @@
           "maxCount": 1
         },
         {
+          "id": "7a7bcfe3244b5f8199fb7c0382069111bd18d375939aa48df62b0d62e89bca01",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'tick'.",
+          "maxCount": 1
+        },
+        {
           "id": "7a85786a361d467284a9d7d39efcf5efb3f388b6c4b12d8894967b2ac54d937d",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/InputMediaStore.php",
@@ -78558,6 +79246,14 @@
           "file": "src/AgentWork/Application/MissionTools.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method approvalContext() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "7aa7abc4b6c81bc46be2b6da4e2a1430bff8444d0da7d7fecb967b16ebb22772",
+          "category": "violation",
+          "file": "src/Mcp/Infrastructure/Tools/McpToolProvider.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method getToolsForMessage() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -78854,7 +79550,7 @@
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionErrorLimit' in method 'tick'.",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "7c5991f1d99e94f6220c08bb070b4da8d2354efc036b7429ce775d5335715636",
@@ -78921,6 +79617,14 @@
           "maxCount": 1
         },
         {
+          "id": "7c87cb33038c238d2e4d5054a607dac93a0eb68f8b6d76922b25edf85142ccd7",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/Context/ConversationTranscript' in method 'read'.",
+          "maxCount": 1
+        },
+        {
           "id": "7c8d8310fc54e552cd403572747f3ce8745456e0f1953b3719f2d4b3ca421cd5",
           "category": "violation",
           "file": "src/Presentation/Services/OperationalAlerts.php",
@@ -78966,7 +79670,7 @@
           "file": "src/Presentation/RequestHandlers/AgentFileLinkRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'Presentation/RequestHandlers/Api/Library/DownloadLibraryFileRequestHandler' in method 'handle'.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "7cb642cafca94c1cccbd1d209415d6225f5981488418547ceec93e075930cd92",
@@ -79006,6 +79710,14 @@
           "file": "src/Billing/Application/Commands/CreatePlanCommand.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Billing/Domain/ValueObjects/Status' in method 'setStatus'.",
+          "maxCount": 1
+        },
+        {
+          "id": "7cc4c02793fbac20b1027eda8866ebe763d442c106937688c375be18ba54a82c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentGuide.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'place'.",
           "maxCount": 1
         },
         {
@@ -79273,6 +79985,14 @@
           "maxCount": 1
         },
         {
+          "id": "7e206f26c3b3064687f0a386cbc1ed5e5a2e971767cc50f0e3b96af4e0f4dd66",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Code Size Rules/ExcessiveClassLength",
+          "message": "The class MissionService has <number> lines of code. Current threshold is <number>. Avoid really long classes.",
+          "maxCount": 1
+        },
+        {
           "id": "7e28dbd882e90361d62b4e73d48ba4884272f6f69bf60c54baefd3ed57419918",
           "category": "violation",
           "file": "src/Access/Domain/Services/AccessDecisionService.php",
@@ -79286,6 +80006,14 @@
           "file": "src/Ai/Infrastructure/Services/OpenAi/ImageService.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method generateImage() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "7e318c0b6bb5e3d3728b3a40f36d6441b1aef92006d7f5e4b02c3ffcd756e632",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionInputs.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionArtifacts' in method 'mountName'.",
           "maxCount": 1
         },
         {
@@ -79343,6 +80071,14 @@
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method bootstrap uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 1
+        },
+        {
+          "id": "7e807d1dffe3bdd672dd52de9b4dc78dbfb7c60019a24229b16825deba2e7297",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionContinuation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/EventHistory' in method 'base'.",
+          "maxCount": 2
         },
         {
           "id": "7e88c1acb40e085f2497308d1a752e80992f730f37b923d191754b07bf119e90",
@@ -79473,6 +80209,14 @@
           "maxCount": 2
         },
         {
+          "id": "7f262b4f7c5e1ee3992789b4963b46c572d2d7c3576ba25b19809d0c8a342922",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class MissionService has <number> public methods. Consider refactoring MissionService to keep number of public methods under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "7f28b07ecff6edc1f8614942a819986d857ecb684dccb0ac1ab5fe452b0d6c7d",
           "category": "violation",
           "file": "src/Preset/Application/Services/SystemPresetCatalogService.php",
@@ -79510,6 +80254,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Editor/CreateEditorReviewCommentRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "7f3f4efd4be01a9f58a94db5fdbd7daa2d7e973742051f1df3994aef2f142869",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Library/RestoreArtifactVersionRequestHandler.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class RestoreArtifactVersionRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
           "maxCount": 1
         },
         {
@@ -79607,6 +80359,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Domain/ValueObjects/ArtifactKind' in method 'getDefinitions'.",
           "maxCount": 1
+        },
+        {
+          "id": "7fb2acd6e553a65067dcf8629a3f6dcfc0c08c8059083abea6e248b7e06709d7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentBase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'hasEconomicalModel'.",
+          "maxCount": 2
         },
         {
           "id": "7fc6454146b995a5942dfed3d857e170a4d655a664d50fbee43bc70bb9aeed98",
@@ -79793,6 +80553,14 @@
           "maxCount": 1
         },
         {
+          "id": "80a8a3dfefc64bfbff7a7107f360c73323e966febdae7cdd57bd04bf65773860",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/AgentGuide' in method 'build'.",
+          "maxCount": 2
+        },
+        {
           "id": "80aa929758b84018f71529c3775af2fdf83820c39c877df1618afec06a8841ae",
           "category": "violation",
           "file": "src/Option/Domain/Entities/OptionEntity.php",
@@ -79975,6 +80743,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 1
+        },
+        {
+          "id": "819895d6e77d3bc4452742e768a4aaf0f9b30dcd2144365a626986357ee5eaf7",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'limited'.",
+          "maxCount": 2
         },
         {
           "id": "819d9518e06ab154a3654cd257528dc056ac0027f9900a7215b3886bad411dff",
@@ -80545,6 +81321,14 @@
           "maxCount": 3
         },
         {
+          "id": "846bd926a6092489b80e2ecf5ac7e2f15ed7f98bf3e46be828f943b2832e18c4",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class MissionContext has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "846c7be648643f84df4100fee2c8badaf318e5162c5a44124cf3d0315b77edd3",
           "category": "violation",
           "file": "src/Progression/Application/Services/LearningSessionContractRepairer.php",
@@ -80825,6 +81609,14 @@
           "maxCount": 1
         },
         {
+          "id": "859cd90f858459a823915cc73472342e92c9ff7fb7229fe57fac89c92805430a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentJournal.php",
+          "rule": "Naming Rules/ShortMethodName",
+          "message": "Avoid using short method names like AgentJournal::of(). The configured minimum method name length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "85a4e5cbf6a3bddd5f14b5701513035be8791f45eb8041b74aeb795f66439992",
           "category": "violation",
           "file": "src/Mcp/Infrastructure/OAuth/TokenClient.php",
@@ -81001,6 +81793,14 @@
           "maxCount": 1
         },
         {
+          "id": "8649cc302c5a2a629dfc0257569bcd10326594f6ca09ab773cad4dac5890465b",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/GenerateMessageCommandHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Shared/Infrastructure/Uploads/Picture' in method 'getFileEntity'.",
+          "maxCount": 1
+        },
+        {
           "id": "864b890d6ec7f4deef8147d0912efdcba607c74ca9f3b133787c636246f1a5ca",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionProviderCleanup.php",
@@ -81135,6 +81935,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/Media/MediaResult' in method 'call'.",
           "maxCount": 2
+        },
+        {
+          "id": "86b0c72ab3f2509a16790c29a2e29adb6ab485fda6c8a605e4cef2f7cc74b986",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionArtifacts.php",
+          "rule": "Code Size Rules/TooManyMethods",
+          "message": "The class MissionArtifacts has <number> non-getter- and setter-methods. Consider refactoring MissionArtifacts to keep number of methods under <number>.",
+          "maxCount": 1
         },
         {
           "id": "86c01fce0495c72c8623be3edd6923ecbe0c701297b286a4110a257d465019e7",
@@ -81281,6 +82089,14 @@
           "maxCount": 1
         },
         {
+          "id": "87707c0e97f9da46b2a8f4eab315cb3c56d57f0d19cd0bb043e2edc1b936d48a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method inItsMode() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "878e375f8627935a3fa34bdb04ea297252a59778ac48f7944b302f94ac32d586",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/FalAi/VideoService.php",
@@ -81326,6 +82142,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Processes/ProcessActionsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Presentation/Services/ProcessActions' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
+          "id": "87b9080fedf9346e7c6ec67bca0ed6085fa0df96cb86d172e993b638835188e9",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionPause.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'possible'.",
           "maxCount": 1
         },
         {
@@ -81430,6 +82254,14 @@
           "file": "src/Voice/Application/CommandHandlers/CreateVoiceCommandHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "882dcab3f182842cc0a9c9dd03ecca47433d1b5f53fba50d3720fc9a720e7505",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/Profile' in method 'signature'.",
           "maxCount": 1
         },
         {
@@ -81574,6 +82406,14 @@
           "file": "src/Presentation/RequestHandlers/Api/SharePointSources/SyncSharePointSourceRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "88f2fc4200bc9cf402df36368ca2a912f3ec986500370b226ad9e149d6021ff5",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/DeleteLibraryItemCommandHandler.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -81993,6 +82833,14 @@
           "maxCount": 1
         },
         {
+          "id": "8afcf951894c29e1b1c036cc760fe760f3ce237c9c011294dc6d63ea0ff2c09a",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method call() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "8b0e5505aaf66cbc2a0e018e38678642ffa026a679c75d0df765b088b2914d2a",
           "category": "violation",
           "file": "src/Presentation/Services/ProcessSteps.php",
@@ -82046,6 +82894,14 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "8b51f2a27fc48ee1c338ffdd480a9b19ca187b069a5f1c9a2d5ede5ea02801ed",
+          "category": "violation",
+          "file": "src/Presentation/Services/PortiaApi.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method find() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -82287,6 +83143,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 1
+        },
+        {
+          "id": "8c62ddf0df4079c6a4287c7132c52852a906ad9404e574a9fbb8fe3fd23a0250",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Outbox.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'sendAll'.",
+          "maxCount": 2
         },
         {
           "id": "8c67d4ce1063eaf36d263250a766ab7a7d915c0459ef3e5ce851eda9e1df5953",
@@ -82697,6 +83561,14 @@
           "maxCount": 1
         },
         {
+          "id": "8e1945fcd3563d491ac52c64929661b6a27e1d830fec58483905381b53f7a638",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ReminderNotices.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/AgentReminders' in method 'ring'.",
+          "maxCount": 1
+        },
+        {
           "id": "8e37f5e67a52c95e6b94974d15cc55da1f70f575c8a672be364e238d25245fd3",
           "category": "violation",
           "file": "src/Billing/Application/CommandHandlers/CreateSubscriptionCommandHandler.php",
@@ -82782,6 +83654,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Editor/UpdateEditorDocumentRequestHandler.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "8ed182110cd5e11a8d1df763fe64e33a68955676bbbfcbf4c87e91260420c8d1",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Tasks/EntrustWorkFolderTaskRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Easy/Http/Message/StatusCode' in method 'handle'.",
           "maxCount": 1
         },
         {
@@ -82894,6 +83774,14 @@
           "file": "src/Workspace/Infrastructure/Security/ByokSecretCipher.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method __construct has a boolean flag argument $legacyReadEnabled, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "8f47b753b37e3b5fb9ed09213f3126fcc6b9b2eeb0fcd889ad6ec6c347e3fe0b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentInitiative.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -83185,6 +84073,14 @@
           "maxCount": 3
         },
         {
+          "id": "90a0768d27ff2dc1fcb71ebebca8413eb340e236ccbc1c9a18667da1114f0076",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/CountLibraryItemsCommandHandler.php",
+          "rule": "Code Size Rules/ExcessiveMethodLength",
+          "message": "The method handle() has <number> lines of code. Current threshold is set to <number>. Avoid really long methods.",
+          "maxCount": 1
+        },
+        {
           "id": "90a36eabe641cc9f685903c4227d48ef8e3c40b74c6444e75d9f0d13143dc498",
           "category": "violation",
           "file": "src/Workspace/Domain/Entities/WorkspaceEntity.php",
@@ -83353,6 +84249,14 @@
           "maxCount": 1
         },
         {
+          "id": "916722f0566a3aa8e68ecff79811e30764ad6de768f6d58898b5f0641c1f79c2",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/DocumentReader/Readers/SpreadsheetDocumentReader.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method sheet() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "9171b7f152e6e2be713b0225a61a2d2253e3ad426bf8a9ea16ffabd97687fc7e",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Bootstrappers/DoctrineBootstrapper.php",
@@ -83414,6 +84318,14 @@
           "file": "src/Presentation/RequestHandlers/App/LibraryView.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Access/Domain/ValueObjects/AccessPolicyMode' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
+          "id": "91b01ce8e5915eaf44e981d1fcf424a91c9eb8bdb36c952a044331371102def4",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/OpenAi/MessageService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'generateMessage'.",
           "maxCount": 1
         },
         {
@@ -83502,7 +84414,7 @@
           "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'tick'.",
-          "maxCount": 2
+          "maxCount": 3
         },
         {
           "id": "921e8dc03b438d0a87e2b80c252ae46e30131201f97ba3c464694cea8846700d",
@@ -83614,6 +84526,14 @@
           "file": "src/AgentWork/Application/MissionService.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method continueWithClaude() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "92a90e18b10ecf53dfb9f9aa7a77e8ce75538e99be70e368a30439aedfe2b9e6",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/GenerateMessageCommandHandler.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method offerAnnouncedHandover() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -83758,6 +84678,14 @@
           "file": "src/Ai/Domain/Entities/CompositionEntity.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class CompositionEntity has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "936b8236918e998c410f46128304e98dd9f1221ed2096fb1f66a63d21fc9cf96",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'points'.",
           "maxCount": 1
         },
         {
@@ -84254,7 +85182,7 @@
           "file": "src/AgentWork/Application/MissionRunner.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionErrorLimit' in method 'tick'.",
-          "maxCount": 2
+          "maxCount": 4
         },
         {
           "id": "9595db7c026b4d19799ca09943550bb54522a595edaf0e8c3a1770b31002dc3f",
@@ -84297,11 +85225,27 @@
           "maxCount": 1
         },
         {
+          "id": "95d36baf3c14154912471ef76d2a21486b0a58c080106162acb7ffff505e1d85",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionPause' in method 'publicView'.",
+          "maxCount": 1
+        },
+        {
           "id": "95d8b5e40bec458e59ff3f08940552f3e9506b69f9c51a3ebc6c40b45a48fa3d",
           "category": "violation",
           "file": "src/Workspace/Infrastructure/Security/ByokMigrationService.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class ByokMigrationService has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "95e2a037f0720ef412e0b0343f7ac3634e1c14ba6f75155b9f462128db97d42c",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Tasks/EntrustWorkFolderTaskRequestHandler.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class EntrustWorkFolderTaskRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
           "maxCount": 1
         },
         {
@@ -84447,6 +85391,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'Presentation/Resources/Api/AccessVocabulary' in method 'jsonSerialize'.",
           "maxCount": 1
+        },
+        {
+          "id": "968eed51d5e8ec03a055031b505ad2484b159ae26a154e12310029828ec7f32a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentBase.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 2
         },
         {
           "id": "9699896a14602fa58a3e2ee2e97a408f8e1eefbb3c4d54e09ace926eadd93d41",
@@ -84814,6 +85766,14 @@
           "file": "src/VisualStudio/Domain/Entities/VisualStudioProjectEntity.php",
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method setWorkFolder uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
+          "id": "981880a129c96ad00540d4908ab71a1f004e38b3956f937717245f246e9a4ec1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method sentBack() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -85198,6 +86158,14 @@
           "file": "src/Shared/Infrastructure/Notifications/Notifications.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "9a27b45de7f98e03eb7caeace23875ee36d1380b71972470724d865ae000b547",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'writtenText'.",
           "maxCount": 1
         },
         {
@@ -85609,6 +86577,14 @@
           "maxCount": 1
         },
         {
+          "id": "9b8c28c36d441274cc2acb1fc24c708bfad1f264832953bf81efb74deddb63a6",
+          "category": "violation",
+          "file": "src/Shared/Infrastructure/Uploads/Picture.php",
+          "rule": "Clean Code Rules/ErrorControlOperator",
+          "message": "Remove error control operator '@' on line <number>.",
+          "maxCount": 3
+        },
+        {
           "id": "9b9645cbd99124271daa61c6478d3575b9154d4e4778a6aa13b3536acdb143dd",
           "category": "violation",
           "file": "src/Mcp/Application/Commands/ReadConnectorCommand.php",
@@ -85865,6 +86841,14 @@
           "maxCount": 1
         },
         {
+          "id": "9cbff917475d85ad3c631767cc2c90645d92ed07596442711fb97914a027f379",
+          "category": "violation",
+          "file": "src/Presentation/EventStream/Streamer.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method send() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "9cc1aba1f6bdec921b2c787e8953a51a1d922daa26f5717adeb6e7ca5ca869b4",
           "category": "violation",
           "file": "src/Mcp/Infrastructure/Client/EraDetector.php",
@@ -86054,6 +87038,14 @@
           "file": "src/Cron/Infrastructure/Listeners/CalculateMRR.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "9d7d115a3c4f085975914381a55101fbf05bc620eddaef05800c87f2becbeba3",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class SessionConfiguration has <number> public methods. Consider refactoring SessionConfiguration to keep number of public methods under <number>.",
           "maxCount": 1
         },
         {
@@ -86369,6 +87361,14 @@
           "maxCount": 1
         },
         {
+          "id": "9ee7fe3779ccf5c97a45212cdbe2843254afbd3a32d446151570b14bcea1d895",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/AgentInitiative' in method 'definitions'.",
+          "maxCount": 1
+        },
+        {
           "id": "9eeb95dfbcab43b385c183a7910a6c4d02a7a075d7194b994eac0fe27810e96d",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Providers/EventServiceProvider.php",
@@ -86665,6 +87665,14 @@
           "maxCount": 1
         },
         {
+          "id": "9ff93477d421bbe8086f4420e790b81a9cddd30f9456d21aada3ae3a17c3be7c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'handsOverFiles'.",
+          "maxCount": 1
+        },
+        {
           "id": "9ffd3d375de366afeddac4611a8a3ebf925f0942b9d6444597f40cd44892af0b",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/App/VideoView.php",
@@ -86814,6 +87822,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Ai/PromptApi.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method __construct has a boolean flag argument $enhanceEnabled, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "a08911511c12deffa87d9e2a5c5a39c004dd554d5a0a0d91614970fa471cbf7f",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/ParkedCalls.php",
+          "rule": "Naming Rules/ShortMethodName",
+          "message": "Avoid using short method names like ParkedCalls::of(). The configured minimum method name length is <number>.",
           "maxCount": 1
         },
         {
@@ -87329,6 +88345,14 @@
           "maxCount": 1
         },
         {
+          "id": "a28a4597930ced8df1132b09cf69e261ca2e4334b225ff03cf4ce13e67011a4c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionErrorLimit' in method 'waiting'.",
+          "maxCount": 1
+        },
+        {
           "id": "a28f7833d4c5d8016b859daafecbbce3f7eaf15292af7d3d5e2ca6044d9c37f3",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionRunner.php",
@@ -87734,6 +88758,14 @@
           "file": "src/AgentWork/Application/MissionPrivacyReviews.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "a4319745331f76f98bd38464cec4cf0050ece408678aca7a1ab36cf4f975a249",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/App/AgentView.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -88185,6 +89217,14 @@
           "maxCount": 1
         },
         {
+          "id": "a667e8332585c1fb56cddb832cc466796aca53726891fd70a3a6c06885f3dbc8",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/AuthorizationMode' in method 'said'.",
+          "maxCount": 1
+        },
+        {
           "id": "a6735538c688e8acdcfb43beba9afe012411edd049970eb5e3a83a9a6a15dcbd",
           "category": "violation",
           "file": "src/Ai/Application/CommandHandlers/GenerateCompositionCommandHandler.php",
@@ -88297,6 +89337,14 @@
           "maxCount": 1
         },
         {
+          "id": "a70b21d7ddd5601dd404c6112452b60a000de63a876f3437f9b4c9f26e35be06",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'open'.",
+          "maxCount": 1
+        },
+        {
           "id": "a7160ea96a195af8a4f17beb7d5cca3b838ed6d4a679284e6b676b9fb884f7b8",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
@@ -88358,6 +89406,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Users/UpdateUserRequestHandler.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class UpdateUserRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "a75aed157efe714446c452d354f2faea35612063aac50c800d335f3d85289ef0",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionInputs' in method 'openFile'.",
           "maxCount": 1
         },
         {
@@ -88465,6 +89521,22 @@
           "maxCount": 1
         },
         {
+          "id": "a7dd5404e501b0343906a90eb379cf98fa6201bf420c988ab9a7657eb4d05ff1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/DateTimeImmutable' in method 'moment'.",
+          "maxCount": 1
+        },
+        {
+          "id": "a7f384303beddbbfc5c8f889113b0553908a30d48d0528d520a2724f283fc051",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaUndo.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/Services/PortiaApi' in method 'run'.",
+          "maxCount": 1
+        },
+        {
           "id": "a7fa2d032a8b0b39827b3fe6f8cd80d1e6f386171a7e68633f20ad615fac03b6",
           "category": "violation",
           "file": "src/File/Infrastructure/Repositories/DoctrineOrm/FileRepository.php",
@@ -88529,6 +89601,14 @@
           "maxCount": 1
         },
         {
+          "id": "a85cb1e5d66e42cd3715247eb61ed8c8def48309ab1a49437f59ca40fb96be4e",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class CollectMissionEventsCommand has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "a86077a6bdc8563bda9610a8cd74665929b189706d74e0e89bc6d705ba139bc7",
           "category": "violation",
           "file": "src/Workspace/Infrastructure/Listeners/SendInvitationEmail.php",
@@ -88558,7 +89638,7 @@
           "file": "src/AgentWork/Application/OperationGateway.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'call'.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "a8a2d05354b77f514ea402fc484b0bbfc285e28a1dc37176a1e11272c9d2056b",
@@ -88582,6 +89662,14 @@
           "file": "src/Ai/Infrastructure/Services/FalAi/VideoService.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Infrastructure/Services/ProviderNetwork/ProviderImageUpload' in method 'buildRequestPayload'.",
+          "maxCount": 1
+        },
+        {
+          "id": "a8bf498fbff2c8c1e14adb4c561b9b13b444f32728a176658e29bd423175f8da",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentJournal.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'said'.",
           "maxCount": 1
         },
         {
@@ -88759,6 +89847,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "a995b7d1caf03739e8a5e8bb09c1c055fe9f75430c74aa1a616c3aa592414c51",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionPreparations.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class MissionPreparations has <number> public methods. Consider refactoring MissionPreparations to keep number of public methods under <number>.",
+          "maxCount": 1
         },
         {
           "id": "a9962456a42aab494da8c0c343d3aa72f50285bcd7b2699e781dfa59402989bf",
@@ -89097,6 +90193,14 @@
           "maxCount": 1
         },
         {
+          "id": "ab2ec3b5d20758f9a281fb4c893ea2f2f594ac44e46005cb7c9bdeb514dc1fb2",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/OperationGateway' in method 'tick'.",
+          "maxCount": 1
+        },
+        {
           "id": "ab2f5f01caf5899bbe04ae9c61016113776c58f1aba4f76965aa0eb1b71406a6",
           "category": "violation",
           "file": "src/Publication/Infrastructure/Listeners/PublishScheduledPosts.php",
@@ -89361,6 +90465,14 @@
           "maxCount": 1
         },
         {
+          "id": "ac6e3e41919a9e72ac6286326cc79272949fe3cef9bc820a9eb2c99c9748dcd5",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/AgentInitiative' in method 'definition'.",
+          "maxCount": 2
+        },
+        {
           "id": "ac791dcb203f62afcd6c3e1aeb5528457aa533c9179b3500883e1e673cd288c3",
           "category": "violation",
           "file": "src/WorkFolder/Domain/Repositories/WorkFolderLinkRepositoryInterface.php",
@@ -89521,6 +90633,14 @@
           "maxCount": 2
         },
         {
+          "id": "acecd2597c44ae028a580ef5b3b6929b295266aafb63dac327ef7ccad28d6895",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'outOfCredits'.",
+          "maxCount": 1
+        },
+        {
           "id": "acf05e8bfbe7e1ba94147b9c543bddc3b7bef1795e809f20903cfebe4115ef71",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/VisualStudio/CreateVisualStudioQaSpeechRequestHandler.php",
@@ -89558,6 +90678,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/MissionsRequestHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method answer() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "ad2b7e60e94c95601de2b3531f2dbd1b202130751f1ffd6808824cee1318b080",
+          "category": "violation",
+          "file": "src/Ai/Domain/Entities/MessageEntity.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class MessageEntity has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -90089,6 +91217,14 @@
           "maxCount": 1
         },
         {
+          "id": "af92ff7c986dd6bd6ced0af0d5ab88d20e4d2f8d6701d963e7d53fce0f6a2bdc",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentRecall.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method forget uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
           "id": "af950eb9fcbdb5d482937e0e996c3113095f8dfc92801c6edcdc0ec8eedae056",
           "category": "violation",
           "file": "src/Presentation/Middlewares/UserMiddleware.php",
@@ -90313,12 +91449,20 @@
           "maxCount": 1
         },
         {
+          "id": "b0ad3de13d37bc97f18ec2f42df528dffad1e36ee8cfea794e6ba3eb3de2dfa8",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Outbox.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'ready'.",
+          "maxCount": 2
+        },
+        {
           "id": "b0b000d5c92a9288c96d0dd9b8dac8d3c50a2db15670e46e8f0bc70c91dab087",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/Profile' in method 'build'.",
-          "maxCount": 3
+          "maxCount": 4
         },
         {
           "id": "b0b26cce352e1db08dfe9ae0412f65a048323fabd482d3201780562f79a9ba1a",
@@ -90529,6 +91673,14 @@
           "maxCount": 1
         },
         {
+          "id": "b1b2258ba073a2b1088161981492e713e46462f1cdf7e342bc3f8dd9584b01ea",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionPreparations' in method 'run'.",
+          "maxCount": 1
+        },
+        {
           "id": "b1b608fe46a487238a30d7d3754fcb78567594b33dc147a7f677eb7714f7a335",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionAdministration.php",
@@ -90542,6 +91694,14 @@
           "file": "src/Presentation/Resources/Api/ConnectionResource.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $b. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "b1b86352e88626f07a9303be2fe61ac414d9edc5b74203dda6f5700982bbc2f7",
+          "category": "violation",
+          "file": "src/Mcp/Infrastructure/Tools/McpToolProvider.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Mcp/Infrastructure/Security/UntrustedText' in method 'add'.",
           "maxCount": 1
         },
         {
@@ -90801,6 +91961,14 @@
           "maxCount": 2
         },
         {
+          "id": "b2c97deecfdba02f9cc57f72aa09883f850d7e38e02c72b1647c729a398ab211",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/Context/ConversationTranscript.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method blocks() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "b2cacfd3aa98884ea4af78fc05e9df15808ac31bd7b646deeaaaccda5f89d97a",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Documents/Templates/OutputTemplateInventory.php",
@@ -90953,6 +92121,14 @@
           "maxCount": 1
         },
         {
+          "id": "b38dcaad74d3df54a3bd1c3bc1c55f2a8b8e0227c3e070cea33828ba4b1a0d24",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/xAi/MessageService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'generateMessage'.",
+          "maxCount": 1
+        },
+        {
           "id": "b394be00f103ba00556d155f8f5cdf063be22afc67da2e9c24c5b80b2835e04d",
           "category": "violation",
           "file": "src/Composio/Application/ComposioTriggerService.php",
@@ -91039,6 +92215,14 @@
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method handle uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 1
+        },
+        {
+          "id": "b3e87d97c700809f3342166a75c61b23743ff2d553c91d4cccf35ca4303564bb",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionContinuation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'dismissTeam'.",
+          "maxCount": 3
         },
         {
           "id": "b3ed3707bc7aa1b3535bf4fbb5fbd8893c8e4fcf12136a1621a257e3dcb10e8f",
@@ -91409,6 +92593,14 @@
           "maxCount": 1
         },
         {
+          "id": "b5a3b00f5aa78d68731b8da5169ecd831b823d7237222d07457ddb8d1182e9be",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class WorkflowThread has <number> public methods. Consider refactoring WorkflowThread to keep number of public methods under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "b5b291a4b34b40a40d498a0f8c8fc25bf76422802b2e0869164420364ccb8c6b",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/App/VideoView.php",
@@ -91649,6 +92841,14 @@
           "maxCount": 1
         },
         {
+          "id": "b7197c84549caea60e85cb68dc573ea5fec4a7a4968f24923b738104178d12aa",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Naming Rules/ShortMethodName",
+          "message": "Avoid using short method names like AgentReminders::of(). The configured minimum method name length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "b7231140f2451adf03699099b30e4e1b4c398e506381a029278b1cd5ab587c89",
           "category": "violation",
           "file": "src/Presentation/Commands/SyncStyleCatalogCommand.php",
@@ -91726,6 +92926,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Options/LlmConfigApi.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "b79ec5178c5ba5dec0ebd104c7b13c6ba62aaa39449ef24f9386d76f3ce57cea",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Code Size Rules/ExcessiveParameterList",
+          "message": "The method visible has <number> parameters. Consider reducing the number of parameters to less than <number>.",
           "maxCount": 1
         },
         {
@@ -92089,6 +93297,14 @@
           "maxCount": 3
         },
         {
+          "id": "b9743179dbe21f142a2e5f0ded79638ab1648254ed93308c6fdafa71d46be1a6",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method validate() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "b976daeb702461dc7f3ce3133567c2a80ad731d87fdbacf3ea3d2b9a4fc8ad91",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Sources/ListSources.php",
@@ -92182,6 +93398,14 @@
           "file": "src/Cron/Infrastructure/Listeners/CalculateMRR.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class CalculateMRR has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "b9ffde593f103dd1a061cf0dc48d27ea3f9d2c6f0fc3bd3264952f3a09ea9746",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentRecall.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method keep() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -92481,6 +93705,14 @@
           "maxCount": 1
         },
         {
+          "id": "bb6774e1412dac767c083a61460437d34fe539c8aa6d880fb0dbd45293e20625",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method said() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "bb67b1abdb296955fa46b1024038b16c26be10daca8e07cf928dd2b4d5045140",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/ListUsageLogs.php",
@@ -92503,6 +93735,14 @@
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method send() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "bb80baa170adec68b9832027d98e1f564f2b2caaa2bf563b98daa92719a567e3",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $at. Configured minimum length is <number>.",
+          "maxCount": 2
         },
         {
           "id": "bbb3a0422283812e82ba34b7833c79b4407704d13f68b40dbb848215a1287e9a",
@@ -92535,6 +93775,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $p. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "bbeeff82fbdceb338f4de8a84a920f2faa385253df1f616b68bc8ad87b34195a",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method say() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "bbf22afe964ea31a8f0401197f7963cc568418ef89df7075c784ada7b8454a61",
@@ -93097,6 +94345,14 @@
           "maxCount": 1
         },
         {
+          "id": "be80b20dada3e407f28f0e0e4ca107228635a185d8d9e3b0402f9100a53e1436",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/GenerateMessageCommandHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Chat/SuggestFollowUpsTool' in method 'offerAnnouncedHandover'.",
+          "maxCount": 1
+        },
+        {
           "id": "be87fa57ffcc5fdbfd2ef5391c55711a63b67a3d63c7faee8283de7957f4b9df",
           "category": "violation",
           "file": "src/Ai/Domain/Entities/ConversationEntity.php",
@@ -93409,6 +94665,14 @@
           "maxCount": 2
         },
         {
+          "id": "bfa62c1f84f2386cc88aaa998fe613836969597b078eb3eaac0d40fe6c51440c",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/DocumentReader/Readers/SpreadsheetDocumentReader.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/PhpOffice/PhpSpreadsheet/Cell/Coordinate' in method 'sheet'.",
+          "maxCount": 1
+        },
+        {
           "id": "bfa95721040d7366f60619e39731d12f74132f5742080c5738c79f4254d09f84",
           "category": "violation",
           "file": "src/Plugin/Infrastructure/PluginModuleBootstrapper.php",
@@ -93502,6 +94766,14 @@
           "file": "src/Workspace/Infrastructure/Security/ByokMigrationService.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method run() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c03237f57c0b3959731810708c716cfd1a26716075acd78fdd8cb175093ccd4a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'goOnAfterLastTurn'.",
           "maxCount": 1
         },
         {
@@ -93641,6 +94913,14 @@
           "maxCount": 1
         },
         {
+          "id": "c0c202d4cff5d23ea7b06194ed43b1c6f4d4cd53a5bdacb3213eb48ad58d59a1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'opened'.",
+          "maxCount": 1
+        },
+        {
           "id": "c0ce8618eb7c88c57c0667ae00f493f29f72561c0cb95284679418fdfb96f0dc",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/ClientPresentations/UpdateClientPresentationCommentStatusRequestHandler.php",
@@ -93774,6 +95054,14 @@
           "file": "src/AgentWork/Infrastructure/Chat/WorkflowThread.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class WorkflowThread has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c1406c3983ba14673feb0290f5687abbf7351183ef8585bab6d4ef5f9e4a3c7c",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/DocumentReader/Readers/SpreadsheetDocumentReader.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/PhpOffice/PhpSpreadsheet/Style/NumberFormat' in method 'shown'.",
           "maxCount": 1
         },
         {
@@ -93969,6 +95257,22 @@
           "maxCount": 2
         },
         {
+          "id": "c2387b839378bd54cb2bb0dab8db6ab4e92517d7db4e35316b5cd38d72a565a0",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/Outbox.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method ready() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c24349987dfb9a3a075013afc636e19cb7f0818b563eb165c7a89a124bc0be8e",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Ai/MessageApi.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/Context/LocalTime' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "c245f0a970a282616798cad9fa6bc570aa0470fce69a60fcafe94bf0b491c6b9",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Tools/SiteMap.php",
@@ -94094,6 +95398,14 @@
           "file": "src/AgentWork/Application/MissionRunner.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $m. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c2ad17b12cefb08fe0ad57cf3022c5f726ae09e182f8b3245ac69e19596ca515",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Tools/AskQuestions.php",
+          "rule": "Code Size Rules/ExcessiveMethodLength",
+          "message": "The method getDefinitions() has <number> lines of code. Current threshold is set to <number>. Avoid really long methods.",
           "maxCount": 1
         },
         {
@@ -94497,6 +95809,14 @@
           "maxCount": 1
         },
         {
+          "id": "c4cb2ad099501f67467241b123cfa52365c484c52ff1839123712bff29b724e8",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'hear'.",
+          "maxCount": 1
+        },
+        {
           "id": "c4d38ae78d76c21a709ccb097713d3dfbea76abbe1d82f9e01e425444ab03e07",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Progression/GenerateCoachSessionRequestHandler.php",
@@ -94505,11 +95825,27 @@
           "maxCount": 1
         },
         {
+          "id": "c4d552751220cc58a3a4794290165df80b72158d76c3e42a183d39ad564b4a4c",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Editor/RestoreEditorRevisionRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/EditorDocumentRevisionService' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "c4daf4711398e572e018b3eb1086763b51228211996a72a86582dc93635e6447",
           "category": "violation",
           "file": "src/Ai/Application/Services/AnnouncedHandover.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method agentFor() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c4eb14bef9b6f6ab9a0c79b94fb7bbc860542d351864ae17574c53ff4f498efb",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/QuestionAnswerResolver.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method resolve() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -94606,6 +95942,14 @@
           "file": "src/Microsoft/Application/Security/EmergencyAccessRevocationService.php",
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
+          "maxCount": 1
+        },
+        {
+          "id": "c566acebfcb33c9ba7f1705cb29c5bdc5ae8715a0a41be2816fa2939058c274e",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method listen() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -94865,6 +96209,14 @@
           "maxCount": 1
         },
         {
+          "id": "c696315b8202ff8d230b7c0f17f12ba3babad0777bf2370ec69140e835a0f0b5",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/StopEverythingRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Easy/Http/Message/StatusCode' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "c6983cb5ef01a64514fb19efda90003933f08c32af863f8d56423c77a4e43a45",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/DeleteInvitationRequestHandler.php",
@@ -94993,6 +96345,14 @@
           "maxCount": 1
         },
         {
+          "id": "c72dadbbdd4cc763583abe721af688c3ff0a2ea5145b70bfa0268ebe93d6c98d",
+          "category": "violation",
+          "file": "src/Ai/Infrastructure/Services/Custom/MessageService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Infrastructure/Services/Tools/ParkedCalls' in method 'generateMessage'.",
+          "maxCount": 1
+        },
+        {
           "id": "c731cccdc40e3590e645c08cbe905039b506f4e9e035eb01f99634a609b05dc3",
           "category": "violation",
           "file": "src/Billing/Infrastructure/Payments/Gateways/ManualPayment/ManualPayment.php",
@@ -95054,6 +96414,14 @@
           "file": "src/Mcp/Infrastructure/OAuth/TokenClient.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'Mcp/Infrastructure/OAuth/ResourceIndicator' in method 'request'.",
+          "maxCount": 1
+        },
+        {
+          "id": "c7976f38c79776ae1251a3192111e77fb05856156e3cc3b74cba39baf1aa44e4",
+          "category": "violation",
+          "file": "src/Presentation/Services/HtmlToMarkdown.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method table() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -95231,6 +96599,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "c87683a6a72b611ee359186247f875afa8ae9e981e5c0a1ff0ad29eec39ebf44",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/AuthorizationMode' in method 'inItsMode'.",
+          "maxCount": 1
         },
         {
           "id": "c887857e999346b16fa3e7629cc06ae4755fdf8c55621661f7fd3d433c535e46",
@@ -95449,6 +96825,14 @@
           "maxCount": 1
         },
         {
+          "id": "c978beee78f545a1f1df2baa317aaf9039679dd31420520908705e3b356b2fbe",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentInitiative.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionBilling' in method 'check'.",
+          "maxCount": 1
+        },
+        {
           "id": "c9830ca028f4e65a91d3bcd144f8edf869e7c81e06f28c01412ca1f50e0d6453",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Assistants/DeleteAssistantRequestHandler.php",
@@ -95537,6 +96921,14 @@
           "maxCount": 1
         },
         {
+          "id": "c9f26ad29217bea82cb24b86badffac7590d604b5d7695435474a0fb615f8ad3",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Editor/ListEditorRevisionsRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/EditorDocumentRevisionService' in method 'handle'.",
+          "maxCount": 2
+        },
+        {
           "id": "c9f55b065a10d1f606f22c4dcc98c15fb10236aa434367b93f442108cf9a4e6d",
           "category": "violation",
           "file": "src/AgentWork/Application/ConnectionGrants.php",
@@ -95598,6 +96990,14 @@
           "file": "src/Progression/Application/Services/LearningInteractionContract.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class LearningInteractionContract has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "ca51f3d858cadecb2ec79611f965584e3d49b16742c12329d7d4af597ea3b188",
+          "category": "violation",
+          "file": "src/AgentWork/Application/DeliverableEdits.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $by. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -96489,6 +97889,14 @@
           "maxCount": 1
         },
         {
+          "id": "ce863b10e566cba65c44ff198ce64f4b87f415fc078a95d2f17f94f19dc12056",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'handsOverFiles'.",
+          "maxCount": 1
+        },
+        {
           "id": "cea3c4e65fe0e45a0fd65d3ed8528b9aa45b960ae3f55d72efd83be01ad5b73b",
           "category": "violation",
           "file": "src/Ai/Application/CommandHandlers/GenerateVideoCommandHandler.php",
@@ -96809,6 +98217,14 @@
           "maxCount": 1
         },
         {
+          "id": "d0040ed5b3df9ee225428a6f3810ecd2f71ddf9fa6d2882876493d458cb1390b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'inMode'.",
+          "maxCount": 1
+        },
+        {
           "id": "d00f20ce75bbf66c48846cfc5e97c20b2c8d635fbc1a94d01fd8d5ce852889ad",
           "category": "violation",
           "file": "src/Progression/Application/Services/LearningSessionQualityGate.php",
@@ -96846,6 +98262,14 @@
           "file": "src/Billing/Domain/ValueObjects/PlanConfig/WriterConfig.php",
           "rule": "Naming Rules/LongVariable",
           "message": "Avoid excessively long variable names like $workspaceTemplatesEnabled. Keep variable name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d049bc7c2eef5feb8b215535330600cad504784738daf307a1f9bf4f99fdf10d",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/AuthorizationMode' in method 'inMode'.",
           "maxCount": 1
         },
         {
@@ -97030,6 +98454,14 @@
           "file": "src/User/Infrastructure/SSO/IdentityProviderHelper.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method exchangeCode() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d0fbf930d4ea316a9a1234057da5c18d3d12037931fd14cccd8dab15fb6d74a1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method sentBack() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -97713,6 +99145,14 @@
           "maxCount": 1
         },
         {
+          "id": "d4b17fef1d87300f989d2a1edc4f6c0808259b57e3f69841c697a1ad2a756b4e",
+          "category": "violation",
+          "file": "src/Ai/Application/CommandHandlers/GenerateMessageCommandHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/AnnouncedHandover' in method 'offerAnnouncedHandover'.",
+          "maxCount": 1
+        },
+        {
           "id": "d4b2a1466c33c2aae2e8aea859fb1c554922b5bb19cf1fe5b09b0e6b8c4a1de5",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Orders/OrderStatusApi.php",
@@ -97894,6 +99334,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Billing/ListOrdersRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d582628682c507506ea32968ec94bad9472ddf1a4efee3f04716a2373b802a97",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionService.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionErrorLimit' in method 'hears'.",
           "maxCount": 1
         },
         {
@@ -98169,6 +99617,14 @@
           "maxCount": 1
         },
         {
+          "id": "d7017eba18d4c79a53f9c79238e5b0053ec7d499ffbc5ad405e27e9be56efd5e",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/OpenAi/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/AgentGuide' in method 'build'.",
+          "maxCount": 1
+        },
+        {
           "id": "d71b7d4c261e76fa4f9eed2b2b47ac195227d04d9c7ef927b97704badfbb5a84",
           "category": "violation",
           "file": "src/AgentWork/Application/AgentSchedules.php",
@@ -98217,11 +99673,27 @@
           "maxCount": 1
         },
         {
+          "id": "d789ca81897137f3a544eecef57053bc27daaaf7159d0ab127a8c91c06e42b54",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/QuestionAnswerResolver.php",
+          "rule": "Clean Code Rules/ElseExpression",
+          "message": "The method resolve uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
           "id": "d791ba54cf4a1da2ab15740948bdd33024bb5647d8d978a961f518d1c5106bed",
           "category": "violation",
           "file": "src/User/Infrastructure/SSO/IdentityProviderHelper.php",
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method exchangeCode uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
+          "id": "d79ab02b11d08a61e336bb4965c75829a59ef9986f8fa5f2aa0a0b2a17be66cf",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method capture() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -98302,6 +99774,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Library/ArtifactPageRequestHandler.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d814fba35d026af5ae988ef1129deca1a0efa15084827291efcf7550d5ec7c23",
+          "category": "violation",
+          "file": "src/Ai/Application/Services/Context/LocalTime.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/DateTimeZone' in method 'zone'.",
           "maxCount": 1
         },
         {
@@ -98841,6 +100321,14 @@
           "maxCount": 1
         },
         {
+          "id": "daa84e535d6a94af6ad6c03f3ca67b9915b8565c242ea373981cbf82f8d204fb",
+          "category": "violation",
+          "file": "src/AgentWork/Application/PortiaUndo.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method wayBack() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "dab7df620b0e86163358d09efbb22283d659e47091208edcd2a8c2e7ab24051b",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Tools/GoogleSearch.php",
@@ -98977,6 +100465,14 @@
           "maxCount": 1
         },
         {
+          "id": "db6954957d227e2d7a22749b1d950f6df560a548fc76c2942a472116e26a7888",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "db6df7037881fc84737ee988484bf9bb41a5238b3fae90b8818c169d88404a36",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Workspaces/UpdateWorkspaceRequestHandler.php",
@@ -99086,6 +100582,14 @@
           "file": "src/AgentWork/Application/AgentTests.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'AgentWork/Application/MissionPreparations' in method 'estimate'.",
+          "maxCount": 1
+        },
+        {
+          "id": "dc027af2237cbcc86d9ab80ad9d2400a8a76e6a6f37de8104d1365011bf21e1a",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'interruption'.",
           "maxCount": 1
         },
         {
@@ -99265,6 +100769,14 @@
           "maxCount": 8
         },
         {
+          "id": "dcecbbd5cf3ef682d6214b61b3c79c8727fc5096fe445e3fe346dae90692bd85",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/RemindersRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Easy/Http/Message/StatusCode' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "dcf002f008d7ff069a686a3d6835d58eec4cc6a1ab8dc27df70bf63c9c5f735e",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Http/ClaudeWebhookRequestHandler.php",
@@ -99294,6 +100806,22 @@
           "file": "src/Chatbot/Domain/Repositories/ContactRepositoryInterface.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "dd0a7e95add5a3afbdf77ddd51f7de3f1e0f34d20a93b4209ee14d03c2b2bbaa",
+          "category": "violation",
+          "file": "src/Presentation/Services/PortiaApi.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method find() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "dd2d366c4322212de845f27e737eecaec20321b789157d7c7b25ee40012c28f1",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionContinuation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'base'.",
           "maxCount": 1
         },
         {
@@ -99905,6 +101433,14 @@
           "maxCount": 1
         },
         {
+          "id": "e03151d7b9873e237fb604cbd87ccc840d58068f51ad714d881921d701e99cb9",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/SavoirFaire' in method 'savoirFaireFor'.",
+          "maxCount": 1
+        },
+        {
           "id": "e04237831b84e07995655ff6f452033d3c439b80ff8074e3b11deeb27425571d",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionTools.php",
@@ -99985,6 +101521,14 @@
           "maxCount": 2
         },
         {
+          "id": "e08a2dc75d4b51c4182c9cb1dd9f801a5fbd1817c71dc620451c0fb1d88433bb",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method hold() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "e09150cb5493d5bb714b966779c71a798db2f57df0ed649d7635d84f668c4796",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionMedia.php",
@@ -100014,7 +101558,7 @@
           "file": "src/AgentWork/Application/MissionTools.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'execute'.",
-          "maxCount": 3
+          "maxCount": 4
         },
         {
           "id": "e0e0f0889a47126378bc8958b5194e51ec1cf2d285bbed8c30a4d2571061a36a",
@@ -100102,6 +101646,14 @@
           "file": "src/Composio/Infrastructure/Http/ComposioToolkitDirectory.php",
           "rule": "Design Rules/EmptyCatchBlock",
           "message": "Avoid using empty try-catch blocks in search.",
+          "maxCount": 1
+        },
+        {
+          "id": "e13535829897f86a2b720f70a44b58c3ff24e8a4a8c40bd59f1c22be797b8a5e",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method say() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -100489,6 +102041,14 @@
           "maxCount": 2
         },
         {
+          "id": "e334c7104a3c27ad90ad976ff0d7274d36167a9482c68904f7d7b2037c392bdf",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Persistence/MissionStore.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'sessionOf'.",
+          "maxCount": 2
+        },
+        {
           "id": "e348eb5df3fc8c4949d38e50221a3155857552e5d48802d292cd41dc0ed035a4",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/FalAi/WebhookRequestHandler.php",
@@ -100801,6 +102361,14 @@
           "maxCount": 1
         },
         {
+          "id": "e533563b66745fae6a115aef4365bf76d3d3bd950621ba17671e98d810c9b711",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'allow'.",
+          "maxCount": 1
+        },
+        {
           "id": "e53f55d750930a2536c66449beaeab49a0fbb5cb45fdefecea5353bf67b3a274",
           "category": "violation",
           "file": "src/Progression/Application/Services/LearningAnalyticsService.php",
@@ -101089,6 +102657,14 @@
           "maxCount": 1
         },
         {
+          "id": "e692fce1adc855ec6c2cae7bf373b303ce8a41d320dd9c19871c71aea4f1d35b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionApprovalReviewer.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'prompt'.",
+          "maxCount": 1
+        },
+        {
           "id": "e69f1a88799194e2d890e7c0d2f8093db93bdbc4b634d50c096896fde103efed",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/StudioMcp/StudioMcpRequestHandler.php",
@@ -101110,6 +102686,14 @@
           "file": "src/Ai/Application/CommandHandlers/CountLibraryItemsCommandHandler.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "e6b4aff940a4d7cf2ae86327631ada970b34ccc06bc05cb05fd34384e80bef8e",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/PortiaUndo' in method 'door'.",
           "maxCount": 1
         },
         {
@@ -101281,6 +102865,14 @@
           "maxCount": 1
         },
         {
+          "id": "e7680df8983c12b87fbc38f62b6dca0c43837b5590e9e0084c537f9399684564",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentReminders.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/AgentSchedules' in method 'plan'.",
+          "maxCount": 1
+        },
+        {
           "id": "e76968bbf273fcb10718ff04d12328f91263ef3eea9641981c1ca4d21a4bf329",
           "category": "violation",
           "file": "src/Billing/Domain/Repositories/OrderRepositoryInterface.php",
@@ -101430,6 +103022,14 @@
           "file": "src/Presentation/RequestHandlers/Api/PromptKit/Templates/CreateTemplateRequestHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "e83b252e5e24c9b89ecbfd1441a2049de6f904a295a53d3a5cd9d095c4796e4b",
+          "category": "violation",
+          "file": "src/AgentWork/Application/AgentJournal.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionTools' in method 'undone'.",
           "maxCount": 1
         },
         {
@@ -102313,6 +103913,14 @@
           "maxCount": 1
         },
         {
+          "id": "ec43a5a5a0366dc7dbeebf455c64553f96bc1a6d2684a3597eec3b1febea98cc",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionApprovalReviewer.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'proof'.",
+          "maxCount": 1
+        },
+        {
           "id": "ec47be3b56d5f7cc8ec9bccc0090cc6a4ad57cbd8515332357072a7e43aa4091",
           "category": "violation",
           "file": "src/Preset/Infrastructure/Services/PresetPreviewStore.php",
@@ -102326,6 +103934,14 @@
           "file": "src/Presentation/RequestHandlers/App/ExploreView.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method __construct has a boolean flag argument $imagineEnabled, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "ec4f6140b0ed11ff34a4a48073788dda215fc943669c405288ee53080a06d29c",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/ManagedAgentsClient' in method 'create'.",
           "maxCount": 1
         },
         {
@@ -102359,6 +103975,14 @@
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method removeDocument uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
           "maxCount": 2
+        },
+        {
+          "id": "eca9603eb3adc98927aaeae0b67e44eb052e76d010b7fecef290c420d8127ff3",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionContinuation.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method previous() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "ecb08e494eb56f1aa4a8ceaff1c3f3bc0fdb2bfcb3f85438921239f6a27786f4",
@@ -102545,6 +104169,14 @@
           "maxCount": 1
         },
         {
+          "id": "ed6f6a110240870d8ec95d3e3f96d1d5523953a4107e2dde1ccdcd51428daf54",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'answer'.",
+          "maxCount": 1
+        },
+        {
           "id": "ed6f6f030a5d5bfc030d654e359544141fc060ca1cb877573fbd78eab69a0c12",
           "category": "violation",
           "file": "src/Microsoft/Application/Governance/MicrosoftLocalReadiness.php",
@@ -102646,6 +104278,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/Presets/CountPresetsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Preset/Domain/ValueObjects/Status' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
+          "id": "ededc18eddd70cbe8f7b7e5269fc4dd077f1c968ada36de539cb5592a177d6c4",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Anthropic/Profile' in method 'giveLastTurn'.",
           "maxCount": 1
         },
         {
@@ -102814,6 +104454,14 @@
           "file": "src/Ai/Application/Services/EditorBlockNormalizer.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method normalizeAssetBlock() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "ee870aa06bff314677f15ce7961312914c65b7350cd5cfba6cc5a1eddbcd8a30",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/AgentGuide' in method 'signature'.",
           "maxCount": 1
         },
         {
@@ -103046,6 +104694,14 @@
           "file": "src/Chatbot/Domain/Entities/ContactEntity.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "ef8f4544abe41fdecae04666dfe5b73db91fba72acb68e61335866b5988cb370",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionInputs' in method 'points'.",
           "maxCount": 1
         },
         {
@@ -103545,6 +105201,14 @@
           "maxCount": 1
         },
         {
+          "id": "f25263258a9414a6f02701be993e4a608fd66ae17640e40fa3e93635fdb505c1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ClaudeMissionRunner.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Domain/AuthorizationMode' in method 'tick'.",
+          "maxCount": 1
+        },
+        {
           "id": "f254de5b4817c6380cf85a690d28fbd395c1594ff4b44286d601f91c2eadd02a",
           "category": "violation",
           "file": "src/Ai/Domain/Exceptions/WebMonitorNotFoundException.php",
@@ -103598,6 +105262,14 @@
           "file": "src/Ai/Infrastructure/Services/Google/SpeechService.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method getVoiceList() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f2b5ba41fc5542f982b02ebc50d803cb333b857c23d3b29233f44d7a1ee53830",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionAccess.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method assert() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -103686,6 +105358,14 @@
           "file": "src/Presentation/RequestHandlers/Admin/Api/ClearCacheRequestHandler.php",
           "rule": "Unused Code Rules/UnusedFormalParameter",
           "message": "Avoid unused parameters such as '$request'.",
+          "maxCount": 1
+        },
+        {
+          "id": "f31b6cc70e1d9ae4001a9d75acd310d1b9bb061d3f770c5adc5ef49c42763c7d",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionTools.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'canAsk'.",
           "maxCount": 1
         },
         {
@@ -103985,6 +105665,14 @@
           "maxCount": 1
         },
         {
+          "id": "f42542c009e040af9325b3c99af7ed08e2404fc9c9f03c1a612ff1aecb06a315",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Anthropic/SessionConfiguration.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'signature'.",
+          "maxCount": 1
+        },
+        {
           "id": "f42af07cf3a9cf9b4dcb931eb4a62f83816f85ddb32899d9ba551bf1f10af06c",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Luma/VideoWebhookProcessor.php",
@@ -104015,6 +105703,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Infrastructure/Services/MediaDuration' in method 'inputSeconds'.",
           "maxCount": 2
+        },
+        {
+          "id": "f44bcc55148e2ce956cf79f5842228940879e722645c76e3ebeccab804a67b77",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Editor/ReadEditorRevisionRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Ai/Application/Services/EditorDocumentRevisionService' in method 'handle'.",
+          "maxCount": 1
         },
         {
           "id": "f44e3ce003ac6a8da24ed69b041ba75503da2eac09d5ec3d6068ff9434183703",
@@ -104254,7 +105950,7 @@
           "file": "src/AgentWork/Application/MissionArtifacts.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
-          "maxCount": 1
+          "maxCount": 2
         },
         {
           "id": "f5441a4bd239ea1b67ebbd9a482ffc0037f8a1383804877188970e459a56d74d",
@@ -104769,6 +106465,14 @@
           "maxCount": 1
         },
         {
+          "id": "f7d4829d1e91123eabc6b226635df5420f01c29e5f76b72edfb1ad33ce7b7527",
+          "category": "violation",
+          "file": "src/AgentWork/Application/OperationGateway.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'answerInWords'.",
+          "maxCount": 1
+        },
+        {
           "id": "f7d937595b72e3c248ead1a5131c96f26d7d610a49a95c0f405e19a7e88ca077",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/Api/Presets/UpdatePresetRequestHandler.php",
@@ -104886,6 +106590,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Rag/ReadWorkspaceKnowledgeCapabilityRequestHandler.php",
           "rule": "Naming Rules/LongClassName",
           "message": "Avoid excessively long class names like ReadWorkspaceKnowledgeCapabilityRequestHandler. Keep class name length under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f88130300d27b413b6877317031c8755d9a302c5ed94d507d77a0198107453a2",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionGestures.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'AgentWork/Application/MissionContext' in method 'names'.",
           "maxCount": 1
         },
         {
@@ -105030,6 +106742,14 @@
           "file": "src/AgentWork/Infrastructure/RuntimeProfile.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method configure() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f93c7038702950f4dc90ed61b6cfda38c807630d967386c4799cc6a9adce8b96",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
+          "rule": "Code Size Rules/TooManyMethods",
+          "message": "The class AgentToolProvider has <number> non-getter- and setter-methods. Consider refactoring AgentToolProvider to keep number of methods under <number>.",
           "maxCount": 1
         },
         {

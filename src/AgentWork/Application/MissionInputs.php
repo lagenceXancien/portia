@@ -2,13 +2,33 @@
 declare(strict_types=1);
 namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
-use Ai\Domain\Entities\{ArtifactEntity, DocumentEntity};
+use Ai\Application\Services\Context\ConversationTranscript;
+use Ai\Domain\Entities\{ArtifactEntity, ConversationEntity, DocumentEntity};
+use Ai\Domain\ValueObjects\ArtifactFormat;
 use File\Infrastructure\FileService;
+use Shared\Infrastructure\Uploads\Picture;
 final class MissionInputs
 {
-    public function __construct(private MissionAccess $access, private FileService $files,
-        private \AgentWork\Infrastructure\Persistence\MissionStore $store, private \AgentWork\Infrastructure\OpenAi\AgentsClient $client,
-        private ?MissionExcerpts $excerpts = null, private ?Provider\ProviderRegistry $providers = null) {}
+    /** The heaviest picture a model is shown, in bytes; a heavier one is shown smaller. */
+    private const PICTURE = 750000;
+    /** Where a work has files of its own. */
+    public const HOSTED = ['openai_hosted', 'anthropic_hosted', 'anthropic_self_hosted'];
+    private const PICTURES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+    /** @var \WeakMap<object,?string> pictures as they are shown, by file: opening a large one takes a while */
+    private \WeakMap $looks;
+
+    public function __construct(
+        private MissionAccess $access,
+        private FileService $files,
+        private \AgentWork\Infrastructure\Persistence\MissionStore $store,
+        private \AgentWork\Infrastructure\OpenAi\AgentsClient $client,
+        private ?MissionExcerpts $excerpts = null,
+        private ?Provider\ProviderRegistry $providers = null,
+        private ?ConversationTranscript $transcript = null,
+    ) {
+        $this->looks = new \WeakMap();
+    }
     public function validate(array $mission): void
     {
         [$workspace, $owner] = $this->access->identities($mission);
@@ -33,29 +53,38 @@ final class MissionInputs
             if (self::readOnDemand($mission['payload']['sources'][$index] ?? [])) { continue; }
             $excerpt = $mission['payload']['sources'][$index]['excerpts'] ?? $mission['payload']['sources'][$index]['excerpt'] ?? null;
             if ($excerpt !== null) {
-                if (!in_array($environment['type'] ?? '', ['openai_hosted', 'anthropic_hosted', 'anthropic_self_hosted'], true)) { throw new MissionException('file_environment_required', 422); }
+                self::assertHosted($environment);
                 $inline += strlen($this->excerpt($source, $excerpt));
                 if ($inline > 10 * 1024 * 1024) { throw new MissionException('input_requires_extraction_or_batches', 422); }
                 continue;
             }
             $file = $this->file($source);
             if ($this->isImage($source)) {
-                // Un Agent qui génère se sert d'une photo par son identifiant, même s'il ne peut pas la voir :
-                // une photo de référence en haute définition dépasse vite ce qu'un modèle accepte de voir.
+                // Un Agent qui génère se sert d'une photo par son identifiant, même s'il ne peut pas la voir.
                 if ($this->generates($mission) && !$this->visible($mission, $source)) { continue; }
                 if (($mission['payload']['configuration']['profile']['capabilities']['images'] ?? false) !== true) { throw new MissionException('image_input_not_qualified', 422); }
-                if (!$file || $file->getSize()->value > 750000) { throw new MissionException('image_requires_smaller_version', 422); }
-                $bytes = $this->files->getFileContents($file);
-                if (strlen($bytes) > 750000 || !in_array((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes), ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true)) { throw new MissionException('invalid_image_input', 422); }
+                if ($this->look($source) === null) {
+                    $isBig = $file && $file->getSize()->value > self::PICTURE;
+                    throw new MissionException($isBig ? 'image_requires_smaller_version' : 'invalid_image_input', 422);
+                }
                 continue;
             }
-            if ($file && !in_array($environment['type'] ?? '', ['openai_hosted', 'anthropic_hosted', 'anthropic_self_hosted'], true)) { throw new MissionException('file_environment_required', 422); }
+            if ($file) {
+                self::assertHosted($environment);
+            }
             if (!$file && ($source instanceof DocumentEntity || $source instanceof ArtifactEntity)) {
                 $size = strlen((string) $source->getContent()->value); $inline += $size;
                 if ($size > 5 * 1024 * 1024 || $inline > 10 * 1024 * 1024) { throw new MissionException('input_requires_extraction_or_batches', 422); }
             } elseif ($file && $file->getSize()->value <= 5 * 1024 * 1024 && $inline + $file->getSize()->value <= 10 * 1024 * 1024) { $inline += $file->getSize()->value; }
             if ($file && $file->getSize()->value > 50 * 1024 * 1024) { throw new MissionException('input_requires_extraction_or_batches', 422); }
             if ($source instanceof \Ai\Domain\Entities\ImageEntity && ($mission['payload']['configuration']['profile']['capabilities']['images'] ?? false) !== true) { throw new MissionException('image_input_not_qualified', 422); }
+        }
+    }
+    /** A file is only given where the Agent has a computer to open it on. */
+    private static function assertHosted(array $environment): void
+    {
+        if (!in_array($environment['type'] ?? '', self::HOSTED, true)) {
+            throw new MissionException('file_environment_required', 422);
         }
     }
     /** Ce que l'agent lit sur demande, au lieu de le recevoir en pièce jointe. */
@@ -71,11 +100,27 @@ final class MissionInputs
     /** Une image que le modèle de l'Agent peut recevoir pour la voir. */
     private function visible(array $mission, object $source): bool
     {
-        if (($mission['payload']['configuration']['profile']['capabilities']['images'] ?? false) !== true) { return false; }
+        return ($mission['payload']['configuration']['profile']['capabilities']['images'] ?? false) === true
+            && $this->look($source) !== null;
+    }
+    /** The picture as the model is shown it: itself, or a lighter copy; null when it is none it can look at. */
+    private function look(object $source): ?string
+    {
         $file = $this->file($source);
-        if (!$file || $file->getSize()->value > 750000) { return false; }
-        $bytes = $this->files->getFileContents($file);
-        return strlen($bytes) <= 750000 && in_array((new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes), ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true);
+        if (!$file) {
+            return null;
+        }
+        if (!$this->looks->offsetExists($file)) {
+            $bytes = $this->files->getFileContents($file);
+            $look = strlen($bytes) > self::PICTURE ? Picture::lighter($bytes, self::PICTURE) : $bytes;
+            $this->looks[$file] = in_array(self::kind($bytes), self::PICTURES, true) ? $look : null;
+        }
+
+        return $this->looks[$file];
+    }
+    private static function kind(string $bytes): string
+    {
+        return (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
     }
     private function isImage(object $source): bool
     {
@@ -97,30 +142,181 @@ final class MissionInputs
             $given[] = '- « ' . $source->getTitle()->value . ' » (' . $type . ($this->isImage($source) && !$this->visible($mission, $source) ? ', non affichée ici' : '') . ') : ' . $source->getId();
         }
         if ($given !== []) { $parts[] = ['type' => 'input_text', 'text' => "Fichiers confiés par la personne, à passer par leur identifiant dans images, frames ou media :\n" . implode("\n", $given)]; }
-        // Une Routine qui tient une page à jour (e18) : le résultat va dans la page, pas dans un livrable.
-        if (MissionTools::pageOf($mission) !== null && MissionTools::routineOf($mission) !== null) {
-            $parts[] = ['type' => 'input_text', 'text' => 'Ce travail tient à jour une page de la personne. Lis-la avec ' . MissionTools::PAGE_READ
-                . ', puis ajoute-y ce qui est nouveau avec ' . MissionTools::PAGE_WRITE . ' : une section datée du jour, à la suite, sans réécrire le reste. '
-                . 'Pas de livrable à déposer en plus. S’il n’y a rien de nouveau, n’écris rien et dis-le en une phrase.'];
-        } elseif (MissionTools::pageOf($mission) !== null) {
-            // Asked from a page's chat (e24): the Agent said « placed at the end of the page » after only depositing a deliverable.
-            $parts[] = ['type' => 'input_text', 'text' => 'La personne a demandé ce travail depuis une de ses pages. Tu peux la lire avec ' . MissionTools::PAGE_READ
-                . '. Ce que la demande dit d’y mettre (un film, une image, un son, un texte), pose-le avec ' . MissionTools::PAGE_WRITE
-                . ', un média par son take_id : un livrable déposé n’est pas dans la page. Ne dis pas qu’une chose est dans la page sans l’y avoir posée.'];
+        foreach (array_filter([self::pageRules($mission), $this->takesMade($mission)]) as $rules) {
+            $parts[] = ['type' => 'input_text', 'text' => $rules];
         }
-        // Une reprise ouvre une session neuve : l'Agent ne retrouvait plus les prises qu'il avait déjà
-        // créées et proposait de tout refaire (recette 26/09). On les lui redonne, prêtes à monter.
-        if ($this->generates($mission) && ($mission['payload']['attempt_number'] ?? 1) > 1 && ($made = $this->madeTakes($mission)) !== []) {
-            $parts[] = ['type' => 'input_text', 'text' => "Créations déjà terminées dans ce travail, à reprendre par leur take_id (mount_takes, images, frames, media, deposit_deliverable) sans les regénérer :\n" . implode("\n", $made)];
-        }
-        foreach ($sources as $source) {
-            if (!$this->isImage($source) || ($this->generates($mission) && !$this->visible($mission, $source))) { continue; }
-            $file = $this->file($source); $bytes = $this->files->getFileContents($file);
-            $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
-            if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true) || strlen($bytes) > 750000) { throw new MissionException('image_requires_smaller_version', 422); }
-            $parts[] = ['type' => 'input_image', 'image_url' => 'data:' . $mime . ';base64,' . base64_encode($bytes)];
+        foreach ($this->images($mission) as $image) {
+            $parts[] = ['type' => 'input_image', 'image_url' => $image];
         }
         return $parts;
+    }
+
+    /** What the Agent does with the page the work is tied to; nothing when there is none. */
+    public static function pageRules(array $mission): string
+    {
+        if (MissionTools::pageOf($mission) === null) {
+            return '';
+        }
+        // Une Routine qui tient une page à jour (e18) : le résultat va dans la page, pas dans un livrable.
+        if (MissionTools::routineOf($mission) !== null) {
+            return 'Ce travail tient à jour une page de la personne. Lis-la avec ' . MissionTools::PAGE_READ
+                . ', puis ajoute-y ce qui est nouveau avec ' . MissionTools::PAGE_WRITE
+                . ' : une section datée du jour, à la suite, sans réécrire le reste. Pas de livrable à déposer en '
+                . 'plus. S’il n’y a rien de nouveau, n’écris rien et dis-le en une phrase.';
+        }
+
+        // Asked from a page's chat (e24): the Agent said « placed at the end of the page »
+        // after only depositing a deliverable.
+        return 'La personne a demandé ce travail depuis une de ses pages. Tu peux la lire avec '
+            . MissionTools::PAGE_READ . '. Ce que la demande dit d’y mettre (un film, une image, un son, un texte), '
+            . 'pose-le avec ' . MissionTools::PAGE_WRITE
+            . ', un média par son take_id : un livrable déposé n’est pas dans la page. '
+            . 'Ne dis pas qu’une chose est dans la page sans l’y avoir posée.';
+    }
+
+    /**
+     * Une reprise ouvre une session neuve : l'Agent ne retrouvait plus les prises qu'il avait déjà
+     * créées et proposait de tout refaire (recette 26/09). On les lui redonne, prêtes à monter.
+     */
+    public function takesMade(array $mission): string
+    {
+        $made = $this->generates($mission) && ($mission['payload']['attempt_number'] ?? 1) > 1
+            ? $this->madeTakes($mission) : [];
+
+        return $made === [] ? '' : 'Créations déjà terminées dans ce travail, à reprendre par leur take_id '
+            . "(mount_takes, images, frames, media, deposit_deliverable) sans les regénérer :\n" . implode("\n", $made);
+    }
+
+    /**
+     * The images of the work the model looks at, by the id of their document.
+     *
+     * @param list<string>|null $only these ids; every one when null
+     * @return array<string,string> data URLs
+     */
+    public function images(array $mission, ?array $only = null): array
+    {
+        [$workspace, $owner] = $this->access->identities($mission);
+        $images = [];
+        foreach ($this->access->sources($mission['payload']['sources'], $workspace, $owner) as $index => $source) {
+            $key = (string) ($mission['payload']['sources'][$index]['id'] ?? $index);
+            if (
+                !$this->isImage($source) || ($only !== null && !in_array($key, $only, true))
+                || ($this->generates($mission) && !$this->visible($mission, $source))
+            ) {
+                continue;
+            }
+            $bytes = $this->look($source) ?? throw new MissionException('image_requires_smaller_version', 422);
+            $images[$key] = 'data:' . self::kind($bytes) . ';base64,' . base64_encode($bytes);
+        }
+
+        return $images;
+    }
+
+    /**
+     * The work's documents as the Agent names them: their place in the list (the source_index of its tools),
+     * their title, their id, and where each one is read.
+     */
+    public function listing(array $mission): string
+    {
+        [$workspace, $owner] = $this->access->identities($mission);
+        $sources = $mission['payload']['sources'] ?? [];
+        $lines = [];
+        foreach ($this->access->sources($sources, $workspace, $owner) as $index => $entity) {
+            $place = $this->placeOf($mission, $sources[$index], $entity);
+            $lines[] = '[' . $index . '] « ' . self::titleOf($entity) . ' » ('
+                . $this->kindOf($mission, $index, $entity) . ', id ' . $sources[$index]['id'] . ')'
+                . ($place === null ? '' : ' : ' . $place);
+        }
+        if ($lines !== [] && $this->generates($mission)) {
+            $lines[] = 'Une image, une vidéo ou un son de cette liste se passe par son id dans images, frames ou '
+                . 'media.';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** Where a source is in the Agent's terminal; null for one that is no file there. */
+    public function placeOf(array $mission, array $source, object $entity): ?string
+    {
+        $name = $this->mountName($mission, $source, $entity);
+
+        return $name === null ? null : '/mnt/session/uploads/' . $name;
+    }
+
+    public static function titleOf(object $entity): string
+    {
+        $title = match (true) {
+            method_exists($entity, 'getTitle') => $entity->getTitle(),
+            method_exists($entity, 'getName') => $entity->getName(),
+            method_exists($entity, 'getDisplayPath') => $entity->getDisplayPath(),
+            default => '',
+        };
+
+        return trim((string) (is_object($title) ? $title->value ?? '' : $title)) ?: 'sans titre';
+    }
+
+    /** What a source is, and how it is reached when it is no file. */
+    private function kindOf(array $mission, int $index, object $entity): string
+    {
+        $source = $mission['payload']['sources'][$index];
+
+        return match ($source['type']) {
+            'work_folder' => 'dossier de travail',
+            'assistant' => 'assistant, ses consignes sont dans ce contexte',
+            'preset' => 'modèle de document',
+            'rag_document', 'data_unit' => 'document de la base de connaissances, à lire par son source_index',
+            'sharepoint_binding' => 'dossier SharePoint',
+            default => match (true) {
+                isset($source['excerpts']) || isset($source['excerpt']) => 'extrait choisi par la personne',
+                $this->isImage($entity) => $this->generates($mission) && !$this->visible($mission, $entity)
+                    ? 'image, non affichée ici' : 'image, montrée avec ce message',
+                $entity instanceof \Ai\Domain\Entities\VideoEntity => 'vidéo',
+                $entity instanceof \Ai\Domain\Entities\SpeechEntity,
+                $entity instanceof \Ai\Domain\Entities\CompositionEntity => 'son',
+                $entity instanceof ConversationEntity => 'conversation, tous ses messages mot pour mot',
+                default => 'document',
+            },
+        };
+    }
+
+    /**
+     * The file a source becomes in the sandbox, or null when it is no file. Named after its title and marked by its
+     * content: a session that goes on from one work to the next mounts the same document once, a corrected one anew.
+     */
+    private function mountName(array $mission, array $source, object $entity): ?string
+    {
+        $excerpt = $source['excerpts'] ?? $source['excerpt'] ?? null;
+        $environment = $mission['payload']['configuration']['profile']['environment']['type'] ?? '';
+        // A picture is shown, and is a file too: to look closer, or to place it in a document. An Agent that
+        // generates passes its pictures by their id.
+        $shownOnly = $this->isImage($entity)
+            && ($this->generates($mission) || !in_array($environment, self::HOSTED, true));
+        if ($excerpt === null && ($shownOnly || self::readOnDemand($source))) {
+            return null;
+        }
+        $file = $this->file($entity);
+        $written = $entity instanceof DocumentEntity || $entity instanceof ArtifactEntity;
+        // A conversation is mounted once, whatever is added to it: the session hears the rest as it is said.
+        if ($excerpt === null && !$file && !$written && !$entity instanceof ConversationEntity) {
+            return null;
+        }
+        $content = $file ? $file->getObjectKey()->value : ($written ? (string) $entity->getContent()->value : '');
+        $title = $written ? MissionArtifacts::titleOf(self::titleOf($entity)) : self::titleOf($entity);
+        // What the Library and the chat keep as a text is Markdown.
+        $markdown = $entity instanceof ArtifactEntity ? $entity->getFormat() === ArtifactFormat::MARKDOWN : $written;
+        $extension = match (true) {
+            $file && $excerpt === null => strtolower(pathinfo($content, PATHINFO_EXTENSION)),
+            $excerpt === null && $markdown => 'md',
+            default => 'txt',
+        };
+        if (str_ends_with(strtolower($title), '.' . $extension)) {
+            $title = substr($title, 0, -strlen($extension) - 1);
+        }
+        $title = transliterator_transliterate('Any-Latin; Latin-ASCII', $title) ?: $title;
+        $title = trim(preg_replace('/[^A-Za-z0-9.-]+/', '_', $title), '_.') ?: 'document';
+        $mark = substr(hash('sha256', (string) json_encode([$source['id'] ?? '', $excerpt, $content])), 0, 8);
+
+        return substr($title, 0, 80) . '-' . $mark . ($extension === '' ? '' : '.' . $extension);
     }
     /** @return list<string> Les prises prêtes de ce travail, une ligne par prise : « titre » (type) : take_id. */
     private function madeTakes(array $mission): array
@@ -143,13 +339,18 @@ final class MissionInputs
     private function file(object $source): ?\File\Domain\Entities\FileEntity
     {
         return match (true) {
-            $source instanceof DocumentEntity => $source->getAttachment(),
+            $source instanceof DocumentEntity => $source->getSourceFile(),
             $source instanceof \Dataset\Domain\Entities\FileUnitEntity => $source->getFile(),
             $source instanceof \Ai\Domain\Entities\ImageEntity => $source->getOutputFile(),
             default => null,
         };
     }
-    public function files(array $mission, bool $local = false): array
+    /**
+     * The files to mount for this work.
+     *
+     * @param array<string,mixed> $mounted by name, those the session already has: they are not read again
+     */
+    public function files(array $mission, bool $local = false, array $mounted = []): array
     {
         if (\AgentWork\Domain\Provider::mission($mission) === \AgentWork\Domain\Provider::ANTHROPIC && !$this->providers) { throw new MissionException('provider_adapter_unavailable'); }
         $provider = $this->providers?->forMission($mission) ?? new \AgentWork\Infrastructure\OpenAi\SessionProvider($this->client);
@@ -161,19 +362,20 @@ final class MissionInputs
             if (($entry['type'] ?? '') === 'inline') { $total += strlen(base64_decode($entry['data'], true)); }
         }
         foreach ($this->access->sources($mission['payload']['sources'], $workspace, $owner) as $index => $source) {
+            $name = $this->mountName($mission, $mission['payload']['sources'][$index] ?? [], $source);
+            if ($name === null || isset($mounted[$name])) {
+                continue;
+            }
+            $mounted[$name] = true;
+            $path = '/workspace/inputs/' . $name;
             $excerpt = $mission['payload']['sources'][$index]['excerpts'] ?? $mission['payload']['sources'][$index]['excerpt'] ?? null;
             if ($excerpt !== null) {
                 $content = $this->excerpt($source, $excerpt); $total += strlen($content);
                 if ($total > 10 * 1024 * 1024) { throw new MissionException('input_requires_extraction_or_batches', 422); }
-                $result[] = ['type' => 'inline', 'path' => '/workspace/inputs/' . $index . '-extrait.txt', 'data' => base64_encode($content)];
+                $result[] = ['type' => 'inline', 'path' => $path, 'data' => base64_encode($content)];
                 continue;
             }
-            if ($this->isImage($source)) { continue; }
-            if (self::readOnDemand($mission['payload']['sources'][$index] ?? [])) { continue; }
             $file = $this->file($source);
-            if (!$file && !$source instanceof DocumentEntity && !$source instanceof ArtifactEntity) { continue; }
-            $name = $file ? basename($file->getObjectKey()->value) : 'document.txt';
-            $name = substr(preg_replace('/[^A-Za-z0-9._-]/', '_', $name), -120);
             if (!$local && $file && ($file->getSize()->value > 5 * 1024 * 1024 || $total + $file->getSize()->value > 10 * 1024 * 1024)) {
                 $stream = $this->files->getFileStream($file);
                 try {
@@ -203,16 +405,27 @@ final class MissionInputs
                         }
                         $upload['payload']['file_id'] = $this->client->id($remote['id']); $upload['status'] = 'done'; $upload = $this->store->save($upload);
                     }
-                    $result[] = ['type' => 'file_id', 'path' => '/workspace/inputs/' . $index . '-' . $name, 'file_id' => $upload['payload']['file_id']];
+                    $result[] = ['type' => 'file_id', 'path' => $path, 'file_id' => $upload['payload']['file_id']];
                 } finally { fclose($stream); }
                 continue;
             }
-            $content = $file ? $this->files->getFileContents($file) : (string) $source->getContent()->value;
+            $content = match (true) {
+                $file !== null => $this->files->getFileContents($file),
+                $source instanceof ConversationEntity => $this->said($source),
+                default => (string) $source->getContent()->value,
+            };
             $size = strlen($content); $total += $size;
             if ($size > ($local ? 50 : 5) * 1024 * 1024 || $total > ($local ? 200 : 10) * 1024 * 1024) { throw new MissionException('input_requires_extraction_or_batches', 422); }
-            $result[] = ['type' => 'inline', 'path' => '/workspace/inputs/' . $index . '-' . $name, 'data' => base64_encode($content)];
+            $result[] = ['type' => 'inline', 'path' => $path, 'data' => base64_encode($content)];
         }
         return $result;
+    }
+    /** A conversation, word for word; its latest part when it is longer than a work may carry. */
+    private function said(ConversationEntity $conversation): string
+    {
+        $text = implode("\n\n---\n\n", $this->transcript?->said($conversation) ?? []);
+
+        return mb_strcut($text, max(0, strlen($text) - 4 * 1024 * 1024));
     }
     private function excerpt(object $source, mixed $excerpt): string
     {

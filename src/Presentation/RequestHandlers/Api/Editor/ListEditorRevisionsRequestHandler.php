@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Editor;
 
+use Ai\Application\Services\EditorDocumentRevisionService;
 use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\EditorDocumentRevisionEntity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,11 +51,7 @@ final class ListEditorRevisionsRequestHandler extends EditorApi implements Reque
         $offset = max(0, (int) ($request->getQueryParams()['offset'] ?? 0));
 
         // One more than shown: the oldest shown is compared with it.
-        $revisions = $this->em->getRepository(EditorDocumentRevisionEntity::class)
-            ->createQueryBuilder('r')
-            ->where('r.document = :document')
-            ->setParameter('document', $document->getId()->getValue()->getBytes(), \Doctrine\DBAL\Types\Types::BINARY)
-            ->orderBy('r.createdAt', 'DESC')
+        $revisions = (new EditorDocumentRevisionService($this->em))->versions($document)
             ->setFirstResult($offset)
             ->setMaxResults(self::LIMIT + 1)
             ->getQuery()
@@ -64,8 +61,8 @@ final class ListEditorRevisionsRequestHandler extends EditorApi implements Reque
         foreach (array_slice($revisions, 0, self::LIMIT) as $index => $revision) {
             $previous = $revisions[$index + 1] ?? null;
             $changes = self::changes(
-                $previous instanceof EditorDocumentRevisionEntity ? $previous->getEditorValue()['blocks'] ?? [] : [],
-                $revision->getEditorValue()['blocks'] ?? []
+                $previous === null ? [] : EditorDocumentRevisionService::shown($previous)['blocks'] ?? [],
+                EditorDocumentRevisionService::shown($revision)['blocks'] ?? []
             );
 
             // A save that changed nothing (a version bump) is not activity.
@@ -73,6 +70,7 @@ final class ListEditorRevisionsRequestHandler extends EditorApi implements Reque
                 $previous instanceof EditorDocumentRevisionEntity
                 && array_sum($changes) === 0
                 && $previous->getTitle() === $revision->getTitle()
+                && $previous->getAttachment() === $revision->getAttachment()
             ) {
                 continue;
             }
@@ -91,13 +89,16 @@ final class ListEditorRevisionsRequestHandler extends EditorApi implements Reque
     }
 
     /**
-     * The blocks added, removed and changed from one version to the next, by their ids.
+     * The blocks added, removed and changed from one version to the next, by their ids; by their place when one of
+     * the two never went through the editor, as an Agent's text.
      *
      * @return array{added:int,removed:int,changed:int}
      */
     public static function changes(array $before, array $after): array
     {
-        $key = static fn (mixed $block, int $index): string => is_array($block) && isset($block['id']) ? (string) $block['id'] : '#' . $index;
+        $blocks = [...$before, ...$after];
+        $named = count(array_column($blocks, 'id')) === count($blocks);
+        $key = static fn (mixed $block, int $index): string => $named ? (string) $block['id'] : '#' . $index;
         $old = [];
         foreach (array_values($before) as $index => $block) {
             $old[$key($block, $index)] = $block;

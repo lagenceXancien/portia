@@ -8,6 +8,8 @@ final class MissionNotificationRequests
 {
     /** Seconds an Agent waits before its owner also gets an e-mail. */
     public const MAIL_AFTER = 1800;
+    /** A work this long, in seconds, may end in front of nobody: its end rings the bell. */
+    private const LONG = 60;
 
     public static function current(array $mission, iterable $operations): array
     {
@@ -20,7 +22,8 @@ final class MissionNotificationRequests
         // sent if the wait ends meanwhile (Yves, 22/11). Asked-for e-mails and unwatched runs keep theirs at once.
         $waiting = str_starts_with($status, 'waiting_');
         $wanted = self::wanted($p, $status);
-        if (!$waiting && !$wanted) { return []; }
+        $ended = self::ended($mission, $status);
+        if (!$waiting && !$wanted && !$ended) { return []; }
         $contexts = [[]];
         if ($status === 'waiting_approval') {
             $contexts = [];
@@ -40,9 +43,28 @@ final class MissionNotificationRequests
         $requests = [];
         foreach ($contexts as $context) {
             $key = MissionStore::fingerprint([$mission['id'], $p['attempt_id'] ?? 'first', $status, $context]);
-            $requests[$key] = ['status' => $status, 'request_key' => $key, 'mail_after' => $wanted ? 0 : self::MAIL_AFTER];
+            $requests[$key] = [
+                'status' => $status,
+                'request_key' => $key,
+                'bell' => $waiting || $ended,
+                // Nobody asked for an e-mail about an end: the bell says it.
+                'mail_after' => $wanted ? 0 : ($waiting ? self::MAIL_AFTER : null),
+            ];
         }
         return $requests;
+    }
+
+    /** A work someone launched, long enough for them to have left: over since less than an hour. */
+    private static function ended(array $mission, string $status): bool
+    {
+        $payload = $mission['payload'];
+        $end = $payload['finished_at'] ?? 0;
+        $began = max($mission['created_at'] ?? 0, $payload['attempt_started_at'] ?? 0);
+
+        return in_array($status, ['succeeded', 'failed'], true)
+            && in_array($payload['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)
+            && $end - $began >= self::LONG
+            && $end > time() - 3600;
     }
 
     /**

@@ -55,6 +55,67 @@ final class ChatHistorySearchTest extends TestCase
         self::assertStringContainsString('episodic_summary', $response->content);
     }
 
+    public function testTheMessagesOfAConversationAreReadAsTheyWereWritten(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        [$stranger, $elsewhere] = Fixtures::userAndWorkspace();
+        $model = new Model('m');
+        $conversation = Fixtures::conversation($workspace, $user);
+        $asked = MessageEntity::userMessage(
+            $conversation,
+            new Content('Le devis de Marc : 1 240 €, sans remise.'),
+            $user,
+            $model,
+            new CreditCount(0),
+        );
+        $long = MessageEntity::assistantMessage(
+            $conversation,
+            new Content(str_repeat('Rappel. ', 6000) . 'Livraison à Dakar.'),
+            $asked,
+            new CreditCount(0),
+            $model,
+        );
+        MessageEntity::userMessage($conversation, new Content('Merci.'), $user, $model, new CreditCount(0), $long);
+        $theirs = Fixtures::conversation($elsewhere, $stranger);
+        MessageEntity::userMessage($theirs, new Content('Un devis secret.'), $stranger, $model, new CreditCount(0));
+        $private = Fixtures::conversation($workspace, $stranger);
+        MessageEntity::userMessage($private, new Content('Un devis privé.'), $stranger, $model, new CreditCount(0));
+        $known = [];
+        foreach ([$conversation, $theirs, $private] as $item) {
+            $known[(string) $item->getId()] = $item;
+        }
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->method('ofId')->willReturnCallback(static fn (Id $id) => $known[(string) $id]);
+        $tool = new ChatHistory($repo, isEnabled: true);
+        $read = static fn (array $params): string => $tool
+            ->call(Fixtures::conversation($workspace, $user), $workspace, $user, null, $params)->content;
+
+        $first = $read(['conversation' => (string) $conversation->getId()]);
+        self::assertStringContainsString('1 240 €, sans remise', $first);
+        self::assertStringContainsString('page 1 of 4', $first);
+        self::assertStringContainsString(
+            'Livraison à Dakar.',
+            $read(['conversation' => (string) $conversation->getId(), 'page' => 4]),
+        );
+
+        // The words are found where they were said, the closest first.
+        $found = $read(['conversation' => (string) $conversation->getId(), 'query' => 'devis Marc remise']);
+        self::assertStringContainsString('page 1 of 1', $found);
+        self::assertStringNotContainsString('Merci.', $found);
+        self::assertStringContainsString('No message', $read([
+            'conversation' => (string) $conversation->getId(), 'query' => 'Antananarivo',
+        ]));
+
+        // Another client's, or a colleague's own: as if it did not exist.
+        foreach ([$theirs, $private] as $closed) {
+            $answer = $read(['conversation' => (string) $closed->getId()]);
+            self::assertStringContainsString('no conversation with this id', $answer);
+            self::assertStringNotContainsString('devis', $answer);
+        }
+        self::assertStringContainsString('1 240 €', $tool
+            ->call($conversation, $workspace, $user, null, ['conversation' => 'this'])->content);
+    }
+
     public function testSchemaExposesOptionalQueryParameter(): void
     {
         $tool = new ChatHistory($this->createMock(LibraryItemRepositoryInterface::class), isEnabled: true);

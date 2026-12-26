@@ -1,0 +1,125 @@
+{% extends "/layouts/main.twig" %}
+{# A document that is a file: a Word, an Excel, a PDF, a picture (25/12). The editor showed nothing of it. What it
+   says, its download and its versions; the same page opens beside the conversation (embed=canvas). #}
+{% set private_mode_excluded = true %}
+{% set active_menu = active_menu|default('/app/library') %}
+{% set main_content_max_width = 'max-w-6xl' %}
+{% set mobile_head_button = {
+	link: work_folder.href|default(null) ? work_folder.href|trim('/') : 'app/library/documents'
+} %}
+
+{% set xdata %}
+documentFile({{ document|json_encode|raw }}, {{ (work_folder ?? null)|json_encode|raw }})
+{% endset %}
+
+{% set recents = {
+	label: p__('heading', 'Documents'),
+	item_url: 'app/editor',
+	library_url: 'app/library/documents',
+	api_type: 'documents',
+	select: false,
+} %}
+{% set head = {
+	remove_fn: 'removeDocument',
+	share: false,
+	menu_details: false,
+	menu_read: false,
+	menu_new_tab: false,
+	actions: '/snippets/head/document-file-actions.twig',
+} %}
+
+{% block title p__('title', 'Document')|title %}
+
+{% block head %}
+	{% if not embedded|default(false) %}{% include "/snippets/head.twig" with {ref: 'document'} %}{% endif %}
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block template %}
+	<div class="flex flex-col gap-5 lg:grid lg:items-start lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8{{ embedded|default(false) ? ' pt-5' }}" data-testid="document-file">
+		<header class="flex flex-wrap gap-3 items-center lg:col-span-2">
+			<span class="grid place-items-center size-10 rounded-xl shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+				<i class="text-xl ti" :class="type.icon"></i>
+			</span>
+			<div class="min-w-0 grow basis-40">
+				<h1 class="text-base font-semibold break-words" x-text="deliverableTitle(document.title)"></h1>
+				<p class="flex flex-wrap gap-x-1.5 text-sm text-content-dimmed">
+					<span x-text="type.label"></span>
+					<template x-if="document.work_folder?.name">
+						<span>· <a :href="document.work_folder.href" target="_top" class="hover:text-content hover:underline" x-text="document.work_folder.name"></a></span>
+					</template>
+					<span>· <x-time :datetime="document.updated_at || document.created_at"></x-time></span>
+				</p>
+			</div>
+			<template x-if="file">
+				<a :href="file.url" class="button" download data-testid="document-file-download">
+					<i class="ti ti-download" aria-hidden="true"></i>
+					{{ p__('button', 'Download') }}
+				</a>
+			</template>
+		</header>
+
+		<template x-if="versions.length > 1">
+			<details class="lg:order-last" x-init="$el.open = window.matchMedia('(min-width: 1024px)').matches" data-testid="document-file-versions">
+				<summary class="flex gap-2 items-center py-1 text-sm font-semibold cursor-pointer">
+					<span>{{ p__('heading', 'Versions') }}</span>
+					<span class="font-normal text-content-dimmed" x-text="versions.length + (older === null ? '' : '+')"></span>
+				</summary>
+				<div class="flex flex-col gap-0.5 mt-1">
+					<template x-for="version in versions" :key="version.id">
+						<button type="button" class="flex flex-col gap-0.5 p-2 w-full text-sm rounded-xl transition-colors text-start hover:bg-intermediate"
+							:class="isShown(version) && 'bg-intermediate'" :aria-pressed="isShown(version).toString()" @click="show(version)">
+							<span x-text="origin(version)"></span>
+							<span class="text-xs text-content-dimmed">
+								<x-time :datetime="version.created_at"></x-time>
+								<span x-show="version === versions[0]">· {{ __('Latest version') }}</span>
+							</span>
+						</button>
+					</template>
+					<template x-if="older !== null">
+						<button type="button" class="self-start button button-sm button-outline" @click="loadVersions(true)">{{ p__('button', 'Load more') }}</button>
+					</template>
+				</div>
+			</details>
+		</template>
+
+		<div class="flex flex-col gap-3 min-w-0">
+			<template x-if="shown">
+				<div class="flex flex-wrap gap-2 items-center p-3 text-sm rounded-xl bg-intermediate" role="status" data-testid="document-file-former">
+					<span class="grow">{{ __('You are looking at a former version.') }}</span>
+					<button type="button" class="button button-sm button-outline" @click="show(versions[0])">{{ __('See the latest') }}</button>
+					<button type="button" class="button button-sm" x-show="canEdit" :disabled="restoring" :processing="restoring" @click="restore()">
+						{% include "/snippets/spinner.twig" %}
+						{{ __('Restore this version') }}
+					</button>
+				</div>
+			</template>
+
+			<div class="overflow-hidden rounded-2xl border border-line-dimmed bg-main">
+				<template x-if="!file">
+					<p class="p-6 text-sm text-content-dimmed">{{ __('Document under review') }}</p>
+				</template>
+				<template x-if="file && kind === 'picture'">
+					<img :src="file.url" :alt="document.title" class="mx-auto max-w-full max-h-[75dvh] object-contain">
+				</template>
+				<template x-if="pdf">
+					<iframe :src="pdf" :title="document.title" class="block w-full h-[75dvh] border-0"></iframe>
+				</template>
+				<template x-if="words">
+					<x-markdown class="block overflow-x-auto p-5 markdown-content md:p-8" x-effect="$el.setContent(words)" :animate="false" data-testid="document-file-words"></x-markdown>
+				</template>
+				<template x-if="file && kind !== 'picture' && !pdf && words === null">
+					<div class="flex flex-col gap-3 p-6" aria-busy="true">
+						<div class="w-1/2 h-5 loading"></div><div class="h-4 loading"></div><div class="h-4 loading"></div><div class="w-2/3 h-4 loading"></div>
+					</div>
+				</template>
+				<template x-if="words === ''">
+					<p class="p-6 text-sm text-content-dimmed">{{ __('No preview for this file: download it to open it.') }}</p>
+				</template>
+			</div>
+			<p class="text-xs text-content-dimmed" x-show="words" x-cloak
+				x-text="cut ? {{ __('Only the beginning is shown here, without the layout. The file has everything.')|json_encode|e('html_attr') }} : {{ __('The text is shown here without its layout: open the file to see it as it will print.')|json_encode|e('html_attr') }}"></p>
+		</div>
+	</div>
+{% endblock %}

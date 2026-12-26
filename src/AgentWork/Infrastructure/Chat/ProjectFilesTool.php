@@ -176,7 +176,7 @@ final class ProjectFilesTool implements ToolInterface
         if ($action === 'rename' ? $name === '' : $content === '') {
             throw new ValidationException($action === 'rename' ? 'Give the new name.' : 'Give the full new text in content.', $action === 'rename' ? 'name' : 'content');
         }
-        if ($action === 'update' && $item->getAttachment() !== null) {
+        if ($action === 'update' && $item->getSourceFile() !== null) {
             throw new ValidationException('This document is a file: its text cannot be replaced here.', 'document_ids');
         }
         if ($action === 'rename') {

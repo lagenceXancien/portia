@@ -140,16 +140,13 @@ final class MissionTriggers
     /** La ligne « Résumé : » de la réponse de l'Agent, ou une chaîne vide. */
     public static function summaryOf(MissionStore $store, array $mission): string
     {
-        foreach ($store->all('item', $mission['workspace_id'], $mission['id']) as $row) {
-            $item = $row['payload']['item'] ?? [];
-            if (($item['role'] ?? '') !== 'assistant' || ($item['phase'] ?? null) === 'commentary') { continue; }
-            $text = '';
-            foreach ($item['content'] ?? [] as $part) { if (($part['type'] ?? '') === 'output_text') { $text .= $part['text'] . "\n"; } }
-            if (preg_match_all('/^[\s>*_#-]*(?:R[ée]sum[ée]|Summary)\s*[*_]*\s*:\s*(.+)$/miu', $text, $matches)) {
-                return mb_substr(trim(str_replace(['**', '__'], '', end($matches[1]))), 0, 200);
-            }
-        }
-        return '';
+        preg_match_all(
+            '/^[\s>*_#-]*(?:R[ée]sum[ée]|Summary)\s*[*_]*\s*:\s*(.+)$/miu',
+            $store->answer($mission),
+            $matches,
+        );
+
+        return mb_substr(trim(str_replace(['**', '__'], '', (string) end($matches[1]))), 0, 200);
     }
     /**
      * Chaque exécution relit ce que la précédente a déposé.
@@ -291,7 +288,7 @@ final class MissionTriggers
             ? ' Your budget for this run is %d credits: do at most %d web searches, one at a time, then write your answer.'
             : ' Ton budget pour cette exécution est de %d crédits : fais au plus %d recherches web, une à la fois, puis rédige ta réponse.',
             (int) ($input['credit_cap'] ?? 0), $searches);
-        return $input;
+        return $input + ['timezone' => $trigger['payload']['timezone'] ?? null];
     }
 
     /**

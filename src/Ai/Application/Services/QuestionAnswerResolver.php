@@ -28,14 +28,21 @@ final class QuestionAnswerResolver
         private ToolCollection $tools,
     ) {}
 
+    /** The action being carried out: found again later, nobody knows whether it was made. */
+    private const UNDER_WAY = 'answer_under_way';
+
     /**
+     * Several actions may wait for a yes or a no together: $answers['calls'] then holds one answer per call. $save
+     * writes what is known so far, before each action: a server that stops in between never makes one twice.
+     *
      * @param array<string,mixed> $answers
      * @throws InvalidArgumentException
      */
     public function resolve(
         ConversationEntity $conversation,
         Id|MessageEntity $message,
-        array $answers
+        array $answers,
+        ?\Closure $save = null,
     ): MessageEntity {
         $message = $message instanceof MessageEntity
             ? $message
@@ -68,35 +75,39 @@ final class QuestionAnswerResolver
             );
         }
 
-        if (count($pending) > 1) {
-            // The agent loop suspends on one call per message. More than one
-            // here means that invariant broke, and silently answering the first
-            // would leave the rest dangling.
-            throw new InvalidArgumentException(
-                'Expected one pending interactive tool call, found '
-                    . count($pending)
-            );
+        $isDismissed = ($answers['declined'] ?? false) === true;
+        $given = (array) ($answers['calls'] ?? []);
+        foreach (count($pending) > 1 && !$isDismissed ? $pending : [] as $tool) {
+            if (!is_array($given[$tool->id] ?? null)) {
+                throw new InvalidArgumentException('Each action waiting for a yes or a no needs its answer');
+            }
         }
 
-        $tool = $pending[0];
-
-        /** @var InteractiveToolInterface $handler Guaranteed by findPending(). */
-        $handler = $this->tools->find($tool->name);
-
-        $message->setParts($parts->replaceToolById(
-            $tool->id,
-            new ToolPart(
+        $cut = $message->getMeta(self::UNDER_WAY);
+        foreach ($pending as $tool) {
+            /** @var InteractiveToolInterface $handler Guaranteed by findPending(). */
+            $handler = $this->tools->find($tool->name);
+            $answer = is_array($given[$tool->id] ?? null) ? $given[$tool->id] : $answers;
+            if ($cut === $tool->id) {
+                $result = [
+                    'approved' => true,
+                    'error' => 'The server stopped while this was being done: it may have been done or not. '
+                        . 'Check before doing it again, and say so to the person.',
+                ];
+            } else {
+                $message->addMeta(self::UNDER_WAY, $tool->id);
+                $save === null || $save();
+                $result = $handler->normalizeAnswer($conversation, $tool, $answer);
+            }
+            $message->setParts($message->getParts()->replaceToolById($tool->id, new ToolPart(
                 $tool->id,
                 $tool->name,
                 $tool->params,
                 'result',
-                json_encode($handler->normalizeAnswer(
-                    $conversation,
-                    $tool,
-                    $answers
-                ))
-            )
-        ));
+                (string) json_encode($result),
+            )));
+        }
+        $message->removeMeta(self::UNDER_WAY);
 
         return $message;
     }

@@ -58,14 +58,8 @@ class GoogleSearch extends AbstractTool implements ToolInterface
         ?MessageEntity $message = null
     ): ?string
     {
-        $date = $this->currentDateContext();
-
-        return sprintf(
-            'Current runtime date for this conversation: %s (%s, timezone: %s). When the user asks for today, current news, latest information, or "actualité du jour", treat this runtime date as authoritative. Do not invent or infer another date from model memory or search snippets. If a search query needs a date, use this date unless the user explicitly supplied a different one. If search results mention another date, cross-check and explain only when relevant.',
-            $date['human'],
-            $date['date'],
-            $date['timezone']
-        );
+        return 'If a search query needs a date, use the one of the turn context unless the user explicitly supplied a '
+            . 'different one. If search results mention another date, cross-check and explain only when relevant.';
     }
 
     #[Override]

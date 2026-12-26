@@ -8,7 +8,8 @@ use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\CallResponse;
-use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\ApprovalToolInterface;
+use Ai\Infrastructure\Services\Tools\ParkedCalls;
 use Ai\Infrastructure\Services\Tools\LastingApproval;
 use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Mcp\Domain\ValueObjects\Permission;
@@ -29,7 +30,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Offered under the same key and with the same definitions as the tool it
  * wraps; only the class differs, decided per message by the provider.
  */
-final class McpApprovalTool extends McpTool implements InteractiveToolInterface
+final class McpApprovalTool extends McpTool implements ApprovalToolInterface
 {
     public const ALLOW_ONCE = 'allow_once';
     public const ALLOW_ALWAYS = 'always';
@@ -77,9 +78,7 @@ final class McpApprovalTool extends McpTool implements InteractiveToolInterface
             return [
                 'approved' => false,
                 'decision' => self::DENY,
-                'message' => 'The user declined this call, so it was not made. '
-                    . 'Do not try it again; continue without it, or ask the user '
-                    . 'what they would like instead.',
+                'message' => ParkedCalls::declined($answers),
             ];
         }
 

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Ai;
 
 use Ai\Application\Commands\GenerateMessageCommand;
+use Ai\Application\Services\Context\LocalTime;
 use Ai\Application\Services\GenerationRunService;
 use Ai\Domain\Entities\ConversationEntity;
-use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Exceptions\GenerationInProgressException;
 use Ai\Domain\Exceptions\MessageNotFoundException;
@@ -18,11 +18,9 @@ use Assistant\Domain\Exceptions\AssistantNotFoundException;
 use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use Ai\Domain\ValueObjects\Effort;
 use Ai\Domain\ValueObjects\MessageRole;
-use Ai\Domain\ValueObjects\Stream\StreamPartInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Generator;
 use Presentation\AccessControls\AssistantAccessControl;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
@@ -96,6 +94,8 @@ class MessageApi extends ConversationApi implements
             $conversation,
             $payload->model
         );
+
+        $cmd->timezone = LocalTime::zone($request->getHeaderLine(LocalTime::HEADER));
 
         $content = property_exists($payload, 'content')
             ? trim((string) $payload->content)
@@ -307,8 +307,10 @@ class MessageApi extends ConversationApi implements
             ->withHeader('Idempotency-Key', $idempotencyKey)
             ->withHeader('X-Generation-Run-Id', $runId);
 
+        // A temporary conversation ends with the page that holds it.
+        $isKept = $this->generationRuns !== null && !$conversation->isTemporary();
         $stream = new CallbackStream(
-            $this->callback(...),
+            $isKept ? $this->streamer->streamToTheEnd(...) : $this->streamer->stream(...),
             $generator
         );
 
@@ -403,14 +405,6 @@ class MessageApi extends ConversationApi implements
         } catch (UploadValidationException $error) {
             throw new ValidationException($error->userMessage(), 'recording', previous: $error);
         }
-    }
-
-    /**
-     * @param Generator<int,StreamPartInterface|MessageEntity> $generator
-     */
-    private function callback(Generator $generator)
-    {
-        $this->streamer->stream($generator);
     }
 
     private function validateRequest(ServerRequestInterface $req): void

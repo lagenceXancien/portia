@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Editor;
 
+use Ai\Application\CommandHandlers\UpdateArtifactCommandHandler;
 use Ai\Application\Services\EditorBlockAuthors;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\EditorDocumentMergeService;
 use Ai\Application\Services\EditorDocumentRevisionService;
 use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Exceptions\ArtifactEditFailedException;
 use Ai\Domain\ValueObjects\Content;
 use Ai\Domain\ValueObjects\Title;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,7 +23,9 @@ use Presentation\AccessControls\Permission;
 use Presentation\Middlewares\DemoEnvironmentMiddleware;
 use Presentation\Resources\Api\EditorDocumentResource;
 use Presentation\Services\EditorAssetAccess;
+use Presentation\Services\PortiaApi;
 use Presentation\Response\JsonResponse;
+use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -58,6 +62,10 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         $this->validator->validateRequest($request, [
             'title' => 'sometimes|nullable|string|max:255',
             'content' => 'sometimes|nullable|string',
+            // The passages to replace, rather than the whole text again (25/12).
+            'edits' => 'sometimes|array',
+            'edits.*.old_string' => 'required|string',
+            'edits.*.new_string' => 'string',
             'editor_value' => 'sometimes|array',
             'base_editor_value' => 'sometimes|array',
             'editor_version' => 'sometimes|integer',
@@ -75,6 +83,10 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         $user = $request->getAttribute(UserEntity::class);
         // The blocks before this write, to know which ones it changed.
         $before = $document->getEditorValue()['blocks'] ?? [];
+        $byAgent = isset($request->getServerParams()[PortiaApi::AGENT]);
+        if (property_exists($payload, 'edits')) {
+            $payload->content = $this->replaced($document, $payload->edits);
+        }
 
         $hasEditorValue = property_exists($payload, 'editor_value');
         $hasContent = property_exists($payload, 'content');
@@ -142,14 +154,20 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
             ], StatusCode::CONFLICT);
         }
 
+        if ($hasContent && !$hasEditorValue) {
+            // Written elsewhere than on its page: what it said stays in its versions.
+            $this->revisionService->record($document, $user, 'before_update');
+        }
         if (property_exists($payload, 'title')) {
             $document->setTitle(new Title($payload->title ?: null));
             $this->syncTaskTitle($document, $payload);
         }
 
-        if ($hasEditorValue) {
+        if ($hasEditorValue || $hasContent) {
             [$editorValue, $keptHidden] = $this->keepHidden(
-                $this->formatter->normalizeEditorValue($payload->editor_value),
+                $hasEditorValue
+                    ? $this->formatter->normalizeEditorValue($payload->editor_value)
+                    : $this->formatter->rewritten($document->getEditorValue(), (string) $payload->content),
                 $document,
                 $user
             );
@@ -169,19 +187,9 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
                     ? (int) $payload->editor_version
                     : null
             );
-        } elseif ($hasContent) {
-            $content = (string) ($payload->content ?? '');
-            $document->setContent(new Content($content));
-
-            if ($document->getEditorValue() === null) {
-                $document->setEditorValue($this->formatter->markdownToEditorValue($content));
-            }
+            $this->authors->record($document, $before, $user, $byAgent);
         }
-
-        if ($hasEditorValue || $hasContent) {
-            $this->authors->record($document, $before, $user);
-        }
-        $this->revisionService->record($document, $user);
+        $this->revisionService->record($document, $user, $byAgent ? 'agent' : 'autosave');
         $this->em->flush();
         // An Agent's deliverable edited in the editor (measure, 26/09).
         if ($hasContent || $hasEditorValue) { $this->deliverableEdits?->record($document); }
@@ -189,6 +197,19 @@ class UpdateEditorDocumentRequestHandler extends EditorApi implements RequestHan
         return new JsonResponse(
             new EditorDocumentResource($document, $this->formatter)
         );
+    }
+
+    /** @throws ValidationException when a passage is not in the text, or is there more than once */
+    private function replaced(DocumentEntity $document, mixed $edits): string
+    {
+        try {
+            return UpdateArtifactCommandHandler::applyEdits(
+                (string) $document->getContent()->value,
+                json_decode((string) json_encode($edits), true),
+            );
+        } catch (ArtifactEditFailedException $failure) {
+            throw new ValidationException($failure->advice(), 'edits');
+        }
     }
 
     /**

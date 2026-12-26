@@ -11,6 +11,7 @@ enum MissionState: string
     case WAITING_USER = 'waiting_user';
     case WAITING_APPROVAL = 'waiting_approval';
     case WAITING_BUDGET = 'waiting_budget';
+    case PAUSED = 'paused';
     case SUCCEEDED = 'succeeded';
     case FAILED = 'failed';
     case CANCELLED = 'cancelled';

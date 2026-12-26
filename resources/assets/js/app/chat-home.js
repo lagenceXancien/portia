@@ -1,6 +1,7 @@
 'use strict';
 
 import api from './api';
+import { oneAtATime } from '../base/one-at-a-time.js';
 import { __ } from '../base/translate';
 import { answerStep, awaitsMe, isQuestion, processKind } from './task-pane.js';
 import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
@@ -34,8 +35,7 @@ export function waitingStore() {
         reasons: {},
         refusing: null,
 
-        async load() {
-            if (this.loading) return;
+        load: oneAtATime(async function () {
             this.loading = true;
             try {
                 const [tasks, mine, agents, alerts] = await Promise.all([
@@ -60,7 +60,7 @@ export function waitingStore() {
                 this.loading = false;
                 this.loaded = true;
             }
-        },
+        }),
 
         openRunsPane() {
             if (typeof window !== 'undefined') {

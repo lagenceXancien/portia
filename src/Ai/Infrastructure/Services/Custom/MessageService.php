@@ -26,6 +26,7 @@ use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\ParkedCalls;
 use Ai\Infrastructure\Services\Tools\ToolListChangingInterface;
 use Ai\Infrastructure\Services\PersonalizationBuilder;
 use Ai\Infrastructure\Services\TurnContextFormatter;
@@ -200,7 +201,7 @@ class MessageService extends AbstractBaseService implements
         $finalRound = false;
         $handedOver = false;
         $nudged = false;
-        $suspended = null;
+        $suspended = [];
         while ($continue) {
             $wroteText = false;
             $written = '';
@@ -392,6 +393,19 @@ class MessageService extends AbstractBaseService implements
                     unset($body['tools'], $body['tool_choice']);
                 }
                 $finalRound = true;
+                $body['messages'][] = $this->createAssistantToolMessage(
+                    $calls,
+                    $reasoningContent,
+                    $reasoningDetails,
+                    $written
+                );
+                foreach ($calls as $call) {
+                    $body['messages'][] = [
+                        'role' => 'tool',
+                        'tool_call_id' => $call->id,
+                        'content' => ParkedCalls::NO_STEP_LEFT,
+                    ];
+                }
                 continue;
             }
 
@@ -501,8 +515,9 @@ class MessageService extends AbstractBaseService implements
                         'exception' => $th,
                     ]);
                     $content = sprintf(
-                        'The "%s" tool failed and returned no result. '
-                            . 'Answer with what you already have and tell the user it was unavailable.',
+                        'The "%s" tool broke down: nothing came back. '
+                            . 'Try another way if there is one; otherwise '
+                            . 'answer with what you have and say what is missing.',
                         $call->function->name
                     );
                 }
@@ -547,11 +562,10 @@ class MessageService extends AbstractBaseService implements
             }
 
             if ($interactive) {
-                // The user resolves this one. Break out so the usage below is
-                // still reported, then hand the call to the UI and end the
-                // turn. Only the first suspends — a message carries at most one
-                // pending interactive part.
-                $suspended = $interactive[0];
+                // The user resolves these. Break out so the usage below is
+                // still reported, then hand the calls to the UI and end the
+                // turn.
+                $suspended = ParkedCalls::of($interactive, $this->tools);
                 break;
             }
         }
@@ -568,14 +582,10 @@ class MessageService extends AbstractBaseService implements
             CostCalculator::OUTPUT
         );
 
-        if ($suspended) {
-            // Persist the call pending. The answer arrives as a separate
-            // request that resumes generation from this message.
-            yield new ToolCallPart(
-                $suspended['id'],
-                $suspended['name'],
-                $suspended['params']
-            );
+        // Persist the calls pending. The answer arrives as a separate
+        // request that resumes generation from this message.
+        foreach ($suspended as $call) {
+            yield new ToolCallPart($call['id'], $call['name'], $call['params']);
         }
 
         return new CreditCount(
@@ -699,7 +709,7 @@ class MessageService extends AbstractBaseService implements
         MessageEntity $message,
         ?int $maxContextTokens = null,
         ?int $maxMessages = null,
-        int $maxImages = 2,
+        ?int $maxImages = null,
         ?Model $model = null,
         ?WorkingContext $context = null,
     ): array {
@@ -709,6 +719,7 @@ class MessageService extends AbstractBaseService implements
             maxContextTokens: $maxContextTokens,
             maxMessages: $maxMessages,
         );
+        $maxImages ??= $context->images();
 
         $tokenLimit = $maxContextTokens ?? $context->budget->effectiveInputBudget;
         $messages = [];

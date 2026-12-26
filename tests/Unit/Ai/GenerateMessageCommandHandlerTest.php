@@ -10,6 +10,7 @@ use Ai\Application\Services\GenerationRunService;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Exceptions\ModelNotAccessibleException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
@@ -19,6 +20,7 @@ use Ai\Application\Services\Titler;
 use Ai\Domain\Completion\TextCompletionServiceInterface;
 use Ai\Domain\ValueObjects\Chunk;
 use Ai\Domain\ValueObjects\GenerationPhase;
+use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Domain\ValueObjects\Token;
 use Ai\Domain\ValueObjects\Visibility;
 use Ai\Domain\ValueObjects\Stream\FinishPart;
@@ -402,12 +404,69 @@ SQL);
         iterator_to_array($this->handler($factory, tools: $tools)->handle($cmd), false);
 
         $assistant = $conversation->getLastMessage();
-        self::assertSame('I’m handing this to Rapports, who is starting on it now.', $assistant->getText());
+        // The Agent speaks for itself: the chat adds nothing to its card.
+        self::assertSame(['call_agent', null], [$assistant->getParts()->toArray()[0]['name'] ?? null, $assistant->getParts()->toPlainText()]);
         self::assertSame(0.0, (float) $assistant->getCost()->value);
     }
 
-    /** t26, 02/10 : le chat a annoncé le Studio vidéo sans rien lancer ; l'annonce est tenue par le serveur. */
-    public function testAnAgentTheChatAnnouncesWithoutCallingItIsHandedTheWork(): void
+    /** Both read the file without the index: out of order, it stops neither the Agent (23/12) nor the chat (25/12). */
+    public function testAFileIsGivenEvenWhenItsIndexIsOutOfOrder(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $agent = '01a0e3f5-482d-70cf-ad10-78f21c0b8d5a';
+        $tool = $this->createMock(\Ai\Infrastructure\Services\Tools\MessageContextToolInterface::class);
+        $tool->method('getDefinitions')->willReturn(['properties' => ['agent_id' => ['enum' => [$agent]]]]);
+        $tool->expects(self::once())->method('callForMessage')
+            ->with(self::callback(static fn (\Ai\Domain\Entities\MessageEntity $asked): bool => iterator_count($asked->getFiles()) === 1))
+            ->willReturn(new \Ai\Infrastructure\Services\Tools\CallResponse('{"status":"started","agent":"Rapports","mission_id":"m1"}', new CreditCount(0)));
+        $tools = $this->createMock(\Ai\Infrastructure\Services\Tools\ToolCollection::class);
+        $tools->method('getToolsForMessage')->willReturnCallback(static function () use ($tool): \Generator { yield 'call_agent' => $tool; });
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturnCallback(fn (string $service) => $service === MessageServiceInterface::class
+            ? $this->createMock(MessageServiceInterface::class) : throw new \RuntimeException('index out of order'));
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('generatePath')->willReturn('uploads/chat/conditions.txt');
+        $cdn->method('getUrl')->willReturn('https://files.example.test/conditions.txt');
+        $reader = $this->createMock(DocumentReader::class);
+        $reader->method('read')->willReturn('Paiement à 30 jours.');
+
+        $send = function (?string $agent) use ($workspace, $user, $factory, $cdn, $reader, $tools): void {
+            $cmd = new GenerateMessageCommand($workspace, $user, Fixtures::conversation($workspace, $user), 'test-chat-model');
+            $cmd->setPrompt('Résume ces conditions');
+            $cmd->agentId = $agent;
+            $cmd->files = [$this->uploadedFile('conditions.txt', 'Paiement à 30 jours.', 21)];
+            iterator_to_array($this->handler($factory, cdn: $cdn, reader: $reader, tools: $tools)->handle($cmd), false);
+        };
+        $send($agent);
+        $send(null);
+    }
+
+    /** A stop is kept as a stop, with what was written: it used to read as an error (real trial of 25/12). */
+    public function testAStoppedAnswerKeepsItsWordsAndSaysItWasStopped(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        $service = $this->createMock(MessageServiceInterface::class);
+        $service->method('generateMessage')->willReturnCallback(static function (): \Generator {
+            yield new \Ai\Domain\ValueObjects\Stream\TextDeltaPart('Le beurre naît');
+            throw new \Ai\Domain\Exceptions\GenerationCancelledException();
+        });
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->method('create')->willReturn($service);
+        $cmd = new GenerateMessageCommand($workspace, $user, $conversation, 'test-chat-model');
+        $cmd->setPrompt('Raconte');
+        try {
+            iterator_to_array($this->handler($factory)->handle($cmd), false);
+        } catch (\Ai\Domain\Exceptions\GenerationCancelledException) {
+        }
+
+        $parts = $conversation->getLastMessage()->getParts();
+        self::assertSame('generation_cancelled', $parts->last()->code);
+        self::assertStringContainsString('Le beurre naît', json_encode($parts, JSON_UNESCAPED_UNICODE));
+    }
+
+    /** t26, 02/10: the chat announced the Studio vidéo and started nothing. A sentence starts no work: a button offers it. */
+    public function testAnAgentTheChatAnnouncesWithoutCallingItIsOfferedToThePerson(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $conversation = Fixtures::conversation($workspace, $user);
@@ -435,12 +494,17 @@ SQL);
         $cmd->setPrompt('Demande au Studio vidéo un film court');
         iterator_to_array($this->handler($factory, tools: $tools)->handle($cmd), false);
 
-        self::assertSame([['agent_id' => 'studio', 'task' => 'Demande au Studio vidéo un film court']], $tool->calls);
-        // Its own sentence stays: nothing is added when the work started as it said.
-        self::assertSame('Je confie la réalisation de ce film court au Studio vidéo, il s’en occupe dès maintenant.', $conversation->getLastMessage()->getText());
+        self::assertSame([], $tool->calls, 'only the person starts it');
+        $answer = $conversation->getLastMessage();
+        self::assertStringEndsWith('Nothing has started yet: confirm below and it begins.', $answer->getText());
+        $offers = static fn (MessageEntity $message): array => array_values(array_filter(
+            $message->getParts()->all(),
+            static fn (object $part): bool => $part instanceof ToolPart && $part->name === 'suggest_follow_ups',
+        ));
+        $offer = json_decode((string) $offers($answer)[0]->result, true)['items'][0];
+        self::assertSame(['prompt', 'studio', 'Yes, hand it to Studio vidéo'], [$offer['kind'], $offer['agent_id'], $offer['label']]);
 
-        // An answer that only mentions the Agent launches nothing.
-        $tool->calls = [];
+        // An answer that only mentions the Agent offers nothing.
         $service2 = $this->createMock(MessageServiceInterface::class);
         $service2->method('generateMessage')->willReturnCallback(fn () => $this->tokenStream('Le Studio vidéo s’en occupe toujours.'));
         $factory2 = $this->createMock(AiServiceFactoryInterface::class);
@@ -449,6 +513,7 @@ SQL);
         $cmd->setPrompt('Où en est le film ?');
         iterator_to_array($this->handler($factory2, tools: $tools)->handle($cmd), false);
         self::assertSame([], $tool->calls);
+        self::assertSame([], $offers($conversation->getLastMessage()));
     }
 
     public function testChatRejectsModelWhenRegistryOrPlanAccessFails(): void

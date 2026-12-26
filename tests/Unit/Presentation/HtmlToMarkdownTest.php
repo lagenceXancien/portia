@@ -34,6 +34,15 @@ final class HtmlToMarkdownTest extends TestCase
         self::assertSame("|  |  |\n| --- | --- |\n| a | b |", (new HtmlToMarkdown())->convert('<table><tr><td>a</td><td>b</td></tr></table>'));
     }
 
+    public function testABoldFirstRowIsTheHeadingsAndAWideCellKeepsTheColumns(): void
+    {
+        self::assertSame(
+            "| Pain | Quantité | Montant |\n| --- | --- | --- |\n| Baguette | 2 | 400 |\n| **Total** |  | 400 |",
+            (new HtmlToMarkdown())->convert('<table><tr><td><b>Pain</b></td><td><b>Quantité</b></td><td><b>Montant</b></td></tr>'
+                . '<tr><td>Baguette</td><td>2</td><td>400</td></tr><tr><td colspan="2"><b>Total</b></td><td>400</td></tr></table>'),
+        );
+    }
+
     public function testAWordFileKeepsItsHeadingsBoldAndTables(): void
     {
         $word = new PhpWord();

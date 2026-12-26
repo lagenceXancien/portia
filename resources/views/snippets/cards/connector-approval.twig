@@ -68,9 +68,30 @@
 			{{ __('This can’t be undone, or gives full access to the app: you’ll be asked each time.') }}
 		</p>
 
-		<div class="chat-card-actions">
+		{# Several actions wait together: this one has its answer, the others not yet. #}
+		<div x-show="isHeld" class="chat-card-actions" data-testid="connector-approval-held">
+			<span class="text-sm text-content-dimmed" x-text="isSubmitting === 'deny' ? {{ __('Refused. The other requests still wait for your answer.')|json_encode|e('html_attr') }} : {{ __('Allowed. The other requests still wait for your answer.')|json_encode|e('html_attr') }}"></span>
+			<button type="button" class="button button-outline button-sm ms-auto" @click="reconsider()">{{ p__('button', 'Change') }}</button>
+		</div>
+
+		{# As on an Agent's card: a no may say what to do instead. #}
+		<template x-if="refusing">
+			<div>
+				<label class="block text-xs text-content-dimmed">
+					{{ __('What to do instead (optional)') }}
+					<input x-init="$nextTick(() => $el.focus())" class="mt-1.5 input input-sm" type="text" maxlength="500" x-model="reason"
+						@keydown.enter.prevent="decide('deny')" @keydown.escape.prevent.stop="refusing = false" data-testid="connector-approval-reason">
+				</label>
+				<div class="mt-3 chat-card-actions">
+					<button type="button" class="button button-outline button-sm" @click="refusing = false">{{ p__('button', 'Cancel') }}</button>
+					<button type="button" class="button button-sm ms-auto" @click="decide('deny')">{{ p__('button', 'Refuse') }}</button>
+				</div>
+			</div>
+		</template>
+
+		<div class="chat-card-actions" x-show="!refusing && !isHeld">
 			<button type="button" class="button button-outline button-sm" :disabled="!armed || !!isSubmitting"
-				:processing="isSubmitting === 'deny'" @click="decide('deny')">
+				:processing="isSubmitting === 'deny'" @click="refusing = true">
 				{% include "/snippets/spinner.twig" %}
 				{{ p__('button', 'Refuse') }}
 			</button>

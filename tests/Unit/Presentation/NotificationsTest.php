@@ -54,6 +54,13 @@ final class NotificationsTest extends TestCase
         $notifications->markRead($yves, $agency, array_column($notifications->latest($mia, $agency), 'id'));
         self::assertSame(1, $notifications->unread($mia, $agency));
 
+        // The page they have in front of them needs no bell; another one keeps its line.
+        $notifications->markSeen($yves, $agency, '/app/chat/elsewhere');
+        self::assertSame(1, $notifications->unread($yves, $agency));
+        $notifications->notify($yves, $agency, 'agent', 'Portia a terminé', '/app/chat/c-1');
+        $notifications->markSeen($yves, $agency, '/app/chat/c-1');
+        self::assertSame(1, $notifications->unread($yves, $agency));
+
         $notifications->markRead($yves, $agency);
         self::assertSame(0, $notifications->unread($yves, $agency));
         self::assertSame(1, $notifications->unread($yves, $other));

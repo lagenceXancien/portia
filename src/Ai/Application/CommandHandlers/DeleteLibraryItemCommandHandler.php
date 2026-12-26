@@ -8,6 +8,7 @@ use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
@@ -40,6 +41,10 @@ class DeleteLibraryItemCommandHandler
             $this->agentTool?->release($item);
         }
 
+        $files = [
+            ...iterator_to_array($item->getFiles(), false),
+            ...($item instanceof DocumentEntity ? $item->getFormerFiles() : []),
+        ];
         $this->repo->remove($item);
 
         // Un souvenir supprime doit cesser d'influencer les reponses, donc son
@@ -52,7 +57,7 @@ class DeleteLibraryItemCommandHandler
             }
         }
 
-        foreach ($item->getFiles() as $file) {
+        foreach ($files as $file) {
             try {
                 $this->files->delete($file);
 

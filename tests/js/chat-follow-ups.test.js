@@ -80,6 +80,13 @@ describe('LLM-generated, server-verified dynamic follow-up actions (↳ ...)', (
     expect(host.prompt).toBe('Préparer un WhatsApp');
     expect(host.submit).toHaveBeenCalledTimes(1);
 
+    // The Agent an answer named without calling it: the button hands it the work.
+    host.chooseAgent = vi.fn();
+    await host.executeFollowUp({ id: 'fu-9', label: 'Oui, confiez-le à Studio vidéo', kind: 'prompt', agent_id: 'studio' });
+    expect(host.chooseAgent).toHaveBeenCalledWith('studio');
+    expect(host.submit).toHaveBeenCalledTimes(2);
+    host.submit.mockClear();
+
     // 2. reply -> prefills and dispatches chat-reply-step
     const replySpy = vi.fn();
     window.addEventListener('chat-reply-step', replySpy, { once: true });

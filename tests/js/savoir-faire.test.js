@@ -25,9 +25,10 @@ describe('savoir-faire made in the chat (lot 7, 15/11)', () => {
         expect(pane.steps.map((step) => step.n)).toEqual(['1', '2']);
 
         pane.shared = true;
+        pane.agent = 'a1';
         api.post.mockResolvedValueOnce({ data: { savoir_faire: [{ id: 's1', name: 'Relancer', mine: true }], made: { id: 's1', name: 'Relancer' } } });
         await pane.make();
-        expect(api.post.mock.calls[0][1]).toEqual({ sheet: { name: 'Relancer', when: 'Quand…', steps: '1. Lire.\n2. Écrire.', shared: true } });
+        expect(api.post.mock.calls[0][1]).toEqual({ sheet: { name: 'Relancer', when: 'Quand…', steps: '1. Lire.\n2. Écrire.', shared: true, agent: 'a1' } });
         expect(pane.made).toEqual({ id: 's1', name: 'Relancer' });
 
         // The page reloads: the same sheet is known, so it shows as made, without « Make » again.

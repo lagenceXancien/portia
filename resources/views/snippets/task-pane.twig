@@ -328,11 +328,56 @@
 
 			{# Clear primary completion CTA for plain tasks (especially process steps) so users never hunt for the small checkbox. #}
 			<template x-if="!waitsForAnswer() && !decision() && kind() !== 'meeting' && !task?.metadata?.agent_mission && model.status !== 'done' && model.status !== 'cancelled'">
-				<div class="flex items-center gap-2" data-testid="task-pane-complete-bar">
+				<div class="flex flex-wrap items-center gap-2" data-testid="task-pane-complete-bar">
 					<button type="button" class="button button-sm" :disabled="busy" @click.stop="toggleDone()" data-testid="task-pane-mark-done">
 						<i class="ti ti-check" aria-hidden="true"></i>
 						<span>{{ p__('button', 'Mark as done') }}</span>
 					</button>
+					{# An Agent is a member of the team: a task is given to it as to a colleague (lot 6, 25/12). #}
+					<button type="button" class="button button-sm button-outline" x-show="canEntrust() && !entrusting" @click.stop="chooseEntrusted()" data-testid="task-pane-entrust">
+						<i class="ti ti-robot" aria-hidden="true"></i>
+						<span>{{ p__('button', 'Hand to an Agent') }}</span>
+					</button>
+				</div>
+			</template>
+
+			<template x-if="entrusting">
+				<form class="flex flex-col gap-3 duet-pane-inset" @submit.prevent="entrust()" data-testid="task-pane-entrust-form">
+					<p class="text-sm text-content-dimmed" x-show="entrusting.agents?.length === 0">{{ __('No Agent is open to this workspace yet.') }}</p>
+					<template x-if="entrusting.agents?.length">
+						<div class="flex flex-col gap-3">
+							<div class="flex flex-col gap-1">
+								<label class="text-xs text-content-dimmed" for="task-pane-entrust-agent">{{ __('Agent') }}</label>
+								<select id="task-pane-entrust-agent" class="input input-sm bg-main" x-model="entrusting.agent">
+									<template x-for="agent in entrusting.agents" :key="agent.id">
+										<option :value="agent.id" :selected="agent.id === entrusting.agent" x-text="agent.name"></option>
+									</template>
+								</select>
+							</div>
+							<div class="flex flex-col gap-1">
+								<label class="text-xs text-content-dimmed" for="task-pane-entrust-cap">{{ __('Maximum budget, in credits') }}</label>
+								<input id="task-pane-entrust-cap" type="number" min="1" step="1" inputmode="numeric" class="w-32 input input-sm bg-main" x-model="entrusting.cap" required>
+							</div>
+							<p class="text-xs text-content-dimmed">{{ __('It receives the title and the description of the task, and works in this project. Only what it uses is charged. You close the task yourself.') }}</p>
+						</div>
+					</template>
+					<div class="flex gap-2 items-center">
+						<button type="submit" class="button button-sm" x-show="entrusting.agents === null || entrusting.agents.length" :disabled="busy || !entrusting.agent" data-testid="task-pane-entrust-start">{{ p__('button', 'Start') }}</button>
+						<button type="button" class="button button-sm button-ghost" @click="entrusting = null">{{ p__('button', 'Cancel') }}</button>
+					</div>
+				</form>
+			</template>
+
+			<template x-if="task?.metadata?.entrusted">
+				<div class="flex gap-3 justify-between items-center duet-pane-inset" data-testid="task-pane-entrusted">
+					<div class="flex gap-2.5 items-center min-w-0">
+						<i class="text-lg ti ti-robot text-content-dimmed" aria-hidden="true"></i>
+						<div class="min-w-0">
+							<p class="text-sm font-medium truncate" x-text="'{{ __('Handed to :name')|e('js') }}'.replace(':name', task.metadata.entrusted.agent)"></p>
+							<p class="text-xs text-content-dimmed" x-show="entrustedLabel()" x-text="entrustedLabel()"></p>
+						</div>
+					</div>
+					<a class="button button-sm button-outline bg-main shrink-0" :href="`/app/agents/works/${task.metadata.entrusted.mission_id}/chat`">{{ p__('button', 'Open') }}</a>
 				</div>
 			</template>
 

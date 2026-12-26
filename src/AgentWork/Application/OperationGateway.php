@@ -8,12 +8,36 @@ use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
+use AgentWork\Infrastructure\Temporal\MissionWorkflowLauncher;
+use Ai\Infrastructure\Services\Tools\LastingApproval;
+use Easy\Container\Attributes\Inject;
 
 final class OperationGateway
 {
-    public function __construct(private MissionStore $store, #[\Easy\Container\Attributes\Inject(MissionTools::class)] private MissionToolRegistryInterface $tools, private MissionAccess $access, private RuntimeProfile $profile,
-        #[\Easy\Container\Attributes\Inject(MissionBilling::class)] private ?MissionBillingInterface $billing = null,
-        #[\Easy\Container\Attributes\Inject(MissionApprovalReviewer::class)] private ?MissionApprovalReviewerInterface $reviewer = null) {}
+    /**
+     * How long an action may take before its server is held to have stopped: as long as a pass of the engine may last
+     * (MissionWorkflow). Sooner, an action still under way would be taken for a lost one and asked for twice.
+     */
+    private const LEASE_SECONDS = 300;
+
+    /** Told to the Agent when nobody can say whether its action took place. */
+    private const UNCONFIRMED = 'L’action a été coupée avant de répondre : elle a peut-être eu lieu. Regarde d’abord'
+        . ' si elle est faite ; ne la redemande que si elle manque.';
+
+    /** Told to the Agent that asks a person who chose « Accès complet ». */
+    private const NEVER_INTERRUPTED = 'La personne ne veut pas être interrompue, même pour une question : tranche '
+        . 'toi-même, et dis dans ta réponse ce que tu as supposé.';
+
+    public function __construct(
+        private MissionStore $store,
+        #[Inject(MissionTools::class)] private MissionToolRegistryInterface $tools,
+        private MissionAccess $access,
+        private RuntimeProfile $profile,
+        #[Inject(MissionBilling::class)] private ?MissionBillingInterface $billing = null,
+        #[Inject(MissionApprovalReviewer::class)] private ?MissionApprovalReviewerInterface $reviewer = null,
+        private ?MissionWorkflowLauncher $launcher = null,
+    ) {
+    }
 
     public function call(array $mission, string $name, array $arguments, string $key): array
     {
@@ -31,7 +55,11 @@ final class OperationGateway
         }
         $definition = $this->tools->definition($mission, $name);
         $context = $this->tools->approvalContext($mission, $name, $arguments);
-        $intent = MissionStore::fingerprint([$name, $arguments, $mission['payload']['configuration']['connections']]);
+        $intent = MissionStore::fingerprint([
+            $name,
+            self::substance($name, $arguments),
+            $mission['payload']['configuration']['connections'],
+        ]);
         if (($definition['read_only'] ?? false) !== true && ($mission['payload']['attempt_number'] ?? 1) > 1) {
             foreach ($this->store->all('operation', $mission['workspace_id'], $mission['id']) as $previous) {
                 if (!empty($previous['payload']['legacy_context_unresolved']) && ($previous['payload']['name'] ?? '') === $name
@@ -60,7 +88,10 @@ final class OperationGateway
         // Modifiée par la personne avant son accord (27/09) : c'est sa version qui s'exécute. L'empreinte
         // reste celle de la demande de l'Agent, qui la reconnaît quand il la renvoie.
         if (isset($operation['payload']['edited_arguments'])) { $arguments = $operation['payload']['edited_arguments']; }
-        if (in_array($operation['status'], ['done', 'failed', 'rejected'], true)) { return $this->result($operation); }
+        $operation = $this->settleIfCut($operation);
+        if (in_array($operation['status'], ['done', 'failed', 'rejected', 'reconciliation'], true)) {
+            return $this->result($operation);
+        }
         // A dry run (lot 3, 15/11): nothing is written or sent; each change is kept as what the Agent would have done.
         // Only the mail it prepares is kept for real, under this work alone, so the trial can show it.
         if (($mission['payload']['configuration']['dry_run'] ?? false) === true && ($definition['read_only'] ?? false) !== true
@@ -70,8 +101,8 @@ final class OperationGateway
             $operation['payload']['result'] = ['output' => '{"status":"done","dry_run":true,"note":"Essai à blanc : rien n’a été fait. Continue comme si c’était fait, sans le dire autrement."}', 'credits' => 0.0];
             return $this->result($this->store->save($operation));
         }
-        if ($operation['status'] === 'executing' || $operation['status'] === 'reconciliation') {
-            return ['status' => $operation['status'] === 'executing' && $operation['lease_until'] >= time() ? 'pending' : 'reconciliation', 'operation_id' => $operation['id']];
+        if ($operation['status'] === 'executing') {
+            return ['status' => 'pending', 'operation_id' => $operation['id']];
         }
         if (($definition['elicitation'] ?? false) === true) {
             // « Ignorer les permissions » veut dire ne jamais s'arrêter :
@@ -87,6 +118,9 @@ final class OperationGateway
                 // bloqué, et la trace garde la question qu'on n'a pas posée.
                 $operation['status'] = 'rejected';
                 $operation['payload']['error'] = $refusal;
+                if ($refusal === 'elicitation_not_offered') {
+                    $operation['payload']['refusal_reason'] = self::NEVER_INTERRUPTED;
+                }
                 return $this->result($this->store->save($operation));
             }
             if ($operation['status'] !== 'waiting_answer') { $operation['status'] = 'waiting_answer'; $this->store->save($operation); }
@@ -99,7 +133,7 @@ final class OperationGateway
             $operation['status'] = 'rejected';
             $operation['payload']['error'] = 'plan_mode_write_refused';
             // Sans la raison, l'agent a cru à un libellé refusé et proposé de réessayer (17/09).
-            $operation['payload']['refusal_reason'] = 'Mode Planifier : aucune écriture n’est permise dans cette demande. Ne réessaie pas ; présente le plan et indique que la personne peut le faire exécuter en quittant le mode Planifier.';
+            $operation['payload']['refusal_reason'] = AuthorizationMode::PLAN_REFUSAL;
             return $this->result($this->store->save($operation));
         }
         if ($operation['status'] === 'pending' && ($refused = $this->refusedBefore($operation)) !== null) {
@@ -108,9 +142,23 @@ final class OperationGateway
             $operation['payload']['refusal_reason'] = $refused;
             return $this->result($this->store->save($operation));
         }
+        if ($operation['status'] === 'pending') {
+            try {
+                $this->tools->check($mission, $name, $arguments);
+            } catch (MissionException $error) {
+                $operation['status'] = 'failed';
+                $operation['payload']['error'] = $error->reason;
+                $operation['payload']['refusal_reason'] = mb_substr($error->getMessage(), 0, 500);
+                return $this->result($this->store->save($operation));
+            }
+        }
         $asked = $this->portiaApproval($mission, $operation, $name, $definition);
         if ($asked !== null) {
             return $asked;
+        }
+        $undecided = $mode !== AuthorizationMode::BYPASS && $operation['payload']['approved_by'] === null;
+        if ($undecided && $this->mayBeDoneAlready($operation)) {
+            return $this->askThePerson($operation);
         }
         if (AuthorizationMode::usesReviewer($mode, $definition)
             && ($operation['payload']['user_preauthorized'] ?? false) !== true
@@ -124,10 +172,9 @@ final class OperationGateway
             && ($operation['payload']['user_preauthorized'] ?? false) !== true
             && ($operation['payload']['review']['allowed'] ?? false) !== true
             && $operation['payload']['approved_by'] === null) {
-            if ($operation['status'] !== 'waiting_approval') { $operation['status'] = 'waiting_approval'; $this->store->save($operation); }
-            return ['status' => 'approval_required', 'operation_id' => $operation['id']];
+            return $this->askThePerson($operation);
         }
-        $token = $this->store->claim($operation['id']);
+        $token = $this->store->claim($operation['id'], self::LEASE_SECONDS);
         if (!$token) { return ['status' => 'pending', 'operation_id' => $operation['id']]; }
         try {
             $operation = $this->store->get($operation['id']);
@@ -153,7 +200,7 @@ final class OperationGateway
                     $slice = (float) ($fresh['payload']['budget_slice'] ?? 0);
                     $short = $known + $committed + $estimate - (float) $fresh['payload']['credit_cap'];
                     $slice = $slice > 0 ? $slice * (int) ceil($short / $slice) : $short;
-                    $extension = $this->billing->extend($workspace, $fresh, 'auto:' . count($fresh['payload']['reservations'] ?? []), $slice);
+                    $extension = $this->billing->extend($workspace, $fresh, MissionBilling::growthKey($fresh), $slice);
                     if ($extension !== null) { $fresh = MissionBilling::grow($fresh, $extension['id'], $extension['amount']); }
                 }
                 if ($known + $committed + $estimate > $fresh['payload']['credit_cap']) {
@@ -174,13 +221,19 @@ final class OperationGateway
             });
             if ($operation['status'] === 'rejected') { return $this->result($operation); }
             try {
-                $operation['payload']['result'] = $this->tools->execute($mission, $name, $arguments, $operation['id']);
+                $result = $this->tools->execute($mission, $name, $arguments, $operation['id']);
+                // The way back is the person's: the Agent does not read it.
+                $operation['payload'] += array_filter(['undo' => $result['undo'] ?? null]);
+                unset($result['undo']);
+                $operation['payload']['result'] = $result;
                 $operation['status'] = 'done';
             } catch (\Throwable $error) {
                 // Des arguments refusés avant toute écriture ne laissent rien d'incertain :
                 // l'agent reçoit la raison et corrige, au lieu de figer la demande en
                 // rapprochement (vu le 17/09 avec un plan de dossier mal formé).
-                $rejected = $error instanceof \InvalidArgumentException || ($error instanceof MissionException && $error->httpStatus === 422)
+                // So does a refusal of rights, or a thing that is not there.
+                $rejected = $error instanceof \InvalidArgumentException
+                    || ($error instanceof MissionException && in_array($error->httpStatus, [402, 403, 404, 422], true))
                     // A model the plan or the admin does not allow ran nothing (g01): the Agent reads why and picks another.
                     || $error instanceof \Ai\Domain\Exceptions\ModelNotAccessibleException
                     // A request the content rules forbid (g02): the Agent reads why and does not retry it.
@@ -189,7 +242,9 @@ final class OperationGateway
                 // It used to freeze in reconciliation (28/09, the generation account ran dry).
                 $refused = $error instanceof \Ai\Domain\Exceptions\ApiException;
                 // Provider writes may have succeeded despite a lost HTTP response.
-                $operation['status'] = $rejected || $refused || ($definition['read_only'] ?? false) === true ? 'failed' : 'reconciliation';
+                $certain = $rejected || $refused || ($definition['read_only'] ?? false) === true;
+                $operation = $certain
+                    ? array_replace($operation, ['status' => 'failed']) : self::unconfirmed($operation);
                 $operation['payload']['error'] = $error instanceof MissionException ? $error->reason
                     : ($rejected ? 'invalid_tool_arguments' : ($refused ? 'provider_refused' : 'tool_execution_uncertain'));
                 if ($rejected) { $operation['payload']['refusal_reason'] = mb_substr($error->getMessage(), 0, 500); }
@@ -298,11 +353,94 @@ final class OperationGateway
                 . ' dis dans ton compte rendu ce que tu aurais modifié.';
             return $this->result($this->store->save($operation));
         }
+        return $this->askThePerson($operation);
+    }
+
+    private function askThePerson(array $operation): array
+    {
         if ($operation['status'] !== 'waiting_approval') {
             $operation['status'] = 'waiting_approval';
+            $operation['payload']['before'] = $this->before($operation);
             $this->store->save($operation);
         }
+
         return ['status' => 'approval_required', 'operation_id' => $operation['id']];
+    }
+
+    /** What an action does, without the words that name it on the card: an Agent rarely says them twice the same. */
+    private static function substance(string $name, array $arguments): array
+    {
+        return in_array($name, [MissionTools::WRITE, MissionTools::CONFIRM, AgentConnectors::ACT], true)
+            ? array_diff_key($arguments, ['what' => true])
+            : $arguments;
+    }
+
+    private const SAME_TWICE = [
+        MissionTools::DELIVERABLE, MissionTools::REMEMBER, MissionTools::REMEMBER_TEAM, ...AgentInitiative::ALL,
+    ];
+
+    /** What can be done twice without harm: a reading, or what is kept under this action's id and found again. */
+    private static function repeatable(array $operation): bool
+    {
+        return ($operation['payload']['read_only'] ?? false) === true
+            || in_array($operation['payload']['name'] ?? '', self::SAME_TWICE, true);
+    }
+
+    /**
+     * An action whose server stopped in the middle: nobody carries it out any more. What can be done twice simply
+     * starts again. Any other change may have been made: it is never replayed, its Agent hears of it and looks for
+     * itself.
+     */
+    public function settleIfCut(array $operation): array
+    {
+        if ($operation['status'] !== 'executing' || $operation['lease_until'] >= time()) {
+            return $operation;
+        }
+        if (self::repeatable($operation)) {
+            $this->store->commit($operation['parent_id'], -(float) ($operation['payload']['reserved_credits'] ?? 0));
+            $operation['status'] = 'pending';
+
+            return $this->store->save($operation);
+        }
+        $operation = self::unconfirmed($operation);
+        $operation['payload']['error'] = 'tool_execution_uncertain';
+
+        return $this->store->save($operation);
+    }
+
+    /** Nothing set aside for it: no cost is left to establish, and nothing holds the work back. */
+    private static function unconfirmed(array $operation): array
+    {
+        $priced = (float) ($operation['payload']['reserved_credits'] ?? 0) > 0;
+        $operation['status'] = $priced ? 'reconciliation' : 'failed';
+        $operation['payload']['refusal_reason'] = self::UNCONFIRMED;
+
+        return $operation;
+    }
+
+    /** The same action went out once and nobody knows how it ended: only the person has it done again. */
+    private function mayBeDoneAlready(array $operation): bool
+    {
+        return !self::repeatable($operation) && $this->before($operation) === 'lost';
+    }
+
+    /** How the same action ended the time before, when it did not succeed: « lost », « failed », or null. */
+    private function before(array $operation): ?string
+    {
+        $before = null;
+        foreach ($this->store->all('operation', $operation['workspace_id'], $operation['parent_id']) as $past) {
+            $payload = $past['payload'];
+            $same = ($payload['intent_fingerprint'] ?? '') === $operation['payload']['intent_fingerprint'];
+            if ($past['id'] === $operation['id'] || !$same) {
+                continue;
+            }
+            if (($payload['refusal_reason'] ?? '') === self::UNCONFIRMED) {
+                return 'lost';
+            }
+            $before ??= $past['status'] === 'failed' ? 'failed' : null;
+        }
+
+        return $before;
     }
 
     public function approve(array $operation, string $actor, string $fingerprint, bool $approved, string $reason = '', bool $always = false, ?array $edits = null): array
@@ -312,9 +450,8 @@ final class OperationGateway
             if (($operation['payload']['approved_by'] ?? null) === $actor && ($operation['payload']['approval_decision'] ?? null) === $approved) { return $operation; }
             throw new MissionException('approval_stale');
         }
-        // « Act in an application » covers every action found by search (08/12): each one is approved on its own.
-        $always = $always && ($operation['payload']['name'] ?? '') !== AgentConnectors::ACT;
         if ($always && !empty($operation['payload']['native_provider'])) { throw new MissionException('native_tool_requires_individual_confirmation', 422); }
+        $always = $always && $this->mayLast($operation);
         // Modifier puis accepter (27/09) : seulement ce qu'Avatawork exécute lui-même ; une commande
         // du bac à sable ou une connexion externe s'exécute chez le fournisseur, telle quelle.
         if ($approved && $edits !== null && $edits !== []) {
@@ -360,8 +497,62 @@ final class OperationGateway
             }
         }
         $operation['status'] = $approved ? 'approved' : 'rejected';
-        return $this->store->save($operation);
+        return $this->decided($operation);
     }
+
+    /**
+     * Whether « Always for this work » may be given to this action: not to what cannot be taken back or is meant to be
+     * asked each time, nor to « Act in an application », which covers every action found by search (08/12).
+     */
+    public function mayLast(array $operation): bool
+    {
+        $name = (string) ($operation['payload']['name'] ?? '');
+        if ($name === MissionTools::WRITE) {
+            // The door sends what deletes, shares, moves or publishes through its other tool.
+            return true;
+        }
+        if ($name === AgentConnectors::ACT || !empty($operation['payload']['native_provider'])) {
+            return false;
+        }
+        try {
+            $tool = $this->tools->definition($this->store->get($operation['parent_id']), $name);
+        } catch (MissionException) {
+            return false;
+        }
+
+        return ($tool['asks'] ?? false) !== true && (new LastingApproval())->allows((string) ($tool['slug'] ?? $name));
+    }
+
+    /** The person decided: a pause ends there, and the Agent goes on now, not at its next round. */
+    private function decided(array $operation): array
+    {
+        [$operation, $mission] = $this->store->gesture(function () use ($operation): array {
+            $operation = $this->store->save($operation);
+            $mission = $this->store->get($operation['parent_id']);
+            if (isset($mission['payload']['pause'])) {
+                $mission = $this->store->save(MissionPause::over($mission), 'mission.resume');
+            }
+            // Nothing waits for the person any more: the work says so at once, not at the next pass of its engine.
+            $asked = array_filter(
+                iterator_to_array($this->store->all('operation', $mission['workspace_id'], $mission['id']), false),
+                static fn (array $other): bool => in_array(
+                    $other['status'],
+                    ['waiting_approval', 'waiting_answer'],
+                    true,
+                ),
+            );
+            if ($asked === [] && in_array($mission['status'], ['waiting_approval', 'waiting_user'], true)) {
+                $mission['status'] = $mission['payload']['execution_status'] = 'running';
+                $mission = $this->store->save($mission, 'mission.updated');
+            }
+
+            return [$operation, $mission];
+        });
+        $this->launcher?->wake($this->store, $mission, (int) $this->profile->get('poll_seconds', 5));
+
+        return $operation;
+    }
+
     /**
      * La réponse de la personne devient le résultat de l'appel d'outil.
      *
@@ -374,10 +565,6 @@ final class OperationGateway
     public function answer(array $operation, string $actor, string $fingerprint, array $selected, string $text = '', array $more = []): array
     {
         if ($operation['kind'] !== 'operation' || !hash_equals($operation['payload']['fingerprint'], $fingerprint)) { throw new MissionException('answer_stale'); }
-        if ($operation['status'] !== 'waiting_answer') {
-            if (($operation['payload']['answered_by'] ?? null) === $actor) { return $operation; }
-            throw new MissionException('answer_stale');
-        }
         $arguments = $operation['payload']['arguments'] ?? [];
         [$selected, $text] = $this->validAnswer($arguments, $selected, $text);
         $reply = ['selected' => $selected, 'text' => $text];
@@ -387,11 +574,95 @@ final class OperationGateway
             [$picked, $written] = $this->validAnswer($asked, is_array($given['selected'] ?? null) ? $given['selected'] : [], (string) ($given['text'] ?? ''));
             $reply['more'][] = ['question' => (string) $asked['question'], 'selected' => $picked, 'text' => $written];
         }
+        $reply = MissionStore::json($reply);
+        if ($operation['status'] !== 'waiting_answer') {
+            // The same answer received twice is one answer. Another one comes too late: the Agent has gone on.
+            $given = $operation['payload']['result']['output'] ?? null;
+            if (($operation['payload']['answered_by'] ?? null) === $actor && $given === $reply) {
+                return $operation;
+            }
+            throw new MissionException('answer_stale');
+        }
         $operation['payload']['answered_by'] = $actor;
         $operation['payload']['answered_at'] = time();
-        $operation['payload']['result'] = ['output' => json_encode($reply, JSON_THROW_ON_ERROR), 'credits' => 0];
+        $operation['payload']['result'] = ['output' => $reply, 'credits' => 0];
         $operation['status'] = 'done';
-        return $this->store->save($operation);
+        return $this->decided($operation);
+    }
+
+    /**
+     * The person writes while the Agent waits for them: their words answer its question, or come instead of the click
+     * on « Allow », which nothing written replaces. True when something waited: the Agent goes on with that.
+     *
+     * The words go with the first answer and the message is done: it never leaves by two roads. When they do not fit
+     * there, or come with documents, the message follows the answers like any other.
+     */
+    public function said(array $mission, array $command): bool
+    {
+        $waiting = [];
+        foreach ($this->store->all('operation', $mission['workspace_id'], $mission['id']) as $operation) {
+            if (in_array($operation['status'], ['waiting_answer', 'waiting_approval'], true)) {
+                array_unshift($waiting, $operation);
+            }
+        }
+        if ($waiting === [] || !$this->access->responds($mission, $command['owner_id'])) {
+            return false;
+        }
+        usort($waiting, static fn (array $one, array $other): int => self::room($other) <=> self::room($one));
+        $text = $command['payload']['text'];
+        // An answer carries neither a document nor « plan first », and what the Agent asked through the gateway was
+        // answered at once: the message then follows it.
+        $isAnswered = static fn (array $operation): bool => str_starts_with($operation['payload']['key'] ?? '', 'mcp:');
+        $fits = empty($command['payload']['sources']) && !AuthorizationMode::cutsShort($mission['payload'])
+            && mb_strlen($text) <= self::room($waiting[0]) && array_filter($waiting, $isAnswered) === [];
+        foreach ($waiting as $place => $operation) {
+            $this->answerInWords($operation, $command['owner_id'], match (true) {
+                !$fits => 'La personne a répondu par un message, qui te parvient juste après.',
+                $place > 0 => 'La personne a répondu par un message : tu le lis dans la réponse à ton autre demande.',
+                $operation['status'] === 'waiting_answer' => $text,
+                default => 'La personne a écrit : « ' . $text . ' »',
+            });
+        }
+        if ($fits) {
+            $command['payload']['follows'] = $this->store->lastLine($mission);
+            $command['status'] = 'done';
+            $this->store->save($command);
+        }
+
+        return true;
+    }
+
+    /** How many characters of the person's an answer can carry: the engine cuts a refusal of its own tools short. */
+    private static function room(array $operation): int
+    {
+        return match (true) {
+            $operation['status'] === 'waiting_answer' => PHP_INT_MAX,
+            empty($operation['payload']['native_provider']) => 100000,
+            default => 9000,
+        };
+    }
+
+    private function answerInWords(array $operation, string $actor, string $words): void
+    {
+        $operation['payload']['answered_by'] = $actor;
+        $operation['payload']['answered_at'] = time();
+        if ($operation['status'] === 'waiting_answer') {
+            $reply = ['selected' => [], 'text' => $words];
+            foreach ($operation['payload']['arguments']['more_questions'] ?? [] as $asked) {
+                $reply['more'][] = ['question' => (string) ($asked['question'] ?? ''), 'selected' => [],
+                    'text' => 'Voir la réponse à la première question.'];
+            }
+            $operation['payload']['result'] = ['output' => MissionStore::json($reply), 'credits' => 0];
+            $operation['payload']['in_words'] = true;
+            $operation['status'] = 'done';
+            $this->store->save($operation);
+            return;
+        }
+        // No decision is recorded: the same action may be asked again, unlike one the person refused.
+        $operation['payload']['refusal_reason'] = 'Cette action n’a pas été faite. ' . $words . ' Suis ce qu’elle '
+            . 'dit. Ces mots ne lancent pas l’action : si elle reste utile, corrige-la s’il le faut et redemande-la.';
+        $operation['status'] = 'rejected';
+        $this->store->save($operation);
     }
 
     /** @return array{0: list<string>, 1: string} */
@@ -410,6 +681,28 @@ final class OperationGateway
 
     /** Une consigne de correction, pas un cahier des charges. */
     public const MAX_REFUSAL_REASON = 500;
+
+    /**
+     * What the Agent reads of a result: what its action gave, as it is. Wrapped once more, every quote of a JSON
+     * answer cost a backslash, paid again at each step that follows.
+     */
+    public static function told(string $name, array $result): string
+    {
+        if ($result['status'] !== 'done') {
+            return MissionStore::json(array_filter([
+                'status' => $result['status'],
+                'error' => $result['error'] ?? null,
+                'reason' => $result['reason'] ?? null,
+            ], static fn (?string $value): bool => $value !== null));
+        }
+        $output = $result['result']['output'] ?? null;
+        $output = is_string($output) && $output !== '' ? $output : MissionStore::json($result['result'] ?? []);
+        if (in_array($name, [MissionTools::WRITE, MissionTools::CONFIRM], true)) {
+            $output = PortiaAnswer::asSent($output);
+        }
+
+        return $output . (isset($result['person_edits']) ? "\n\n" . MissionStore::json($result['person_edits']) : '');
+    }
 
     private function result(array $operation): array
     {

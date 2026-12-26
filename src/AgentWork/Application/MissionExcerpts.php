@@ -122,7 +122,7 @@ final class MissionExcerpts
             || ($entity instanceof DocumentEntity && str_starts_with((string) $entity->getMeta('agent_input_mime'), 'image/'))) {
             throw new MissionException('excerpt_format_unsupported', 422);
         }
-        $file = $entity instanceof DocumentEntity ? $entity->getAttachment() : null;
+        $file = $entity instanceof DocumentEntity ? $entity->getSourceFile() : null;
         if (!$file) { $text = (string) $entity->getContent()->value; }
         else { $text = $this->fromFile($file); }
         if (!is_string($text) || trim($text) === '' || !mb_check_encoding($text, 'UTF-8')) { throw new MissionException('excerpt_format_unsupported', 422); }

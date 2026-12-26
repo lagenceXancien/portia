@@ -80,8 +80,10 @@ final class MissionGestures
     /** @param list<string> $types the work's source types @return list<string> the gestures this work may use */
     public static function names(array $mission, array $types): array
     {
+        // Whoever follows a work sees its steps ticked as it goes, in a project or not (24/12).
+        $plan = MissionContext::watched($mission) ? [self::PLAN] : [];
         if (!in_array('work_folder', $types, true)) {
-            return [];
+            return $plan;
         }
 
         $configuration = $mission['payload']['configuration'] ?? [];
@@ -94,7 +96,7 @@ final class MissionGestures
         // In a process step, the mail its next approval shows and sends (lot 2, 15/11).
         $mail = ($mission['payload']['created_by_trigger'] ?? '') === 'process' ? [self::MAIL] : [];
         if ($ticked === []) {
-            return $mail;
+            return [...$mail, ...$plan];
         }
 
         return [...$ticked, ...$mail, self::PLAN, ...(MissionWaits::canWait($mission) ? [self::WAIT] : [])];
@@ -163,6 +165,13 @@ final class MissionGestures
     /** @return array{output:string,credits:float} */
     public function run(array $mission, string $name, array $arguments, WorkspaceEntity $workspace, UserEntity $user): array
     {
+        $given = array_column($mission['payload']['sources'] ?? [], 'type');
+        if ($name === self::PLAN && !in_array('work_folder', $given, true)) {
+            $kept = $this->plans?->keep($mission, $arguments, null)
+                ?? throw new MissionException('tool_not_allowed', 403);
+
+            return ['output' => json_encode($kept, JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
         $folder = $this->folder($mission, $workspace, $user);
         $result = match ($name) {
             self::GIVE => $this->give($mission, $folder, $user, (string) $arguments['title'], $arguments, []),

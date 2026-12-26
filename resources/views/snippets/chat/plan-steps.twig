@@ -1,0 +1,13 @@
+{# The steps an Agent set itself, ticked as it goes: in the conversation while it works, and in its panel.
+   steps: the expression that gives them. #}
+<ul class="relative flex flex-col gap-2.5 m-0 p-0 ps-4 list-none border-s border-line-dimmed ms-1.5">
+	<template x-for="(step, idx) in {{ steps }}" :key="idx">
+		<li class="relative text-[13px] leading-snug"
+			:class="{ 'font-medium text-content': ['doing', 'waiting'].includes(step.status), 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+			<span class="absolute -start-[20px] top-1.5 rounded-full size-2" aria-hidden="true"
+				:class="step.status === 'waiting' ? 'bg-duet-waiting ring-2 ring-main' : (step.status === 'doing' ? 'bg-duet-running ring-2 ring-main' : (['done', 'skipped'].includes(step.status) ? 'bg-duet-review ring-2 ring-main' : 'bg-line ring-2 ring-main'))"></span>
+			<span class="block break-words" x-text="step.label" :title="step.note || step.label"></span>
+			<span class="sr-only" x-show="['done', 'skipped'].includes(step.status)">{{ __('Done') }}</span>
+		</li>
+	</template>
+</ul>

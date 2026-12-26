@@ -11,7 +11,8 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\CallResponse;
-use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
+use Ai\Infrastructure\Services\Tools\ApprovalToolInterface;
+use Ai\Infrastructure\Services\Tools\ParkedCalls;
 use Ai\Infrastructure\Services\Tools\LastingApproval;
 use Composio\Domain\Entities\ComposioConnectionEntity;
 use Override;
@@ -26,7 +27,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the tool contract alone brings most of these types
  */
-final class ComposioApprovalTool implements InteractiveToolInterface
+final class ComposioApprovalTool implements ApprovalToolInterface
 {
     public const ALLOW_ONCE = 'allow_once';
     public const ALLOW_ALWAYS = 'always';
@@ -95,8 +96,7 @@ final class ComposioApprovalTool implements InteractiveToolInterface
             return [
                 'approved' => false,
                 'decision' => self::DENY,
-                'message' => 'The person declined this call, so it was not made. '
-                    . 'Do not try it again; continue without it, or ask them what they would like instead.',
+                'message' => ParkedCalls::declined($answers),
             ];
         }
 

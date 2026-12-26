@@ -275,6 +275,7 @@ class MemoryWriteService
     ): ?MemoryEntity {
         $matches = $this->repo
             ->filterByMemoryHash($hash)
+            ->excludeMetaKey('memory_agent')
             ->filterByWorkspace($workspace)
             ->filterByUser($user, Visibility::PRIVATE);
 

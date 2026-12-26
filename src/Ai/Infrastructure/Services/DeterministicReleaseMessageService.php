@@ -50,9 +50,13 @@ final class DeterministicReleaseMessageService implements MessageServiceInterfac
         MessageEntity $message,
         ?array $params = null,
     ): Generator {
-        unset($model, $message, $params);
+        unset($model, $params);
+        // « Say: … » asks for these very words: a scenario then plays what the chat answers.
+        $asked = (string) $message->getContent()->value;
 
-        yield new TextDeltaPart('Release E2E assistant response.');
+        yield new TextDeltaPart(
+            str_starts_with($asked, 'Say: ') ? substr($asked, 5) : 'Release E2E assistant response.'
+        );
 
         return new CreditCount(0);
     }

@@ -57,7 +57,7 @@ final class ToolFailureToleranceTest extends TestCase
 
         $results = array_values(array_filter($parts, fn($p) => $p instanceof ToolResultPart));
         self::assertCount(1, $results);
-        self::assertStringContainsString('"clock" tool failed', $results[0]->result);
+        self::assertStringContainsString('"clock" tool broke down', $results[0]->result);
         self::assertStringNotContainsString('SQLSTATE', $results[0]->result, 'internal error text must not reach the model');
 
         self::assertCount(2, $bodies, 'the model gets a second round with the failure as tool output');
@@ -65,7 +65,7 @@ final class ToolFailureToleranceTest extends TestCase
         $input = json_decode(json_encode($bodies[1]['input'], JSON_THROW_ON_ERROR), true);
         $outputs = array_values(array_filter($input, fn($i) => ($i['type'] ?? null) === 'function_call_output'));
         self::assertCount(1, $outputs);
-        self::assertStringContainsString('"clock" tool failed', $outputs[0]['output']);
+        self::assertStringContainsString('"clock" tool broke down', $outputs[0]['output']);
     }
 
     public function testACancellationRaisedInsideAToolStillPropagates(): void

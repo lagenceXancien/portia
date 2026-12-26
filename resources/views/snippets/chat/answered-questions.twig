@@ -1,0 +1,22 @@
+{# Questions of an Agent answered on their card, where it asked them. `rows`: [{ question, answer }]. #}
+<div class="flex flex-col gap-1.5 w-full text-sm" x-data="{ expanded: false, rows: {{ rows }} }">
+	<div class="flex flex-wrap items-center gap-2">
+		<span class="duet-resolved-pill">
+			<i class="ti ti-check text-sm text-duet-review shrink-0" aria-hidden="true"></i>
+			<span>{{ __('Questions') }}</span>
+		</span>
+		<button type="button" class="inline-flex gap-1 items-center px-2 h-7 rounded-lg text-xs text-content-dimmed hover:text-content hover:bg-chat-ink-5 transition-colors cursor-pointer" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
+			<span>{{ __('See the details') }}</span>
+			<i class="inline-flex ti ti-chevron-right text-xs transition-transform duration-200" :class="expanded && 'rotate-90'" aria-hidden="true"></i>
+		</button>
+	</div>
+	<div x-show="expanded" x-cloak class="duet-ask-inset flex flex-col gap-2 max-w-[30.25rem]">
+		<template x-for="(row, index) in rows" :key="index">
+			<div>
+				<div class="text-xs font-medium text-content" x-text="row.question"></div>
+				<div class="text-xs text-content-dimmed" x-text="row.answer"></div>
+			</div>
+		</template>
+	</div>
+	<div class="duet-choice-receipt w-full" x-text="'{{ __('You chose')|e('js') }} ' + rows.map(row => row.answer).filter(Boolean).join(' · ')"></div>
+</div>

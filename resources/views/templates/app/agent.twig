@@ -1,0 +1,107 @@
+{% extends "/layouts/main.twig" %}
+{# An Agent as a member of the team (lot 6, 25/12): what it does, its works, its Routines, what it remembers. #}
+{% set private_mode_excluded = true %}
+{% set active_menu = '/app/chat' %}
+{% set main_content_max_width = 'max-w-3xl' %}
+{% set xdata %}agentPage({{ agent|json_encode|raw }}){% endset %}
+
+{% block title agent.name|title %}
+
+{% macro empty(list, text) %}
+	<div class="h-14 rounded-xl loading" x-show="{{ list }} === null" aria-hidden="true"></div>
+	<p class="text-sm text-content-dimmed" x-cloak x-show="{{ list }}?.length === 0">{{ text }}</p>
+{% endmacro %}
+{% import _self as ui %}
+
+{% block template %}
+	<div class="flex flex-col gap-10" data-testid="agent-page">
+		<div class="flex flex-wrap gap-4 justify-between items-start">
+			<div class="flex gap-4 items-center min-w-0">
+				<span class="grid place-items-center rounded-full size-12 shrink-0 bg-intermediate" aria-hidden="true"><i class="text-2xl ti ti-robot"></i></span>
+				<div class="min-w-0">
+					<h1 class="break-words">{{ agent.name }}</h1>
+					{% set about = agent.usage|default(agent.description|default('')) %}
+					{% if about %}<p class="mt-1 text-sm text-content-dimmed">{{ about }}</p>{% endif %}
+				</div>
+			</div>
+			<div class="flex gap-2 items-center">
+				{% if can_edit %}
+					<a class="button button-sm button-outline" href="app/workspace/agents/{{ agent.id }}"><i class="ti ti-settings"></i>{{ p__('button', 'Settings') }}</a>
+				{% endif %}
+				<a class="button button-sm" href="app/chat?agent={{ agent.id }}" data-testid="agent-talk"><i class="ti ti-message"></i>{{ p__('button', 'Talk to this Agent') }}</a>
+			</div>
+		</div>
+
+		<section class="flex flex-col gap-3" data-testid="agent-works">
+			<h2>{{ p__('heading', 'Its work') }}</h2>
+			{{ ui.empty('works', __('Nothing yet. Write to it in the Chat, or give it a task in a project.')) }}
+			<ul class="flex flex-col gap-0.5" x-cloak x-show="works?.length">
+				<template x-for="work in works || []" :key="work.id">
+					<li>
+						<a :href="href(work)" class="flex gap-3 justify-between items-center px-3.5 py-3 text-sm rounded-xl hover:bg-intermediate hover:no-underline">
+							<span class="min-w-0 truncate" x-text="work.prompt"></span>
+							<span class="flex gap-3 items-center shrink-0">
+								<span class="hidden text-xs text-content-dimmed md:block"><x-time :datetime="work.created_at" data-type="date"></x-time></span>
+								<span class="badge whitespace-nowrap" x-text="statusLabel(work.status)"></span>
+							</span>
+						</a>
+					</li>
+				</template>
+			</ul>
+			<button type="button" class="self-start button button-sm button-outline" x-cloak x-show="next" :disabled="busy" @click="more()">{{ p__('button', 'Show more') }}</button>
+		</section>
+
+		<section class="flex flex-col gap-3" data-testid="agent-routines">
+			<h2>{{ p__('heading', 'Routines') }}</h2>
+			{{ ui.empty('routines', __('No Routine. Ask it in the Chat: “do it every Monday at 9”.')) }}
+			<ul class="flex flex-col gap-0.5" x-cloak x-show="routines?.length">
+				<template x-for="routine in routines || []" :key="routine.id">
+					<li>
+						<a :href="`app/routines?routine_id=${routine.id}`" class="flex gap-3 justify-between items-center px-3.5 py-3 text-sm rounded-xl hover:bg-intermediate hover:no-underline">
+							<span class="min-w-0 truncate" x-text="routine.payload?.label || routine.payload?.name || routine.payload?.mission?.prompt"></span>
+							<span class="badge whitespace-nowrap" x-text="routine.status === 'active' ? '{{ p__('status', 'Active')|e('js') }}' : statusLabel(routine.status)"></span>
+						</a>
+					</li>
+				</template>
+			</ul>
+		</section>
+
+		<section class="flex flex-col gap-3" data-testid="agent-journal">
+			<div class="flex gap-3 justify-between items-center">
+				<h2>{{ p__('heading', 'What it did for you') }}</h2>
+				<button type="button" class="text-sm text-content-dimmed hover:text-content" x-cloak x-show="journal?.length" @click="exportJournal()">{{ p__('button', 'Export') }}</button>
+			</div>
+			{{ ui.empty('journal', __('Nothing yet. Each thing it changes, sends or creates for you is written here.')) }}
+			<ul class="flex flex-col gap-0.5" x-cloak x-show="journal?.length">
+				<template x-for="action in journal || []" :key="action.id">
+					<li class="flex gap-3 justify-between items-center px-3.5 py-2.5 text-sm rounded-xl hover:bg-intermediate">
+						<a class="flex flex-col gap-0.5 min-w-0 grow hover:no-underline" :href="href({ id: action.work_id, conversation_id: action.conversation_id })">
+							<span class="break-words" x-text="action.what"></span>
+							<span class="text-xs text-content-dimmed"><x-time :datetime="action.at" data-type="datetime"></x-time> · <span x-text="outcome(action)"></span></span>
+						</a>
+						<button type="button" class="button button-xs button-outline shrink-0" x-show="action.can_undo" :processing="undoing === action.id" @click="undo(action)">
+							{% include "/snippets/spinner.twig" %}<span>{{ p__('button', 'Undo') }}</span>
+						</button>
+					</li>
+				</template>
+			</ul>
+			<button type="button" class="self-start button button-sm button-outline" x-cloak x-show="journalNext" @click="moreJournal()">{{ p__('button', 'Show more') }}</button>
+		</section>
+
+		<section class="flex flex-col gap-3" data-testid="agent-memories">
+			<div class="flex gap-3 justify-between items-center">
+				<h2>{{ p__('heading', 'What it remembers') }}</h2>
+				<a class="text-sm text-content-dimmed hover:text-content" href="app/settings/memories" x-cloak x-show="memories?.length">{{ p__('button', 'Correct or erase') }}</a>
+			</div>
+			{{ ui.empty('memories', __('Nothing yet. It keeps what you ask it to remember, and you can erase it.')) }}
+			<ul class="flex flex-col gap-0.5" x-cloak x-show="memories?.length">
+				<template x-for="memory in memories || []" :key="memory.id">
+					<li class="flex flex-col gap-1 px-3.5 py-3 text-sm rounded-xl">
+						<span class="break-words" x-text="memory.content"></span>
+						<span class="text-xs text-content-dimmed" x-text="memory.scope === 'person' ? '{{ __('Only for you')|e('js') }}' : (memory.project || '{{ __('The whole team')|e('js') }}')"></span>
+					</li>
+				</template>
+			</ul>
+		</section>
+	</div>
+{% endblock %}

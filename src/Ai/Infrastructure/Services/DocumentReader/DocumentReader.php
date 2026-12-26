@@ -11,10 +11,17 @@ use Throwable;
 
 class DocumentReader
 {
+    /** The files that have words to show; a picture or an archive has none here. */
+    private const WITH_WORDS = [
+        'doc', 'docx', 'odt', 'pdf', 'pptx', 'xlsx', 'ods', 'csv', 'txt', 'md', 'html', 'json', 'xml',
+    ];
+
     /** @var array<class-string<DocumentReaderInterface>|DocumentReaderInterface> */
     private array $readers = [
         Readers\PdfDocumentReader::class,
         Readers\WordDocumentReader::class,
+        Readers\SpreadsheetDocumentReader::class,
+        Readers\PresentationDocumentReader::class,
         Readers\HtmlDocumentReader::class,
         Readers\XmlDocumentReader::class,
         Readers\JsonDocumentReader::class,
@@ -36,6 +43,22 @@ class DocumentReader
     public function addReader(string|DocumentReaderInterface $reader): void
     {
         $this->readers[] = $reader;
+    }
+
+    /** What a file says, '' when it cannot be read: the file itself is what counts. */
+    public function words(string $contents, string $extension, int $max): string
+    {
+        $extension = strtolower($extension);
+        if (!in_array($extension, self::WITH_WORDS, true)) {
+            return '';
+        }
+        try {
+            $words = (string) $this->read($contents, $extension === 'md' ? 'txt' : $extension, $max);
+        } catch (Throwable) {
+            return '';
+        }
+
+        return mb_check_encoding($words, 'UTF-8') ? trim($words) : '';
     }
 
     public function readFromUrl(string $url, ?int $max = null): ?string

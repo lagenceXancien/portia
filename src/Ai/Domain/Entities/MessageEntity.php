@@ -346,6 +346,20 @@ class MessageEntity
     }
 
     /**
+     * The person's message this turn answers. A turn that waited for answers goes on from the message that asked, which
+     * knows neither the files nor the choices that came with the request.
+     */
+    public function getPersonMessage(): self
+    {
+        $message = $this;
+        while ($message->role !== MessageRole::USER && $message->parent !== null) {
+            $message = $message->parent;
+        }
+
+        return $message;
+    }
+
+    /**
      * Set the parent message.
      *
      * Note: This method is primarily intended for migration scenarios where

@@ -52,6 +52,8 @@ export function followUpsMixin() {
                 // What leaves is what the button says (audit, 22/12), older answers' hidden prompt included.
                 this.prompt = String(item.label || '').trim();
                 if (this.prompt) {
+                    // The Agent the answer named without calling it.
+                    if (item.agent_id) this.chooseAgent(item.agent_id);
                     this.$nextTick(() => this.submit());
                 }
                 return;

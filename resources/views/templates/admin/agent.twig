@@ -323,7 +323,7 @@
 		<p class="text-sm text-content-dimmed" x-show="test.estimate">
 			<span>{{ __('Estimate:') }}</span> <span x-text="test.estimate?.estimate"></span> {{ __('credits') }} ·
 			<span x-show="test.estimate?.cap !== null"><span>{{ __('cap') }}</span> <span x-text="Math.ceil(test.estimate?.cap || 0)"></span> {{ __('credits') }}</span>
-			<span x-show="test.estimate?.cap === null">{{ __('budget that grows with your balance') }}</span>
+			<span x-show="test.estimate?.cap === null">{{ __('budget that follows the work') }}</span>
 			<template x-if="test.estimate?.available !== null"><span> · <span>{{ __('balance') }}</span> <span x-text="Math.floor(test.estimate?.available || 0)"></span></span></template>
 		</p>
 		<div><button type="button" class="button" :processing="test.busy" :disabled="!test.prompt.trim()" @click="launchTest()">{% include "/snippets/spinner.twig" %}{{ __('Run test') }}</button></div>
@@ -331,12 +331,13 @@
 		<div class="flex flex-col gap-1" x-show="tests.length">
 			<p class="label">{{ __('Previous tests') }}</p>
 			<template x-for="run in tests" :key="run.id">
-				<div class="flex relative gap-3 items-center p-3 text-sm box hover:border-line">
+				<div class="flex relative flex-wrap gap-3 items-center p-3 text-sm box hover:border-line">
 					<template x-if="run.conversation_id"><a class="absolute inset-0 rounded-2xl" :href="'/app/chat/' + run.conversation_id" target="_blank" rel="noopener" :aria-label="'{{ __('Open test')|e('js') }}'"></a></template>
-					<span class="flex flex-col grow min-w-0"><span class="truncate" x-text="run.prompt"></span><span class="text-xs text-content-dimmed" x-text="testModes().find((m) => m.id === run.mode)?.label + ' · ' + new Date(run.created_at * 1000).toLocaleString()"></span><span class="text-xs truncate text-content-dimmed" x-show="run.summary" x-text="run.summary"></span></span>
+					<span class="flex flex-col grow min-w-0 basis-full sm:basis-0"><span class="truncate" x-text="run.prompt"></span><span class="text-xs text-content-dimmed" x-text="testFacts(run)"></span><span class="text-xs truncate text-content-dimmed" x-show="run.summary" x-text="run.summary"></span></span>
 					<span class="text-xs text-content-dimmed whitespace-nowrap" x-show="run.charged_credits !== null" x-text="Math.ceil(run.charged_credits) + ' {{ __('credits')|e('js') }}'"></span>
 					<span class="text-xs text-content-dimmed whitespace-nowrap" x-show="run.files" x-text="run.files + ' {{ __('file(s)')|e('js') }}'"></span>
 					<span class="badge whitespace-nowrap" :class="runOutcomeClass(run)" x-text="run.outcome && run.outcome !== 'running' ? runOutcomeLabel(run) : testStatusLabel(run.status)"></span>
+					<button type="button" class="relative button button-xs button-outline shrink-0" @click="again(run)">{{ p__('button', 'Try again') }}</button>
 				</div>
 			</template>
 		</div>

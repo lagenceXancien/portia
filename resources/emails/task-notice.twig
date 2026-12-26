@@ -6,9 +6,9 @@
 {% block title %}{{ line }}{% endblock %}
 
 {% block content %}
-<p class="meta">{{ folder }}{% if due %} · {{ due }}{% endif %}</p>
+{% if folder %}<p class="meta">{{ folder }}{% if due %} · {{ due }}{% endif %}</p>{% endif %}
 {% endblock %}
 
-{% block action %}<a class="button" href="{{ url }}">{{ __('Open the folder') }}</a>{% endblock %}
+{% block action %}<a class="button" href="{{ url }}">{{ button|default(__('Open the folder')) }}</a>{% endblock %}
 
 {% block note %}{{ __('Sign-in required.') }}{% endblock %}

@@ -10,6 +10,7 @@ use Access\Domain\ValueObjects\AccessPolicyMode;
 use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Application\Services\PrivateModeContext;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Visibility;
@@ -54,7 +55,9 @@ class LibraryItemAccessControl
             Permission::LIBRARY_ITEM_READ => AccessCapability::READ,
             Permission::LIBRARY_ITEM_COMMENT => AccessCapability::COMMENT,
             Permission::LIBRARY_ITEM_EDIT => AccessCapability::EDIT,
-            Permission::LIBRARY_ITEM_DELETE => AccessCapability::TRASH,
+            // Whoever may correct what an Agent remembers for the team may erase it too.
+            Permission::LIBRARY_ITEM_DELETE => $item instanceof MemoryEntity
+                ? AccessCapability::EDIT : AccessCapability::TRASH,
             default => null,
         };
 

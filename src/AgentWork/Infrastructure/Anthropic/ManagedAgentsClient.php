@@ -5,6 +5,7 @@ namespace AgentWork\Infrastructure\Anthropic;
 use AgentWork\Domain\MissionException;
 use Easy\Container\Attributes\Inject;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /** Fixed origin; side-effecting requests are never automatically retried. */
 final class ManagedAgentsClient
@@ -125,27 +126,20 @@ final class ManagedAgentsClient
         return $stream;
     }
 
-    public function streamEvents(string $session, callable $receive, int $seconds = 15, ?string $thread = null): void
+    /** What a session is writing, as it writes it: a stream its reader follows, and cancels. */
+    public function stream(string $session): ResponseInterface
     {
-        $path = '/sessions/' . self::id($session) . ($thread === null ? '/events/stream' : '/threads/' . self::id($thread) . '/stream');
+        $path = '/sessions/' . self::id($session) . '/events/stream';
         $options = $this->options($path);
         $options['headers']['Accept'] = 'text/event-stream';
-        // Le client HTTP écrit un tableau « event_deltas[0]= », que le fournisseur refuse (400) : le flux ne s'ouvrait jamais (30/09).
+        // Le client HTTP écrit un tableau « event_deltas[0]= », que le fournisseur refuse (400) : le flux ne
+        // s'ouvrait jamais (30/09).
         $options['query'] = ['event_deltas[]' => 'agent.message'];
-        $options['timeout'] = $seconds; $options['max_duration'] = $seconds + 2;
-        $response = $this->http->request('GET', 'https://api.anthropic.com/v1' . $path, $options);
-        $decoder = new \AgentWork\Infrastructure\OpenAi\SseDecoder(); $until = microtime(true) + $seconds;
-        try {
-            if ($response->getStatusCode() !== 200) { throw new MissionException('provider_stream_unavailable'); }
-            foreach ($this->http->stream($response, $seconds) as $chunk) {
-                if ($chunk->isTimeout() || microtime(true) >= $until) { break; }
-                foreach ($decoder->push($chunk->getContent()) as $event) { $receive($event); }
-            }
-        } catch (\Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface $error) {
-            // La durée maximale tombe pendant l'attente d'un morceau : c'est la fin prévue de la fenêtre d'écoute,
-            // pas une coupure (elle était comptée comme telle à chaque passage, 30/09).
-            if (microtime(true) < $until) { throw $error; }
-        } finally { $response->cancel(); }
+
+        return $this->http->request('GET', 'https://api.anthropic.com/v1' . $path, [
+            'user_data' => $session,
+            'max_duration' => 0,
+        ] + $options);
     }
 
     public function pages(string $path, array $query = [], ?int $maxBytes = null): iterable

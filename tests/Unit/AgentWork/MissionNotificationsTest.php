@@ -88,6 +88,43 @@ final class MissionNotificationsTest extends TestCase
         $notifications->dispatch();
         self::assertSame(1, $sent);
         self::assertCount(1, $bell->latest((string) $owner->getId(), $mission['workspace_id']));
+
+        // Approved, it works on for two minutes and ends: the bell says it, no e-mail does.
+        $mission = $store->get($mission['id']);
+        $mission['status'] = 'succeeded';
+        $mission['payload'] = ['execution_status' => 'succeeded', 'attempt_started_at' => time() - 120, 'finished_at' => time()]
+            + $mission['payload'];
+        $db->executeStatement("UPDATE agent_work_record SET created_at = created_at - 120 WHERE kind = 'mission'");
+        $store->save($mission);
+        $notifications->dispatch();
+        $notifications->dispatch();
+        $lines = $bell->latest((string) $owner->getId(), $mission['workspace_id']);
+        self::assertSame(['Rédacteur has finished', 'Chat'], [$lines[0]['title'], $lines[0]['body']]);
+        self::assertCount(2, $lines);
+        self::assertSame(1, $sent);
+    }
+
+    /** 25/12: a long work that ends rings the bell of whoever launched it; a short one, or a stopped one, does not. */
+    public function testTheEndOfALongWorkRingsTheBellOnce(): void
+    {
+        $told = static fn (string $status, int $lasted, array $more = []): array => array_values(
+            \AgentWork\Application\MissionNotificationRequests::current([
+                'id' => 'm', 'status' => $status, 'created_at' => time() - $lasted,
+                'payload' => $more + ['created_by_trigger' => 'chat', 'finished_at' => time(), 'configuration' => []],
+            ], [])
+        );
+
+        self::assertSame([true, null], [$told('succeeded', 180)[0]['bell'], $told('succeeded', 180)[0]['mail_after']]);
+        self::assertTrue($told('failed', 180)[0]['bell']);
+        self::assertSame([], $told('succeeded', 20), 'They are still in front of it.');
+        self::assertSame([], $told('cancelled', 180), 'They stopped it themselves.');
+        self::assertSame([], $told('succeeded', 7200, ['finished_at' => time() - 7000]), 'Old news.');
+        self::assertSame([], $told('succeeded', 180, ['created_by_trigger' => '0193-routine']), 'A routine has its own notice.');
+        // The e-mail they asked for leaves at once, beside the bell.
+        self::assertSame([true, 0], [
+            $told('succeeded', 180, ['notify_email' => true])[0]['bell'],
+            $told('succeeded', 180, ['notify_email' => true])[0]['mail_after'],
+        ]);
     }
 
     /** 17/11: a routine's question reaches its owner; a process step's is a task, told as tasks are. */

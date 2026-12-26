@@ -11,6 +11,17 @@ use AgentWork\Infrastructure\OtlpGauges;
 final class MissionObservability
 {
     public function __construct(private Connection $db, private MissionStore $store, private RuntimeProfile $profile, private OtlpGauges $telemetry) {}
+    private function withoutRun(): int
+    {
+        $live = "'" . implode("','", MissionService::LIVE) . "'";
+
+        return (int) $this->db->fetchOne(
+            "SELECT COUNT(*) FROM agent_work_record m WHERE m.kind = 'mission' AND m.status IN ($live)
+                AND NOT EXISTS (SELECT 1 FROM agent_work_record r
+                    WHERE r.kind = 'run' AND r.parent_id = m.id AND r.status = 'active')",
+        );
+    }
+
     public function sample(): array
     {
         $measurements = [];
@@ -19,7 +30,7 @@ final class MissionObservability
         }
         $oldest = $this->db->fetchOne("SELECT MIN(CASE WHEN next_at = 0 THEN created_at ELSE next_at END) FROM agent_work_record WHERE kind = 'run' AND status = 'active'");
         $measurements[] = ['name' => 'oldest_due_run_seconds', 'value' => $oldest === null || $oldest === false ? 0 : max(0, time() - (int) $oldest)];
-        $measurements[] = ['name' => 'sessions_without_run', 'value' => (int) $this->db->fetchOne("SELECT COUNT(*) FROM agent_work_record m WHERE m.kind = 'mission' AND m.status IN ('queued','running','waiting_user','waiting_approval','waiting_budget','reconciliation') AND NOT EXISTS (SELECT 1 FROM agent_work_record r WHERE r.kind = 'run' AND r.parent_id = m.id AND r.status = 'active')")];
+        $measurements[] = ['name' => 'sessions_without_run', 'value' => $this->withoutRun()];
         $measurements[] = ['name' => 'costs_pending_reconciliation', 'value' => (int) $this->db->fetchOne("SELECT COUNT(*) FROM agent_work_record WHERE kind IN ('mission','accounting') AND (status = 'reconciliation' OR payload LIKE '%\"financial_status\":\"reconciliation\"%')")];
         // Appels de fonction refusés par le fournisseur avant d'atteindre Avatawork.
         $measurements[] = ['name' => 'missions_with_provider_tool_failures', 'value' => (int) $this->db->fetchOne("SELECT COUNT(*) FROM agent_work_record WHERE kind = 'mission' AND payload LIKE '%\"provider_tool_failures\":%'")];

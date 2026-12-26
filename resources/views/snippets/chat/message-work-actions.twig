@@ -1,7 +1,7 @@
 {# Native message actions, backed by the durable execution when present. #}
 <template x-if="messageController({{ ref }})">
 	<div class="grid gap-2 text-sm" x-data="{ get work() { return messageController({{ ref }}); } }"
-		x-show="work.hasVisibleActions({ suppressStoppedReason: {{ suppress_stopped_reason|default(false) ? 'true' : 'false' }}, shareInMenu: {{ share_in_menu|default(false) ? 'true' : 'false' }}, budgetBannerDismissed: Boolean(budgetBannerDismissed?.[work.missionId]), hasContent: Boolean({{ ref }}.content || {{ ref }}.parts?.length) })">
+		x-show="work?.hasVisibleActions({ suppressStoppedReason: {{ suppress_stopped_reason|default(false) ? 'true' : 'false' }}, shareInMenu: {{ share_in_menu|default(false) ? 'true' : 'false' }}, budgetHere: composerNotice() !== 'budget', hasContent: Boolean({{ ref }}.content || {{ ref }}.parts?.length) })">
 		<p x-show="work.error" x-text="work.error" role="alert" class="text-failure"></p>
 		<p x-show="work.notice" x-text="work.notice" role="status" class="text-content-dimmed"></p>
 		<p x-show="work.state === 'continued'" class="text-content-dimmed">{{ __('Clarification sent to the assistant.') }}</p>
@@ -12,11 +12,20 @@
 		<p x-show="work.revoked()" x-text="work.revokedReason()" class="text-content-dimmed"></p>
 		<p x-show="work.erased()" class="text-content-dimmed">{{ __('This work was deleted. Start a new request.') }}</p>
 		<p x-show="work.mission?.stream_gap" class="text-content-dimmed">{{ __('Live tracking was interrupted. Saved results are being recovered.') }}</p>
-		<p x-show="work.outOfCredits()" class="text-content-dimmed">{{ __('Your workspace is out of credits. The work is paused: add credits, then continue.') }} <a href="app/billing" class="link hover:text-content">{{ __('Add credits') }}</a></p>
-		<p x-show="work.exhausted() && !work.outOfCredits() && !work.signedBudget()" class="text-content-dimmed">{{ __('The budget planned for this work has been reached. Continuing grants it another tranche.') }}</p>
+		{# The Agent's own card says it above; a message sent straight to an Agent has only these lines. #}
+		{% if not suppress_stopped_reason|default(false) %}
+		<template x-if="work.exhausted()">
+			<div class="flex flex-wrap gap-2 items-center">
+				<p class="text-content-dimmed" x-text="work.budgetSentence(agentOf(work)?.name || {{ __('the Agent')|json_encode|e('html_attr') }})"></p>
+				<template x-if="work.canSteer() && composerNotice() !== 'budget'">
+					{% include 'snippets/chat/budget-gesture.twig' with { work: 'work' } %}
+				</template>
+			</div>
+		</template>
+		{% endif %}
 		{# Le bandeau du composeur porte déjà « Ajouter » : ici seulement s'il a été fermé (le doublon, recette 26/09). #}
-		<template x-if="work.exhausted() && !work.outOfCredits() && work.signedBudget() && work.canSteer() && budgetBannerDismissed?.[work.missionId]">
-			<div class="grid gap-2">
+		<template x-if="work.raisable() && composerNotice() !== 'budget'">
+			<div class="grid gap-2" x-init="work.extraBudget ??= work.nextTranche()">
 				<p class="text-content-dimmed">{{ __('It only resumes if you raise its budget.') }}</p>
 				<label :for="'agent-extra-' + work.missionId">{{ __('Credits to add') }}</label>
 				<div class="flex flex-wrap gap-2 items-center">
@@ -60,11 +69,10 @@
 				</template>
 			</div>
 		</template>
-		<div class="flex flex-wrap gap-3 items-center text-content-dimmed" x-show="work.historyBefore || (work.mission?.routine_id && !work.isRunning()) || (work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()) || (work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits())">
+		<div class="flex flex-wrap gap-3 items-center text-content-dimmed" x-show="work.historyBefore || (work.mission?.routine_id && !work.isRunning()) || (work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady())">
 			<button type="button" x-show="work.historyBefore" @click="work.loadHistory(true)" class="hover:text-content">{{ __('Show earlier messages') }}</button>
 			<a x-show="work.mission?.routine_id && !work.isRunning()" href="app/routines" class="hover:text-content">{{ __('View routine') }}</a>
 			<button type="button" class="button button-xs button-outline" x-show="work.resumable() && work.executionStatus() !== 'succeeded' && !work.planReady()" :disabled="work.busy || (work.revoked() && !work.confirmResume)" @click="work.resume()">{{ __('Resume') }}</button>
-			<button type="button" class="button button-xs button-outline" x-show="work.exhausted() && !work.signedBudget() && work.canSteer() && !work.outOfCredits()" :disabled="work.busy" @click="work.continueBudget()">{{ __('Continue') }}</button>
 		</div>
 		<template x-for="artifact in (work.mission?.artifacts || []).filter(item => item.path)" :key="artifact.id">
 			<div>
@@ -74,7 +82,7 @@
 				<div x-show="!artifact.review_required && artifact.share_fingerprint && work.canSteer()" x-data="{ expanded: false }" class="max-w-xl">
 					<button type="button" class="button button-sm button-outline max-w-full" :aria-expanded="expanded.toString()" @click="expanded = !expanded">
 						<i class="ti ti-users shrink-0" aria-hidden="true"></i>
-						<span class="truncate">{{ __('Share') }} <span x-text="artifact.path?.split('/').pop()"></span></span>
+						<span class="truncate">{{ __('Share') }} <span x-text="deliverableTitle(artifact.path)"></span></span>
 						<i class="ti ti-chevron-down shrink-0 transition-transform" :class="expanded && 'rotate-180'" aria-hidden="true"></i>
 					</button>
 					<div x-show="expanded" x-cloak class="mt-3 border-s border-line ps-4 grid gap-4">

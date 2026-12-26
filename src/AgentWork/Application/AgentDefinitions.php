@@ -156,6 +156,12 @@ final class AgentDefinitions
         return $mode;
     }
 
+    /** The same, for a work already under way. */
+    public function modeOf(string $agentId, mixed $requested): string
+    {
+        return self::authorizationMode($this->store->get($agentId, self::SCOPE)['payload'], $requested, false);
+    }
+
     /**
      * Ce que l'admin permet à cet Agent dans les routines : être automatisé, un
      * budget maximum par exécution, le rythme horaire. Un Agent d'avant ce réglage
@@ -318,13 +324,17 @@ final class AgentDefinitions
             throw new MissionException('agent_model_not_available', 422);
         }
         $provider = $this->providerOf($model);
-        // Its engine: the one it already runs on, else that of the model it was copied from (skills and helpers
-        // included), as long as the engine stays the same; otherwise the platform's base.
+        // Its engine: that of the model it was copied from (skills and helpers included), as long as the engine stays
+        // the same; otherwise the platform's base, so that what is added there reaches it at its next change.
         $source = $copy !== '' && $current === null ? $this->startingModel($copy) : null;
+        $platform = $this->clientBase()[$provider] ?? null;
+        $isFromBase = $copy === '' && !empty($platform['environment']);
         $base = match (true) {
-            $current !== null && ($current['provider'] ?? null) === $provider => ['environment' => $current['environment'], 'resources' => $current['resources'] ?? []],
+            !$isFromBase && $current !== null && ($current['provider'] ?? null) === $provider => [
+                'environment' => $current['environment'], 'resources' => $current['resources'] ?? [],
+            ],
             $source !== null && ($source['provider'] ?? null) === $provider => ['environment' => $source['environment'], 'resources' => $source['resources'] ?? []],
-            default => $this->clientBase()[$provider] ?? null,
+            default => empty($platform['environment']) ? null : $this->composition->suited($model, $platform),
         };
         if (!is_array($base) || !is_string($base['environment'] ?? null) || $base['environment'] === '') {
             throw new MissionException('agent_base_required', 422);
@@ -344,7 +354,7 @@ final class AgentDefinitions
         $chosen['gestures_ask'] = [];
 
         return ['provider' => $provider, 'model' => $model, 'instructions' => $own,
-            'environment' => $base['environment'], 'resources' => array_values($base['resources'] ?? [])] + $chosen;
+            'environment' => $base['environment'], 'resources' => array_values((array) $base['resources'])] + $chosen;
     }
 
     /**
@@ -363,7 +373,12 @@ final class AgentDefinitions
             if ($published['status'] !== 'published' || $model === '' || !is_string($engine['environment'] ?? null) || isset($models[$model])) { continue; }
             if ($this->models !== null && !$this->models->isAccessible($workspace, $model, offStillRuns: true)) { continue; }
             try {
-                $profile = $this->composition->compileAdministrative($model, array_values($engine['resources'] ?? []), $engine['environment']);
+                $engine = $this->composition->suited($model, $engine);
+                $profile = $this->composition->compileAdministrative(
+                    $model,
+                    $engine['resources'],
+                    $engine['environment'],
+                );
             } catch (MissionException) {
                 continue;
             }

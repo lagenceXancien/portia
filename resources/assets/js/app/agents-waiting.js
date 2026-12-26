@@ -7,8 +7,9 @@
 
 import Alpine from 'alpinejs';
 import api from './api';
+import { oneAtATime } from '../base/one-at-a-time.js';
 import { __ } from '../base/translate';
-import { refusedForGood } from './agent-thread.js';
+import { refusedForGood, serviceAway } from './agent-thread.js';
 import { awaitsMe, isLate } from './task-pane.js';
 
 const WHY = () => ({
@@ -21,7 +22,7 @@ const WHY = () => ({
 const asks = agent => (agent.status === 'waiting_approval' && agent.asks ? __('Asks your approval: :what').replace(':what', agent.asks) : '');
 
 const WAITING = ['waiting_approval', 'waiting_user', 'waiting_budget'];
-const LIVE = ['queued', 'running', 'reconciliation'];
+const LIVE = ['queued', 'running', 'reconciliation', 'paused'];
 
 /** Where a work is read: its conversation, else its page. */
 function hrefOf(agent) {
@@ -46,6 +47,35 @@ export function agentsWaitingView() {
         },
 
         href: hrefOf,
+    }));
+
+    /**
+     * « Stop everything »: one's own works or, for the owner, all those of the workspace and its Routines. A stop is
+     * final and this one takes several at once: it is pressed twice.
+     */
+    Alpine.data('stopEverything', (everyone = false) => ({
+        armed: false,
+        stopping: false,
+
+        async stopAll() {
+            if (!this.armed) {
+                this.armed = true;
+                return;
+            }
+            this.stopping = true;
+            try {
+                const { works, routines = 0 } = (await api.post('/missions/stop', { everyone })).data;
+                const said = [
+                    __('Works stopped: :count.').replace(':count', works),
+                    ...(everyone ? [__('Routines paused: :count.').replace(':count', routines)] : []),
+                ];
+                window.toast?.success(said.join(' '));
+                window.dispatchEvent(new CustomEvent('task-changed'));
+            } catch (_) {
+                window.toast?.error(__('Nothing was stopped. Try again.'));
+            }
+            this.armed = this.stopping = false;
+        },
     }));
 
     /**
@@ -75,10 +105,7 @@ export function agentsWaitingView() {
             clearInterval(this.timer);
         },
 
-        async load() {
-            if (this.loading) {
-                return;
-            }
+        load: oneAtATime(async function () {
             this.loading = true;
             try {
                 const [rows, tasks] = await Promise.all([
@@ -98,7 +125,7 @@ export function agentsWaitingView() {
                 this.loading = false;
                 this.loaded = true;
             }
-        },
+        }),
 
         taskHref(task) {
             return `/app/work-folders/${task.folder_id}?tab=todo`;
@@ -130,7 +157,7 @@ export function agentsWaitingView() {
 
         yours() { return this.rows.filter((row) => WAITING.includes(row.status)); },
         // A check that ended on a provider's error is an end, not work in progress (A.1.5).
-        busy() { return this.rows.filter((row) => LIVE.includes(row.status) && !(row.status === 'reconciliation' && refusedForGood(row.error))); },
+        busy() { return this.rows.filter((row) => LIVE.includes(row.status) && !refusedForGood(row)); },
         ended() { return this.rows.filter((row) => !WAITING.includes(row.status) && !this.busy().includes(row)); },
 
         initials(row) {
@@ -148,8 +175,10 @@ export function agentsWaitingView() {
 
         state(row) {
             if (WAITING.includes(row.status)) { return asks(row) || WHY()[row.status]; }
-            if (row.status === 'reconciliation' && refusedForGood(row.error)) { return __('Did not finish'); }
-            if (row.status === 'reconciliation') { return __('Portia is checking what was done'); }
+            if (refusedForGood(row)) { return __('Did not finish'); }
+            if (LIVE.includes(row.status) && serviceAway(row)) { return __('Its service isn’t responding'); }
+            if (row.status === 'reconciliation' && !row.repeated_error) { return __('Portia is checking what was done'); }
+            if (row.status === 'paused') { return __('Paused'); }
             if (LIVE.includes(row.status)) { return __('Working'); }
             if (row.status === 'succeeded') { return __('Done'); }
             if (row.status === 'cancelled') { return __('Stopped'); }

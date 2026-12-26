@@ -8,12 +8,34 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 final class Resources
 {
     public function __construct(private MissionStore $store, private ManagedAgentsClient $client) {}
+
+    /** The attempt that opened the session: a work that goes on in it finds there what was created for it. */
+    private static function opener(array $mission): string
+    {
+        return $mission['payload']['session_base']['attempt_id'] ?? $mission['payload']['attempt_id'];
+    }
+
     public function ensure(array $mission, string $kind, string $path, array $body, string $key, string $nameField = 'name'): array
     {
-        $row = $this->store->create('provider_resource', $mission['workspace_id'], $mission['owner_id'],
-            Provider::ANTHROPIC . ':' . $mission['payload']['attempt_id'] . ':' . $kind . ':' . $key,
-            ['provider' => Provider::ANTHROPIC, 'kind' => $kind, 'key' => $key, 'path' => $path, 'fingerprint' => MissionStore::fingerprint($body)], $mission['id']);
-        if ($row['payload']['fingerprint'] !== MissionStore::fingerprint($body)) { throw new MissionException('provider_resource_configuration_changed'); }
+        $made = MissionStore::fingerprint($body);
+        // The settings of an agent may change before its session opens, its mode first: another takes its place, and
+        // both are put away with the work.
+        $name = $kind === 'agent' ? $key . ':' . $made : $key;
+        $payload = ['provider' => Provider::ANTHROPIC, 'kind' => $kind, 'key' => $key, 'path' => $path];
+        $row = $this->store->create(
+            'provider_resource',
+            $mission['workspace_id'],
+            $mission['owner_id'],
+            Provider::ANTHROPIC . ':' . self::opener($mission) . ':' . $kind . ':' . $name,
+            $payload + ['fingerprint' => $made],
+            $mission['id'],
+        );
+        if ($row['payload']['fingerprint'] !== $made) {
+            if ($kind !== 'credential' || !isset($row['payload']['remote'])) {
+                throw new MissionException('provider_resource_configuration_changed');
+            }
+            $this->renew($row, $body);
+        }
         if (isset($row['payload']['remote'])) { return $row['payload']['remote']; }
         $body[$nameField] = 'avatawork-' . $row['id'];
         if ($row['payload']['started'] ?? false) {
@@ -37,6 +59,23 @@ final class Resources
         $row['status'] = 'done'; $this->store->save($row);
         return $row['payload']['remote'];
     }
+    /** A key renewed since the session opened takes the place of the old one in its vault. */
+    private function renew(array $row, array $body): void
+    {
+        $auth = array_intersect_key($body['auth'], array_flip(['type', 'token', 'access_token', 'expires_at']));
+        if (isset($body['auth']['refresh'])) {
+            // The client and the address a key was issued for never change with it.
+            $auth['refresh'] = array_diff_key($body['auth']['refresh'], array_flip(['client_id', 'token_endpoint']));
+            if (($auth['refresh']['token_endpoint_auth']['type'] ?? '') === 'none') {
+                unset($auth['refresh']['token_endpoint_auth']);
+            }
+        }
+        $path = $row['payload']['path'] . '/' . ManagedAgentsClient::id($row['payload']['remote']['id']);
+        $this->client->request('POST', $path, ['auth' => $auth]);
+        $row['payload']['fingerprint'] = MissionStore::fingerprint($body);
+        $this->store->save($row);
+    }
+
     /**
      * Deletes, right away, the vault credentials a mission created under keys
      * starting with $prefix: a connection withdrawn from the workspace must not
@@ -55,8 +94,9 @@ final class Resources
 
     public function model(array $mission, string $requested): string
     {
+        $opener = self::opener($mission);
         $row = $this->store->create('provider_model', $mission['workspace_id'], $mission['owner_id'],
-            $mission['payload']['attempt_id'] . ':' . $requested, ['requested' => $requested, 'attempt_id' => $mission['payload']['attempt_id']], $mission['id']);
+            $opener . ':' . $requested, ['requested' => $requested, 'attempt_id' => $opener], $mission['id']);
         if (!isset($row['payload']['resolved'])) {
             $model = $this->client->request('GET', '/models/' . ManagedAgentsClient::id($requested));
             $row['payload']['resolved'] = ManagedAgentsClient::id($model['id']); $this->store->save($row);

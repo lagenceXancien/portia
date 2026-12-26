@@ -14,7 +14,7 @@
 	</template>
 
 	<template x-if="!{{ ref }}.timeline_event">
-	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-choice="{{ ref }}.process_user_action ? '1' : null" :data-named-speaker="({{ ref }}.role == 'assistant' && ({{ ref }}.assistant || {{ ref }}.speaker)) ? '1' : null" x-data="{
+	<div data-testid="chat-message" class="flex gap-2 items-start message group/message" :data-id="{{ ref }}.id" :data-role="{{ ref }}.role" :data-choice="{{ ref }}.process_user_action ? '1' : null" :data-named-speaker="({{ ref }}.role == 'assistant' ? {{ ref }}.assistant || {{ ref }}.speaker : $store.user?.id && {{ ref }}.user && {{ ref }}.user.id !== $store.user.id) ? '1' : null" x-data="{
 		editing: false,
 		actionsTop: null,
 		actionsEnd: null,
@@ -242,7 +242,8 @@
 									<span class="flex min-w-0 flex-col gap-0.5 grow">
 										<span class="flex gap-1.5 items-center text-[13px] font-medium text-content">
 											<span class="truncate" x-text="file.name || {{ __('File')|json_encode }}"></span>
-											<template x-if="!file.generated && !file.is_vectorized && !isMediaFile(file)">
+											{# An Agent opens the file itself: the chat's index says nothing about it. #}
+											<template x-if="!file.generated && !file.is_vectorized && !isMediaFile(file) && !{{ ref }}.agent_id">
 												<i class="text-sm ti ti-alert-square-rounded-filled text-failure shrink-0" x-tooltip.raw="{{ __("Couldn't extract the file contents") }}"></i>
 											</template>
 										</span>
@@ -301,12 +302,12 @@
 				</div>
 			</template>
 
-			<template x-if="!editing && {{ ref }}.role == 'assistant' && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content && ({{ ref }}.isProcessing || {{ ref }}.status_label)">
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content && ({{ ref }}.isProcessing || {{ ref }}.answering || {{ ref }}.status_label)">
 				<div class="py-0.5" aria-live="polite">
 					<div class="duet-live-pill">
-						<span class="duet-thinking-dot" x-show="{{ ref }}.isProcessing" aria-hidden="true"></span>
-						<span class="truncate" :class="{{ ref }}.isProcessing ? 'text-content-dimmed' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
-						<template x-if="{{ ref }}.isProcessing">{% include "/snippets/chat/waited.twig" with { watch: ref ~ '.status_label' } %}</template>
+						<span class="duet-thinking-dot" x-show="({{ ref }}.isProcessing || {{ ref }}.answering)" aria-hidden="true"></span>
+						<span class="truncate" :class="({{ ref }}.isProcessing || {{ ref }}.answering) ? 'text-content-dimmed' : 'text-failure'" x-text="{{ ref }}.status_label || processingLabel"></span>
+						<template x-if="({{ ref }}.isProcessing || {{ ref }}.answering)">{% include "/snippets/chat/waited.twig" with { watch: ref ~ '.status_label' } %}</template>
 					</div>
 				</div>
 			</template>
@@ -316,11 +317,11 @@
 			   in the running page: a reloaded conversation used to render such
 			   an answer as a void, with neither an explanation nor a way out,
 			   so an assistant turn that holds nothing counts as one too. #}
-			<template x-if="!editing && {{ ref }}.role == 'assistant' && !{{ ref }}.agent && !{{ ref }}.isProcessing && !{{ ref }}.status_label && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content">
+			<template x-if="!editing && {{ ref }}.role == 'assistant' && !{{ ref }}.agent && !({{ ref }}.isProcessing || {{ ref }}.answering) && !{{ ref }}.status_label && (!{{ ref }}.parts || {{ ref }}.parts.length === 0) && !{{ ref }}.content">
 				<div class="flex flex-col items-start gap-2">
 					<div class="flex items-center gap-2 text-sm text-content-dimmed">
-						<i class="ti ti-exclamation-circle text-base text-failure"></i>
-						<span>{{ __('This response didn’t complete.') }}</span>
+						<i class="ti text-base" :class="{{ ref }}.stopped ? 'ti-player-stop' : 'ti-exclamation-circle text-failure'"></i>
+						<span x-show="{{ ref }}.stopped">{{ __('Response stopped.') }}</span><span x-show="!{{ ref }}.stopped">{{ __('This response didn’t complete.') }}</span>
 					</div>
 					<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="button button-xs button-outline">
 						<i class="ti ti-refresh"></i>
@@ -560,6 +561,8 @@
 								// L'Agent parle sous sa propre ligne de parole, comme chez Atoms :
 								// son déroulé d'abord, puis sa réponse.
 								(part.step ? agentCall.steps : agentCall.answer).push(part);
+								// What the person added while it worked is read in the conversation, between its answers (23/12).
+								if (type === 'instruction' && !part.via_chat) { agentCall.answer.push(part); }
 								continue;
 							}
 							if (part.step) {
@@ -580,9 +583,9 @@
 							} else if (type === 'text') {
 								flush();
 								result.push({ type: 'text', content: part.text ?? part.content ?? '' });
-							} else if (type === 'error') {
+							} else if (type === 'error' || type === 'asked') {
 								flush();
-								result.push({ type: 'error', part });
+								result.push({ type, part });
 							} else if (type === 'source') {
 								// Collected, not placed here. Sources arrive next to the
 								// search that produced them, so leaving them inline would
@@ -823,7 +826,12 @@
 								</div>
 							</template>
 
-							<template x-if="group.type === 'error'">
+							{# Stopped by the person: said as it is, not as a failure (essai 25/12). #}
+							<template x-if="group.type === 'error' && group.part.code === 'generation_cancelled'">
+								<p class="flex items-center gap-2 text-sm text-content-dimmed"><i class="ti ti-player-stop text-base"></i>{{ __('Response stopped.') }}</p>
+							</template>
+
+							<template x-if="group.type === 'error' && group.part.code !== 'generation_cancelled'">
 								<div class="flex gap-4">
 									<div class="flex flex-col gap-2 items-center w-4 shrink-0 pt-0.5">
 										<i class="ti ti-exclamation-circle text-base text-failure"></i>
@@ -834,13 +842,10 @@
 										<p class="font-semibold text-failure">{{ __('Error') }}</p>
 										<p class="text-content" x-text="$__(group.part.message)"></p>
 
-										{# The category tells the reader which side broke; the
-										   reference is the key its log line is filed under. Both
-										   are ASCII identifiers, so they are shown rather than
-										   translated — they exist to be quoted in a bug report. #}
-										<template x-if="group.part.code || group.part.reference">
-											<p class="text-xs text-content-dimmed font-mono select-all break-all"
-												x-text="[group.part.code, group.part.reference].filter(Boolean).join(' · ')"></p>
+										{# The key its log line is filed under, to quote in a bug report. The kind of failure is in
+										   the sentence above and in the log: « platform_error » says nothing to the person (25/12). #}
+										<template x-if="group.part.reference">
+											<p class="text-xs text-content-dimmed">{{ __('Reference: :id')|replace({':id': ''}) }}<span class="font-mono select-all break-all" x-text="group.part.reference"></span></p>
 										</template>
 									</div>
 								</div>
@@ -956,6 +961,10 @@
 								</div>
 							</template>
 
+							<template x-if="group.type === 'asked'">
+								{% include "/snippets/chat/answered-questions.twig" with { rows: 'group.part.rows' } %}
+							</template>
+
 							<template x-if="group.type === 'agent_steps' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/agent-steps.twig" %}
 							</template>
@@ -1008,7 +1017,7 @@
 							</template>
 
 							<template x-if="group.type === 'connector_approval'">
-								<div @questions:submit.stop="submitAnswers($event.detail)" @questions:dismiss.stop="dismissQuestions($event.detail)">
+								<div @questions:submit.stop="submitAnswers($event.detail)" @questions:reconsider.stop="reconsiderAnswer($event.detail)" @questions:dismiss.stop="dismissQuestions($event.detail)">
 									{% include "/snippets/cards/connector-approval.twig" with { 'ref': ref } %}
 								</div>
 							</template>

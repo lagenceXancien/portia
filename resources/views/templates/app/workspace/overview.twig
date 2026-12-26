@@ -506,6 +506,7 @@
 							<a class="font-medium hover:underline" :href="'/app/editor/' + item.id" x-text="item.name"></a>
 							<p class="text-sm truncate text-content-dimmed" x-show="item.when" x-text="item.when"></p>
 						</div>
+						<span class="badge shrink-0" x-show="agentName(item)" x-text="agentName(item)"></span>
 						<span class="badge shrink-0" x-text="item.mine ? '{{ __('Made by you')|e('js') }}' : '{{ __('Shared')|e('js') }}'"></span>
 						<button type="button" class="button button-sm button-outline shrink-0" x-show="item.mine" :processing="removing === item.id" @click="remove(item)" @blur="armed = null"
 							:class="armed === item.id && '!text-failure'"
@@ -564,7 +565,7 @@
 									<span class="flex justify-center items-center rounded-full size-9 shrink-0 bg-intermediate" aria-hidden="true"><i class="text-lg ti ti-robot"></i></span>
 									<div class="min-w-0 grow">
 										<div class="flex flex-wrap gap-2 items-center">
-											<span class="font-bold" x-text="a.name"></span>
+											<a class="font-bold hover:underline" :href="`/app/agents/${a.id}`" x-text="a.name"></a>
 											<span class="badge" x-show="$store.ownedAgents.mine(a.id)">{{ __('Made by you') }}</span>
 										</div>
 										<div class="text-xs text-content-dimmed line-clamp-2" x-show="a.usage" x-text="a.usage"></div>
@@ -624,6 +625,19 @@
 							</ul>
 						</div>
 					</template>
+				</section>
+
+				{# G5 (25/12): the platform's administrator had a stop, the owner had none. #}
+				<section class="flex flex-col gap-4 justify-between items-start md:flex-row md:items-center box" data-density="comfortable" x-data="stopEverything(true)" x-show="$store.agentAccess.agentList.length">
+					<div class="min-w-0">
+						<h2>{{ p__('heading', 'Emergency stop') }}</h2>
+						<div class="text-sm text-content-dimmed">{{ __('Ends every work the Agents are doing in this workspace, whoever asked for it, and pauses all the Routines.') }}</div>
+					</div>
+					<button type="button" class="button button-sm button-outline shrink-0" :class="armed && '!text-failure'" :processing="stopping" @click="stopAll()" @blur="armed = false" data-testid="stop-workspace">
+						{% include "/snippets/spinner.twig" %}
+						<i class="ti ti-player-stop" aria-hidden="true"></i>
+						<span x-text="armed ? '{{ __('Stop it all? Click again')|e('js') }}' : '{{ __('Stop everything')|e('js') }}'"></span>
+					</button>
 				</section>
 
 				{# Who makes the processes (decision of 20/11): the owner alone, until they open it, as an Agent is opened. #}

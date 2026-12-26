@@ -194,9 +194,8 @@ class AskQuestions extends AbstractTool implements InteractiveToolInterface
         clause what you assumed — the user can correct you, and one good answer
         to correct beats a long interrogation.
 
-        Two rounds in a row without producing any answer is a failure. If you
-        have already asked once in this conversation, strongly prefer
-        answering.
+        Work you hand to an Agent needs no questions from you: the Agent asks
+        what it is missing.
 
         Write a short, warm sentence in the user's language before the call —
         say what you are about to do and that you need a detail or two first.
