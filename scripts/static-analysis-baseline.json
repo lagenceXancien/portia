@@ -53092,8 +53092,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 8023,
-      "baselineFingerprintCount": 6858,
+      "baselineFindingCount": 8125,
+      "baselineFingerprintCount": 6935,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -53313,6 +53313,14 @@
           "maxCount": 9
         },
         {
+          "id": "011eef33a5208000bcae81240cf1f7f7965d9f56e62e2ce1a84ce6873177ddb6",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessSteps' in method 'fields'.",
+          "maxCount": 1
+        },
+        {
           "id": "012715d72900967dcb7b3c35a630110fc2e323210200a16794a3b5cd64199260",
           "category": "violation",
           "file": "src/Mcp/Infrastructure/Client/LegacyTransport.php",
@@ -53399,6 +53407,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'Ai/Infrastructure/Services/MediaDuration' in method 'clipSeconds'.",
           "maxCount": 1
+        },
+        {
+          "id": "019dea1070c92da2ba0c16ce9ce6b025a768c050dc1ea1b608880d18153e3d1d",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Clean Code Rules/UndefinedVariable",
+          "message": "Avoid using undefined variables such as '$this' which will lead to PHP notices.",
+          "maxCount": 13
         },
         {
           "id": "01aaf4549186206c34b1e960d808559f5727514ea9153777ddfbd3eebc3ad155",
@@ -54401,6 +54417,14 @@
           "maxCount": 1
         },
         {
+          "id": "067e32b3539d20c12321b17ff469704fa62f5d889705ec017e0e0b941d7030de",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Processes/ProcessesApi.php",
+          "rule": "Design Rules/NumberOfChildren",
+          "message": "The class ProcessesApi has <number> children. Consider to rebalance this class hierarchy to keep number of children under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "068ffa81a1a36a326b2810c8e5d0f4c1abba13642ac9339c354ce33c6c95857f",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionAdministration.php",
@@ -55209,6 +55233,14 @@
           "maxCount": 1
         },
         {
+          "id": "09ac840be4875d124e32b671d805913d035bde5783dc11570f38b99fa36bc0bd",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$limit'.",
+          "maxCount": 1
+        },
+        {
           "id": "09ae2e0b12aebbeb23d55fb3d42ed6dcea083315157780f8820d3d3541197a39",
           "category": "violation",
           "file": "src/Ai/Domain/ValueObjects/Parts/PartCollection.php",
@@ -55358,6 +55390,14 @@
           "file": "src/AgentWork/Application/AgentDefinitions.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Domain/Provider' in method 'scratchModels'.",
+          "maxCount": 1
+        },
+        {
+          "id": "0a387b52abe16c33084534a2cbb051200efe0262815f38080225d463a80cbc8e",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialSteps.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/MissionTools' in method 'createAgentMission'.",
           "maxCount": 1
         },
         {
@@ -56790,6 +56830,14 @@
           "file": "src/Progression/Domain/Repositories/LearningMemoryCardRepositoryInterface.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "1062ed828c2a7e40e292bff142dabaa48d1c03d6bec434dcd14d183844fbe8f2",
+          "category": "violation",
+          "file": "src/AgentWork/Infrastructure/Chat/ProcessSheetTool.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method call() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -58545,6 +58593,14 @@
           "maxCount": 1
         },
         {
+          "id": "185e3c313a9ac4eaafc9c473779000a1f69f164c868252be64ffe3c432bd800d",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessSteps' in method 'value'.",
+          "maxCount": 1
+        },
+        {
           "id": "18651f959586fa3bfedbf11001b12bb85722702ed9b91e8c56bd4457bc5efdfa",
           "category": "violation",
           "file": "src/Billing/Domain/Exceptions/PlanNotFoundException.php",
@@ -60081,6 +60137,14 @@
           "maxCount": 1
         },
         {
+          "id": "20383e717ee205220e651aead2b204eab665bfee9c99d3eb730c2610254618b8",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Missions/ProcessSheetRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/ProcessSheet' in method 'handle'.",
+          "maxCount": 1
+        },
+        {
           "id": "204139c3551f81ced20ca60a63e110432ea8fcf35614dde8dd6d4ef62580dd97",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/ElevenLabs/SpeechService.php",
@@ -60782,6 +60846,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Editor/CreateEditorDocumentRequestHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "241b0525425cbf7f4b7198310cfda585764e818a193bddaf99f964188db76cdb",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$offset'.",
           "maxCount": 1
         },
         {
@@ -62377,6 +62449,14 @@
           "maxCount": 1
         },
         {
+          "id": "2ba519859257339f4e4e24bacb02fddc500a8627cc999960e5fe1c3853efe216",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method played() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "2ba91d0e66bf3c4ea4b4f99fbfcfe5cd15c6f93540a4d47b70799750405fc4f1",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionGestures.php",
@@ -62446,6 +62526,14 @@
           "file": "src/Ai/Infrastructure/Services/CostCalculator.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $db. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "2bde9a80c4bd36e295390d72cbcf92ce88ffa06a3147f64c6088d5f7e02020bc",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$folder'.",
           "maxCount": 1
         },
         {
@@ -62871,6 +62959,14 @@
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Ai/Infrastructure/Services/ProviderNetwork/ProviderMediaInspector' in method 'uploadFiles'.",
           "maxCount": 2
+        },
+        {
+          "id": "2dd6b24a0b1b76db8b424acdafb95cbdd3294c240e029b10820bffb708c7e1b8",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ProcessSimulation has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
         },
         {
           "id": "2dd9382ee7ea7ddce2a361ba1433239f718457ee54395c42eff3b34e06277bf4",
@@ -66057,6 +66153,14 @@
           "maxCount": 1
         },
         {
+          "id": "3bcdc93f678f2eb87fff6f3ba819492e012886d6f4f23a2c59725cb105db1676",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'examples'.",
+          "maxCount": 1
+        },
+        {
           "id": "3bce9743b2cb83cc59f1072044666086f9e9f6b2c0d9b1e91228d0c762155d4b",
           "category": "violation",
           "file": "src/AgentWork/Application/AgentSchedules.php",
@@ -66302,6 +66406,14 @@
           "file": "src/Ai/Infrastructure/Services/Tools/ChatHistory.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class ChatHistory has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "3d04590dde2f5b162edd5225955d9a7faa8812bf66ad6f6d72be4d5ab0eeda8f",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method move() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -67185,6 +67297,14 @@
           "maxCount": 1
         },
         {
+          "id": "40c61484880f5a28d6f00fc8dc4fa3c5fb2d3ee9a325d3d6270c0cb89ac1cf57",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'unknown'.",
+          "maxCount": 1
+        },
+        {
           "id": "40cc6098ac3cd63d3bb092523dfceecabe1bdef73386dfc4b40a4c034f985bb2",
           "category": "violation",
           "file": "src/Publication/Infrastructure/DoctrineOrm/PublicationSendRecipientRepository.php",
@@ -67254,6 +67374,14 @@
           "file": "src/AgentWork/Application/MissionSourceEvents.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method documentAdded has a boolean flag argument $byAgent, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "411b738fae434c56b3caccea2497f77bf83134f077beee2354850e1892bf46f7",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ProcessSandbox has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
           "maxCount": 1
         },
         {
@@ -68214,7 +68342,7 @@
           "file": "src/Presentation/Services/ProcessActions.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'typed'.",
-          "maxCount": 1
+          "maxCount": 3
         },
         {
           "id": "4585fc92f656443f5ee497550a85cbc592856ed4508143fc83860461de5fd158",
@@ -68422,6 +68550,14 @@
           "file": "src/Presentation/Services/ProcessSteps.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method filled() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "4685dd3794c16753ce2ba014235cfc566fa737fce2154dd75cf76d1b174cea35",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$orderBy'.",
           "maxCount": 1
         },
         {
@@ -68913,6 +69049,14 @@
           "maxCount": 1
         },
         {
+          "id": "4882d58c2645f5c024f66ac1cc48b21fa667d3f8ae84f958e1f495174ddcecab",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTemplates' in method 'simulate'.",
+          "maxCount": 1
+        },
+        {
           "id": "489c1b2d1e257bb736b0f9709bab5c338c520a006c2389ff10045c943be65c02",
           "category": "violation",
           "file": "src/AgentWork/Application/RuntimeComponents.php",
@@ -69135,6 +69279,14 @@
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
+        },
+        {
+          "id": "49e5f9ee37f1bd224f0f254122292049cfaf312778ce0a43dcdeb97573dc8492",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'isList'.",
+          "maxCount": 2
         },
         {
           "id": "49efc753100930db20f420c21a35455c6021b6685d6b105d63cce50a8c4ba8de",
@@ -69838,6 +69990,14 @@
           "file": "src/Shared/Infrastructure/Pdf/SimplePdfGenerator.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "4cff3d8b150fda92b8631067c653559c3388c2e26552cadc1ddf77beb6272541",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'play'.",
           "maxCount": 1
         },
         {
@@ -71137,6 +71297,14 @@
           "maxCount": 1
         },
         {
+          "id": "5354d4f7e284a49ad77c00b29dbd847dd31e29f6a545fcfd29a26455d2475da8",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'conditions'.",
+          "maxCount": 2
+        },
+        {
           "id": "5354f5080e5f2eba74eb7e75993ee97f878b789251bc2c5107a2ceda74ba2f7b",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionMedia.php",
@@ -72102,6 +72270,14 @@
           "file": "src/Ai/Infrastructure/Services/Luma/ImageService.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class ImageService has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "5829e14ad22c9dbf843b3320a3593aa046510dd83b7635f662a1ba2882474492",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$kept'.",
           "maxCount": 1
         },
         {
@@ -74070,6 +74246,14 @@
           "file": "src/AgentWork/Infrastructure/Persistence/AttemptBackfill.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $db. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "61b69a655c5d028fd6530f318969ab2af1e8c31175af2f925fc977a80b2802c7",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$giver'.",
           "maxCount": 1
         },
         {
@@ -76257,6 +76441,14 @@
           "maxCount": 1
         },
         {
+          "id": "6c6803074f4c8cc32294ea1aed47ae52b3276104a415be189f33367d0a9b28c9",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'simulate'.",
+          "maxCount": 1
+        },
+        {
           "id": "6c77476771d9d2ff88a9d4b82185effc4c37ba17947186bf885698c8c9af8efb",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Editor/DeleteEditorReviewCommentRequestHandler.php",
@@ -76278,6 +76470,14 @@
           "file": "src/Workspace/Infrastructure/Security/ByokSecretCipher.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method open() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "6c8889616650177e9d61e495af8d8c5a2f81d4a3651384a65a5c9562b2cb9343",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$lockMode'.",
           "maxCount": 1
         },
         {
@@ -76566,6 +76766,14 @@
           "file": "src/Presentation/Services/WebhookAnswerMapper.php",
           "rule": "Code Size Rules/NPathComplexity",
           "message": "The method extractWithAi() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "6dca2ac58af8cb4858adaec31e636477fba2d1e22105c0aca571765c51bf9348",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ProcessTrialCase has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -78721,6 +78929,14 @@
           "maxCount": 1
         },
         {
+          "id": "780f260e754b9b8f8b5bbe6db827d7f103553690c531d0dc48b386535859ef52",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'givers'.",
+          "maxCount": 2
+        },
+        {
           "id": "781eda7b9f0f7adcf5619112bc052753765fddb0fc04dff303a179b972ed5bc6",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Bootstrappers/DoctrineBootstrapper.php",
@@ -79761,6 +79977,14 @@
           "maxCount": 1
         },
         {
+          "id": "7ce9af6921f4fc6b1706e702fbba4edc1dde4a84b9cc1eeeafefcc51ad71098c",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ProcessValues has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "7cef86da6e104239d7430e8cf30f90422f4545f5930ed4a9af69f7612194f869",
           "category": "violation",
           "file": "src/User/Application/CommandHandlers/DeleteAccountCommandHandler.php",
@@ -80089,6 +80313,14 @@
           "maxCount": 1
         },
         {
+          "id": "7e914a3744fa90813a1fdd9732e78564f1181f466bbc2f857bb8bdeb41dce65f",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'texts'.",
+          "maxCount": 2
+        },
+        {
           "id": "7e95bff4dbc53542abb8c813896ca7aa75ac5c9d8d1608b66c8d572d77ef6eb9",
           "category": "violation",
           "file": "src/Option/Infrastructure/OptionResolver.php",
@@ -80207,6 +80439,14 @@
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
           "maxCount": 2
+        },
+        {
+          "id": "7f17eadf12ea12ab82fa7377ce59f21ea0740559caf926fabbd3b2bcd0924dd3",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSteps.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method ran() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "7f262b4f7c5e1ee3992789b4963b46c572d2d7c3576ba25b19809d0c8a342922",
@@ -81166,6 +81406,14 @@
           "file": "src/AgentWork/Application/MissionRunner.php",
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method usage uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
+          "id": "8402ef6167a892455e43090ca5e87fa9c9ce15ff75ae4be75324060a8da476b8",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Code Size Rules/NPathComplexity",
+          "message": "The method played() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -82633,6 +82881,14 @@
           "maxCount": 1
         },
         {
+          "id": "8a167c0341e86ad95a682745716a6bbcf2c123b2220728fb5a456b20845c4c54",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheet.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/MissionStore' in method 'fingerprint'.",
+          "maxCount": 1
+        },
+        {
           "id": "8a221ce3c42e997c2d12c25cf21ddd1d05a6484e9dc6e0cc8e2c35b5c7301076",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Anthropic/SessionProvider.php",
@@ -82774,6 +83030,14 @@
           "file": "src/Ai/Infrastructure/Services/ProviderNetwork/ProviderSvgSanitizer.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method sanitize() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "8ab16330a585b150bab223c815e5633dfe70ffadd29f7fe1f315e458c3a574ab",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessSteps' in method 'line'.",
           "maxCount": 1
         },
         {
@@ -83382,6 +83646,14 @@
           "file": "src/Ai/Infrastructure/Listeners/BackfillMessageParts.php",
           "rule": "Unused Code Rules/UnusedFormalParameter",
           "message": "Avoid unused parameters such as '$event'.",
+          "maxCount": 1
+        },
+        {
+          "id": "8d56d871bfdc057c6a74e9cced65229d9eb8813dbd5345383d4c13c903c0fc58",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'written'.",
           "maxCount": 1
         },
         {
@@ -84825,6 +85097,14 @@
           "maxCount": 1
         },
         {
+          "id": "945938b91048aa010ee3a2998e81bded7cda3447cfdfc7805a0c2ed5079f28f1",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Infrastructure/Persistence/AgentWorkSchema' in method 'memory'.",
+          "maxCount": 1
+        },
+        {
           "id": "945ccfb186b7c5aef173da69149f75f5c8ae27f467dd51a5f682623ac32b472a",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Chat/SuggestFollowUpsTool.php",
@@ -85137,6 +85417,14 @@
           "maxCount": 1
         },
         {
+          "id": "9577f0b6319d3282dc266783adeb61fe9a7760e99747081241dc846d0961a7c6",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTrialCase' in method 'line'.",
+          "maxCount": 1
+        },
+        {
           "id": "95810a964ea4fb34623646d64985f8b6689c4e5776e65113e6e1e33e98e55560",
           "category": "violation",
           "file": "src/Import/Infrastructure/Listeners/ProcessImportJobs.php",
@@ -85334,6 +85622,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Ai/ImagesApi.php",
           "rule": "Code Size Rules/ExcessiveMethodLength",
           "message": "The method handle() has <number> lines of code. Current threshold is set to <number>. Avoid really long methods.",
+          "maxCount": 1
+        },
+        {
+          "id": "962fa0f36a74f7755c53f4e3be8fe5cf6c7aa32b2b12214891d783d06c6393b4",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheet.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/Services/ProcessTags' in method 'make'.",
           "maxCount": 1
         },
         {
@@ -85641,6 +85937,14 @@
           "maxCount": 1
         },
         {
+          "id": "976f2b6afe3609830ff20d7e6f4baf1454ca41a08ba68ea5945f549949aef60e",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$criteria'.",
+          "maxCount": 1
+        },
+        {
           "id": "97705dcb3b230eac49ea9de20c3c7a3fbe451fe2228b6e60f0ec4550e6365931",
           "category": "violation",
           "file": "src/Ai/Domain/Entities/ArtifactEntity.php",
@@ -85798,6 +86102,14 @@
           "file": "src/Presentation/Services/ProcessDryRun.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/AgentWork/Application/ProcessSheet' in method 'start'.",
+          "maxCount": 1
+        },
+        {
+          "id": "9842d9dbea77400c87df59afc03836a018ff4dd5cfe485102577ab4d05c1b234",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessRuns.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method block() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -86481,6 +86793,14 @@
           "maxCount": 2
         },
         {
+          "id": "9b2e0d810928aa665528bd2e8641a6f5b11c968151666c88cbdc27941fead2e1",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class ProcessSimulation has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "9b30e25cd6781f9993d4c33967a6d1b246ad76f49becdee72acba0863ceae2cd",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/OpenAi/MessageHistoryBuilder.php",
@@ -86646,6 +86966,14 @@
           "file": "src/Voice/Application/CommandHandlers/ListVoicesCommandHandler.php",
           "rule": "Clean Code Rules/ElseExpression",
           "message": "The method handle uses an else expression. Else clauses are basically not necessary and you can simplify the code by not using them.",
+          "maxCount": 1
+        },
+        {
+          "id": "9bcf9037fb30cb0ed8744965a5ddf68e34ae7d830e1f6656ca9b168d50549c18",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessActions.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method runComposio() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -87326,6 +87654,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Account/ComposioCatalogueRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $q. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "9ebb79c3e109d81fd84e1aeb5ecdf72785e6176b52b131744f4c1637cb6229b3",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'read'.",
           "maxCount": 1
         },
         {
@@ -88014,6 +88350,14 @@
           "file": "src/Workspace/Domain/Entities/WorkspaceEntity.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method deductAddonCredit has a boolean flag argument $allowNegative, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "a1542c4ab723321e1821f9257d390629abef3f78a4610231a8e0b382649f9696",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessActions.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method absent() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -88729,6 +89073,14 @@
           "maxCount": 1
         },
         {
+          "id": "a4023977f07dda2793aaef74854bd5043e0a8d9a7ca2c37e541f085b455e4123",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheet.php",
+          "rule": "Code Size Rules/TooManyPublicMethods",
+          "message": "The class ProcessSheet has <number> public methods. Consider refactoring ProcessSheet to keep number of public methods under <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "a411ea909843d746e6ddaccfe5e8a5406a7431051e4066db07747f1d4fcaa20f",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/CustomConnectorPayload.php",
@@ -88822,6 +89174,14 @@
           "file": "src/Dataset/Application/CommandHandlers/CountDataUnitsCommandHandler.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "a4a16b339fc14a430388b2e0d940ea19e0c37f8df57cd7457aeba1aef287eb55",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessValues' in method 'line'.",
           "maxCount": 1
         },
         {
@@ -89014,6 +89374,14 @@
           "file": "src/Progression/Application/Services/LearningInteractionAttemptValidator.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class LearningInteractionAttemptValidator has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "a59d7014dcfca11a16fcf3bd4bfd57b8d75c9ae5dcacd381e412dd08ad355407",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$task'.",
           "maxCount": 1
         },
         {
@@ -90289,6 +90657,14 @@
           "maxCount": 1
         },
         {
+          "id": "ab89f5c0f09bb0b58ed0a3783a11bc7a3253a6b5f6eec3fb8809311fb46c911f",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'answered'.",
+          "maxCount": 1
+        },
+        {
           "id": "ab923c8d2e53edb45c50b3d9590f49afef0724e0b83edd4f11694c2778eac436",
           "category": "violation",
           "file": "src/Presentation/Services/ProcessTemplates.php",
@@ -90438,6 +90814,14 @@
           "file": "src/Presentation/Services/ProcessRuns.php",
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method saveDocumentAndAdvance has a boolean flag argument $silentChatAdvance, which is a certain sign of a Single Responsibility Principle violation.",
+          "maxCount": 1
+        },
+        {
+          "id": "ac501436d62f08829c4e2a2263e97094633c4597b5035cb6bba3105d2986266f",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$kind'.",
           "maxCount": 1
         },
         {
@@ -91281,6 +91665,14 @@
           "maxCount": 1
         },
         {
+          "id": "afddb55291b4c96aa7fe1af031433fdbbbf6260644336d7bda7f9cd2cefe5d14",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Naming Rules/ShortVariable",
+          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 5
+        },
+        {
           "id": "afe82b63a3cc783ab60cd67ea9f9e32c096a66ed543cfbb30531fb88017504c2",
           "category": "violation",
           "file": "src/Presentation/Services/ProcessWebhookService.php",
@@ -91630,6 +92022,14 @@
           "file": "src/Progression/Infrastructure/Repositories/DoctrineOrm/LearningMemoryCardRepository.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "b18140eaa403e032e927ef4e45dfb5ee09e9ca78e791b977f7c6a18e4f6bae8e",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheet.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Presentation/Services/ProcessTags' in method 'draft'.",
           "maxCount": 1
         },
         {
@@ -92193,6 +92593,14 @@
           "maxCount": 2
         },
         {
+          "id": "b3d9415e76e56662754952758dce29549c8b1d94f68e8db5c6e94c2346a110b5",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'texts'.",
+          "maxCount": 1
+        },
+        {
           "id": "b3d9b7304b6c92f7f9fddc1d88eb7a874970146793837a3cc4317de360360260",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Chat/AutomationThread.php",
@@ -92457,6 +92865,14 @@
           "maxCount": 1
         },
         {
+          "id": "b4f21b9bf46634c287df1a1b46ded7d8ae9f9b38c7c83e6010a04ada77a1a49a",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'stillOpen'.",
+          "maxCount": 1
+        },
+        {
           "id": "b500a2ce8404952f072afc0d26cc395095182b6c0ec35971bfa7908fccb4643a",
           "category": "violation",
           "file": "src/Microsoft/Application/SharePoint/SharePointSourceSynchronizationService.php",
@@ -92665,6 +93081,14 @@
           "maxCount": 1
         },
         {
+          "id": "b647a090266818903483d30f868726dbbf648e13310675b1a979392486aefea8",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'origin'.",
+          "maxCount": 1
+        },
+        {
           "id": "b64f4b118e215c80ad5208abb44278d7e4b4e9d8c4152d148d1f34c60c2ca53b",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/CallViewToolRequestHandler.php",
@@ -92783,6 +93207,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $ws. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "b6d7fec41937b626a5c4634e5e418cf210524fbefa4b0b0c78c3a4c207510d7e",
+          "category": "violation",
+          "file": "src/AgentWork/Application/McpForAgents.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class McpForAgents has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
+          "maxCount": 1
         },
         {
           "id": "b6fe345a7eaf16b380623745ced347a61bc7571be1277b2889cc04a5b3036b52",
@@ -93743,6 +94175,14 @@
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $at. Configured minimum length is <number>.",
           "maxCount": 2
+        },
+        {
+          "id": "bb966539b45b37a2227c15b29bbf9118526f02941b58f6e584c57cc04ea76dd9",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheet.php",
+          "rule": "Design Rules/CouplingBetweenObjects",
+          "message": "The class ProcessSheet has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
         },
         {
           "id": "bbb3a0422283812e82ba34b7833c79b4407704d13f68b40dbb848215a1287e9a",
@@ -95041,6 +95481,14 @@
           "maxCount": 1
         },
         {
+          "id": "c1249baea03a8bf7d68fd58862a62a27460a62053d57c688194880d42dc45f1d",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTrialCase' in method 'traced'.",
+          "maxCount": 2
+        },
+        {
           "id": "c131295664cf94c59d92063b32ebcabae84f5100ee933ec679e2daf2a49537d2",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Admin/StatusViewRequestHandler.php",
@@ -95153,6 +95601,14 @@
           "maxCount": 1
         },
         {
+          "id": "c1a88f0025273003214d72ad465cba42c7f47a1cc81024f8d8472a72d474bc68",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method mayStaySilent() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "c1aa2746d803857afe4862a2a751291e144d23f41a93c41f38c318b7642bfe35",
           "category": "violation",
           "file": "src/AgentWork/Infrastructure/Backup/MissionBackupBundle.php",
@@ -95175,6 +95631,14 @@
           "rule": "Clean Code Rules/BooleanArgumentFlag",
           "message": "The method forVideo has a boolean flag argument $modelSubstituted, which is a certain sign of a Single Responsibility Principle violation.",
           "maxCount": 1
+        },
+        {
+          "id": "c1c7e94efeb5caae4229a02595b5a713b744ac680f1611922d92d648d7006126",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessValues.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'fields'.",
+          "maxCount": 2
         },
         {
           "id": "c1ca44f599b9741788636a3f384cd8dbe2e865858dddfcb038d8cb929cf6d509",
@@ -95206,6 +95670,14 @@
           "file": "src/AgentWork/Application/MissionDocumentCleanup.php",
           "rule": "Design Rules/CouplingBetweenObjects",
           "message": "The class MissionDocumentCleanup has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c1f421018ef665a97e3e02cb1a62d448e6049220978539898010b2c75e3c7ad5",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'data'.",
           "maxCount": 1
         },
         {
@@ -95726,6 +96198,14 @@
           "file": "src/AgentWork/Application/MissionMedia.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method render() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c4586b3c8f23ad01700da320a334f1b347503eb2292b6fd58a1353dc7d96f4ac",
+          "category": "violation",
+          "file": "src/AgentWork/Application/MissionContext.php",
+          "rule": "Code Size Rules/ExcessiveClassComplexity",
+          "message": "The class MissionContext has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -96638,6 +97118,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Processes/ListProcessesRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $me. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "c8b5e30fe9ec5e6ea143e8b9d45fa712481df599de870f645025ce3d2090e503",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method line() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -97577,6 +98065,14 @@
           "maxCount": 1
         },
         {
+          "id": "cd1cf0a286e290b2551a68797cb2154013394890d91d5d730341dc5f1dd741cb",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$due'.",
+          "maxCount": 1
+        },
+        {
           "id": "cd1d7516795b81977f6242c71281e001e574ff79ef421823999fe6b316e1dbdf",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Documents/DocxGenerator.php",
@@ -97822,6 +98318,14 @@
           "file": "src/Composio/Application/ComposioToolkits.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "ce4d4d5a1652e313f6bad5aa2ed9a337d6197fc5f322fd2c857b6e2d8363cb75",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$person'.",
           "maxCount": 1
         },
         {
@@ -98422,6 +98926,14 @@
           "file": "src/Progression/Domain/Exceptions/CoachSessionNotFoundException.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "d0d5e5216ae6d39b31abc03394d0e3fbf3a6886c45f068af52a5eb345473f5dc",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessRuns.php",
+          "rule": "Code Size Rules/ExcessivePublicCount",
+          "message": "The class ProcessRuns has <number> public methods and attributes. Consider reducing the number of public items to less than <number>.",
           "maxCount": 1
         },
         {
@@ -99209,6 +99721,14 @@
           "maxCount": 1
         },
         {
+          "id": "d4de3609cfde1c5114cd6e8d66d8d8c409bb9a1e2fb9876d4cfae6b0a1d27616",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/Doctrine/DBAL/DriverManager' in method 'memory'.",
+          "maxCount": 1
+        },
+        {
           "id": "d4e79c472ff06f2b9d1428b631999c3f738dff914e8663c563d9d061fe5e6226",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/SharePointSources/ReadSharePointSourceOptionsRequestHandler.php",
@@ -99921,6 +100441,14 @@
           "maxCount": 1
         },
         {
+          "id": "d8b82cb7c5add43ee2c8bd21bcf5e8a4615b0eae1ec3b7e72311d6ea6658f1c6",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessSteps' in method 'move'.",
+          "maxCount": 2
+        },
+        {
           "id": "d8c1ccfd3491454cb0c8604a3bc9d2a46f127f4eb444545cb8d57e79358fa218",
           "category": "violation",
           "file": "src/AgentWork/Application/MissionObservability.php",
@@ -100294,6 +100822,14 @@
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineExport.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "da8b14ce03f5787fbaf62ec4d9de64fd2bf269365588448df255f1b6f60c56d6",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialSteps.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessValues' in method 'start'.",
           "maxCount": 1
         },
         {
@@ -101337,6 +101873,14 @@
           "maxCount": 1
         },
         {
+          "id": "dfc5752bc1d59ddd1c5207851f570a881a6e4bdbb01a1adb92490a1f0e12592e",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTemplates.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessValues' in method 'publishable'.",
+          "maxCount": 1
+        },
+        {
           "id": "dfc7de66b326cca3fffda611a37f41ee930c445535a659abc5f16ed36ff4bf79",
           "category": "violation",
           "file": "src/Presentation/Services/ProcessWebhookService.php",
@@ -101422,6 +101966,14 @@
           "file": "src/Ai/Infrastructure/Services/WebResearch/NativeDnsResolver.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method resolve() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "e01565cd6c88942067f41af362cd8de7511c83b06a01e8bbd55caeba7ab7a1f7",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$process'.",
           "maxCount": 1
         },
         {
@@ -103953,6 +104505,14 @@
           "maxCount": 1
         },
         {
+          "id": "ec9a58e2ff145fa626ae2c57961b6b115938aa31ea6111228490e2c493f86b1e",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$lockVersion'.",
+          "maxCount": 1
+        },
+        {
           "id": "ec9bf93454d891da69a3c5668774eb05e9b794d6d77a24b05a7fdcb15105bbac",
           "category": "violation",
           "file": "src/Ai/Domain/ValueObjects/Parts/PartCollection.php",
@@ -104673,6 +105233,14 @@
           "maxCount": 1
         },
         {
+          "id": "ef75c8009eab7ffc1fc78fd4150a69a46e1224583ebb40e84a209647abf8eb61",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'event'.",
+          "maxCount": 1
+        },
+        {
           "id": "ef8abd85b1933502d502a2a32332787c3786b591bc4af8358dd251892939c7bf",
           "category": "violation",
           "file": "src/Progression/Infrastructure/Repositories/DoctrineOrm/LearningActivityRepository.php",
@@ -104942,6 +105510,14 @@
           "file": "src/Presentation/RequestHandlers/Api/Sources/ListSources.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f0954f17185e9b474e769dabe438a8b5c56e125e6d9cc96b1753b2f7621eee3a",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessTrialCase.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'value'.",
           "maxCount": 1
         },
         {
@@ -106233,6 +106809,14 @@
           "maxCount": 1
         },
         {
+          "id": "f6aa7487cae6e62388efcb410797a5e9a0b2228eb27c00c9be15602f16288fb1",
+          "category": "violation",
+          "file": "src/AgentWork/Application/ProcessSheetCheck.php",
+          "rule": "Code Size Rules/CyclomaticComplexity",
+          "message": "The method problems() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
           "id": "f6ab40682cc88159bb6a9fbc2931919aa62e9381ce1ee3d52f6333bc0d3962b1",
           "category": "violation",
           "file": "src/ClientPresentation/Application/Services/ClientPresentationPublicAccess.php",
@@ -106390,6 +106974,14 @@
           "file": "src/Access/Domain/Services/AccessResourceDescriptorFactory.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method publication() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "f782fa15323ab41fc1464ecd99d01b57ccf297c7e54d443b1fd77775c1921ed7",
+          "category": "violation",
+          "file": "src/Presentation/RequestHandlers/Api/Processes/SimulateProcessRequestHandler.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class '/AgentWork/Application/ProcessSheet' in method 'handle'.",
           "maxCount": 1
         },
         {
@@ -107425,6 +108017,22 @@
           "maxCount": 1
         },
         {
+          "id": "fcc534da8e1380af0c8ced9c27c2b28079cca87c95d25b0701fc3220df22d72d",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSandbox.php",
+          "rule": "Unused Code Rules/UnusedFormalParameter",
+          "message": "Avoid unused parameters such as '$people'.",
+          "maxCount": 1
+        },
+        {
+          "id": "fcd2d0585bc229d1d34923e02e8c3f2c742505d23a319995b6dc3682f880e935",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessTags' in method 'fields'.",
+          "maxCount": 1
+        },
+        {
           "id": "fcd691b1ab58cbaf235c1e4948aac3e826da6850817921f2b6e75fff54714aaf",
           "category": "violation",
           "file": "src/Shared/Infrastructure/Providers/ViewEngineProvider.php",
@@ -107534,6 +108142,14 @@
           "file": "src/Ai/Infrastructure/Services/FalAi/ImageGeneratorService.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $o. Configured minimum length is <number>.",
+          "maxCount": 1
+        },
+        {
+          "id": "fd4fa69696ff16c69b29a6e3c06f4bca9d4ef04dbf52aa35871ddb7b076d38c6",
+          "category": "violation",
+          "file": "src/Presentation/Services/ProcessSimulation.php",
+          "rule": "Clean Code Rules/StaticAccess",
+          "message": "Avoid using static access to class 'Presentation/Services/ProcessClock' in method 'move'.",
           "maxCount": 1
         },
         {
