@@ -106,7 +106,7 @@ final class ToolRunner
                 '%s could not complete the request: %s',
                 self::connectorName($connection),
                 $e->getMessage()
-            ));
+            ), 0, $e);
         } finally {
             $this->memory->remember($connection, $session->state());
         }

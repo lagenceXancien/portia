@@ -1,0 +1,99 @@
+{#
+	« Simulate » on a sheet not made yet (lot D2, 28/12): each case follows one way to its end with invented data, and
+	the ways no case took are listed. Nothing is sent, written or planned. Logic: processSimulation in process-simulation.js.
+#}
+<div class="flex flex-col gap-3" data-testid="process-simulation">
+	<button type="button" class="w-full button button-outline" :disabled="!!s.checked?.problems?.length" :processing="s.simulating" @click="s.simulateAgain()" data-testid="process-simulate">
+		{% include "/snippets/spinner.twig" %}
+		<i class="ti ti-player-play" x-show="!s.simulating"></i>
+		<span x-text="s.simulation ? '{{ p__('button', 'Simulate again')|e('js') }}' : '{{ p__('button', 'Simulate')|e('js') }}'"></span>
+	</button>
+	<p class="text-sm text-failure" role="alert" x-show="s.simulationError" x-text="s.simulationError"></p>
+
+	<template x-if="s.simulation && s.trialCase()">
+		<div class="flex flex-col gap-4 p-3 rounded-lg border border-line-dimmed" x-data="{ get c() { return s.trialCase() } }">
+			<ul class="info"><li>{{ __('All of it is invented: no Agent works, nothing is sent, written or planned, no credit is used. Making the process stays up to you.') }}</li></ul>
+			<p class="text-sm text-failure" role="status" x-show="s.isTrialOld()" data-testid="process-simulation-old">{{ __('Something changed since: simulate again.') }}</p>
+
+			<div class="flex flex-wrap gap-2" x-show="s.simulation.cases.length > 1" role="tablist" aria-label="{{ __('Cases tried') }}">
+				<template x-for="(one, index) in s.simulation.cases" :key="one.name">
+					<button type="button" role="tab" class="button button-xs" :class="index === s.shownCase ? '' : 'button-outline'" :aria-selected="(index === s.shownCase).toString()" @click="s.shownCase = index" x-text="s.caseName(one.name)"></button>
+				</template>
+			</div>
+
+			<div class="flex flex-col gap-1">
+				<span class="self-start badge" :class="s.trialState(c.state).tone" x-text="s.trialState(c.state).text" data-testid="process-simulation-state"></span>
+				<p class="text-sm" x-show="c.why" x-text="c.why"></p>
+			</div>
+
+			<ol class="flex flex-col gap-3">
+				<template x-for="(step, index) in c.steps" :key="s.shownCase + '-' + index">
+					<li class="flex gap-3 items-start text-sm">
+						<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" x-text="index + 1"></span>
+						<div class="flex flex-col gap-1 pt-0.5 min-w-0 grow">
+							<span x-text="step.label"></span>
+							<span class="text-xs text-content-dimmed" x-show="step.who || step.item || step.turn > 1 || step.day" x-text="[step.who, step.item, step.turn > 1 ? '{{ __('pass :count')|e('js') }}'.replace(':count', step.turn) : '', step.day ? '{{ __('day :count')|e('js') }}'.replace(':count', step.day) : ''].filter(Boolean).join(' · ')"></span>
+							<span class="self-start badge" x-show="step.state !== 'done'" :class="s.trialState(step.state).tone" x-text="s.trialState(step.state).text"></span>
+							<span class="text-xs text-failure" x-show="s.trialStop(step)" x-text="s.trialStop(step)"></span>
+							<span class="text-xs font-medium" x-show="step.way" x-text="'→ ' + step.way"></span>
+
+							<template x-if="step.sends.length">
+								<div class="flex flex-col gap-1 p-2 mt-1 text-xs rounded-lg bg-intermediate" data-testid="process-simulation-sends">
+									<span class="font-medium" x-text="'{{ __('Would send to :app')|e('js') }}'.replace(':app', [step.tool?.app, s.actionName(step)].filter(Boolean).join(' · '))"></span>
+									<template x-for="one in step.sends" :key="one.name"><span class="break-words whitespace-pre-line" x-text="s.trialValue(one)"></span></template>
+								</div>
+							</template>
+							<template x-if="step.reads.length || step.gives.length || step.asks">
+								<details class="text-xs">
+									<summary class="cursor-pointer text-content-dimmed">{{ __('Its data') }}</summary>
+									<div class="flex flex-col gap-1 mt-1">
+										<template x-for="one in step.reads" :key="'r' + one.name"><span class="break-words" x-text="'{{ __('Reads: :what')|e('js') }}'.replace(':what', s.trialRead(one))"></span></template>
+										<span class="break-words whitespace-pre-line" x-show="step.asks" x-text="'{{ __('Asks the Agent: :what')|e('js') }}'.replace(':what', step.asks)"></span>
+										<template x-for="one in step.gives" :key="'g' + one.name"><span class="break-words" x-text="'{{ __('Gives: :what')|e('js') }}'.replace(':what', s.trialValue(one))"></span></template>
+									</div>
+								</details>
+							</template>
+							<template x-if="step.ends.length > 1">
+								<select class="input input-sm" :disabled="s.simulating || s.isTrialOld()" @change="s.endStep(index, $event.target.value)" :aria-label="'{{ __('How “:step” ends in this trial')|e('js') }}'.replace(':step', step.label)" data-testid="process-simulation-end">
+									<template x-for="one in step.ends" :key="one.end"><option :value="one.end" x-text="'{{ __('In this trial: :end')|e('js') }}'.replace(':end', one.label)" :selected="one.end === step.end"></option></template>
+								</select>
+							</template>
+						</div>
+					</li>
+				</template>
+			</ol>
+			<p class="text-sm text-content-dimmed" x-show="c.state === 'done' && s.simulation.then" x-text="'{{ __('Then “:process” would start: it is not part of this trial.')|e('js') }}'.replace(':process', s.simulation.then)"></p>
+
+			<template x-if="s.untriedWays().length">
+				<div class="flex flex-col gap-2" data-testid="process-simulation-untried">
+					<h4 class="text-sm">{{ __('Ways no case took') }}</h4>
+					<ul class="flex flex-col gap-2 text-sm">
+						<template x-for="way in s.untriedWays()" :key="way.node + way.port">
+							<li class="flex gap-2 items-center">
+								<span class="min-w-0 grow" x-text="[way.label, way.way, way.to].filter(Boolean).join(' → ')"></span>
+								<button type="button" class="shrink-0 button button-xs button-outline" x-show="way.end" :disabled="s.simulating" @click="s.tryWay(way)">{{ p__('button', 'Try it') }}</button>
+							</li>
+						</template>
+					</ul>
+				</div>
+			</template>
+			<p class="text-sm text-success" x-show="!s.untriedWays().length">{{ __('Every way of this process was tried.') }}</p>
+
+			<template x-if="s.simulation.data.length">
+				<details class="text-sm">
+					<summary class="font-medium cursor-pointer">{{ __('Change the example data') }}</summary>
+					<div class="flex flex-col gap-3 mt-3">
+						<p class="text-xs text-content-dimmed">{{ __('Leave one empty to see what happens without it.') }}</p>
+						<template x-for="(one, place) in s.simulation.data" :key="one.name">
+							<div class="flex flex-col gap-1">
+								<label :for="'trial-data-' + place"><span x-text="one.name"></span><span class="text-xs text-content-dimmed" x-show="one.step" x-text="' · ' + one.step"></span></label>
+								<input type="text" class="input input-sm" :id="'trial-data-' + place" :list="one.options.length ? 'trial-options-' + place : null" :value="s.examples[one.name] ?? one.example" @change="s.examples[one.name] = $event.target.value">
+								<datalist :id="'trial-options-' + place"><template x-for="option in one.options" :key="option"><option :value="option"></option></template></datalist>
+							</div>
+						</template>
+					</div>
+				</details>
+			</template>
+		</div>
+	</template>
+</div>

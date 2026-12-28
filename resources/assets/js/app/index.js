@@ -19,7 +19,6 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
-import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard, processSidePane } from './process-runs.js';
 import { waitingStore, projectsRunsPane } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
@@ -292,6 +291,13 @@ const alpineComponentLoaders = [
     },
     // One screen each, so they load there and not on every page (17/12, JS budget).
     {
+        names: ['processSheetCard'],
+        load: () => import('./process-sheet.js').then(({ processSheetCard, processSheetPane }) => {
+            Alpine.store('processSheet', processSheetPane());
+            Alpine.data('processSheetCard', processSheetCard);
+        }),
+    },
+    {
         names: ['companionApproval'],
         load: () => import('./companion-approval.js').then(({ companionApproval }) => Alpine.data('companionApproval', companionApproval)),
     },
@@ -379,14 +385,12 @@ async function bootstrap() {
     Alpine.store('waiting', waitingStore());
     // The sidebar's count follows a task answered anywhere: pane, list or Chat (11/12).
     ['task-changed', 'process-run-updated'].forEach((name) => window.addEventListener(name, () => Alpine.store('waiting').load()));
-    Alpine.store('processSheet', processSheetPane());
     // The project a Studio files its creations in (lot 2 of « Projets »).
     Alpine.store('studioProject', studioProjectStore());
     // The page where the owner makes or changes an Agent (14/11, after Claude Console).
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);
     Alpine.data('savoirFaireCard', savoirFaireCard);
-    Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('processSidePane', processSidePane);
     Alpine.data('projectsRunsPane', projectsRunsPane);

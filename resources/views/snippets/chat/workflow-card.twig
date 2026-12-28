@@ -188,7 +188,7 @@
 								{# Every step with a task opens it (audit 22/12): a meeting's or an optional one's showed nothing. #}
 								<template x-if="stepTask(item)">
 									<div class="flex flex-wrap gap-2 justify-between items-center pt-0.5">
-										<span class="text-xs text-content-dimmed" x-text="item.node.type === 'client' ? '' : meta(item)"></span>
+										<span class="text-xs text-content-dimmed" x-text="item.node.type === 'client' || (actionable(item) && item.step?.status === 'blocked' && item.step.reason_detail) ? '' : meta(item)"></span>
 										<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" :class="(actionable(item) || item.node.type !== 'task') && 'button-outline'" @click="openStepTask(item)" data-testid="process-step-open-task">
 											{{ p__('button', 'Open task') }}
 										</button>

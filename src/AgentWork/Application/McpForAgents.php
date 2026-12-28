@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentWork\Application;
 
 use AgentWork\Domain\AgentMcpException;
+use AgentWork\Domain\AppStateException;
 use Mcp\Application\Services\ConnectorPolicy;
 use Mcp\Domain\Entities\ConnectionEntity;
 use Mcp\Domain\Entities\ConnectorEntity;
@@ -12,6 +13,7 @@ use Mcp\Domain\Exceptions\ConnectionNotFoundException;
 use Mcp\Domain\Repositories\ConnectionRepositoryInterface;
 use Mcp\Domain\ValueObjects\ClientAuthMethod;
 use Mcp\Domain\ValueObjects\Permission;
+use Mcp\Domain\ValueObjects\Status;
 use Mcp\Domain\ValueObjects\ToolGroup;
 use Mcp\Infrastructure\Credentials\CredentialStore;
 use Mcp\Infrastructure\OAuth\ClientRegistrar;
@@ -146,6 +148,32 @@ final class McpForAgents
             static fn (ConnectionEntity $c): string => (string) $c->getConnector()->getName()->value,
             $this->usable($workspaceId, $userId, $agentId)
         );
+    }
+
+    /**
+     * The servers an Agent would find with this person's connections, those to sign in again included (28/12).
+     *
+     * @return list<array{name:string,state:string}>
+     */
+    public function statesForAgent(string $workspaceId, string $userId, string $agentId): array
+    {
+        $states = [];
+        $mine = $this->connections->filterByWorkspace(new Id($workspaceId))->filterByUser(new Id($userId));
+        foreach ($mine as $connection) {
+            $connector = $connection->getConnector();
+            if ($connection->getStatus() !== Status::ACTIVE || !$this->agentAllowed($connector, $agentId)) {
+                continue;
+            }
+            $isOpen = $this->policy->isAvailable($connection->getWorkspace(), $connection->getUser())
+                && $this->policy->allows($connection->getWorkspace(), $connector);
+            $states[] = ['name' => (string) $connector->getName()->value, 'state' => match (true) {
+                !$isOpen => AppStateException::PLAN,
+                !$connection->isUsable() => AppStateException::EXPIRED,
+                default => 'connected',
+            }];
+        }
+
+        return $states;
     }
 
     /** @return list<ConnectionEntity> */

@@ -127,7 +127,7 @@ final class MissionService
         // What the Agent may open and change in Portia (trou n°10), copied onto the work at its launch.
         $portiaAccess = null;
         // Chosen here from the workspace, never taken from the request.
-        $mcpConnections = []; $mcpLeftOut = [];
+        $mcpConnections = []; $mcpLeftOut = []; $appsLeftOut = [];
         if (isset($input['agent_id'])) {
             if (isset($input['configuration_id']) || !$this->agentDefinitions) { throw new MissionException('agent_configuration_required', 422); }
             // Les documents sont propres à ce lancement. La définition de
@@ -187,6 +187,13 @@ final class MissionService
                 $version['payload']['execution_profile']['profile']['tools'] = ($version['payload']['execution_profile']['profile']['tools'] ?? []) + $extra['tools'];
                 $input['tools'] = array_values(array_unique([...$input['tools'], ...array_keys($extra['tools'])]));
                 $input['connections'] = ($input['connections'] ?? []) + $extra['connections'];
+                // A process step goes on without an application its person has not connected (28/12), but says so: it
+                // was dropped in silence. A routine stops for it before it starts (MissionTriggers).
+                $appsLeftOut = $triggerId !== 'process' ? [] : $this->connectors->missing(
+                    $workspace,
+                    $user,
+                    array_intersect($selectedConnectors, $agent['definition']['connectors'] ?? []),
+                );
             }
             // Les connexions MCP de l'espace et de la personne, résolues à ce lancement. Une connexion
             // qui ne répond pas reste de côté et l'Agent le sait (27/09) : elle arrêtait tout lancement,
@@ -286,6 +293,9 @@ final class MissionService
         }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
+        }
+        if ($appsLeftOut !== []) {
+            $configuration['apps_left_out'] = $appsLeftOut;
         }
         $configuration['published_version_id'] = $version['id'] ?? null;
         $configuration['agent_definition_id'] = isset($agent) ? $agent['id'] : null;

@@ -136,8 +136,9 @@ final class ProcessTags
     }
 
     /**
-     * @return array{name: string, description: string, segments: list<array{step?: array, prose?: string}>,
-     *     notes: list<array{level: string, text: string}>}
+     * @return array{name: string, description: string, launched_by: list<string>, then: string,
+     *     ask: list<array{label: string}>, starts: array<string,mixed>|null, phases: array, working_days: bool,
+     *     segments: list<array{step?: array, prose?: string}>, notes: list<array{level: string, text: string}>}
      */
     public static function read(string $text): array
     {

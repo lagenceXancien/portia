@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use AgentWork\Domain\AppStateException;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
+use Composio\Domain\ValueObjects\ComposioConnectionState;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Http\ComposioToolkitDirectory;
 use Composio\Infrastructure\Tools\ComposioToolProvider;
@@ -101,6 +103,35 @@ final class AgentConnectors
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * Each of these applications as this person has it (28/12): connected, to connect, its sign-in over, or closed.
+     *
+     * @param list<string> $selected
+     * @return list<array{toolkit:string,label:string,logo:?string,state:string,writes:bool}>
+     */
+    public function states(WorkspaceEntity $workspace, UserEntity $user, array $selected): array
+    {
+        $plan = self::plan($workspace);
+
+        return array_map(function (string $toolkit) use ($workspace, $user, $plan): array {
+            $connection = $this->connections->findForUserAndToolkit($workspace->getId(), $user->getId(), $toolkit);
+
+            return [
+                'toolkit' => $toolkit,
+                'label' => $this->toolkits->label($toolkit),
+                'logo' => $this->toolkits->logo($toolkit),
+                'state' => match (true) {
+                    !$plan['composio'], !$this->toolkits->isAvailable($toolkit) => AppStateException::PLAN,
+                    $connection === null,
+                    $connection->getState() === ComposioConnectionState::PENDING => AppStateException::TO_CONNECT,
+                    !$connection->isUsable() => AppStateException::EXPIRED,
+                    default => 'connected',
+                },
+                'writes' => $plan['composio_write'] && $this->toolkits->allowsWriting($toolkit),
+            ];
+        }, array_values(array_filter($selected, 'is_string')));
     }
 
     /**

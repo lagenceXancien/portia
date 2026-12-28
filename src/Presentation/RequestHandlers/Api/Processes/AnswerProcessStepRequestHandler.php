@@ -25,7 +25,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[Route(
     path: '/runs/[uuid:id]/[advance|approve|refuse|choose|designate|share|client|present|skip|ask|unask|add|fill'
-        . '|cancel|resume|retry|pass|grant|reassign:action]',
+        . '|cancel|resume|resume_from|give|retry|pass|grant|reassign:action]',
     method: RequestMethod::POST,
 )]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
@@ -100,6 +100,20 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
             return new JsonResponse($this->runs->view($this->runs->unblock($run, $nodeId, $user, $action === 'retry')));
+        }
+        if (in_array($action, ['resume_from', 'give'], true)) {
+            // An action stopped for a value (28/12): back to the step that gives it, or the value written by hand.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $run = $action === 'give'
+                ? $this->runs->giveValue(
+                    $run,
+                    $nodeId,
+                    $user,
+                    is_scalar($body['value'] ?? null) ? (string) $body['value'] : '',
+                )
+                : $this->runs->resumeFrom($run, $nodeId, $user);
+
+            return new JsonResponse($this->runs->view($run));
         }
         if ($action === 'grant') {
             $userIds = array_values(array_filter(array_map('strval', (array) ($body['user_ids'] ?? []))));

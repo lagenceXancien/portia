@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace Presentation\Services;
 
 use AgentWork\Application\MissionFiles;
+use AgentWork\Domain\AppStateException;
 use AgentWork\Domain\MissionException;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioRequestException;
 use Composio\Application\ComposioToolkits;
 use Composio\Domain\Entities\ComposioConnectionEntity;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
+use Composio\Domain\ValueObjects\ComposioConnectionState;
 use Composio\Infrastructure\Http\ComposioCatalog;
+use Mcp\Application\Services\ConnectorPolicy;
 use Mcp\Domain\Entities\ConnectionEntity;
 use Mcp\Domain\Repositories\ConnectionRepositoryInterface;
 use Mcp\Domain\ValueObjects\Permission;
+use Mcp\Domain\ValueObjects\Status;
 use Mcp\Domain\ValueObjects\ToolName;
+use Mcp\Infrastructure\Client\Exceptions\McpTransportException;
 use Mcp\Infrastructure\Tools\ToolRunner;
 use RuntimeException;
 use Throwable;
@@ -37,6 +42,7 @@ final class ProcessActions
         private ConnectionRepositoryInterface $mcp,
         private ToolRunner $runner,
         private ?MissionFiles $files = null,
+        private ?ConnectorPolicy $policy = null,
     ) {
     }
 
@@ -91,16 +97,24 @@ final class ProcessActions
             }
         }
 
-        throw new RuntimeException(__('“:app” is not an application you connected (yours: :names).', [
-            ':app' => $app, ':names' => implode(', ', array_column($this->apps($workspace, $user), 'label')) ?: '—',
-        ]));
+        throw new RuntimeException($this->notConnected($app, $workspace, $user));
+    }
+
+    private function notConnected(string $app, WorkspaceEntity $workspace, UserEntity $user): string
+    {
+        $names = implode(', ', array_column($this->apps($workspace, $user), 'label'));
+
+        return $names === ''
+            ? __('Connect “:app” first: you have no application connected yet.', [':app' => $app])
+            : __('“:app” is not an application you connected (yours: :names).', [':app' => $app, ':names' => $names]);
     }
 
     /**
      * The action as this person may run it: its fields, whether it writes, whether they asked to approve it.
      *
      * @param array{app:string,action:string} $tool
-     * @return array{kind:string,app:string,action:string,label:string,fields:array<string,mixed>,required:list<string>,read_only:bool,asks:bool}
+     * @return array{kind:string,app:string,action:string,label:string,fields:array<string,mixed>,
+     *     required:list<string>,read_only:bool,asks:bool,account:string}
      */
     public function find(array $tool, WorkspaceEntity $workspace, UserEntity $user): array
     {
@@ -114,11 +128,84 @@ final class ProcessActions
                 ? $this->composioAction($app, (string) $tool['action'], $workspace, $user)
                 : $this->mcpAction($app, (string) $tool['action'], $workspace, $user);
         }
-        $names = implode(', ', array_column($this->apps($workspace, $user), 'label'));
+        throw $this->absent((string) $tool['app'], $workspace, $user);
+    }
 
-        throw new RuntimeException(__('“:app” is not an application you connected (yours: :names).', [
-            ':app' => $tool['app'], ':names' => $names !== '' ? $names : '—',
-        ]));
+    /**
+     * How the action stands for this person, without running it (28/12): connected, to connect, signed out, refused or
+     * closed by the plan; and, once connected, whether it writes and whether they want to approve it.
+     *
+     * @param array{app?:string,action?:string} $tool
+     * @return array{state:string,message?:string,writes?:bool,asks?:bool}
+     */
+    public function state(array $tool, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        try {
+            $found = $this->find(
+                ['app' => (string) ($tool['app'] ?? ''), 'action' => (string) ($tool['action'] ?? '')],
+                $workspace,
+                $user,
+            );
+        } catch (AppStateException $stop) {
+            return ['state' => $stop->state, 'message' => $stop->getMessage()];
+        }
+
+        return ['state' => 'connected', 'writes' => !$found['read_only'], 'asks' => $found['asks']];
+    }
+
+    /** Why an application is not among those this person may act in. */
+    private function absent(string $app, WorkspaceEntity $workspace, UserEntity $user): AppStateException
+    {
+        $wanted = self::key($app);
+        $plan = self::plan($workspace)['composio'];
+        foreach ($this->composio->listForUser($workspace->getId(), $user->getId()) as $connection) {
+            $label = $this->toolkits->label($connection->getToolkit());
+            if (!in_array($wanted, [self::key($connection->getToolkit()), self::key($label)], true)) {
+                continue;
+            }
+            if (!$plan || !$this->toolkits->isAvailable($connection->getToolkit())) {
+                return new AppStateException(
+                    AppStateException::PLAN,
+                    __('“:app” is not open to this workspace.', [':app' => $label]),
+                );
+            }
+            if ($connection->getState() !== ComposioConnectionState::PENDING) {
+                return self::signedOut($label);
+            }
+        }
+        foreach ($this->mcp->filterByWorkspace($workspace)->filterByUser($user) as $connection) {
+            $name = (string) $connection->getConnector()->getName()->value;
+            if (self::key($name) !== $wanted || $connection->getStatus() !== Status::ACTIVE) {
+                continue;
+            }
+
+            return $this->isOpen($connection)
+                ? self::signedOut($name)
+                : new AppStateException(
+                    AppStateException::PLAN,
+                    __('“:app” is not open to this workspace.', [':app' => $name]),
+                );
+        }
+
+        return new AppStateException(AppStateException::TO_CONNECT, $this->notConnected($app, $workspace, $user));
+    }
+
+    private static function signedOut(string $label): AppStateException
+    {
+        return new AppStateException(
+            AppStateException::EXPIRED,
+            __('The :app connection must be signed in again.', [':app' => $label]),
+        );
+    }
+
+    /** What the plan and the workspace's own list say of a server. */
+    private function isOpen(ConnectionEntity $connection): bool
+    {
+        return $this->policy === null || ($this->policy->isAvailable(
+            $connection->getWorkspace(),
+            $connection->getUser(),
+        )
+            && $this->policy->allows($connection->getWorkspace(), $connection->getConnector()));
     }
 
     /**
@@ -131,19 +218,46 @@ final class ProcessActions
     public function run(array $tool, array $arguments, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $found = $this->find($tool, $workspace, $user);
-        $typed = [];
-        foreach ($arguments as $field => $value) {
-            if (trim($value) !== '') {
-                $typed[$field] = self::typed($value, $found['fields'][$field] ?? []);
-            }
-        }
+        $typed = self::ready($found, $arguments);
 
         return $found['kind'] === 'composio'
             ? $this->runComposio($found, $typed, $workspace, $user)
             : $this->runMcp($found, $typed, $workspace, $user);
     }
 
-    /** A field of an answer by its path (« id », « value.0.webLink »), as text. */
+    /**
+     * The fields as the application reads them (28/12): an empty one is left out, one it requires or cannot read stops
+     * the action before anything leaves. The value itself is never told.
+     *
+     * @param array{fields:array<string,mixed>,required:list<string>} $found
+     * @param array<string,string> $arguments
+     * @return array<string,mixed>
+     * @throws ProcessActionException
+     */
+    public static function ready(array $found, array $arguments): array
+    {
+        $typed = [];
+        foreach ($arguments as $field => $value) {
+            if (trim($value) === '') {
+                continue;
+            }
+            $schema = (array) ($found['fields'][$field] ?? []);
+            $typed[$field] = self::typed($value, $schema)
+                ?? throw new ProcessActionException(
+                    'type',
+                    ['field' => (string) $field, 'expected' => self::expected($schema)],
+                );
+        }
+        foreach ($found['required'] as $field) {
+            if (!array_key_exists($field, $typed)) {
+                throw new ProcessActionException('required', ['field' => (string) $field]);
+            }
+        }
+
+        return $typed;
+    }
+
+    /** A field of an answer by its path (« id », « value.0.webLink »), as text; null when the answer holds none. */
     public static function at(array $output, string $path): ?string
     {
         $value = $output;
@@ -154,7 +268,13 @@ final class ProcessActions
             $value = $value[$part];
         }
 
-        return is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return match (true) {
+            $value === null, $value === [] => null,
+            // « No » is an answer (28/12): it was read as nothing at all.
+            is_bool($value) => $value ? '1' : '0',
+            is_scalar($value) => (string) $value,
+            default => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        };
     }
 
     private function composioAction(array $app, string $action, WorkspaceEntity $workspace, UserEntity $user): array
@@ -167,22 +287,36 @@ final class ProcessActions
             }
             $readOnly = $this->kind->isReadOnly($one['slug'], $one['read_only']);
             if (!$readOnly && (!self::plan($workspace)['composio_write'] || !$this->toolkits->allowsWriting($app['app']))) {
-                throw new RuntimeException(__('Writing in :app is not open to this workspace.', [':app' => $app['label']]));
+                throw new AppStateException(
+                    AppStateException::PLAN,
+                    __('Writing in :app is not open to this workspace.', [':app' => $app['label']]),
+                );
             }
             $permission = $connection?->permission($one['slug'], $readOnly);
             if ($permission === ComposioConnectionEntity::NEVER) {
-                throw new RuntimeException(__('You refused “:action” in :app.', [':action' => $one['slug'], ':app' => $app['label']]));
+                throw new AppStateException(
+                    AppStateException::REFUSED,
+                    __('You refused “:action” in :app.', [':action' => $one['slug'], ':app' => $app['label']]),
+                );
             }
 
             return ['kind' => 'composio', 'app' => $app['app'], 'action' => $one['slug'], 'label' => $app['label'] . ' · ' . $one['slug'],
                 'fields' => (array) ($one['parameters']['properties'] ?? []), 'required' => array_values((array) ($one['parameters']['required'] ?? [])),
                 'read_only' => $readOnly, 'asks' => $permission === ComposioConnectionEntity::ASK,
-                'connected_account_id' => (string) $connection?->getConnectedAccountId()];
+                'account' => (string) $connection?->getConnectedAccountId()];
         }
 
-        throw new RuntimeException(__('“:action” is not an action of :app (some: :names).', [
-            ':action' => $action, ':app' => $app['label'], ':names' => implode(', ', array_slice(array_column($actions, 'slug'), 0, 40)),
-        ]));
+        throw self::unknownAction($action, $app, array_column($actions, 'slug'));
+    }
+
+    /** @param list<string> $names the actions it has */
+    private static function unknownAction(string $action, array $app, array $names): AppStateException
+    {
+        $message = __('“:action” is not an action of :app (some: :names).', [
+            ':action' => $action, ':app' => $app['label'], ':names' => implode(', ', array_slice($names, 0, 40)),
+        ]);
+
+        return new AppStateException(AppStateException::UNKNOWN, $message);
     }
 
     private function mcpAction(array $app, string $action, WorkspaceEntity $workspace, UserEntity $user): array
@@ -202,35 +336,52 @@ final class ProcessActions
                     $names[] = $one->getRemoteName()->value;
                 }
 
-                throw new RuntimeException(__('“:action” is not an action of :app (some: :names).', [
-                    ':action' => $action, ':app' => $app['label'], ':names' => implode(', ', array_slice($names, 0, 40)),
-                ]));
+                throw self::unknownAction($action, $app, $names);
             }
             if ($tool->getPermission() === Permission::NEVER) {
-                throw new RuntimeException(__('You refused “:action” in :app.', [':action' => $action, ':app' => $app['label']]));
+                throw new AppStateException(
+                    AppStateException::REFUSED,
+                    __('You refused “:action” in :app.', [':action' => $action, ':app' => $app['label']]),
+                );
             }
             $schema = json_decode((string) json_encode($tool->getInputSchema()), true);
 
             return ['kind' => 'mcp', 'app' => $app['app'], 'action' => $action, 'label' => $app['label'] . ' · ' . $action,
-                'fields' => (array) ($schema['properties'] ?? []), 'required' => array_values((array) ($schema['required'] ?? [])),
+                'fields' => (array) ($schema['properties'] ?? []),
+                'required' => array_values((array) ($schema['required'] ?? [])),
                 'read_only' => $tool->getAnnotations()->isReadOnly(),
-                'asks' => $tool->getPermission() === Permission::ASK, 'tool' => $tool];
+                'asks' => $tool->getPermission() === Permission::ASK,
+                'account' => (string) $connection->getId(),
+                'tool' => $tool,
+            ];
         }
 
-        throw new RuntimeException(__('“:app” is not an application you connected (yours: :names).', [':app' => $app['app'], ':names' => '—']));
+        throw $this->absent((string) $app['app'], $workspace, $user);
+    }
+
+    /** Whether the application answered that it did nothing: any other silence may hide an action done. */
+    private static function isRefused(?int $status): bool
+    {
+        return $status !== null && $status >= 400 && $status < 500 && $status !== 408;
     }
 
     private function runComposio(array $found, array $arguments, WorkspaceEntity $workspace, UserEntity $user): array
     {
+        $sent = false;
         try {
             // A document of Portia in a file field (verrou 7): sent to the application first.
             if ($this->files !== null) {
                 $arguments = $this->files->forComposio($arguments, $this->catalog, $found['app'], $found['action'], $workspace, $user);
             }
-            $result = $this->catalog->execute($found['action'], $found['connected_account_id'], (string) $user->getId(), $arguments);
+            $sent = true;
+            $result = $this->catalog->execute($found['action'], $found['account'], (string) $user->getId(), $arguments);
         } catch (MissionException $error) {
             throw new RuntimeException($error->getMessage() ?: $error->reason);
         } catch (ComposioRequestException $error) {
+            // No answer, or not a readable one: the action may have gone through (28/12).
+            if ($sent && !self::isRefused($error->statusCode) && !$found['read_only']) {
+                throw new ProcessActionException(ProcessActionException::UNCERTAIN);
+            }
             throw new RuntimeException($error->needsReauthorization()
                 ? __('The :app connection must be signed in again.', [':app' => $found['label']])
                 : __('“:action” could not run: :why', [':action' => $found['label'], ':why' => mb_substr($error->getMessage(), 0, 200)]));
@@ -249,6 +400,9 @@ final class ProcessActions
         try {
             $result = $this->runner->call($found['tool'], $arguments);
         } catch (Throwable $error) {
+            if ($error->getPrevious() instanceof McpTransportException && !$found['read_only']) {
+                throw new ProcessActionException(ProcessActionException::UNCERTAIN);
+            }
             throw new RuntimeException(__('“:action” could not run: :why', [':action' => $found['label'], ':why' => mb_substr($error->getMessage(), 0, 200)]));
         }
         $text = implode("\n", array_map(
@@ -267,13 +421,12 @@ final class ProcessActions
     private function mcpConnections(WorkspaceEntity $workspace, UserEntity $user): iterable
     {
         foreach ($this->mcp->filterByWorkspace($workspace)->filterByUser($user) as $connection) {
-            if ($connection->isUsable()) {
+            if ($connection->isUsable() && $this->isOpen($connection)) {
                 yield $connection;
             }
         }
     }
 
-    /** A field written as text, read as its schema wants: a number, a yes / no, a list, an object in JSON. */
     /**
      * How a person fills a field (08/12): a file of the Library, a yes / no, one of set choices, a number, a list, or text.
      *
@@ -311,6 +464,30 @@ final class ProcessActions
             array_merge(...array_map(static fn ($one): array => is_array($one) ? (array) ($one['type'] ?? []) : [], (array) ($schema['anyOf'] ?? []))))));
     }
 
+    /** What a field expects, in words. */
+    private static function expected(array $schema): string
+    {
+        $input = self::input($schema);
+
+        return match (true) {
+            $input['input'] === 'choice' => __(
+                'one of: :names',
+                [':names' => implode(', ', array_slice($input['options'], 0, 12))],
+            ),
+            $input['input'] === 'switch' => __('yes or no'),
+            $input['input'] === 'number' => __('a number'),
+            $input['input'] === 'list' => __('a list'),
+            default => __('an object written in JSON'),
+        };
+    }
+
+    /**
+     * A field written as text, read as its schema wants: a number, a yes / no, a list, an object in JSON. Null when it
+     * cannot be: « soon » is not sent for a number, nor « maybe » as a no (28/12).
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     */
     private static function typed(string $value, array $schema): mixed
     {
         $types = self::types($schema);
@@ -322,14 +499,51 @@ final class ProcessActions
 
             return in_array('array', $types, true) ? $files : ($files[0] ?? $value);
         }
+        $choices = self::input($schema)['options'] ?? [];
+        if ($choices !== [] && !in_array($value, $choices, true)) {
+            return null;
+        }
+        // « 1 250,50 », as people write it here.
+        $number = preg_match('/^-?\d{1,3}(?:[ \x{A0}\x{202F}]\d{3})*(?:,\d{1,2})?$/u', $value) === 1
+            ? str_replace(',', '.', (string) preg_replace('/[ \x{A0}\x{202F}]/u', '', $value))
+            : $value;
+        $isNumber = is_numeric($number);
+        $word = ProcessTags::plain($value);
+        $isWritten = $types === [] || in_array('string', $types, true);
+
         return match (true) {
             (in_array('array', $types, true) || in_array('object', $types, true)) && is_array($json) => $json,
-            in_array('array', $types, true) => array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen')),
-            in_array('integer', $types, true) && is_numeric($value) => (int) $value,
-            in_array('number', $types, true) && is_numeric($value) => (float) $value,
-            in_array('boolean', $types, true) => in_array(ProcessTags::plain($value), ['oui', 'yes', 'true', '1', 'vrai'], true),
-            default => $value,
+            in_array('array', $types, true) => self::items($value, (array) ($schema['items'] ?? [])),
+            in_array(
+                'integer',
+                $types,
+                true,
+            ) && $isNumber && (float) $number === floor((float) $number) => (int) $number,
+            in_array('number', $types, true) && $isNumber => (float) $number,
+            in_array('boolean', $types, true) && in_array(
+                $word,
+                ['oui', 'yes', 'true', '1', 'vrai', ProcessTags::plain(__('Yes'))],
+                true,
+            ) => true,
+            in_array('boolean', $types, true) && in_array(
+                $word,
+                ['non', 'no', 'false', '0', 'faux', ProcessTags::plain(__('No'))],
+                true,
+            ) => false,
+            $isWritten => $value,
+            default => null,
         };
+    }
+
+    /** @return list<mixed>|null « a, b »: a list, each item read as the list wants it */
+    private static function items(string $value, array $schema): ?array
+    {
+        $items = [];
+        foreach (array_filter(array_map('trim', explode(',', $value)), 'strlen') as $item) {
+            $items[] = self::typed($item, $schema);
+        }
+
+        return $items === [] || in_array(null, $items, true) ? null : $items;
     }
 
     private static function key(string $name): string

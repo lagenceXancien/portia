@@ -125,7 +125,33 @@
 		<template x-if="item.step?.reason_detail && !isInfoRequest(item.step)">
 			<p class="text-xs text-failure" x-text="reason(item.step.reason, item.step)"></p>
 		</template>
+		{# An action stopped for a value (28/12): written here, or read again from the step that gives it. #}
+		<template x-if="item.step?.stop?.name">
+			<form class="flex flex-wrap gap-2 items-end" @submit.prevent="giveValue(run, item)" data-testid="process-step-give">
+				<label class="flex flex-col gap-1 grow min-w-44">
+					<span class="self-start text-xs text-content-dimmed" x-text="item.step.stop.name"></span>
+					<input type="text" class="input input-sm" x-model="reasons[run.id + item.node.id]" maxlength="8000" :disabled="busy">
+				</label>
+				<button type="submit" class="button button-sm" :disabled="busy || !(reasons[run.id + item.node.id] || '').trim()">{{ p__('button', 'Use this value') }}</button>
+			</form>
+		</template>
 		<div class="flex flex-col gap-0.5 pt-0.5" data-testid="process-step-followups">
+			<template x-if="item.step?.stop?.from">
+				<div class="flex flex-col">
+					<button type="button"
+						class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content-dimmed hover:text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"
+						:disabled="busy" :aria-expanded="resuming === run.id + item.node.id"
+						@click="resuming = resuming === run.id + item.node.id ? '' : run.id + item.node.id"
+						data-testid="process-step-resume-from">
+						<i class="ti ti-corner-down-right text-base text-accent shrink-0" aria-hidden="true"></i>
+						<span x-text="`{{ __('Go back to “:step”')|e('js') }}`.replace(':step', item.step.stop.step)"></span>
+					</button>
+					<div class="flex flex-wrap gap-2 items-center ps-8 pb-1" x-show="resuming === run.id + item.node.id" x-cloak>
+						<p class="text-xs text-content-dimmed grow" x-text="`{{ __('Done again: :steps.')|e('js') }}`.replace(':steps', (item.step.stop.redo || []).join(', '))"></p>
+						<button type="button" class="button button-sm" :disabled="busy" @click="resumeFrom(run, item)" data-testid="process-step-resume-confirm">{{ p__('button', 'Confirm') }}</button>
+					</div>
+				</div>
+			</template>
 			<template x-if="isInfoRequest(item.step) && typeof $data.submit === 'function'">
 				<button type="button"
 					class="group flex items-center gap-2.5 px-2 py-1.5 -mx-2 rounded-lg text-sm font-normal text-content text-start hover:bg-intermediate/70 transition-colors cursor-pointer disabled:opacity-40"

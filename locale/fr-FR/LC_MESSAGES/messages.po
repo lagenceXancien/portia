@@ -55996,3 +55996,352 @@ msgstr ":count aides travaillent"
 
 msgid "A helper is working"
 msgstr "Une aide travaille"
+
+msgid "Works without :names, not connected"
+msgstr "Travaille sans :names, non connecté"
+
+msgctxt "app"
+msgid "Connected"
+msgstr "Connecté"
+
+msgctxt "app"
+msgid "To connect"
+msgstr "À connecter"
+
+msgctxt "app"
+msgid "To sign in again"
+msgstr "À reconnecter"
+
+msgctxt "app"
+msgid "You refused this action"
+msgstr "Vous avez refusé cette action"
+
+msgctxt "app"
+msgid "Not open to this workspace"
+msgstr "Pas ouvert à cet espace"
+
+msgctxt "app"
+msgid "Unknown action"
+msgstr "Action inconnue"
+
+msgid "Value noted. The step has been retried."
+msgstr "Valeur notée. L’étape a été relancée."
+
+msgid "The process went back to the earlier step."
+msgstr "Le processus est revenu à l’étape précédente."
+
+msgid "Nothing is written, given or sent: you see what would happen. Its Agents really work, on this folder and the applications they may read, which uses credits."
+msgstr "Rien n’est écrit, confié ni envoyé : vous voyez ce qui se passerait. Ses Agents travaillent vraiment, sur ce dossier et les applications qu’ils peuvent lire, ce qui consomme des crédits."
+
+msgid "The Agent uses :app"
+msgstr "L’Agent utilise :app"
+
+msgid "No application: it works inside Portia only."
+msgstr "Aucune application : il travaille seulement dans Portia."
+
+msgid "Choose another Agent"
+msgstr "Choisir un autre Agent"
+
+msgid "Agent of “:step”"
+msgstr "Agent de « :step »"
+
+msgid ":name (to make)"
+msgstr ":name (à créer)"
+
+msgid "The process writes in it itself"
+msgstr "Le processus y écrit lui-même"
+
+msgid "The process reads it itself"
+msgstr "Le processus la lit lui-même"
+
+msgid "The actions it has at hand; it can still look for the others. None ticked: it chooses."
+msgstr "Les actions qu’il a sous la main ; il peut toujours chercher les autres. Aucune cochée : il choisit."
+
+msgid "Give :name an application"
+msgstr "Donner une application à :name"
+
+msgid "Give it an application"
+msgstr "Lui donner une application"
+
+msgid ":app (to connect)"
+msgstr ":app (à connecter)"
+
+msgid "It may use the MCP servers of whoever its step is for."
+msgstr "Il peut utiliser les serveurs MCP de la personne pour qui il travaille."
+
+msgid "Read here with your accounts. When the process runs, each step uses those of the person it is for, never yours in their place."
+msgstr "Lu ici avec vos comptes. Quand le processus tourne, chaque étape utilise ceux de la personne concernée, jamais les vôtres à sa place."
+
+msgid "Connect an application"
+msgstr "Connecter une application"
+
+msgid "To change something else, ask it in the chat: the sheet follows."
+msgstr "Pour changer autre chose, demandez-le dans le Chat : la fiche suit."
+
+msgctxt "button"
+msgid "Use this value"
+msgstr "Utiliser cette valeur"
+
+msgid "Go back to “:step”"
+msgstr "Revenir à « :step »"
+
+msgid "Done again: :steps."
+msgstr "Seront refaites : :steps."
+
+msgid "This sentence is in no step: “:text”. Ask the chat to write it as a step, then simulate."
+msgstr "Cette phrase n’est dans aucune étape : « :text ». Demandez au Chat de l’écrire comme une étape, puis simulez."
+
+msgid "This sheet already made “:name”. Set its Agents on their own sheets, or give this one another name."
+msgstr "Cette fiche a déjà créé « :name ». Réglez ses Agents sur leurs propres fiches, ou donnez un autre nom à celle-ci."
+
+msgid "This process is being made. Wait a moment, then open the sheet again."
+msgstr "Ce processus est en cours de création. Patientez un instant, puis rouvrez la fiche."
+
+msgid "“:app” is not open to this workspace."
+msgstr "« :app » n’est pas ouvert à cet espace."
+
+msgid "one of: :names"
+msgstr "l’une de ces valeurs : :names"
+
+msgid "yes or no"
+msgstr "oui ou non"
+
+msgid "a number"
+msgstr "un nombre"
+
+msgid "a list"
+msgstr "une liste"
+
+msgid "an object written in JSON"
+msgstr "un objet écrit en JSON"
+
+msgid "No earlier step gives this value. Fill it in, or try again."
+msgstr "Aucune étape précédente ne donne cette valeur. Remplissez-la, ou réessayez."
+
+msgid "Other steps are still under way. Wait for them to end."
+msgstr "D’autres étapes sont encore en cours. Attendez qu’elles finissent."
+
+msgid "Correct this field in the process, then launch it again."
+msgstr "Corrigez ce champ dans le processus, puis relancez-le."
+
+msgid ":app did not confirm “:action”: it may have gone through. Look in :app, then try again or skip this step."
+msgstr ":app n’a pas confirmé « :action » : l’action a peut-être eu lieu. Vérifiez dans :app, puis réessayez ou passez cette étape."
+
+msgid "This changed since you said yes: check it again."
+msgstr "Ceci a changé depuis votre accord : vérifiez à nouveau."
+
+msgid "Why this task"
+msgstr "Pourquoi cette tâche"
+
+msgctxt "process-trial"
+msgid "All goes well"
+msgstr "Tout va bien"
+
+msgctxt "process-trial"
+msgid "Another answer"
+msgstr "Anomalie"
+
+msgctxt "process-trial"
+msgid "Refusal"
+msgstr "Refus"
+
+msgctxt "process-trial"
+msgid "Something is missing"
+msgstr "Donnée absente"
+
+msgctxt "process-trial"
+msgid "Application down"
+msgstr "Application en panne"
+
+msgctxt "process-trial"
+msgid "No answer"
+msgstr "Sans réponse"
+
+msgctxt "process-trial"
+msgid "Your choices"
+msgstr "Vos choix"
+
+msgctxt "process-trial"
+msgid "Goes to its end"
+msgstr "Va jusqu’au bout"
+
+msgctxt "process-trial"
+msgid "Stops"
+msgstr "S’arrête"
+
+msgctxt "process-trial"
+msgid "Fails"
+msgstr "Échoue"
+
+msgctxt "process-trial"
+msgid "Stays waiting"
+msgstr "Reste en attente"
+
+msgctxt "process-trial"
+msgid "Trial cut short"
+msgstr "Essai interrompu"
+
+msgctxt "process-trial"
+msgid "Skipped"
+msgstr "Passée"
+
+msgctxt "process-trial"
+msgid "missing"
+msgstr "absent"
+
+msgctxt "process-trial"
+msgid "empty"
+msgstr "vide"
+
+msgid ":value, given by “:step”"
+msgstr ":value, donné par « :step »"
+
+msgid ":value, given at launch"
+msgstr ":value, donné au lancement"
+
+msgid "The simulation could not run. Try again."
+msgstr "La simulation n’a pas pu se faire. Réessayez."
+
+msgctxt "button"
+msgid "Simulate again"
+msgstr "Simuler à nouveau"
+
+msgctxt "button"
+msgid "Simulate"
+msgstr "Simuler"
+
+msgid "All of it is invented: no Agent works, nothing is sent, written or planned, no credit is used. Making the process stays up to you."
+msgstr "Tout est inventé : aucun Agent ne travaille, rien n’est envoyé, écrit ni programmé, aucun crédit n’est consommé. Créer le processus reste votre décision."
+
+msgid "Something changed since: simulate again."
+msgstr "Quelque chose a changé depuis : simulez à nouveau."
+
+msgid "Cases tried"
+msgstr "Cas essayés"
+
+msgid "pass :count"
+msgstr "passage :count"
+
+msgid "day :count"
+msgstr "jour :count"
+
+msgid "Would send to :app"
+msgstr "Enverrait à :app"
+
+msgid "Its data"
+msgstr "Ses données"
+
+msgid "Reads: :what"
+msgstr "Lit : :what"
+
+msgid "Asks the Agent: :what"
+msgstr "Demande à l’Agent : :what"
+
+msgid "Gives: :what"
+msgstr "Donne : :what"
+
+msgid "How “:step” ends in this trial"
+msgstr "Comment « :step » se termine dans cet essai"
+
+msgid "In this trial: :end"
+msgstr "Dans cet essai : :end"
+
+msgid "Then “:process” would start: it is not part of this trial."
+msgstr "Ensuite, « :process » démarrerait : il ne fait pas partie de cet essai."
+
+msgid "Ways no case took"
+msgstr "Chemins qu’aucun cas n’a pris"
+
+msgctxt "button"
+msgid "Try it"
+msgstr "L’essayer"
+
+msgid "Every way of this process was tried."
+msgstr "Tous les chemins de ce processus ont été essayés."
+
+msgid "Change the example data"
+msgstr "Changer les données d’exemple"
+
+msgid "Leave one empty to see what happens without it."
+msgstr "Laissez-en une vide pour voir ce qui se passe sans elle."
+
+msgid "Choose an Agent that is available to you and may work on its own."
+msgstr "Choisissez un Agent qui vous est ouvert et qui peut travailler seul."
+
+msgid "Choose the Agent of “:step”."
+msgstr "Choisissez l’Agent de « :step »."
+
+msgid "Choose an available Agent, or ask the owner to make this one: “:name”."
+msgstr "Choisissez un Agent disponible, ou demandez à la personne propriétaire de créer celui-ci : « :name »."
+
+msgid "The Agent “:name” cannot be made as it stands."
+msgstr "L’Agent « :name » ne peut pas être créé tel quel."
+
+msgid "“:app” is not open to this workspace (open: :names)."
+msgstr "« :app » n’est pas ouvert à cet espace (ouverts : :names)."
+
+msgid "This sheet cannot be tried yet."
+msgstr "Cette fiche ne peut pas encore être simulée."
+
+msgid "“:name” was not given at launch. Nothing was sent."
+msgstr "« :name » n’a pas été donné au lancement. Rien n’a été envoyé."
+
+msgid "The step “:step” did not give “:name”. Nothing was sent."
+msgstr "L’étape « :step » n’a pas donné « :name ». Rien n’a été envoyé."
+
+msgid "“:name” is too long to be sent whole. Nothing was sent."
+msgstr "« :name » est trop long pour être envoyé en entier. Rien n’a été envoyé."
+
+msgid "“:name”, given by the step “:step”, is too long to be sent whole. Nothing was sent."
+msgstr "« :name », donné par l’étape « :step », est trop long pour être envoyé en entier. Rien n’a été envoyé."
+
+msgid "No step gives “:name”, written in the field “:field”. Correct this field."
+msgstr "Aucune étape ne donne « :name », écrit dans le champ « :field ». Corrigez ce champ."
+
+msgid "The field “:field” is required and empty. Nothing was sent."
+msgstr "Le champ « :field » est obligatoire et vide. Rien n’a été envoyé."
+
+msgid "The field “:field” expects :expected. Nothing was sent."
+msgstr "Le champ « :field » attend :expected. Rien n’a été envoyé."
+
+msgid "Trial project"
+msgstr "Projet d’essai"
+
+msgid "Trial document"
+msgstr "Document d’essai"
+
+msgid "Trial task"
+msgstr "Tâche d’essai"
+
+msgid "The trial could not go further."
+msgstr "L’essai n’a pas pu aller plus loin."
+
+msgctxt "process-trial"
+msgid "Goes well"
+msgstr "Se passe bien"
+
+msgctxt "process-trial"
+msgid "Gives nothing"
+msgstr "Ne donne rien"
+
+msgctxt "process-trial"
+msgid "Nobody answers"
+msgstr "Personne ne répond"
+
+msgid "Example 1, Example 2"
+msgstr "Exemple 1, Exemple 2"
+
+msgid "Example of “:name”"
+msgstr "Exemple de « :name »"
+
+msgid "The application did not answer (simulated outage)."
+msgstr "L’application n’a pas répondu (panne simulée)."
+
+msgid "The Agent could not finish (simulated failure)."
+msgstr "L’Agent n’a pas pu finir (échec simulé)."
+
+msgid "Connect “:app” first: you have no application connected yet."
+msgstr "Connectez d’abord « :app » : vous n’avez encore aucune application connectée."
+
+msgid "You cannot make processes in this workspace. Ask its owner to allow it."
+msgstr "Vous ne pouvez pas créer de processus dans cet espace. Demandez à son propriétaire de vous y autoriser."

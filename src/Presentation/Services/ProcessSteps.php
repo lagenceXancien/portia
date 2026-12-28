@@ -8,6 +8,7 @@ use Access\Application\Services\AccessGrantManager;
 use Access\Domain\ValueObjects\AccessRole;
 use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
+use AgentWork\Application\MissionContext;
 use AgentWork\Application\MissionService;
 use AgentWork\Application\MissionTools;
 use AgentWork\Domain\AuthorizationMode;
@@ -55,6 +56,9 @@ class ProcessSteps
     private const YES_NO_WORDS = [
         'oui' => 'yes', 'vrai' => 'yes', 'true' => 'yes', 'non' => 'no', 'faux' => 'no', 'false' => 'no',
     ];
+
+    /** A call that writes in an application, noted before it leaves (28/12). */
+    private const CALL = 'process_action';
 
     /** The port a chain approval answers while people are still to come: not an arrow, the next task. */
     public const PASS_ON = '~pass_on';
@@ -125,10 +129,13 @@ class ProcessSteps
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
                 ?? throw new RuntimeException('folder_forbidden'),
-            'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
+            'if' => ['result' => self::decided(
+                $node['config'],
+                ProcessValues::visible((array) ($run['payload']['answers'] ?? []), $node),
+            )],
             'wait' => isset($node['config']['event'])
                 ? $this->waitTask($run, $node, $folder, $launcher, ['process_wait_event' => (string) $node['config']['event']])
-                : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
+                : ['until' => ProcessClock::now() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
             default => [],
         };
     }
@@ -247,16 +254,8 @@ class ProcessSteps
             return $node;
         }
         $values = [];
-        foreach ($answers as $answer) {
-            $value = (string) $answer['value'];
-            if ($answer['type'] === 'yesno') {
-                $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
-            }
-            // A date (11/11) reads day first, as people write it.
-            if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
-                $value = $day[3] . '/' . $day[2] . '/' . $day[1];
-            }
-            $values[ProcessTags::key((string) $answer['label'])] = $value;
+        foreach (ProcessValues::visible($answers, $node) as $answer) {
+            $values[ProcessTags::key((string) $answer['label'])] = self::said(['whole' => null] + $answer);
         }
         if ($values === []) {
             return $node;
@@ -280,12 +279,26 @@ class ProcessSteps
                 $node['config']['subfolders'],
             );
         }
-        // The fields of an action (08/12), each written with the answers.
+        // The fields of an action (08/12), as they read; what is sent is worked out apart (ProcessValues, 28/12).
         foreach ((array) ($node['config']['arguments'] ?? []) as $field => $value) {
             $node['config']['arguments'][$field] = $fill((string) $value);
         }
 
         return $node;
+    }
+
+    /** An answer as people write it: « Oui », a date with its day first (11/11). Its whole text when it is kept. */
+    public static function said(array $answer): string
+    {
+        $value = (string) ($answer['whole'] ?? $answer['value']);
+        if ($answer['type'] === 'yesno') {
+            return $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
+        }
+        if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
+            return $day[3] . '/' . $day[2] . '/' . $day[1];
+        }
+
+        return $value;
     }
 
     /**
@@ -300,7 +313,8 @@ class ProcessSteps
         $given = '';
         foreach ($answers as $answer) {
             if (ProcessTags::key((string) $answer['label']) === ProcessTags::key((string) $config['question'])) {
-                $given = (string) $answer['value'];
+                // An answer whose step works again without giving it (28/12) is not an answer any more.
+                $given = empty($answer['stale']) ? (string) ($answer['whole'] ?? $answer['value']) : '';
             }
         }
         $wanted = ProcessTags::plain((string) $config['value']);
@@ -393,7 +407,7 @@ class ProcessSteps
                 ?? self::silence($node['config'], $step, $working)),
             'wait' => isset($node['config']['event'])
                 ? $this->finishWaitTask($step, $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at']))
-                : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
+                : (ProcessClock::now() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'if' => $step['result'] ?? 'no',
             // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
             'share' => isset($step['shared']) ? 'next' : (
@@ -906,38 +920,205 @@ class ProcessSteps
     {
         $actions = $this->actions ?? throw new RuntimeException('action_unavailable');
         $found = $actions->find($node['config']['tool'], $folder->getWorkspace(), $launcher);
-        $arguments = (array) $node['config']['arguments'];
+        $arguments = $this->sendable($run, $node, $found, $launcher);
         if (empty($node['config']['approve']) && !$found['asks']) {
-            return $this->ran($node, $arguments, $folder, $launcher);
+            return $this->ran($run, $node, $found, $arguments, $folder, $launcher);
         }
+
+        return $this->askBefore($run, $node, $found, $arguments, $folder, $launcher);
+    }
+
+    /**
+     * What an action sends, checked before anyone is asked and before anything leaves (28/12).
+     *
+     * @return array<string,string>
+     */
+    private function sendable(array $run, array $node, array $found, UserEntity $launcher): array
+    {
+        try {
+            // From the block as it was drawn: a value received is data, never a template.
+            $arguments = ProcessValues::fields($run['payload']['nodes'][$node['id']] ?? $node, $run['payload']);
+            ProcessActions::ready($found, $arguments);
+        } catch (ProcessActionException $stop) {
+            $stop = $stop->from(
+                ProcessValues::origin(
+                    $run['payload']['nodes'][$node['id']] ?? $node,
+                    $run['payload'],
+                    $stop->about['field'] ?? '',
+                ),
+            );
+            throw $stop->told($this->notices->within($launcher, $stop->sentence(...)));
+        }
+
+        return $arguments;
+    }
+
+    private function askBefore(
+        array $run,
+        array $node,
+        array $found,
+        array $arguments,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        string $again = '',
+    ): array {
         // The application by its name only (08/12): « OUTLOOK_CREATE_DRAFT » said nothing to the person asked.
         $app = explode(' · ', (string) $found['label'])[0];
         $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $app]),
             'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true,
-                'message' => implode("
-", self::actionDetails($arguments, fn (string $id): ?string => $this->documentName($id, $folder)))]] + $node;
+                'message' => implode("\n", array_filter([
+                    $again,
+                    ...self::actionDetails($arguments, fn (string $id): ?string => $this->documentName($id, $folder)),
+                ]))]] + $node;
 
-        return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
+        return $this->task($run, $asked, $folder, $launcher)
+            + ['arguments' => $arguments, 'approved' => $this->fingerprint($found, $arguments, $folder)];
     }
 
-    /** @return array{done_at:int,output:array<string,mixed>} the answer kept small enough to hand on */
-    private function ran(array $node, array $arguments, WorkFolderEntity $folder, UserEntity $launcher): array
+    /** What a person says yes to: this action, from this account, with these values and documents as they stand. */
+    private function fingerprint(array $found, array $arguments, WorkFolderEntity $folder): string
     {
-        $output = ($this->actions ?? throw new RuntimeException('action_unavailable'))
-            ->run($node['config']['tool'], $arguments, $folder->getWorkspace(), $launcher);
-        // ponytail: a long answer keeps its first-level values only; a deep path into it then reads nothing.
-        if (strlen((string) json_encode($output)) > 30000) {
-            $output = array_filter($output, 'is_scalar');
+        $documents = [];
+        array_walk_recursive($arguments, function (mixed $value) use (&$documents, $folder): void {
+            preg_match_all('/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', (string) $value, $ids);
+            foreach ($ids[0] as $documentId) {
+                $documents[$documentId] = $this->documentVersion($documentId, $folder);
+            }
+        });
+
+        return hash(
+            'sha256',
+            (string) json_encode([$found['app'], $found['action'], $found['account'], $arguments, $documents]),
+        );
+    }
+
+    private function documentVersion(string $documentId, WorkFolderEntity $folder): ?int
+    {
+        try {
+            $item = $this->documents->ofId(new Id($documentId));
+        } catch (Throwable) {
+            return null;
         }
 
-        return ['done_at' => time(), 'output' => $output];
+        return (string) $item->getWorkspace()->getId() === (string) $folder->getWorkspace()->getId()
+            ? ($item->getUpdatedAt() ?? $item->getCreatedAt())->getTimestamp()
+            : null;
+    }
+
+    /**
+     * Runs the action, once. A call that writes is noted before it leaves and closed once answered (28/12): found
+     * again after a cut, it gives back its answer, or says that nobody knows whether it went through.
+     *
+     * @return array{done_at:int,output:array<string,mixed>,given:list<array<string,mixed>>}
+     */
+    private function ran(
+        array $run,
+        array $node,
+        array $found,
+        array $arguments,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $turn = (int) ($run['payload']['steps'][$node['id']]['count'] ?? 1);
+        $token = bin2hex(random_bytes(8));
+        $call = $found['read_only'] ? null : $this->store->create(
+            self::CALL,
+            (string) $folder->getWorkspace()->getId(),
+            (string) $launcher->getId(),
+            'process-action:' . $run['id'] . ':' . $node['id'] . ':' . $turn,
+            ['action' => $found['label'], 'token' => $token],
+            (string) $run['id'],
+        );
+        if (($call['status'] ?? '') === 'done') {
+            return $call['payload']['step'];
+        }
+        if (($call['status'] ?? '') === 'pending' && $call['payload']['token'] !== $token) {
+            throw $this->unsure($found, $launcher);
+        }
+        try {
+            $output = $this->callAction($node, $arguments, $folder->getWorkspace(), $launcher);
+        } catch (ProcessActionException $error) {
+            if ($call !== null && $error->kind === ProcessActionException::UNCERTAIN) {
+                throw $this->unsure($found, $launcher);
+            }
+            $this->closeCall($call, 'failed');
+            throw $error;
+        } catch (RuntimeException $error) {
+            $this->closeCall($call, 'failed');
+            throw $error;
+        }
+        // Read before the answer is kept small: a deep path into a long one is still read (28/12).
+        $step = ['done_at' => ProcessClock::now(), 'given' => self::givenBy($node, $output)];
+        $step['output'] = strlen((string) json_encode($output)) > 30000 ? array_filter($output, 'is_scalar') : $output;
+        $this->closeCall($call, 'done', ['step' => $step]);
+
+        return $step;
+    }
+
+    /**
+     * The call itself, once everything is checked: a trial answers in its place.
+     *
+     * @param array<string,mixed> $node
+     * @param array<string,string> $arguments
+     * @return array<string,mixed> what the application answered
+     */
+    protected function callAction(array $node, array $arguments, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $actions = $this->actions ?? throw new RuntimeException('action_unavailable');
+
+        return $actions->run($node['config']['tool'], $arguments, $workspace, $user);
+    }
+
+    private function closeCall(?array $call, string $status, array $kept = []): void
+    {
+        if ($call !== null) {
+            $this->store->save(['status' => $status, 'payload' => $kept + $call['payload']] + $call);
+        }
+    }
+
+    private function unsure(array $found, UserEntity $launcher): ProcessActionException
+    {
+        $names = [':app' => explode(' · ', (string) $found['label'])[0], ':action' => $found['action']];
+        $why = $this->notices->within($launcher, static fn (): string => __(
+            ':app did not confirm “:action”: it may have gone through. Look in :app, then try again or skip this step.',
+            $names,
+        ));
+
+        return new ProcessActionException(ProcessActionException::UNCERTAIN, [], $why);
+    }
+
+    /** @return list<array<string,mixed>> the fields of the application's answer this block hands on */
+    private static function givenBy(array $node, array $output): array
+    {
+        $kept = [];
+        foreach ((array) ($node['config']['gives'] ?? []) as $one) {
+            $value = ProcessActions::at($output, (string) $one['path']);
+            if ($value !== null) {
+                $kept[] = ['label' => $one['label'], 'type' => 'text'] + ProcessValues::kept($value);
+            }
+        }
+
+        return $kept;
     }
 
     /** The next person of a chain approval, once the one before said yes; an approved action, run. */
     public function passOn(array $run, array $node, array $step, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         if ($node['type'] === 'action') {
-            return $this->ran($node, (array) ($step['arguments'] ?? []), $folder, $launcher);
+            $actions = $this->actions ?? throw new RuntimeException('action_unavailable');
+            // Rights, account and values as they stand now (28/12): another content asks for another yes.
+            $found = $actions->find($node['config']['tool'], $folder->getWorkspace(), $launcher);
+            $arguments = $this->sendable($run, $node, $found, $launcher);
+            $same = ($step['approved'] ?? null) === $this->fingerprint($found, $arguments, $folder)
+                // Asked before the 28/12: only the values were kept.
+                || (!isset($step['approved']) && ($step['arguments'] ?? null) === $arguments);
+
+            return $same
+                ? $this->ran($run, $node, $found, $arguments, $folder, $launcher)
+                : $this->askBefore($run, $node, $found, $arguments, $folder, $launcher, $this->notices->within(
+                    $launcher,
+                    static fn (): string => __('This changed since you said yes: check it again.'),
+                ));
         }
         $queue = $step['queue'];
         $person = $this->person(['type' => 'user', 'id' => array_shift($queue)], $folder, $launcher);
@@ -1001,7 +1182,7 @@ class ProcessSteps
         UserEntity $launcher,
     ): array {
         $config = $node['config'];
-        $now = time();
+        $now = ProcessClock::now();
         $started = (int) ($step['started_at'] ?? $now);
         $process = (string) $run['payload']['name'];
         $label = $node['label'] !== '' ? $node['label'] : $process;
@@ -1059,7 +1240,9 @@ class ProcessSteps
     /** When a meeting is planned (08/11): so many days from today, at its hour. */
     public static function meetAt(array $meet): int
     {
-        return (int) strtotime('today +' . (int) $meet['days'] . ' days ' . (int) $meet['hour'] . ':00');
+        $when = 'today +' . (int) $meet['days'] . ' days ' . (int) $meet['hour'] . ':00';
+
+        return (int) strtotime($when, ProcessClock::now());
     }
 
     /** A phase late (08/11): its « late_who » told, once. */
@@ -1553,7 +1736,7 @@ class ProcessSteps
             // The day picked by whoever handed the task out (audit 22/12).
             $task->setDueAt((new DateTime())->setTimestamp((int) $node['config']['due_on']));
         } elseif ($node['config']['due_days'] > 0) {
-            $falls = self::dueAt(time(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
+            $falls = self::dueAt(ProcessClock::now(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
             $task->setDueAt((new DateTime())->setTimestamp($falls));
         }
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
@@ -1580,7 +1763,7 @@ class ProcessSteps
         UserEntity $reader,
     ): string {
         $payload = (array) ($run['payload'] ?? []);
-        $answers = (array) ($payload['answers'] ?? []);
+        $answers = ProcessValues::latest(ProcessValues::visible((array) ($payload['answers'] ?? []), $node));
         $filledNode = self::filled($node, $answers);
         $stepLabel = trim((string) ($filledNode['label'] ?? ''));
         $phase = trim((string) ($filledNode['config']['phase'] ?? ''));
@@ -1604,7 +1787,17 @@ class ProcessSteps
             }
         }
 
-        return $this->notices->within($reader, static function () use ($answers, $phase, $explicit, $stepLabel, $folder, $nextLabel): string {
+        $failed = self::failedBefore($payload, (string) ($node['id'] ?? ''));
+
+        return $this->notices->within($reader, static function () use (
+            $answers,
+            $phase,
+            $explicit,
+            $stepLabel,
+            $folder,
+            $nextLabel,
+            $failed,
+        ): string {
             $contextParts = [$folder->getName()];
             if ($phase !== '') {
                 $contextParts[] = $phase;
@@ -1623,6 +1816,9 @@ class ProcessSteps
                     ':step' => $safeStep !== '' ? $safeStep : $folder->getName(),
                     ':project' => $folder->getName(),
                 ]);
+            if ($failed !== '') {
+                $lines[] = __('Why this task') . ' : ' . $failed;
+            }
             $lines[] = __('What is expected') . ' : ' . $expected;
 
             $cleanNext = trim($nextLabel);
@@ -1635,6 +1831,21 @@ class ProcessSteps
 
             return implode("\n\n", $lines);
         });
+    }
+
+    /** Why the step whose « si échec » leads here could not go on (28/12): whoever takes it up starts from there. */
+    private static function failedBefore(array $payload, string $nodeId): string
+    {
+        foreach ((array) ($payload['edges'] ?? []) as $edge) {
+            $step = $payload['steps'][$edge['from'] ?? ''] ?? [];
+            $isFailure = ($edge['port'] ?? '') === ProcessTemplates::FAILED
+                && ($step['port'] ?? '') === ProcessTemplates::FAILED;
+            if ($isFailure && ($edge['to'] ?? '') === $nodeId && !empty($step['reason_detail'])) {
+                return '“' . $payload['nodes'][$edge['from']]['label'] . '” — ' . $step['reason_detail'];
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -1681,7 +1892,7 @@ class ProcessSteps
     private function decisionBrief(array $run, array $node, WorkFolderEntity $folder, UserEntity $reader): string
     {
         $note = trim((string) ($node['config']['message'] ?? ''));
-        $answers = (array) ($run['payload']['answers'] ?? []);
+        $answers = ProcessValues::latest(ProcessValues::visible((array) ($run['payload']['answers'] ?? []), $node));
 
         return $this->notices->within($reader, static function () use ($note, $answers, $folder): string {
             $facts = array_slice(array_reverse(self::answerFacts($answers, $folder->getName())), 0, 12);
@@ -1998,20 +2209,22 @@ class ProcessSteps
     /**
      * Starts an Agent step owned by the step's responsible person(s), not blindly by the process launcher.
      *
-     * @return array{mission_id: string, owner_id: string, assignee: string, assignees: list<string>, assignee_name: string}
+     * @return array<string,mixed>
      */
     private function startAgent(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $owners = $this->agentOwners($run, $node, $folder, $launcher);
         $owner = $owners[0];
-        $missionId = $this->mission($run, $node, $folder, $owner);
+        $mission = $this->mission($run, $node, $folder, $owner);
 
         return [
-            'mission_id' => $missionId,
+            'mission_id' => (string) $mission['id'],
             'owner_id' => (string) $owner->getId(),
             'assignee' => (string) $owner->getId(),
             'assignees' => self::ids($owners),
             'assignee_name' => implode(', ', array_map(self::name(...), $owners)),
+            // Its applications this person has not connected (28/12): the step shows them.
+            'left_out' => MissionContext::leftOut($mission['payload']['configuration'] ?? []),
         ];
     }
 
@@ -2196,12 +2409,13 @@ class ProcessSteps
      * What was answered and decided before an Agent starts (essai 17/12): it followed its instruction to the letter
      * and wrote « lead to be named » and « idea to come » when both were settled.
      */
-    private function whereItStands(array $run): string
+    private function whereItStands(array $run, array $current): string
     {
         $nodes = (array) ($run['payload']['nodes'] ?? []);
         $steps = (array) ($run['payload']['steps'] ?? []);
         $lines = [];
-        foreach ((array) ($run['payload']['answers'] ?? []) as $answer) {
+        $answers = ProcessValues::visible((array) ($run['payload']['answers'] ?? []), $current);
+        foreach (ProcessValues::latest($answers) as $answer) {
             if (trim((string) ($answer['value'] ?? '')) !== '') {
                 $lines[] = '- ' . trim((string) ($answer['label'] ?? '')) . ': ' . mb_substr(trim((string) $answer['value']), 0, 300);
             }
@@ -2240,7 +2454,8 @@ class ProcessSteps
         return $person instanceof UserEntity ? self::name($person) : '';
     }
 
-    private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $owner): string
+    /** @return array<string,mixed> the work given to the Agent */
+    private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $owner): array
     {
         $config = $node['config'];
         $input = [
@@ -2250,7 +2465,7 @@ class ProcessSteps
             'notify_email' => false,
             'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
         ];
-        $stands = $this->whereItStands($run);
+        $stands = $this->whereItStands($run, $node);
         if ($stands !== '') {
             $input['prompt'] .= "\n\n" . $stands;
         }
@@ -2277,7 +2492,7 @@ class ProcessSteps
             throw new RuntimeException('agent_failed', 0, $error);
         }
 
-        return (string) $mission['id'];
+        return $mission;
     }
 
     private function notify(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
@@ -2433,15 +2648,7 @@ class ProcessSteps
         $gives = (array) ($node['config']['gives'] ?? []);
         // An action hands on fields of the application's answer (08/12).
         if ($node['type'] === 'action') {
-            $kept = [];
-            foreach ($gives as $one) {
-                $value = ProcessActions::at((array) ($step['output'] ?? []), (string) $one['path']);
-                if ($value !== null) {
-                    $kept[] = ['label' => $one['label'], 'type' => 'text', 'value' => mb_substr($value, 0, 500)];
-                }
-            }
-
-            return $kept;
+            return $step['given'] ?? self::givenBy($node, (array) ($step['output'] ?? []));
         }
         if ($node['type'] !== 'agent' || $gives === [] || (string) ($step['mission_id'] ?? '') === '') {
             return [];
@@ -2451,7 +2658,7 @@ class ProcessSteps
         $kept = [];
         foreach ($gives as $one) {
             if (isset($values[$one['label']])) {
-                $kept[] = $one + ['value' => mb_substr($values[$one['label']], 0, 500)];
+                $kept[] = $one + ProcessValues::kept($values[$one['label']]);
             }
         }
 
@@ -2563,7 +2770,7 @@ class ProcessSteps
                     'detail' => $detail ?? '',
                     'blocked' => $blocked,
                     'mission_id' => $step['mission_id'] ?? null,
-                ],
+                ] + array_filter(['stop' => $step['stop'] ?? null]),
             ] + FolderProgress::position($run, (string) $node['id']));
             $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
             $document->addMeta('work_folder_id', (string) $folder->getId())
@@ -2793,7 +3000,7 @@ class ProcessSteps
         $silent = (string) ($config['silent'] ?? '');
         $falls = self::dueAt((int) $step['started_at'], $due, $working);
 
-        return $due > 0 && $silent !== '' && time() >= $falls ? self::SILENT . $silent : null;
+        return $due > 0 && $silent !== '' && ProcessClock::now() >= $falls ? self::SILENT . $silent : null;
     }
 
     /** Whether the run counts its deadlines in working days (11/11). */

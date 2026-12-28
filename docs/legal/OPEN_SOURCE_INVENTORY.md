@@ -47,9 +47,9 @@ multi-licences, licences de données, paquets internes, licence absente.
 | avatawork/default | 2.1.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/loops | 1.0.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/paystack | 3.0.2 | composer | production | proprietary | paquet interne du dépôt (packages/) |
-| nette/php-generator | v4.2.5 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/php-generator | v4.2.6 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | nette/schema | v1.4.0 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
-| nette/utils | v4.1.6 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/utils | v4.1.7 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | phpcompatibility/php-compatibility | 9.3.5 | composer | développement | LGPL-3.0-or-later | LGPL : outil de développement, absent de la production |
 | phpoffice/phpword | 1.4.0 | composer | production | LGPL-3.0-only | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
 | smalot/pdfparser | v2.15.0 | composer | production | LGPL-3.0 | LGPL : bibliothèque non modifiée, chargée par Composer, voir OPEN_SOURCE.md |
@@ -108,7 +108,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | doctrine/migrations | 3.9.0 | production | MIT |
 | doctrine/orm | 3.3.3 | production | MIT |
 | doctrine/persistence | 4.0.0 | production | MIT |
-| egulias/email-validator | 4.0.5 | production | MIT |
+| egulias/email-validator | 4.0.7 | production | MIT |
 | firebase/php-jwt | v7.1.0 | production | BSD-3-Clause |
 | gettext/gettext | v5.7.3 | production | MIT |
 | gettext/languages | 2.12.1 | production | MIT |
@@ -144,7 +144,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | kint-php/kint | 5.1.1 | développement | MIT |
 | kornrunner/blurhash | v1.2.2 | production | MIT |
 | laminas/laminas-diactoros | 3.9.1 | production | BSD-3-Clause |
-| league/commonmark | 2.11.1 | production | BSD-3-Clause |
+| league/commonmark | 2.12.0 | production | BSD-3-Clause |
 | league/config | v1.2.0 | production | BSD-3-Clause |
 | league/flysystem | 3.36.0 | production | MIT |
 | league/flysystem-aws-s3-v3 | 3.35.2 | production | MIT |
@@ -158,10 +158,10 @@ multi-licences, licences de données, paquets internes, licence absente.
 | monolog/monolog | 3.9.0 | production | MIT |
 | mtdowling/jmespath.php | 2.11.0 | production | MIT |
 | myclabs/deep-copy | 1.13.4 | développement | MIT |
-| nesbot/carbon | 3.15.2 | production | MIT |
-| nette/php-generator | v4.2.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nesbot/carbon | 3.17.0 | production | MIT |
+| nette/php-generator | v4.2.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nette/schema | v1.4.0 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
-| nette/utils | v4.1.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nette/utils | v4.1.7 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nikic/php-parser | v5.9.0 | production | BSD-3-Clause |
 | pdepend/pdepend | 2.16.2 | développement | BSD-3-Clause |
 | phar-io/manifest | 2.0.4 | développement | BSD-3-Clause |

@@ -474,6 +474,24 @@ final class AgentDefinitions
         return ($cap === null || $made < $cap) && ($this->startingModels() !== [] || $this->clientBase() !== []);
     }
 
+    /**
+     * Throws what would stop one of these Agents, before the first is made (28/12): a process makes all of its own,
+     * or none.
+     *
+     * @param list<array<string,mixed>> $sheets
+     */
+    public function assertMakeable(UserEntity $user, WorkspaceEntity $workspace, array $sheets): void
+    {
+        $made = count($this->ownedBy($user, $workspace));
+        $cap = self::cap($workspace);
+        if ($cap !== null && $made + count($sheets) > $cap) {
+            throw new MissionException('agent_cap_reached', 403);
+        }
+        foreach ($sheets as $sheet) {
+            $this->assertAvailableComposition($this->definition($this->fromScratch($workspace, $sheet)));
+        }
+    }
+
     /** How many Agents the plan of a workspace lets its owner make: null = no limit, 0 without a plan. */
     public static function cap(WorkspaceEntity $workspace): ?int
     {

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Services\ProcessDrafts;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
+use Presentation\Services\ProcessValues;
+use Presentation\Validation\ValidationException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -85,18 +88,43 @@ final class ProcessSheet
         ]
         GUIDE;
 
+    private ProcessSheetCheck $check;
+
     public function __construct(
         private AgentDefinitions $agents,
         private SavoirFaire $savoirFaire,
-        private ProcessDrafts $drafts,
+        ProcessDrafts $drafts,
         private ProcessTemplates $templates,
-        private ?MissionStore $store = null,
+        private MissionStore $store,
+        ?ProcessSheetCheck $check = null,
     ) {
+        $this->check = $check ?? new ProcessSheetCheck($agents, $drafts, $templates);
     }
 
-    /** @param list<string> $agents the names of the Agents that already work alone here */
-    /** @param list<string> $apps the applications whoever writes it connected, for the Action blocks */
-    public static function guide(array $agents, array $apps = []): string
+    /** Whether this person makes processes from the Chat (28/12): the workspace's owner, or whoever they allowed. */
+    public function mayMake(WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        return $workspace->isShared() && $this->agents->audience()->makesProcesses($workspace, $user);
+    }
+
+    /** Said to someone who makes none here, or no longer: trying again changes nothing. */
+    public static function refusal(): string
+    {
+        return __('You cannot make processes in this workspace. Ask its owner to allow it.');
+    }
+
+    /** Whether they may make the Agents it lacks too: the owner alone, within the plan. */
+    public function mayMakeAgents(WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        return $this->agents->mayMake($user, $workspace);
+    }
+
+    /**
+     * @param list<string> $agents the names of the Agents that already work alone here
+     * @param list<string> $apps the applications whoever writes it connected, for the Action blocks
+     * @param string $limit what this person may not do, when there is something
+     */
+    public static function guide(array $agents, array $apps = [], string $limit = ''): string
     {
         $names = $agents === [] ? '- none yet' : implode("\n", array_map(static fn (string $name): string => '- ' . $name, $agents));
         $connected = $apps === [] ? '- none yet' : implode("
@@ -116,6 +144,11 @@ How to write the sheet, then call process_sheet again with the whole of it each 
   the block), role (one or two words), instructions (its whole job as numbered steps, 100 to 400 words, in the
   person's language), run_budget (the most one run may spend, in credits, when the person gave an amount).
   Reuse an Agent of the list whenever one fits.
+  When its own job needs an application (it looks things up in it, decides, then writes), add connectors: the
+  application's code (outlook, googledrive…), only those it needs; connector_actions: { "outlook": ["OUTLOOK_…"] },
+  the few actions it needs most (the others stay reachable by search); mcp: true when it needs the person's own
+  servers. Leave all three out otherwise. An application used only by an [Action] block is not the Agent's: the
+  process runs that block itself.
 - savoir_faire: only when the person gave a method or procedure: name, when (one sentence), steps.
 - process_id: only to change a process that exists, quoted in the conversation with its id: text is then that
   whole process with the change asked, nothing else changed; leave it out for a new process.
@@ -128,7 +161,7 @@ Agents that already work alone here:
 Applications connected, for Action blocks (a wrong action or field name comes back with the right ones):
 {$connected}
 
-GUIDE . self::TAGS;
+GUIDE . ($limit === '' ? '' : $limit . "\n\n") . self::TAGS;
     }
 
     /**
@@ -152,11 +185,20 @@ GUIDE . self::TAGS;
             $known[] = ProcessTags::plain($name);
             $new[] = ['name' => $name, 'role' => mb_substr(trim((string) ($agent['role'] ?? '')), 0, 40),
                 'instructions' => $instructions,
-                'run_budget' => AgentSheet::budget($agent['run_budget'] ?? null) ?? (float) self::RUN_CREDITS];
+                'run_budget' => AgentSheet::budget(
+                    $agent['run_budget'] ?? null,
+                ) ?? (float) self::RUN_CREDITS] + self::tools($agent);
         }
         $method = is_array($data['savoir_faire'] ?? null) ? SavoirFaire::sheet($data['savoir_faire'] + ['shared' => true]) : null;
         $read = ProcessTags::read($text);
         $steps = [];
+        $nodes = array_map(
+            static fn (array $segment): array => [
+                'id' => (string) ($segment['step']['id'] ?? ''),
+                'config' => (array) ($segment['step'] ?? []),
+            ],
+            $read['segments'],
+        );
         foreach ($read['segments'] as $segment) {
             $step = $segment['step'] ?? null;
             if (!is_array($step) || in_array($step['type'] ?? '', self::HIDDEN, true)) {
@@ -168,10 +210,14 @@ GUIDE . self::TAGS;
                 'label' => (string) ($step['label'] ?? ''),
                 // « @lanceur » as people say it, not as the tag writes it.
                 'who' => in_array(ProcessTags::plain($who), ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'], true) ? __('Whoever launches it') : $who,
-            ] + (($step['type'] ?? '') === 'action' ? [
-                'tool' => (array) ($step['tool'] ?? []), 'with' => (array) ($step['with'] ?? []), 'approve' => !empty($step['approve']),
                 // The tag as written, so that the pane's menus rewrite it in the text.
                 'tag' => (string) ($step['tag'] ?? ''),
+            ] + (($step['type'] ?? '') === 'action' ? [
+                'tool' => (array) ($step['tool'] ?? []), 'with' => (array) ($step['with'] ?? []), 'approve' => !empty(
+                    $step['approve']
+                ),
+                // The {names} its fields read that no step gives (28/12), by field.
+                'unknown' => ProcessValues::unknown((array) ($step['with'] ?? []), $read['ask'], $nodes),
             ] : []);
         }
 
@@ -188,58 +234,203 @@ GUIDE . self::TAGS;
         ];
     }
 
+    /**
+     * The applications a new Agent may use (28/12), as its definition keeps them: none asked, none given. An
+     * application without chosen actions offers them all; the choice is a starting point, never a limit.
+     *
+     * @return array{connectors:list<string>,connector_actions:array<string,list<string>>,mcp:array{accepts:bool}}
+     */
+    private static function tools(array $agent): array
+    {
+        $words = static fn (mixed $list): array => array_slice(array_values(array_unique(array_filter(array_map(
+            static fn (mixed $one): string => is_scalar($one) ? trim((string) $one) : '',
+            is_array($list) ? $list : [],
+        )))), 0, 50);
+        $connectors = array_map(strtolower(...), $words($agent['connectors'] ?? []));
+        $actions = [];
+        foreach (is_array($agent['connector_actions'] ?? null) ? $agent['connector_actions'] : [] as $app => $chosen) {
+            $app = strtolower(trim((string) $app));
+            if (in_array($app, $connectors, true) && $words($chosen) !== []) {
+                $actions[$app] = array_map(strtoupper(...), $words($chosen));
+            }
+        }
+        $mcp = $agent['mcp'] ?? false;
+
+        return [
+            'connectors' => $connectors, 'connector_actions' => $actions,
+            'mcp' => ['accepts' => filter_var(is_array($mcp) ? $mcp['accepts'] ?? false : $mcp, FILTER_VALIDATE_BOOL)],
+        ];
+    }
+
     /** @return list<string> the names of the Agents that may run a step alone, as the Processes page offers them */
     public function workingAlone(WorkspaceEntity $workspace, UserEntity $user): array
     {
-        return array_column($this->alone($workspace, $user), 'name');
+        return array_column($this->check->alone($workspace, $user), 'name');
+    }
+
+    /** The sheet for this person: its Agents told apart, those that work here already and those to make. */
+    private function read(WorkspaceEntity $workspace, UserEntity $user, array $data): array
+    {
+        return self::sheet($data, $this->workingAlone($workspace, $user));
+    }
+
+    /**
+     * The sheet as the pane shows it (28/12), with who acts at each step, the state of each application, and what
+     * stops it.
+     *
+     * @return array<string,mixed>
+     */
+    public function checked(WorkspaceEntity $workspace, UserEntity $user, array $data): array
+    {
+        $sheet = $this->read($workspace, $user, $data);
+
+        return ['sheet' => $sheet] + $this->check->view($workspace, $user, $sheet);
+    }
+
+    /**
+     * The process it draws, without making anything: its new Agents carry an identity of their own (« new:0 »).
+     * Only what is written in steps: drawing a loose sentence would ask a model, which costs credits.
+     */
+    public function draft(WorkspaceEntity $workspace, UserEntity $user, array $data): array
+    {
+        $sheet = $this->read($workspace, $user, $data);
+        if ($sheet['name'] === '' || $sheet['steps'] === []) {
+            throw new ValidationException(__('The process needs a name and at least one step.'), 'nodes');
+        }
+        $loose = array_filter(array_column(ProcessTags::read($sheet['text'])['segments'], 'prose'));
+        if ($loose !== []) {
+            throw new ValidationException(__(
+                'This sentence is in no step: “:text”. Ask the chat to write it as a step, then simulate.',
+                [':text' => mb_strimwidth((string) reset($loose), 0, 120, '…')],
+            ), 'nodes');
+        }
+
+        return $this->check->draft($workspace, $user, $sheet);
     }
 
     /**
      * Makes everything the sheet says, in order: the missing Agents, the method, then the process (published).
+     * Checked whole first: a sheet that cannot be made leaves nothing behind. Sent twice, or again after a cut, it
+     * goes on from what was already made (28/12).
      *
      * @return array{process: array{id:string,name:string}, agents: list<array{id:string,name:string}>, savoir_faire: ?array{id:string,name:string}}
      */
-    public function create(UserEntity $user, WorkspaceEntity $workspace, array $data, string $key): array
+    public function create(UserEntity $user, WorkspaceEntity $workspace, array $data): array
     {
-        $sheet = self::sheet($data, $this->workingAlone($workspace, $user));
+        $sheet = $this->read($workspace, $user, $data);
         if ($sheet['name'] === '' || $sheet['steps'] === []) {
             throw new \InvalidArgumentException('process_sheet_incomplete');
         }
-        $already = $this->made($workspace, $data);
-        if ($already !== null) {
-            return $already;
+        $earlier = $this->earlier($workspace, $user, $data);
+        if ($earlier !== null) {
+            if ($earlier['same']) {
+                return $earlier['made'];
+            }
+            throw new MissionException('process_sheet_already_made', 409, __(
+                'This sheet already made “:name”. Set its Agents on their own sheets, or give this one another name.',
+                [':name' => $earlier['made']['process']['name']],
+            ));
         }
+        $drawing = $this->check->draft($workspace, $user, $sheet);
+
+        [$row, $lease] = $this->begin($workspace, $user, $data);
+        try {
+            return $row['status'] === 'done' ? self::result($row['payload']) : $this->make(
+                $workspace,
+                $user,
+                $sheet,
+                $drawing,
+                $row,
+            );
+        } finally {
+            $this->store->release($row['id'], $lease);
+        }
+    }
+
+    /**
+     * One request at a time for one sheet: a second click, or a second tab, waits its turn and finds what the first
+     * made.
+     *
+     * @return array{array<string,mixed>,string}
+     */
+    private function begin(WorkspaceEntity $workspace, UserEntity $user, array $data): array
+    {
+        $where = (string) $workspace->getId();
+        $key = self::key($user, $data);
+        $started = ['fingerprint' => self::fingerprint($data), 'agents' => [], 'savoir_faire' => null, 'turn' => 1];
+        $row = $this->store->create(self::MADE, $where, (string) $user->getId(), $key, $started);
+        $lease = $this->store->claim($row['id']);
+        if ($lease === null) {
+            throw new MissionException(
+                'process_sheet_under_way',
+                409,
+                __('This process is being made. Wait a moment, then open the sheet again.'),
+            );
+        }
+
+        $row = $this->store->get($row['id']);
+        if ($row['status'] === 'done' && $this->earlier($workspace, $user, $data) === null) {
+            // Its process is gone, or was changed since: this sheet makes it anew, under keys of its own.
+            $row['payload'] = ['turn' => ($row['payload']['turn'] ?? 0) + 1] + $started;
+            $row['status'] = 'pending';
+        }
+        if ($row['status'] !== 'done') {
+            $row['payload']['fingerprint'] = $started['fingerprint'];
+            $row = $this->store->save($row);
+        }
+
+        return [$row, $lease];
+    }
+
+    /** Each thing made is noted at once: a sheet cut on the way goes on from there. */
+    private function make(WorkspaceEntity $workspace, UserEntity $user, array $sheet, array $drawing, array $row): array
+    {
         $made = [];
-        if ($sheet['new_agents'] !== []) {
-            $model = (string) ($this->agents->scratchModels($workspace)[0]['id'] ?? '');
-            foreach ($sheet['new_agents'] as $index => $agent) {
-                $saved = $this->agents->saveForWorkspace($user, $workspace, [
-                    'name' => $agent['name'], 'role' => $agent['role'], 'usage' => '', 'instructions' => $agent['instructions'],
-                    'model' => $model, 'status' => true,
-                    'automation' => ['enabled' => true, 'max_credits' => $agent['run_budget']],
-                ], $key . ':agent:' . $index);
-                $made[] = ['id' => (string) $saved['id'], 'name' => $agent['name']];
-            }
+        $turn = 'sheet:' . $row['id'] . ':' . $row['payload']['turn'];
+        foreach ($sheet['new_agents'] as $index => $agent) {
+            $key = $turn . ':' . ProcessTags::plain($agent['name']);
+            $saved = $this->agents->saveForWorkspace(
+                $user,
+                $workspace,
+                $this->check->definition($workspace, $agent),
+                $key,
+            );
+            $made[ProcessSheetCheck::PROPOSED . $index] = (string) $saved['id'];
+            $row['payload']['agents'][] = ['id' => (string) $saved['id'], 'name' => $agent['name']];
+            $row = $this->store->save($row);
         }
-        $method = null;
-        if ($sheet['savoir_faire'] !== null) {
+        if ($sheet['savoir_faire'] !== null && $row['payload']['savoir_faire'] === null) {
             $document = $this->savoirFaire->create($user, $workspace, $sheet['savoir_faire']);
-            $method = ['id' => (string) $document->getId(), 'name' => (string) $document->getTitle()->value];
+            $row['payload']['savoir_faire'] = [
+                'id' => (string) $document->getId(),
+                'name' => (string) $document->getTitle()->value,
+            ];
+            $row = $this->store->save($row);
         }
-        $drawing = $this->drafts->draw($workspace, $sheet['text'], $this->alone($workspace, $user), $user->getLanguage()->value);
-        $process = $this->templates->save((string) $workspace->getId(), (string) $user->getId(),
-            $drawing + ($sheet['process_id'] !== null ? ['id' => $sheet['process_id']] : []));
-
-        $result = ['process' => ['id' => (string) $process['id'], 'name' => (string) $process['name']], 'agents' => $made, 'savoir_faire' => $method];
-        if ($this->store !== null) {
-            $row = $this->store->create(self::MADE, (string) $workspace->getId(), (string) $user->getId(), self::key($data), $result, null, 'done');
-            if ($row['payload'] !== $result) {
-                $row['payload'] = $result;
-                $this->store->save($row);
+        foreach ($drawing['nodes'] as $index => $node) {
+            if ($node['type'] === 'agent') {
+                $agentId = $node['config']['agent_id'];
+                $drawing['nodes'][$index]['config']['agent_id'] = $made[$agentId] ?? $agentId;
             }
         }
+        $process = $this->templates->save((string) $workspace->getId(), (string) $user->getId(), $drawing, $turn);
+        $row['payload'] += [
+            'process' => ['id' => (string) $process['id'], 'name' => (string) $process['name']],
+            'published_at' => $process['published_at'],
+        ];
+        $row['status'] = 'done';
 
-        return $result;
+        return self::result($this->store->save($row)['payload']);
+    }
+
+    /** @return array<string,mixed> its process, its Agents and its savoir-faire, by id and name */
+    private static function result(array $payload): array
+    {
+        return [
+            'process' => $payload['process'],
+            'agents' => $payload['agents'],
+            'savoir_faire' => $payload['savoir_faire'],
+        ];
     }
 
     /**
@@ -250,9 +441,6 @@ GUIDE . self::TAGS;
      */
     public function offer(WorkspaceEntity $workspace, UserEntity $user): ?array
     {
-        if ($this->store === null) {
-            return null;
-        }
         $ws = (string) $workspace->getId();
         foreach ($this->store->list('mission', $ws, null, 30) as $mission) {
             $payload = $mission['payload'];
@@ -277,10 +465,22 @@ GUIDE . self::TAGS;
         return null;
     }
 
-    /** The offer answered (yes or not now): it is not made again for that work. */
+    /** The offer answered (yes or not now): it is not made again for that work, which only its own person answers. */
     public function answered(WorkspaceEntity $workspace, UserEntity $user, string $missionId): void
     {
-        $this->store?->create(self::OFFERED, (string) $workspace->getId(), (string) $user->getId(), 'mission:' . $missionId, [], null, 'done');
+        $mission = $this->store->get($missionId, (string) $workspace->getId());
+        if ($mission['kind'] !== 'mission' || $mission['owner_id'] !== (string) $user->getId()) {
+            throw new MissionException('mission_not_found', 404);
+        }
+        $this->store->create(
+            self::OFFERED,
+            (string) $workspace->getId(),
+            (string) $user->getId(),
+            'mission:' . $missionId,
+            [],
+            null,
+            'done',
+        );
     }
 
     /**
@@ -306,34 +506,61 @@ GUIDE . self::TAGS;
         return array_values(array_unique(array_filter($did)));
     }
 
-    /** @return array<string,mixed>|null what this sheet made, while its process is still there */
-    public function made(WorkspaceEntity $workspace, array $data): ?array
+    /** @return array<string,mixed>|null what this person made with this very sheet, while its process is still there */
+    public function made(WorkspaceEntity $workspace, UserEntity $user, array $data): ?array
     {
-        $row = $this->store?->byKey(self::MADE, (string) $workspace->getId(), self::key($data));
-        if ($row === null) {
+        $earlier = $this->earlier($workspace, $user, $data);
+
+        return $earlier !== null && $earlier['same'] ? $earlier['made'] : null;
+    }
+
+    /**
+     * What this person made from this text and for this process: « same » when its Agents and method are those asked
+     * now.
+     *
+     * @return array{same:bool,made:array<string,mixed>}|null
+     */
+    private function earlier(WorkspaceEntity $workspace, UserEntity $user, array $data): ?array
+    {
+        $where = (string) $workspace->getId();
+        $asked = self::sheet($data);
+        // Before the 28/12, a sheet was kept by its text alone, whoever made it.
+        $row = $this->store->byKey(self::MADE, $where, self::key($user, $data))
+            ?? $this->store->byKey(self::MADE, $where, 'sheet:' . $asked['text']);
+        if ($row === null || $row['status'] !== 'done' || $row['owner_id'] !== (string) $user->getId()) {
             return null;
         }
+        $made = $row['payload'];
         try {
-            $this->templates->get((string) $row['payload']['process']['id'], (string) $workspace->getId());
-        } catch (\Throwable) {
+            $process = $this->templates->get((string) $made['process']['id'], $where);
+        } catch (ValidationException) {
             return null;
         }
+        // Changing a process: what was published since is not this sheet any more, so it is saved again.
+        if ($asked['process_id'] !== null && ($made['published_at'] ?? null) !== $process['payload']['published_at']) {
+            return null;
+        }
+        $isSame = isset($made['fingerprint'])
+            ? $made['fingerprint'] === self::fingerprint($data)
+            : array_diff(array_column($made['agents'], 'name'), array_column($asked['new_agents'], 'name')) === [];
 
-        return $row['payload'];
+        return ['same' => $isSame, 'made' => self::result($made)];
     }
 
-    private static function key(array $data): string
+    private static function key(UserEntity $user, array $data): string
     {
-        return 'sheet:' . (is_string($data['text'] ?? null) ? $data['text'] : json_encode($data));
+        $asked = self::sheet($data);
+
+        return 'sheet:' . $user->getId() . ':' . $asked['process_id'] . ':' . $asked['text'];
     }
 
-    /** @return list<array{id:string,name:string}> */
-    private function alone(WorkspaceEntity $workspace, UserEntity $user): array
+    /** Everything the sheet asks for, whatever already exists: its text, its target, its Agents, its method. */
+    private static function fingerprint(array $data): string
     {
-        $agents = array_filter($this->agents->availableFor($workspace, $user),
-            static fn (array $agent): bool => ($agent['automation']['enabled'] ?? false) === true);
-
-        return array_values(array_map(static fn (array $agent): array => ['id' => (string) $agent['id'], 'name' => (string) $agent['name']], $agents));
+        return MissionStore::fingerprint(array_intersect_key(
+            self::sheet($data),
+            ['text' => 1, 'process_id' => 1, 'new_agents' => 1, 'savoir_faire' => 1],
+        ));
     }
 
     /** How the process starts, in the person's words. */

@@ -167,9 +167,9 @@ class ProcessTemplates
     }
 
     /** Publishes a process (« Publish », 09/11): checked whole; its draft is then the version runs use. */
-    public function save(string $workspaceId, string $userId, array $input): array
+    public function save(string $workspaceId, string $userId, array $input, string $key = ''): array
     {
-        $payload = self::checked($input) + ['published_at' => time()];
+        $payload = self::publishable($input) + ['published_at' => time()];
         if (!empty($input['id'])) {
             $row = $this->get((string) $input['id'], $workspaceId, true);
             $row['payload'] = $payload + ['updated_by' => $userId];
@@ -179,7 +179,8 @@ class ProcessTemplates
 
             return self::view($row);
         }
-        $key = 'process:' . bin2hex(random_bytes(8));
+        // A key given (28/12): the same request sent twice publishes one process.
+        $key = 'process:' . ($key !== '' ? $key : bin2hex(random_bytes(8)));
         $row = $this->store->create(self::KIND, $workspaceId, $userId, $key, $payload, null, 'active');
         $this->schedule($row);
 
@@ -873,6 +874,22 @@ class ProcessTemplates
                 throw new ValidationException($message, 'nodes');
             }
         }
+    }
+
+    /** A field of an action names only what the process gives (28/12): any other would stop it, or leave as written. */
+    public static function publishable(array $input): array
+    {
+        $process = self::checked($input);
+        foreach ($process['nodes'] as $node) {
+            $arguments = (array) ($node['config']['arguments'] ?? []);
+            foreach (ProcessValues::unknown($arguments, $process['ask'], $process['nodes']) as $field => $names) {
+                throw new ValidationException($node['label'] . ' : ' . (new ProcessActionException('unknown', [
+                    'field' => (string) $field, 'name' => $names[0],
+                ]))->getMessage(), 'nodes');
+            }
+        }
+
+        return $process;
     }
 
     /** A block given to a role needs a Designate block that names it. */
