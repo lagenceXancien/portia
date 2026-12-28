@@ -91,6 +91,9 @@ final class ProcessSheetMakersTest extends TestCase
         $simulation = new ProcessSimulation($this->agents, $this->actions, new DocumentTemplates(), $this->templates);
         try {
             $response = (new SimulateProcessRequestHandler($this->sheets, $simulation))->handle($request);
+        } catch (ValidationException $refused) {
+            // As ExceptionMiddleware answers it.
+            return [400, ['message' => $refused->getMessage()]];
         } catch (HttpException) {
             return [403, []];
         }
@@ -167,12 +170,12 @@ final class ProcessSheetMakersTest extends TestCase
         ]);
 
         self::assertSame([200, 'Voir 12'], [$status, $answer['cases'][0]['steps'][0]['label'] ?? $answer]);
-        self::assertSame(422, $this->simulate($this->owner, ['text' => 'rien'])[0]);
+        self::assertSame(400, $this->simulate($this->owner, ['text' => 'rien'])[0]);
         // A sentence in no step would be drawn by a model: a trial never asks one.
         [$status, $answer] = $this->simulate($this->owner, ['text' => $text . "\nPuis on prévient le client."]);
-        self::assertSame(422, $status);
+        self::assertSame(400, $status);
         self::assertStringContainsString('Puis on prévient le client.', $answer['message']);
-        self::assertSame(422, $this->simulate($this->owner, [])[0]);
+        self::assertSame(400, $this->simulate($this->owner, [])[0]);
     }
 
     public function testAnAgentNotOpenToTheMemberIsRefusedByBothWays(): void

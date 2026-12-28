@@ -13,7 +13,6 @@ use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessSimulation;
 use Presentation\Services\ProcessTrialCase;
-use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -54,16 +53,14 @@ final class SimulateProcessRequestHandler extends ProcessesApi implements Reques
                 self::given($input['ends'] ?? null),
                 is_string($input['from'] ?? null) ? $input['from'] : ProcessTrialCase::SUCCESS,
             ));
-        } catch (ValidationException $error) {
-            $message = $error->getMessage();
         } catch (MissionException $error) {
             $message = $error->detail ?? __('This sheet cannot be tried yet.');
-        }
 
-        return new JsonResponse(
-            ['code' => 'process_sheet_invalid', 'message' => $message],
-            StatusCode::UNPROCESSABLE_ENTITY,
-        );
+            return new JsonResponse(
+                ['code' => 'process_sheet_invalid', 'message' => $message],
+                StatusCode::UNPROCESSABLE_ENTITY,
+            );
+        }
     }
 
     /** @return array<string,string|list<string>> by name or by block: one for every turn, or one for each */

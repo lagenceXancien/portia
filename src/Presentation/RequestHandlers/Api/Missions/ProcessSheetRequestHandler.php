@@ -98,10 +98,8 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
                 default => StatusCode::UNPROCESSABLE_ENTITY,
             });
         } catch (ValidationException $error) {
-            return new JsonResponse(
-                ['code' => 'process_sheet_invalid', 'message' => $error->getMessage()],
-                StatusCode::UNPROCESSABLE_ENTITY,
-            );
+            // Written for the person: answered as every refused form is, by ExceptionMiddleware.
+            throw $error;
         } catch (Throwable $error) {
             error_log('process sheet: ' . $error->getMessage());
 
