@@ -47,7 +47,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | avatawork/default | 2.1.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/loops | 1.0.0 | composer | production | proprietary | paquet interne du dépôt (packages/) |
 | avatawork/paystack | 3.0.2 | composer | production | proprietary | paquet interne du dépôt (packages/) |
-| nette/php-generator | v4.2.5 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
+| nette/php-generator | v4.2.6 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | nette/schema | v1.4.0 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | nette/utils | v4.1.7 | composer | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only | multi-licence : BSD-3-Clause retenue, voir OPEN_SOURCE.md |
 | phpcompatibility/php-compatibility | 9.3.5 | composer | développement | LGPL-3.0-or-later | LGPL : outil de développement, absent de la production |
@@ -159,7 +159,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | mtdowling/jmespath.php | 2.11.0 | production | MIT |
 | myclabs/deep-copy | 1.13.4 | développement | MIT |
 | nesbot/carbon | 3.17.0 | production | MIT |
-| nette/php-generator | v4.2.5 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
+| nette/php-generator | v4.2.6 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nette/schema | v1.4.0 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nette/utils | v4.1.7 | production | BSD-3-Clause ou GPL-2.0-only ou GPL-3.0-only |
 | nikic/php-parser | v5.9.0 | production | BSD-3-Clause |
