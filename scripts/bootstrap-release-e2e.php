@@ -270,6 +270,32 @@ foreach (['member', 'outsider', 'administrator'] as $role) {
 }
 $entityManager->flush();
 
+// A shared space of its own, for process-sheet.spec.ts: processes are made there, by its owner and whoever they allow.
+$making = [];
+foreach (['maker', 'colleague'] as $role) {
+    $person = new UserEntity(new Email($role . '-' . $email), new FirstName(ucfirst($role)), new LastName('Validation'));
+    $person->setPassword(new Password($password));
+    $person->verifyEmail($person->getEmailVerificationToken());
+    $entityManager->persist($person);
+    $making[$role] = $person;
+}
+$entityManager->flush();
+$sharedSpace = $making['maker']->createWorkspace(new \Workspace\Domain\ValueObjects\Name('Release shared'));
+$entityManager->persist($sharedSpace);
+// Its plan lets the owner make two Agents of their own; hidden, no other journey meets it.
+$makersPlan = new PlanEntity(new Title('Release makers'), new Price(0), BillingCycle::MONTHLY);
+$makersPlan->setStatus(\Billing\Domain\ValueObjects\Status::HIDDEN);
+$makersPlan->setConfig(new PlanConfig(['owned_agents' => 2] + json_decode((string) json_encode($plan->getConfig()), true)));
+$entityManager->persist($makersPlan);
+$entityManager->flush();
+$sharedSubscription = new SubscriptionEntity($sharedSpace, $makersPlan->getSnapshot());
+$sharedSpace->subscribe($sharedSubscription);
+$entityManager->persist($sharedSubscription);
+$sharedSpace->addUser($making['colleague']);
+$making['colleague']->setCurrentWorkspace($sharedSpace);
+$entityManager->persist(new \Workspace\Domain\Entities\WorkspaceMembershipEntity($sharedSpace, $making['colleague'], \Workspace\Domain\ValueObjects\WorkspaceMembershipRole::EDITOR));
+$entityManager->flush();
+
 require_once $root . '/scripts/qa-mission-credits.php';
 $creditChecks = verifyMissionCredits($container);
 require_once $root . '/scripts/qa-mission-settlement-races.php';
@@ -298,9 +324,20 @@ $modelProfile['tools']['read_document'] = ['handler' => 'source', 'read_only' =>
 $modelProfile['qualification'] = ['passed' => true, 'evidence' => 'DISPOSABLE-LOCAL-TEST-FIXTURE-NOT-REAL-EVIDENCE',
     'fingerprint' => \AgentWork\Infrastructure\RuntimeProfile::combination('avatawork-e2e-agent', $modelProfile)];
 file_put_contents((string) env('AGENT_WORK_PROFILE'), json_encode(['enabled' => true, 'stage' => 'recette',
-    'workspace_ids' => [(string) $workspace->getId(), (string) $missionWorkspace->getId()], 'max_concurrent_missions' => 1, 'worker_concurrency' => 1,
+    'workspace_ids' => [(string) $workspace->getId(), (string) $missionWorkspace->getId(), (string) $sharedSpace->getId()], 'max_concurrent_missions' => 1, 'worker_concurrency' => 1,
     'poll_seconds' => 1, 'max_mission_seconds' => 300, 'trace_retention_days' => 1,
     'models' => ['avatawork-e2e-agent' => $modelProfile]], JSON_THROW_ON_ERROR));
+
+// What a space's own Agent runs on, for the one process-sheet.spec.ts makes: the same synthetic model, no provider.
+$ownProfile = array_diff_key($modelProfile, ['qualification' => 1])
+    + ['provider' => \AgentWork\Domain\Provider::OPENAI, 'instructions' => 'Banc local.'];
+$ownProfile['qualification'] = ['kind' => 'real'] + $modelProfile['qualification'];
+$ownProfile['qualification']['fingerprint'] = \AgentWork\Infrastructure\RuntimeProfile::combination('avatawork-e2e-agent', $ownProfile);
+$container->get(\AgentWork\Infrastructure\Persistence\MissionStore::class)->create('runtime_profile', 'platform', (string) $user->getId(), 'avatawork-e2e-agent',
+    ['model' => 'avatawork-e2e-agent', 'label' => 'Fournisseur simulé local', 'profile' => $ownProfile], status: 'published');
+$ownBase = 'environment:' . \AgentWork\Infrastructure\Persistence\MissionStore::fingerprint([\AgentWork\Domain\Provider::OPENAI, $ownProfile['environment']]);
+$container->get(\AgentWork\Infrastructure\RuntimeProfile::class)
+    ->configure('client_base', [\AgentWork\Domain\Provider::OPENAI => ['environment' => $ownBase, 'resources' => []]], (string) $user->getId());
 
 echo json_encode([
     'mission_credit_checks' => $creditChecks,

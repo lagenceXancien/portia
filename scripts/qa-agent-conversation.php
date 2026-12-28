@@ -99,10 +99,18 @@ $work = static function (int $times = 1) use ($container, $store): void {
         }
     }
 };
+/** A step stopped for a value, as the engine leaves it when a field of an application has none. */
+$stop = static function (string $runId, string $nodeId, array $stopped) use ($store): void {
+    $run = $store->get($runId);
+    $run['status'] = 'blocked';
+    $run['payload']['steps'][$nodeId] = ['status' => 'blocked'] + $stopped + $run['payload']['steps'][$nodeId];
+    $store->save($run);
+};
 foreach (json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as [$step, $arguments]) {
     match ($step) {
         'open' => $open(...$arguments),
         'work' => $work(...$arguments),
+        'stop' => $stop(...$arguments),
         default => FakeClaude::shared($engine, static fn (FakeClaude $claude): mixed => $claude->{$step}(...$arguments)),
     };
 }
