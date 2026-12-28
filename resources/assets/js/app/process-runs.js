@@ -8,6 +8,7 @@ import { openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, stepName, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
+import { stopReason } from './process-reasons.js';
 
 /*
  * A process run, read and answered (trou n°13): the project's Processes panel, the Chat's unified workflow participant,
@@ -412,6 +413,8 @@ export const folderProcesses = (initialFolderId) => ({
   q: '',
   filter: 'all',
   reasons: {},
+  /** The stopped step whose return to an earlier step is being confirmed. */
+  resuming: '',
   presentDates: {},
   candidates: [],
   candidatesLoaded: false,
@@ -785,15 +788,28 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   /** Optional and on-demand steps (08/11): skipped, or asked for before they are reached. */
-  async adapt(run, nodeId, action) {
-    if (this.busy) return;
+  /** The value a stopped action misses (28/12), written here, then the action tried again. */
+  async giveValue(run, item) {
+    const value = (this.reasons[run.id + item.node.id] || '').trim();
+    if (value && await this.adapt(run, item.node.id, 'give', { value })) this.forgetAnswer(run, item.node.id);
+  },
+
+  /** Back to the step the value comes from; what is done again on the way is told first. */
+  async resumeFrom(run, item) {
+    if (await this.adapt(run, item.node.id, 'resume_from')) this.resuming = '';
+  },
+
+  async adapt(run, nodeId, action, extra = {}) {
+    if (this.busy) return false;
     this.busy = true;
     try {
-      await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId }, { errorHandler: false });
+      await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, ...extra }, { errorHandler: false });
       await this.load();
       this.notifyRunUpdated(run);
+      return true;
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      return false;
     } finally {
       this.busy = false;
     }
@@ -1022,7 +1038,9 @@ export const folderProcesses = (initialFolderId) => ({
 
   // What the step is at, then how long it has waited and when it reminds (lot 4, 16/11).
   stateLabel(item) {
-    return [this.stepLabel(item), item.step?.status === 'active' && waitedText(item.step)].filter(Boolean).join(' · ');
+    const without = (item.step?.left_out || []).join(', ');
+    return [this.stepLabel(item), without && __('Works without :names, not connected', { ':names': without }),
+      item.step?.status === 'active' && waitedText(item.step)].filter(Boolean).join(' · ');
   },
 
   stepLabel(item) {
@@ -1150,27 +1168,7 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   reason(code, step = null) {
-    if ((code === 'agent_failed' || code === 'agent_blocked') && step?.reason_detail) {
-      return __('Agent failed: :reason', { ':reason': step.reason_detail });
-    }
-    return {
-      no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
-      no_folder_access: __('The person for this step cannot see this project. Share the project with them or reassign the step.'),
-      forbidden: __('Everyone who could take this step is forbidden from it.'),
-      agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
-      agent_blocked: __('Agent failed. Look at its work in Agents, then try the step again or skip it.'),
-      agent_unavailable: __('Agents are not available in this workspace.'),
-      task_missing: __('The step’s task was deleted.'),
-      loop_limit: __('This step came back too many times.'),
-      no_choice: __('The task was closed without picking an answer.'),
-      no_document: __('The task was closed but no document came into the folder.'),
-      no_answer: __('The task was closed without the answers.'),
-      no_share: __('The task was closed without handing out any task.'),
-      no_presentation: __('The task was closed but no presentation was sent to the client.'),
-      folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
-      team_missing: __('The team written in the block no longer exists.'),
-      team_refused: __('The folder could not be put in the team: a team holds projects only, put there by someone who may move them.'),
-    }[code] || __('The process stopped here.');
+    return stopReason(code, step?.reason_detail || '');
   },
 
   runLabel(run) {

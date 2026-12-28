@@ -27,7 +27,7 @@
 			{# The trial on a real folder (lot 3, 15/11): nothing is written or sent; the Agents really work. #}
 			<div class="flex flex-col gap-3 w-full text-start border-t border-line-dimmed pt-4" data-testid="process-sheet-trial">
 				<h4>{{ __('Try it on a folder') }}</h4>
-				<ul class="info"><li>{{ __('Nothing is written, given or sent: you see what would happen. Its Agents really work, which uses credits.') }}</li></ul>
+				<ul class="info"><li>{{ __('Nothing is written, given or sent: you see what would happen. Its Agents really work, on this folder and the applications they may read, which uses credits.') }}</li></ul>
 				<label class="sr-only" for="process-sheet-folder">{{ p__('label', 'Folder') }}</label>
 				<select id="process-sheet-folder" class="input input-sm" x-model="s.folderId">
 					<option value="">{{ __('Choose a folder') }}</option>
@@ -101,10 +101,40 @@
 							<span class="flex flex-col pt-0.5 min-w-0">
 								<span x-text="step.label"></span>
 								<span class="text-xs text-content-dimmed" x-show="step.kind || step.who" x-text="[step.kind, step.who].filter(Boolean).join(' · ')"></span>
+								{# An « Agent » step (28/12): the applications it may use and their state; another Agent in its place. #}
+								<template x-if="step.type === 'agent'">
+									<span class="flex flex-col gap-2 mt-1" x-data="{ get agent() { return s.checked?.steps?.[index]?.agent } }" data-testid="process-sheet-agent">
+										<template x-if="agent">
+											<span class="flex flex-col gap-1">
+												<template x-for="app in agent.apps" :key="app.toolkit">
+													<span class="flex flex-wrap gap-2 items-center text-xs"><span x-text="'{{ __('The Agent uses :app')|e('js') }}'.replace(':app', app.label)"></span><span class="badge" :class="s.appState(app.state).tone" x-text="s.appState(app.state).text"></span></span>
+												</template>
+												<template x-for="server in agent.servers" :key="server.name">
+													<span class="flex flex-wrap gap-2 items-center text-xs"><span x-text="'{{ __('The Agent uses :app')|e('js') }}'.replace(':app', server.name)"></span><span class="badge" :class="s.appState(server.state).tone" x-text="s.appState(server.state).text"></span></span>
+												</template>
+												<span class="text-xs text-content-dimmed" x-show="!agent.apps.length && !agent.servers.length">{{ __('No application: it works inside Portia only.') }}</span>
+											</span>
+										</template>
+										<button type="button" class="self-start button button-sm button-outline" x-show="s.checked && agent && s.choosing !== index" @click="s.choosing = index"><i class="ti ti-switch-horizontal"></i>{{ __('Choose another Agent') }}</button>
+										<template x-if="s.checked && (!agent || s.choosing === index)">
+											<select class="input input-sm" @change="s.chooseAgent(index, $event.target.value)" :aria-label="'{{ __('Agent of “:step”')|e('js') }}'.replace(':step', step.label)" data-testid="process-sheet-choose-agent">
+												<option value="">{{ __('Choose an Agent') }}</option>
+												<template x-for="one in [...s.checked.agents, ...s.checked.new_agents]" :key="one.name"><option :value="one.name" x-text="one.new ? '{{ __(':name (to make)')|e('js') }}'.replace(':name', one.name) : one.name" :selected="one.name === step.who"></option></template>
+											</select>
+										</template>
+									</span>
+								</template>
 								{# An « Action » step (08/12): the application and its action, set with menus. #}
 								<template x-if="step.type === 'action'">
 									<span class="flex flex-col gap-1 mt-1">
 										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action && s.actionName(step)].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
+										<template x-if="s.checked?.steps?.[index]?.state">
+											<span class="flex flex-wrap gap-2 items-center text-xs" x-data="{ get found() { return s.checked.steps[index] || {} } }" data-testid="process-sheet-action-state">
+												<span x-show="found.state === 'connected'" x-text="found.writes ? '{{ __('The process writes in it itself')|e('js') }}' : '{{ __('The process reads it itself')|e('js') }}'"></span>
+												<span class="badge" :class="s.appState(found.state).tone" x-text="s.appState(found.state).text"></span>
+												<span class="text-failure" x-show="found.message" x-text="found.message"></span>
+											</span>
+										</template>
 										<button type="button" class="self-start button button-sm button-outline" x-show="s.acting?.index !== index" @click="s.editAction(index)"><i class="ti ti-adjustments-horizontal"></i>{{ __('Set the action') }}</button>
 										<template x-if="s.acting?.index === index">
 											<span class="flex flex-col gap-2 p-3 mt-1 text-left rounded-lg border border-line-dimmed">
@@ -202,8 +232,46 @@
 					<hr>
 					<h4>{{ __('Made with it') }}</h4>
 					<ul class="flex flex-col gap-2 text-sm">
-						<template x-for="agent in s.sheet.new_agents" :key="agent.name">
-							<li class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span><span class="ms-auto text-xs text-content-dimmed" x-show="agent.run_budget" x-text="'{{ __(':count credits a run')|e('js') }}'.replace(':count', Number(agent.run_budget).toLocaleString())"></span></li>
+						<template x-for="(agent, place) in s.sheet.new_agents" :key="agent.name">
+							<li class="flex flex-col gap-2"><span class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span><span class="ms-auto text-xs text-content-dimmed" x-show="agent.run_budget" x-text="'{{ __(':count credits a run')|e('js') }}'.replace(':count', Number(agent.run_budget).toLocaleString())"></span></span>
+								{# What it may use, chosen before it is made (28/12). Only for whoever may make it. #}
+								<template x-if="s.checked?.may_make_agents && ((agent.connectors || []).length || s.addableApps(agent).length || s.checked.servers.length || agent.mcp?.accepts)">
+									<div class="flex flex-col gap-2 p-3 rounded-lg border border-line-dimmed" data-testid="process-sheet-new-agent">
+										<template x-for="toolkit in agent.connectors || []" :key="toolkit">
+											<div class="flex flex-col gap-2">
+												<div class="flex gap-2 items-center">
+													<x-avatar class="avatar-xs contain shrink-0" :src="s.appOf(toolkit).logo" icon="plug-connected"></x-avatar>
+													<span class="min-w-0 truncate grow" x-text="s.appOf(toolkit).label"></span>
+													<button type="button" class="button button-xs button-outline" @click="s.openActions(place, toolkit)" :aria-expanded="(s.openApp === place + '/' + toolkit).toString()">{{ __('Choose its actions') }}</button>
+													<button type="button" class="button button-xs button-outline" @click="s.removeApp(place, toolkit)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', s.appOf(toolkit).label)"><i class="ti ti-x"></i></button>
+												</div>
+												<template x-if="s.openApp === place + '/' + toolkit">
+													<div class="flex flex-col gap-2">
+														<p class="text-xs text-content-dimmed">{{ __('The actions it has at hand; it can still look for the others. None ticked: it chooses.') }}</p>
+														<div class="w-full h-12 loading" x-show="!s.actionsOf[toolkit]"></div>
+														<div class="grid overflow-y-auto gap-2 max-h-60 scrollbar">
+															<template x-for="action in s.actionsOf[toolkit] || []" :key="action.slug">
+																<label class="flex gap-2 items-start text-xs cursor-pointer">
+																	<input type="checkbox" class="checkbox" :checked="(agent.connector_actions?.[toolkit] || []).includes(action.slug)" @change="s.toggleAction(place, toolkit, action.slug, $event.target.checked)">
+																	<span class="min-w-0"><span class="line-clamp-2" x-text="action.description || action.slug"></span><span class="text-content-dimmed" x-text="action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}'"></span></span>
+																</label>
+															</template>
+														</div>
+													</div>
+												</template>
+											</div>
+										</template>
+										<select class="input input-sm" x-show="s.addableApps(agent).length" @change="s.addApp(place, $event.target.value); $event.target.value = ''" :aria-label="'{{ __('Give :name an application')|e('js') }}'.replace(':name', agent.name)" data-testid="process-sheet-add-app">
+											<option value="">{{ __('Give it an application') }}</option>
+											<template x-for="app in s.addableApps(agent)" :key="app.toolkit"><option :value="app.toolkit" x-text="app.connected ? app.label : '{{ __(':app (to connect)')|e('js') }}'.replace(':app', app.label)"></option></template>
+										</select>
+										<label class="flex gap-2 items-center text-xs cursor-pointer" x-show="s.checked.servers.length || agent.mcp?.accepts">
+											<input type="checkbox" class="checkbox" :checked="!!agent.mcp?.accepts" @change="s.setAgent(place, { mcp: { accepts: $event.target.checked } })">
+											<span>{{ __('It may use the MCP servers of whoever its step is for.') }}</span>
+										</label>
+									</div>
+								</template>
+							</li>
 						</template>
 						<li class="flex gap-2 items-center" x-show="s.sheet.savoir_faire"><i class="ti ti-book-2 text-content-dimmed"></i><span x-text="'{{ __('Savoir-faire :name')|e('js') }}'.replace(':name', s.sheet.savoir_faire?.name || '')"></span></li>
 					</ul>
@@ -216,6 +284,14 @@
 				</div>
 			</template>
 
+			<template x-if="s.checked && s.checked.steps.some((one) => one?.state || one?.agent?.apps?.length || one?.agent?.servers?.length)">
+				<div class="flex flex-col gap-2">
+					<ul class="info"><li>{{ __('Read here with your accounts. When the process runs, each step uses those of the person it is for, never yours in their place.') }}</li></ul>
+					<a class="self-start button button-sm button-outline" href="/app/settings/connections" target="_blank" data-testid="process-sheet-connect"
+						x-show="s.checked.steps.some((one) => [one, ...(one?.agent?.apps || []), ...(one?.agent?.servers || [])].some((app) => s.toConnect(app?.state)))"><i class="ti ti-plug-connected"></i>{{ __('Connect an application') }}</a>
+				</div>
+			</template>
+
 			<template x-if="s.sheet.notes.length">
 				<ul class="info">
 					<template x-for="note in s.sheet.notes" :key="note"><li x-text="note"></li></template>
@@ -223,13 +299,19 @@
 			</template>
 
 			<div class="flex flex-col gap-3">
-				<button type="button" class="w-full button" :processing="s.saving" @click="s.make()" data-testid="process-sheet-make">
+				<template x-if="s.checked?.problems?.length">
+					<ul class="flex flex-col gap-1 text-sm text-failure" role="alert" data-testid="process-sheet-problems">
+						<template x-for="problem in s.checked.problems" :key="problem"><li x-text="problem"></li></template>
+					</ul>
+				</template>
+				{% include "/snippets/chat/process-simulation.twig" %}
+				<button type="button" class="w-full button" :disabled="!!s.checked?.problems?.length" :processing="s.saving" @click="s.make()" data-testid="process-sheet-make">
 					{% include "/snippets/spinner.twig" %}
 					<span x-text="s.sheet.process_id ? '{{ p__('button', 'Save the changes')|e('js') }}' : '{{ p__('button', 'Make the process')|e('js') }}'"></span>
 				</button>
 				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
 				<button type="button" class="w-full button button-outline" @click="window.sidebar?.close()">{{ p__('sheet', 'Not now') }}</button>
-				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
+				<ul class="info"><li>{{ __('To change something else, ask it in the chat: the sheet follows.') }}</li></ul>
 			</div>
 		</div>
 	</template>

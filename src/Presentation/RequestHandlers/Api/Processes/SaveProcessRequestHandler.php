@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Processes;
 
+use AgentWork\Application\ProcessSheetCheck;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -23,6 +24,7 @@ final class SaveProcessRequestHandler extends ProcessesApi implements RequestHan
     public function __construct(
         private ProcessTemplates $templates,
         private \AgentWork\Application\AgentAudience $audience,
+        private ProcessSheetCheck $check,
     ) {
     }
 
@@ -36,6 +38,8 @@ final class SaveProcessRequestHandler extends ProcessesApi implements RequestHan
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $input = json_decode(json_encode($request->getParsedBody() ?? []), true);
+        // The same rule as the Chat's sheet (28/12): only the Agents open to this person.
+        $this->check->assertAgents($workspace, $user, (array) $input);
 
         $saved = $this->templates->save((string) $workspace->getId(), (string) $user->getId(), (array) $input);
 

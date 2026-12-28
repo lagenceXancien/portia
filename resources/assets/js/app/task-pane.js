@@ -209,6 +209,8 @@ export async function answerStep(task, action, extra = {}) {
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
         retry: __('The step has been retried.'),
+        give: __('Value noted. The step has been retried.'),
+        resume_from: __('The process went back to the earlier step.'),
         pass: __('Step skipped. The process goes on.'),
         client: __('Answer noted. The process goes on.'),
         present: __('Presentation recorded. The process goes on.'),
@@ -337,6 +339,8 @@ export function taskPaneView() {
         loading: false,
         busy: false,
         reason: '',
+        /** What a stopped action misses, written from its incident (28/12). */
+        missingValue: '',
         presentDate: '',
         reassignPerson: '',
         shareRows: [{ ...EMPTY_SHARE }, { ...EMPTY_SHARE }],
@@ -755,6 +759,7 @@ export function taskPaneView() {
                 return;
             }
             this.reason = '';
+            this.missingValue = '';
             this.presentDate = todayIso();
             this.reassignPerson = '';
             // Shown as answered at once (20/12): if the reload fails, the card no longer asks again.

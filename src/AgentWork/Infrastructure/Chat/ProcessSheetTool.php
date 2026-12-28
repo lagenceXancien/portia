@@ -9,6 +9,7 @@ use Ai\Domain\Embedding\VectorSearchContextInterface;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\{CallResponse, ToolInterface};
 use Billing\Domain\ValueObjects\CreditCount;
+use Presentation\Services\ProcessActionException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -52,6 +53,22 @@ final class ProcessSheetTool implements ToolInterface
                             'name' => ['type' => 'string'], 'role' => ['type' => 'string'], 'instructions' => ['type' => 'string'],
                             'run_budget' => ['type' => 'number',
                                 'description' => 'The most one run may spend, in credits, when the person gave it.'],
+                            'connectors' => [
+                                'type' => 'array',
+                                'items' => ['type' => 'string'],
+                                'description' => 'The codes of the applications its own job needs'
+                                    . ' (outlook, googledrive…), no other.',
+                            ],
+                            'connector_actions' => [
+                                'type' => 'object',
+                                'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                'description' => 'For an application, the few actions it needs most;'
+                                    . ' the others stay reachable by search.',
+                            ],
+                            'mcp' => [
+                                'type' => 'boolean',
+                                'description' => 'Whether it may use the servers of whoever launches it.',
+                            ],
                         ]]],
                         'savoir_faire' => ['type' => 'object', 'properties' => [
                             'name' => ['type' => 'string'], 'when' => ['type' => 'string'], 'steps' => ['type' => 'string'],
@@ -74,7 +91,10 @@ final class ProcessSheetTool implements ToolInterface
         if (!is_array($sheet) || $sheet === []) {
             $apps = $this->actions === null ? [] : array_column($this->actions->apps($workspace, $user), 'label');
 
-            return new CallResponse(ProcessSheet::guide($agents, $apps), new CreditCount(0));
+            return new CallResponse(
+                ProcessSheet::guide($agents, $apps, $this->limit($workspace, $user)),
+                new CreditCount(0),
+            );
         }
         $read = ProcessSheet::sheet($sheet, $agents);
         // An Action block checked against what this person connected (08/12): a wrong name comes back with the right ones.
@@ -85,11 +105,20 @@ final class ProcessSheetTool implements ToolInterface
 
         $next = $status !== 'prepared' ? [] : [
             'next' => 'The person reads the whole sheet beside the chat. Answer in one or two sentences: '
-                . 'what you chose for them, and what is left for them to decide. Never list its content again.',
+                . 'what you chose for them, and what is left for them to decide. Never list its content again.'
+                . ($read['new_agents'] === [] ? '' : rtrim(' ' . $this->limit($workspace, $user))),
         ];
 
         return new CallResponse((string) json_encode(['status' => $status, 'sheet' => $read] + $next,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
+    }
+
+    /** Told to the model before it proposes an Agent this person could not make (28/12). */
+    private function limit(WorkspaceEntity $workspace, UserEntity $user): string
+    {
+        return $this->sheets->mayMakeAgents($workspace, $user) ? '' : 'This person cannot make an Agent here: give the '
+            . 'Agent steps to Agents of the list. When none fits, say so: they choose another one beside the chat, or '
+            . 'ask the owner of the workspace to make it.';
     }
 
     /** @return list<string> what is wrong in the Action blocks, with the names that would be right */
@@ -99,6 +128,12 @@ final class ProcessSheetTool implements ToolInterface
         foreach ($steps as $step) {
             if (($step['type'] ?? '') !== 'action') {
                 continue;
+            }
+            foreach ((array) ($step['unknown'] ?? []) as $field => $names) {
+                foreach ($names as $name) {
+                    $stop = new ProcessActionException('unknown', ['field' => (string) $field, 'name' => $name]);
+                    $wrong[] = $step['label'] . ' : ' . $stop->getMessage();
+                }
             }
             try {
                 $found = $this->actions->find(['app' => (string) ($step['tool']['app'] ?? ''), 'action' => (string) ($step['tool']['action'] ?? '')], $workspace, $user);

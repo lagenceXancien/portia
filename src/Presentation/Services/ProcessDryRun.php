@@ -136,7 +136,14 @@ final class ProcessDryRun
             $lines[] = $line;
         }
 
-        return ['id' => (string) $record['id'], 'name' => $record['payload']['name'], 'folder' => $record['payload']['folder'], 'running' => $running, 'lines' => $lines];
+        return [
+            'id' => (string) $record['id'],
+            'name' => $record['payload']['name'],
+            'folder' => $record['payload']['folder'],
+            'folder_id' => $record['payload']['folder_id'],
+            'running' => $running,
+            'lines' => $lines,
+        ];
     }
 
     private function who(mixed $who, array $positions): string

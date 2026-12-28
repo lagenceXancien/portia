@@ -1529,7 +1529,10 @@ final class ProcessesTest extends TestCase
             self::assertStringNotContainsString('launch', $missing->getMessage());
         }
         $run = $runs->fill($run, 'budget', $owner, ['budget validé' => 'yes']);
-        self::assertSame([['label' => 'Budget validé', 'type' => 'yesno', 'value' => 'yes']], $run['payload']['answers']);
+        // The block that gave it stays on the answer (28/12), not on what the screen reads.
+        $answer = ['label' => 'Budget validé', 'type' => 'yesno', 'value' => 'yes'];
+        self::assertSame([$answer + ['by' => 'budget']], $run['payload']['answers']);
+        self::assertSame([$answer], $runs->view($run)['answers']);
         self::assertSame('active', $run['payload']['steps']['go']['status']);
 
         $this->expectException(ValidationException::class);
@@ -1569,7 +1572,7 @@ final class ProcessesTest extends TestCase
         ]);
         $run = $runs->launch($process['id'], $folder, $owner);
 
-        self::assertSame([$status + ['value' => 'Perdu']], $run['payload']['answers']);
+        self::assertSame([$status + ['value' => 'Perdu', 'by' => 'qualify']], $run['payload']['answers']);
         self::assertSame('active', $run['payload']['steps']['lost']['status']);
         self::assertArrayNotHasKey('won', $run['payload']['steps']);
 

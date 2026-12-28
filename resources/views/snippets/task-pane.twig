@@ -622,6 +622,22 @@
 						<i class="ti ti-alert-triangle"></i>{{ __('Process incident') }}
 					</span>
 					<p class="text-sm break-words" x-show="incident().detail || task?.description" x-text="incident().detail || task?.description"></p>
+					{# An action stopped for a value (28/12): written here, or read again from the step that gives it. #}
+					<template x-if="incident().blocked && incident().stop?.name">
+						<form class="flex flex-wrap gap-2 items-end" @submit.prevent="answer('give', { value: missingValue.trim() })" data-testid="task-pane-incident-give">
+							<label class="flex flex-col gap-1 grow min-w-44">
+								<span class="self-start text-xs text-content-dimmed" x-text="incident().stop.name"></span>
+								<input type="text" class="input input-sm bg-main" x-model="missingValue" maxlength="8000" :disabled="busy">
+							</label>
+							<button type="submit" class="button button-sm" :disabled="busy || !missingValue.trim()">{{ p__('button', 'Use this value') }}</button>
+						</form>
+					</template>
+					<template x-if="incident().blocked && incident().stop?.from">
+						<div class="flex flex-wrap gap-2 items-center">
+							<p class="text-xs text-content-dimmed grow" x-text="`{{ __('Done again: :steps.')|e('js') }}`.replace(':steps', (incident().stop.redo || []).join(', '))"></p>
+							<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="answer('resume_from')" data-testid="task-pane-incident-resume" x-text="`{{ __('Go back to “:step”')|e('js') }}`.replace(':step', incident().stop.step)"></button>
+						</div>
+					</template>
 					<template x-if="incident().blocked">
 						<div class="flex flex-wrap gap-2">
 							<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('retry')" data-testid="task-pane-incident-retry">

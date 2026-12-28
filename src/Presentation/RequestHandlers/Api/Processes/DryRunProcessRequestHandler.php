@@ -46,10 +46,15 @@ final class DryRunProcessRequestHandler extends ProcessesApi implements RequestH
         $trialId = $request->getAttribute('trialId');
         if (is_string($trialId) && $trialId !== '') {
             try {
-                return new JsonResponse($this->trials->read($trialId, $workspace, $user));
+                $trial = $this->trials->read($trialId, $workspace, $user);
+                $folder = $this->folders->ofId(new Id($trial['folder_id']));
             } catch (\Throwable) {
                 throw new HttpException(statusCode: StatusCode::NOT_FOUND);
             }
+            // Read again at each look (28/12): what the Agents found in a project closed since is no longer shown.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_READ, $request, $folder);
+
+            return new JsonResponse($trial);
         }
         $body = (array) $request->getParsedBody();
         $folder = $this->folders->ofId(new Id((string) ($body['folder_id'] ?? '')));

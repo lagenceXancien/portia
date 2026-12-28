@@ -3,6 +3,7 @@ import { __, p__ } from '../base/translate.js';
 import sidebar from '../base/sidebar.js';
 import { opensAlone } from './chat-sheets.js';
 import { resizablePanel } from '../base/panel-resize.js';
+import { processSimulation } from './process-simulation.js';
 
 /**
  * A process set up by talking (lot 1 of « Workflows Portia : une seule expérience », 15/11). The chat writes the
@@ -50,9 +51,47 @@ export function actionTag(tag, { app, action, values, approve }) {
     return `[${[kept[0], ...added, ...kept.slice(1)].join(' ; ')}]`;
 }
 
+/** An « Agent » tag given to another Agent (28/12); all the rest of it stays. */
+export function agentTag(tag, name) {
+    const parts = tag.trim().replace(/^\[/, '').replace(/\]$/, '').split(/;(?![^«]*»)/).map((part) => part.trim()).filter(Boolean);
+    const kept = parts.filter((part, index) => index === 0 || plainKey(part.split(':')[0]) !== 'agent');
+    return `[${[kept[0], `${p__('process-tag', 'agent')} : ${name}`, ...kept.slice(1)].join(' ; ')}]`;
+}
+
+/** The sheet with the tag of one step written again: that one, even when another step has the very same tag. */
+export function withStep(sheet, index, values) {
+    const { tag } = sheet.steps[index];
+    let at = sheet.text.indexOf(tag);
+    for (const one of sheet.steps.slice(0, index)) if (one.tag === tag) at = sheet.text.indexOf(tag, at + tag.length);
+    return { ...sheet, text: at < 0 ? sheet.text : sheet.text.slice(0, at) + values.tag + sheet.text.slice(at + tag.length),
+        steps: sheet.steps.map((one, place) => place === index ? { ...one, ...values } : one) };
+}
+
+/** Everything a sheet asks for (28/12): its text alone told two different sheets the same. */
+const contentOf = (sheet) => JSON.stringify([sheet?.text, sheet?.process_id || null, sheet?.new_agents || [], sheet?.savoir_faire || null]);
+
+/** The changes made in the pane, kept while the tab lives: a reload, or a detour to connect an application, loses none. */
+const EDITS = 'avatawork:process-sheets';
+const readEdits = () => { try { return JSON.parse(sessionStorage.getItem(EDITS) || '[]'); } catch (_) { return []; } };
+const keepEdit = (source, sheet) => {
+    const others = readEdits().filter(([key]) => key !== source);
+    try { sessionStorage.setItem(EDITS, JSON.stringify(sheet ? [...others.slice(-9), [source, sheet]] : others)); } catch (_) { /* no storage: the pane works without it */ }
+};
+
+/** The state of an application, as the pane says it (28/12). */
+const appStates = () => ({
+    connected: { text: p__('app', 'Connected'), tone: 'badge-success' },
+    to_connect: { text: p__('app', 'To connect'), tone: 'badge-alert' },
+    expired: { text: p__('app', 'To sign in again'), tone: 'badge-alert' },
+    refused: { text: p__('app', 'You refused this action'), tone: 'badge-failure' },
+    plan: { text: p__('app', 'Not open to this workspace'), tone: 'badge-failure' },
+    unknown: { text: p__('app', 'Unknown action'), tone: 'badge-failure' },
+});
+
 /** The right pane: the sheet whole, then « Make the process », which makes its Agents and method with it. */
 export function processSheetPane() {
     return {
+        ...processSimulation(contentOf),
         sheet: null,
         saving: false,
         made: null,
@@ -68,6 +107,73 @@ export function processSheetPane() {
         acting: null,
         // The actions' names in the reader's language, by « app/action » (08/12), for the steps' line.
         names: {},
+        // What the server says of this sheet for this person (28/12): who acts, with which application, what stops it.
+        checked: null,
+        checking: 0,
+        // The sheet as the chat wrote it, whatever is changed here.
+        source: '',
+        // The step whose Agent is being chosen, and the new Agent whose actions are, with « its name/application ».
+        choosing: null,
+        actionsOf: {},
+        openApp: '',
+
+        appState(state) { return appStates()[state] || { text: '', tone: '' }; },
+        toConnect(state) { return ['to_connect', 'expired'].includes(state); },
+        async check() {
+            const asking = ++this.checking;
+            const asked = contentOf(this.sheet);
+            try {
+                const data = (await api.post('/missions/process-sheet/check', { sheet: this.sheet })).data;
+                if (asking !== this.checking || asked !== contentOf(this.sheet)) return;
+                this.checked = data;
+                // Read again by the server: its steps, its notes, and the Agents still to make.
+                if (data.sheet) this.sheet = data.sheet;
+            } catch (_) { if (asking === this.checking) this.checked = null; }
+        },
+        // A change made here: kept, no longer the one already made, and checked again.
+        change(sheet) {
+            this.sheet = sheet;
+            this.made = null;
+            this.error = '';
+            keepEdit(this.source, sheet);
+            return this.check();
+        },
+        chooseAgent(index, name) {
+            const step = this.sheet.steps[index];
+            this.choosing = null;
+            if (!name || name === step.who) return;
+            const sheet = withStep(this.sheet, index, { who: name, tag: agentTag(step.tag, name) });
+            const named = sheet.steps.filter((one) => one.type === 'agent').map((one) => plainKey(one.who));
+            // An Agent no step asks for any more is not made.
+            return this.change({ ...sheet, new_agents: sheet.new_agents.filter((agent) => named.includes(plainKey(agent.name))) });
+        },
+        setAgent(index, values) {
+            return this.change({ ...this.sheet, new_agents: this.sheet.new_agents.map((agent, at) => at === index ? { ...agent, ...values } : agent) });
+        },
+        appOf(toolkit) {
+            return (this.checked?.apps || []).find((app) => app.toolkit === toolkit) || { toolkit, label: toolkit, logo: null, connected: false };
+        },
+        addableApps(agent) { return (this.checked?.apps || []).filter((app) => !(agent.connectors || []).includes(app.toolkit)); },
+        addApp(index, toolkit) {
+            if (toolkit) return this.setAgent(index, { connectors: [...(this.sheet.new_agents[index].connectors || []), toolkit] });
+        },
+        removeApp(index, toolkit) {
+            const { [toolkit]: gone, ...actions } = this.sheet.new_agents[index].connector_actions || {};
+            return this.setAgent(index, { connectors: this.sheet.new_agents[index].connectors.filter((one) => one !== toolkit), connector_actions: actions });
+        },
+        async openActions(index, toolkit) {
+            const key = `${index}/${toolkit}`;
+            this.openApp = this.openApp === key ? '' : key;
+            if (!this.openApp || this.actionsOf[toolkit]) return;
+            try { this.actionsOf[toolkit] = (await api.get('/missions/owned-agents', { toolkit })).data.data || []; } catch (_) { this.actionsOf[toolkit] = []; }
+        },
+        // None ticked: all are offered, as on the Agent's own sheet.
+        toggleAction(index, toolkit, slug, on) {
+            const all = this.sheet.new_agents[index].connector_actions || {};
+            const chosen = on ? [...(all[toolkit] || []), slug] : (all[toolkit] || []).filter((one) => one !== slug);
+            const { [toolkit]: before, ...others } = all;
+            return this.setAgent(index, { connector_actions: chosen.length ? { ...others, [toolkit]: chosen } : others });
+        },
 
         actionName(step) {
             const tool = step.tool || {};
@@ -172,11 +278,10 @@ export function processSheetPane() {
             if (missing.length) { acting.error = __('Fill in: :fields', { ':fields': missing.map((field) => field.label || field.name).join(', ') }); return; }
             const values = Object.fromEntries(Object.entries(acting.values).filter(([name]) => acting.fields.some((field) => field.name === name)));
             const tag = actionTag(step.tag, { app: acting.app, action: acting.action, values, approve: acting.approve });
-            this.sheet = { ...this.sheet, text: this.sheet.text.replace(step.tag, tag),
-                steps: this.sheet.steps.map((one, index) => index === acting.index ? { ...one, tag, tool: { app: acting.app, action: acting.action, label: acting.label }, with: values, approve: acting.approve } : one) };
             if (acting.label) this.names[`${acting.app}/${acting.action}`] = acting.label;
-            this.made = null;
             this.acting = null;
+            return this.change(withStep(this.sheet, acting.index,
+                { tag, tool: { app: acting.app, action: acting.action, label: acting.label }, with: values, approve: acting.approve }));
         },
 
         // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered on the Chat's home. Not named
@@ -206,6 +311,10 @@ export function processSheetPane() {
         // The panel reopens the last pane it showed: this one has nothing until the chat writes a sheet.
         init() {
             if (sidebar.isOpen('process-sheet') && !this.sheet) sidebar.close();
+            // Back from connecting an application in another tab: its state is read again.
+            window.addEventListener('focus', () => {
+                if (this.sheet && !this.made && !this.saving && sidebar.isOpen('process-sheet')) this.check();
+            });
         },
         offer(sheet, key) {
             if (this.offered.has(key)) return;
@@ -219,11 +328,18 @@ export function processSheetPane() {
                 resizablePanel({ handle: document.getElementById('sidebar-resizer'), property: '--sidebar-width', key: 'avatawork:agent-sheet:width',
                     min: 360, free: 560, initial: 440, active: () => sidebar.isOpen('process-sheet') });
             }
-            // A newer version of the same sheet starts over; the one already made stays made.
-            if (this.sheet?.text !== sheet?.text) { this.made = null; this.trial = null; this.recall(sheet); }
-            this.sheet = sheet;
+            // A newer version of the same sheet starts over, with what was changed in it here; the one already made stays made.
+            const source = contentOf(sheet);
+            if (this.source !== source) {
+                this.source = source;
+                this.sheet = readEdits().find(([key]) => key === source)?.[1] || sheet;
+                Object.assign(this, { made: null, trial: null, checked: null, acting: null, choosing: null, openApp: '' });
+                this.forgetTrial();
+                // Made already, its Agents are no longer to make: asked before the check, which would leave them out.
+                this.recall(this.sheet).then(() => { if (!this.made) this.check(); });
+            } else if (!this.made) this.check();
             this.error = '';
-            this.nameActions(sheet);
+            this.nameActions(this.sheet);
             sidebar.open('process-sheet');
             return true;
         },
@@ -231,7 +347,7 @@ export function processSheetPane() {
         async recall(sheet) {
             try {
                 const made = (await api.post('/missions/process-sheet/made', { sheet })).data.made || null;
-                if (made && this.sheet?.text === sheet?.text && !this.made) { this.made = made; this.loadFolders(); }
+                if (made && contentOf(this.sheet) === contentOf(sheet) && !this.made) { this.made = made; this.loadFolders(); }
             } catch (_) { /* the sheet stays to make; making it again gives the same process */ }
         },
         async make() {
@@ -239,12 +355,14 @@ export function processSheetPane() {
             this.saving = true;
             this.error = '';
             try {
-                const data = (await api.post('/missions/process-sheet', { sheet: this.sheet },
-                    { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
+                // Sent twice (a double click, a second tab), the server answers with what the first one made.
+                const data = (await api.post('/missions/process-sheet', { sheet: this.sheet })).data;
                 this.made = data.made || null;
                 if (this.made) this.loadFolders();
             } catch (error) {
                 this.error = error?.response?.data?.message || __('The process could not be made. Try again.');
+                // A right or an application may have changed since the sheet was opened: nothing typed here is lost.
+                this.check();
             } finally {
                 this.saving = false;
             }

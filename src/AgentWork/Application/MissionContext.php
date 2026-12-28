@@ -176,11 +176,20 @@ final class MissionContext
     /** The connections of the workspace this work goes without: the Agent says so only when it needs one. */
     public static function missingConnections(array $configuration): string
     {
-        $missing = array_column($configuration['mcp_left_out'] ?? [], 'name');
+        $missing = self::leftOut($configuration);
 
         return $missing === [] ? '' : 'Connexions indisponibles pour ce travail : « ' . implode(' », « ', $missing)
-            . ' » (à reconnecter dans Espace › Connexions MCP). '
+            . ' » (à reconnecter dans Réglages › Connexions). '
             . 'Si la demande en a besoin, dis-le à la personne ; sinon, n’en parle pas.';
+    }
+
+    /** @return list<string> the applications and servers of this Agent that its work goes without */
+    public static function leftOut(array $configuration): array
+    {
+        return [
+            ...($configuration['apps_left_out'] ?? []),
+            ...array_column($configuration['mcp_left_out'] ?? [], 'name'),
+        ];
     }
 
     private static function now(array $mission): string

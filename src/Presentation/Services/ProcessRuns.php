@@ -108,7 +108,8 @@ class ProcessRuns
         $payload = [
             'process_id' => $processId, 'name' => $process['name'], 'folder_id' => (string) $folder->getId(),
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
-            'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
+            'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [],
+            'started_at' => ProcessClock::now(),
             'phases' => (array) ($process['phases'] ?? []),
             'working_days' => ($process['working_days'] ?? false) === true,
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
@@ -169,7 +170,12 @@ class ProcessRuns
             throw new ValidationException(__('This process does not start at a call address. Say it in the Chat first.'), 'id');
         }
         $token = 'awp_' . bin2hex(random_bytes(24));
-        $payload = ['process_id' => $processId, 'token_hash' => hash('sha256', $token), 'hint' => substr($token, -4), 'created_at' => time()];
+        $payload = [
+            'process_id' => $processId,
+            'token_hash' => hash('sha256', $token),
+            'hint' => substr($token, -4),
+            'created_at' => ProcessClock::now(),
+        ];
         $key = 'process-call:' . $processId;
         $record = $this->store->byKey(self::CALL_KIND, $workspaceId, $key);
         if ($record === null) {
@@ -206,10 +212,10 @@ class ProcessRuns
             throw new \AgentWork\Domain\MissionException('process_not_called', 409);
         }
         // ponytail: one call every 5 s per process; a quota by plan if real forms need more.
-        if (time() - (int) ($call['payload']['last_called_at'] ?? 0) < 5) {
+        if (ProcessClock::now() - (int) ($call['payload']['last_called_at'] ?? 0) < 5) {
             throw new \AgentWork\Domain\MissionException('process_rate_limited', 429);
         }
-        $call['payload']['last_called_at'] = time();
+        $call['payload']['last_called_at'] = ProcessClock::now();
         $this->store->save($call);
         $folder = $this->folderAt((string) $row['workspace_id'], (string) ($starts['on'] ?? ''));
         $launcher = $this->author($row) ?? $folder?->getOwner();
@@ -257,9 +263,9 @@ class ProcessRuns
     public function startScheduled(array $record): void
     {
         $starts = (array) ($record['payload']['starts'] ?? []);
-        $next = ProcessTemplates::nextLaunch($starts, time());
+        $next = ProcessTemplates::nextLaunch($starts, ProcessClock::now());
         $record['status'] = $next === null ? 'done' : 'pending';
-        $record['next_at'] = $next ?? time();
+        $record['next_at'] = $next ?? ProcessClock::now();
         $this->store->save($record);
         $folder = $this->folderAt($record['workspace_id'], (string) ($starts['on'] ?? ''));
         $launcher = $folder?->getOwner() ?? $folder?->getWorkspace()->getOwner();
@@ -554,7 +560,7 @@ class ProcessRuns
         }
         $run = $this->postThreadHandoff($run, $taskFolder, $launcher, $was, $initialLaunch, $newlyCompleted);
         $run = $this->showAgents($run);
-        $run['next_at'] = time() + 60;
+        $run['next_at'] = ProcessClock::now() + 60;
         $run = $this->store->save($run);
 
         return $was !== 'done' && $run['status'] === 'done' ? $this->follow($run, $folder, $launcher) : $run;
@@ -1426,7 +1432,8 @@ class ProcessRuns
         foreach ($questions as $question) {
             // « Non », « oui », a choice in other case: read as the address reads them (recette 11/12).
             $value = WebhookAnswerMapper::normalizeForQuestion($question, $given[self::labelKey((string) $question['label'])] ?? '');
-            $value = mb_substr($value, 0, 500);
+            $shown = ProcessValues::kept($value);
+            $value = $shown['value'];
             $wrong = match ($question['type']) {
                 'yesno' => !in_array($value, ['yes', 'no'], true),
                 // One of its choices (11/11), as written.
@@ -1442,7 +1449,7 @@ class ProcessRuns
                     : strtr($text, [':label' => $question['label']]);
                 throw new ValidationException($message, 'answers');
             }
-            $kept[] = $question + ['value' => $value];
+            $kept[] = $question + $shown;
         }
 
         return $kept;
@@ -1522,7 +1529,10 @@ class ProcessRuns
             return $run;
         }
         try {
-            $answers = array_column((array) ($run['payload']['answers'] ?? []), 'value', 'label');
+            $answers = array_column(array_map(
+                static fn (array $answer): array => ['value' => $answer['whole'] ?? $answer['value']] + $answer,
+                (array) ($run['payload']['answers'] ?? []),
+            ), 'value', 'label');
             // It follows in the same conversation (lot 11.4 of « Projets »).
             $next = $this->launch($then, $folder, $launcher, $chain, $answers, conversationId: (string) ($run['payload']['conversation_id'] ?? ''));
             $run['payload']['followed_by'] = $next['id'];
@@ -1549,7 +1559,9 @@ class ProcessRuns
         $task = $this->waitingTask($run, $nodeId, 'approval', $user);
         $userId = (string) $user->getId();
         $metadata = (array) $task->getMetadata();
-        $task->setMetadata(($sent === null ? [] : ['process_mail_sent' => $sent + ['at' => time()]]) + $metadata
+        $task->setMetadata(($sent === null ? [] : [
+            'process_mail_sent' => $sent + ['at' => ProcessClock::now()],
+        ]) + $metadata
             + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
         $this->tasks->flush();
@@ -1681,8 +1693,7 @@ class ProcessRuns
     {
         $task = $this->waitingTask($run, $nodeId, 'share', $user);
         $offered = array_column((array) ((array) $task->getMetadata())['process_candidates'], 'id');
-        $given = [];
-        $days = [];
+        $given = $days = [];
         foreach (array_slice($rows, 0, 12) as $row) {
             $title = mb_substr(trim((string) ($row['title'] ?? '')), 0, 120);
             $personId = (string) ($row['person'] ?? '');
@@ -1744,6 +1755,7 @@ class ProcessRuns
                     : ['from' => $first] + $edge;
             }
         }
+        $signed = ['by' => self::nameOf($user), 'at' => ProcessClock::now()];
         foreach ($checked['nodes'] as $node) {
             if (in_array($node['type'], ['start', 'end'], true)) {
                 continue;
@@ -1752,7 +1764,7 @@ class ProcessRuns
                 $node['config']['due_on'] = $days[$node['id']];
             }
             $node['id'] = $name((string) $node['id']);
-            $node['added'] = ['by' => self::nameOf($user), 'at' => time()];
+            $node['added'] = $signed;
             if ($phase !== '') {
                 $node['config']['phase'] = $phase;
             }
@@ -1764,7 +1776,7 @@ class ProcessRuns
                 $run['payload']['edges'][] = ['from' => $first, 'to' => $name('t' . $index), 'port' => 'next'];
             }
         }
-        $run['payload']['steps'][$nodeId]['shared'] = ['by' => self::nameOf($user), 'at' => time(), 'count' => count($given)];
+        $run['payload']['steps'][$nodeId]['shared'] = $signed + ['count' => count($given)];
         $task->setStatus(WorkFolderTaskStatus::DONE);
         $this->tasks->flush();
         $this->missionEvents?->taskCompleted($task);
@@ -1800,7 +1812,9 @@ class ProcessRuns
         }
         $run['payload']['steps'][$nodeId]['answer'] = [
             'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
-            'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
+            'by' => trim(
+                $person->getFirstName()->value . ' ' . $person->getLastName()->value,
+            ), 'at' => ProcessClock::now(),
         ];
         $step = $run['payload']['steps'][$nodeId];
         $cleanNote = trim($note);
@@ -1836,7 +1850,7 @@ class ProcessRuns
             throw new ValidationException(__('Enter a valid presentation date.'), 'date');
         }
         // One day of margin: it may already be tomorrow where the person is.
-        if ($day > date('Y-m-d', time() + 86400)) {
+        if ($day > date('Y-m-d', ProcessClock::now() + 86400)) {
             throw new ValidationException(__('This meeting is still to come: the step waits until it has been held.'), 'date');
         }
         $presented = [
@@ -1844,7 +1858,7 @@ class ProcessRuns
             'date' => $day,
             'note' => mb_substr(trim($note), 0, 1000),
             'by' => self::nameOf($person),
-            'at' => time(),
+            'at' => ProcessClock::now(),
         ];
         $metadata = (array) $task->getMetadata();
         $task->setMetadata($metadata + ['process_presented' => $presented, 'process_by' => (string) $person->getId()])
@@ -1882,11 +1896,13 @@ class ProcessRuns
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
         $givenAnswers = self::answered((array) $node['config']['questions'], $values, true, true);
-        $run['payload']['answers'] = self::merged(
+        $run['payload']['answers'] = ProcessValues::merged(
             (array) ($run['payload']['answers'] ?? []),
             $givenAnswers,
+            $nodeId,
+            ProcessValues::scope($node),
         );
-        $run['payload']['steps'][$nodeId]['filled'] = ['by' => self::nameOf($person), 'at' => time()];
+        $run['payload']['steps'][$nodeId]['filled'] = ['by' => self::nameOf($person), 'at' => ProcessClock::now()];
         $answerLines = array_values(array_filter(array_map(
             static fn (array $a): string => trim((string) ($a['value'] ?? '')) !== ''
                 ? trim((string) ($a['label'] ?? '')) . ' : ' . trim((string) ($a['value'] ?? ''))
@@ -1902,17 +1918,6 @@ class ProcessRuns
         return $run;
     }
 
-    /** Answers given again replace those before them, whatever their case. */
-    private static function merged(array $answers, array $given): array
-    {
-        $labels = array_map('mb_strtolower', array_column($given, 'label'));
-
-        return [...array_values(array_filter(
-            $answers,
-            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
-        )), ...$given];
-    }
-
     /** An optional step skipped by hand (08/11): its tasks closed, the process goes on. */
     public function skip(array $run, string $nodeId, UserEntity $person): array
     {
@@ -1923,7 +1928,7 @@ class ProcessRuns
         ) {
             throw new ValidationException(__('This step can no longer be skipped.'), 'node');
         }
-        $run['payload']['steps'][$nodeId]['skipped'] = ['by' => self::nameOf($person), 'at' => time()];
+        $run['payload']['steps'][$nodeId]['skipped'] = ['by' => self::nameOf($person), 'at' => ProcessClock::now()];
         $stepLabel = self::filledNodeLabel($run, $nodeId);
         if ($stepLabel !== '') {
             $this->recordTimeline($run, $this->steps->localized($person, static fn (): string => __(
@@ -1949,7 +1954,7 @@ class ProcessRuns
         }
         [$folder, $taskFolder, $launcher] = $this->context($run);
         $run['status'] = 'active';
-        $by = ['by' => self::nameOf($person), 'at' => time()];
+        $by = ['by' => self::nameOf($person), 'at' => ProcessClock::now()];
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $retry ? 'retried' : 'passed'] + $by;
         if (!empty($step['access_task_id'])) {
             $this->closeTasks([(string) $step['access_task_id']], WorkFolderTaskStatus::DONE);
@@ -1981,6 +1986,73 @@ class ProcessRuns
         }
 
         return $this->advance($run);
+    }
+
+    /**
+     * A stopped action (28/12) goes back to the step its missing value comes from; the steps between the two are done
+     * again on the way. The stopped one is set aside until then.
+     */
+    public function resumeFrom(array $run, string $nodeId, UserEntity $person): array
+    {
+        $step = $this->stoppedAction($run, $nodeId);
+        $from = (string) ($step['stop']['from'] ?? '');
+        if (!isset($run['payload']['steps'][$from])) {
+            throw new ValidationException(__('No earlier step gives this value. Fill it in, or try again.'), 'node');
+        }
+        if (in_array('active', array_column($run['payload']['steps'], 'status'), true)) {
+            throw new ValidationException(__('Other steps are still under way. Wait for them to end.'), 'node');
+        }
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        $run['status'] = 'active';
+        $run['payload']['history'][] = [
+            'node' => $nodeId, 'port' => 'resumed', 'from' => $from,
+            'by' => self::nameOf($person), 'at' => ProcessClock::now(),
+        ];
+        $run['payload']['steps'][$nodeId] = [
+            'status' => 'skipped',
+            'ended_at' => ProcessClock::now(),
+            'count' => (int) ($step['count'] ?? 1),
+        ];
+        $this->closeTasks((array) ($step['incident_task_ids'] ?? []), WorkFolderTaskStatus::DONE);
+
+        return $this->advance($this->activate($run, $from, $folder, $taskFolder, $launcher));
+    }
+
+    /** The missing value of a stopped action, written by a person (28/12), then the action tried again. */
+    public function giveValue(array $run, string $nodeId, UserEntity $person, string $value): array
+    {
+        $step = $this->stoppedAction($run, $nodeId);
+        $name = (string) ($step['stop']['name'] ?? '');
+        if ($name === '') {
+            throw new ValidationException(__('Correct this field in the process, then launch it again.'), 'node');
+        }
+        $answers = (array) ($run['payload']['answers'] ?? []);
+        $question = ['label' => $name, 'type' => 'text'];
+        foreach ($answers as $answer) {
+            if (ProcessTags::key((string) $answer['label']) === ProcessTags::key($name)) {
+                $question = array_intersect_key($answer, ['label' => 1, 'type' => 1, 'options' => 1]);
+            }
+        }
+        $given = self::answered([$question], [$question['label'] => $value], true, true);
+        $scope = ProcessValues::scope($run['payload']['nodes'][$nodeId]);
+        $run['payload']['answers'] = ProcessValues::merged($answers, $given, '', $scope);
+        $run['payload']['history'][] = [
+            'node' => $nodeId, 'port' => 'given', 'name' => $name,
+            'by' => self::nameOf($person), 'at' => ProcessClock::now(),
+        ];
+
+        return $this->unblock($run, $nodeId, $person, true);
+    }
+
+    /** @return array<string,mixed> the step of an action stopped for one of its values */
+    private function stoppedAction(array $run, string $nodeId): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if ($run['status'] !== 'blocked' || ($step['status'] ?? '') !== 'blocked' || !isset($step['stop'])) {
+            throw new ValidationException(__('This step is no longer stopped.'), 'node');
+        }
+
+        return $step;
     }
 
     /**
@@ -2040,7 +2112,7 @@ class ProcessRuns
             $run['payload']['steps'][$nodeId]['missing_access'] = $remaining;
         }
         $run['payload']['history'][] = [
-            'node' => $nodeId, 'port' => 'access_granted', 'by' => self::nameOf($actor), 'at' => time(),
+            'node' => $nodeId, 'port' => 'access_granted', 'by' => self::nameOf($actor), 'at' => ProcessClock::now(),
         ];
         if ($step['status'] === 'blocked') {
             $run = $this->refreshActiveCandidates($run, $taskFolder, $launcher, $grantedIds);
@@ -2179,7 +2251,8 @@ class ProcessRuns
         }
         unset($run['payload']['steps'][$nodeId]['missing_access'], $run['payload']['steps'][$nodeId]['access_task_id']);
         $run['payload']['history'][] = [
-            'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($person), 'by' => self::nameOf($actor), 'at' => time(),
+            'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($person),
+            'by' => self::nameOf($actor), 'at' => ProcessClock::now(),
         ];
         $stepLabel = self::filledNodeLabel($run, $nodeId);
         if ($stepLabel !== '') {
@@ -2266,7 +2339,7 @@ class ProcessRuns
         }
         $nodeId = 'added-' . bin2hex(random_bytes(4));
         $node['id'] = $nodeId;
-        $node['added'] = ['by' => self::nameOf($person), 'at' => time()];
+        $node['added'] = ['by' => self::nameOf($person), 'at' => ProcessClock::now()];
         $run['payload']['nodes'][$nodeId] = $node;
         foreach ($run['payload']['edges'] as $index => $edge) {
             if ($edge['to'] === $beforeId) {
@@ -2430,7 +2503,7 @@ class ProcessRuns
                     continue;
                 }
                 $run['payload']['steps'][$nodeId]['status'] = 'stopped';
-                $run['payload']['steps'][$nodeId]['ended_at'] = time();
+                $run['payload']['steps'][$nodeId]['ended_at'] = ProcessClock::now();
                 $toClose = (array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null]));
                 if (!empty($step['access_task_id'])) {
                     $toClose[] = (string) $step['access_task_id'];
@@ -2525,7 +2598,7 @@ class ProcessRuns
         $paused = [];
         foreach ($this->liveUnder($folder) as $run) {
             try {
-                $run['payload']['paused'] = ['at' => time(), 'by' => (string) $actor->getId()];
+                $run['payload']['paused'] = ['at' => ProcessClock::now(), 'by' => (string) $actor->getId()];
                 $run['status'] = 'paused';
                 $run = $this->store->save($run);
                 $paused[] = (string) $run['id'];
@@ -2568,7 +2641,7 @@ class ProcessRuns
         }
         unset($run['payload']['paused']);
         $run['status'] = self::status($run);
-        $run['next_at'] = time();
+        $run['next_at'] = ProcessClock::now();
         // The Agents the pause stopped take their step up again, with a new work (18/12).
         [$folder, $taskFolder, $launcher] = $this->context($run);
         foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
@@ -2695,6 +2768,29 @@ class ProcessRuns
         return $view;
     }
 
+    /**
+     * What going back to the step of a missing value does again (28/12): told before anyone says yes to it.
+     *
+     * @return list<string>
+     */
+    private static function doneSince(array $payload, string $from): array
+    {
+        $since = [];
+        foreach ($payload['history'] as $entry) {
+            $since = $entry['node'] === $from ? [$from] : [...$since, $entry['node']];
+        }
+        $silent = ['if', 'start', 'end', ProcessTemplates::TOGETHER, ProcessTemplates::RACE];
+        $labels = [];
+        foreach (array_unique($since) as $nodeId) {
+            $node = $payload['nodes'][$nodeId] ?? null;
+            if ($node !== null && !in_array($node['type'], $silent, true)) {
+                $labels[] = ProcessSteps::filled($node, (array) ($payload['answers'] ?? []))['label'];
+            }
+        }
+
+        return $labels;
+    }
+
     /** @SuppressWarnings(PHPMD.StaticAccess) */
     public function view(array $run): array
     {
@@ -2716,10 +2812,14 @@ class ProcessRuns
                 // « expects »: the way an « If » still ahead will take,
                 // so the ways left out are not shown as to come.
                 static fn (array $node): array => ProcessSteps::filled($node, (array) ($payload['answers'] ?? []))
-                    + array_filter(['expects' => ProcessSteps::foreseen($node, (array) ($payload['answers'] ?? []))]),
+                    + array_filter(['expects' => ProcessSteps::foreseen(
+                        $node,
+                        ProcessValues::visible((array) ($payload['answers'] ?? []), $node),
+                    )]),
                 $payload['nodes'],
             )),
-            'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
+            'edges' => $payload['edges'], 'answers' => ProcessValues::latest((array) ($payload['answers'] ?? [])),
+            'asked' => $payload['asked'] ?? [],
             'steps' => (object) $steps, 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
             'conversation_id' => $payload['conversation_id'] ?? null,
@@ -2815,7 +2915,7 @@ class ProcessRuns
             $run['payload']['steps'][$nodeId]['assignees'] = [(string) $launcher->getId()];
             $run['payload']['steps'][$nodeId]['assignee_name'] = self::nameOf($launcher);
             $run['payload']['history'][] = [
-                'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($launcher), 'at' => time(),
+                'node' => $nodeId, 'port' => 'reassigned', 'to' => self::nameOf($launcher), 'at' => ProcessClock::now(),
             ];
         }
 
@@ -2859,14 +2959,14 @@ class ProcessRuns
             $waiting = false;
             foreach ($run['payload']['steps'] as $nodeId => $step) {
                 if (mb_strtolower(trim((string) ($run['payload']['nodes'][$nodeId]['config']['phase'] ?? ''))) === $name) {
-                    $began = min($began ?? PHP_INT_MAX, (int) ($step['started_at'] ?? time()));
+                    $began = min($began ?? PHP_INT_MAX, (int) ($step['started_at'] ?? ProcessClock::now()));
                     $waiting = $waiting || $step['status'] === 'active';
                 }
             }
             $falls = $began === null ? 0 : ProcessSteps::dueAt($began, (int) $phase['due_days'], ProcessSteps::countsWorkingDays($run));
-            if ($began !== null && $waiting && time() >= $falls) {
+            if ($began !== null && $waiting && ProcessClock::now() >= $falls) {
                 $this->steps->phaseLate($run, $phase, $taskFolder, $launcher);
-                $run['payload']['phases_told'][$name] = time();
+                $run['payload']['phases_told'][$name] = ProcessClock::now();
             }
         }
 
@@ -2975,16 +3075,12 @@ class ProcessRuns
             if ($waitTaskIds !== []) {
                 $this->closeTasks($waitTaskIds, WorkFolderTaskStatus::DONE);
             }
-            $run['payload']['steps'][$nodeId]['opened'] = time();
-            $run['payload']['steps'][$nodeId]['started_at'] = time();
+            $run['payload']['steps'][$nodeId]['opened'] = ProcessClock::now();
+            $run['payload']['steps'][$nodeId]['started_at'] = ProcessClock::now();
             try {
                 return $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
-            } catch (ProcessAccessException $error) {
-                $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
-
-                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
+                return $this->stopped($run, $nodeId, $error, $folder, $taskFolder, $launcher);
             }
         }
         if (str_starts_with($port, ProcessSteps::SILENT)) {
@@ -2995,12 +3091,8 @@ class ProcessRuns
             $node = $run['payload']['nodes'][$nodeId];
             try {
                 $passed = $this->steps->passOn($run, $node, $run['payload']['steps'][$nodeId], $taskFolder, $launcher);
-            } catch (ProcessAccessException $error) {
-                $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
-
-                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
             } catch (RuntimeException $error) {
-                return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
+                return $this->stopped($run, $nodeId, $error, $folder, $taskFolder, $launcher);
             }
             $run['payload']['steps'][$nodeId] = $passed + $run['payload']['steps'][$nodeId];
 
@@ -3024,15 +3116,20 @@ class ProcessRuns
             ? $this->steps->handedOn($run['payload']['nodes'][$nodeId], $run['payload']['steps'][$nodeId], $folder)
             : [];
         if ($given !== []) {
-            $run['payload']['answers'] = self::merged((array) ($run['payload']['answers'] ?? []), $given);
+            $run['payload']['answers'] = ProcessValues::merged(
+                (array) ($run['payload']['answers'] ?? []),
+                $given,
+                $nodeId,
+                ProcessValues::scope($run['payload']['nodes'][$nodeId]),
+            );
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;
-        $run['payload']['steps'][$nodeId]['ended_at'] = time();
+        $run['payload']['steps'][$nodeId]['ended_at'] = ProcessClock::now();
         if (!empty($run['payload']['steps'][$nodeId]['access_task_id'])) {
             $this->closeTasks([(string) $run['payload']['steps'][$nodeId]['access_task_id']], WorkFolderTaskStatus::DONE);
         }
-        $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => ProcessClock::now()];
         $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === $port) {
@@ -3051,7 +3148,12 @@ class ProcessRuns
         UserEntity $launcher,
     ): array {
         $count = (int) ($run['payload']['steps'][$nodeId]['count'] ?? 0) + 1;
-        $run['payload']['steps'][$nodeId] = ['status' => 'active', 'started_at' => time(), 'count' => $count];
+        $run['payload']['steps'][$nodeId] = [
+            'status' => 'active',
+            'started_at' => ProcessClock::now(),
+            'count' => $count,
+        ];
+        $run['payload']['answers'] = ProcessValues::outdated((array) ($run['payload']['answers'] ?? []), $nodeId);
         if ($count > self::MAX_REPEATS) {
             return $this->block($run, $nodeId, 'loop_limit', $taskFolder, $launcher);
         }
@@ -3084,12 +3186,8 @@ class ProcessRuns
         }
         try {
             $run = $this->work($run, $nodeId, $folder, $taskFolder, $launcher);
-        } catch (ProcessAccessException $error) {
-            $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
-
-            return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
         } catch (RuntimeException $error) {
-            return $this->failed($run, $nodeId, $error->getMessage(), $folder, $taskFolder, $launcher);
+            return $this->stopped($run, $nodeId, $error, $folder, $taskFolder, $launcher);
         }
 
         return match ($node['type']) {
@@ -3122,7 +3220,7 @@ class ProcessRuns
         $list = '';
         foreach ((array) ($run['payload']['answers'] ?? []) as $answer) {
             if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $node['config']['list'])) {
-                $list = (string) $answer['value'];
+                $list = (string) ($answer['whole'] ?? $answer['value']);
             }
         }
         $items = array_values(array_unique(array_filter(array_map(
@@ -3156,7 +3254,12 @@ class ProcessRuns
             $suffix = '~' . $step['count'] . '.' . ($index + 1);
             $answers = [['label' => $node['config']['list'], 'type' => 'text', 'value' => $step['items'][$index]]];
             foreach ($node['body'] as $blockId) {
-                $copy = ProcessSteps::filled($run['payload']['nodes'][$blockId], $answers);
+                $drawn = $run['payload']['nodes'][$blockId];
+                $copy = ProcessSteps::filled($drawn, $answers);
+                // The fields of an action stay as drawn: the item is one of the values it reads (28/12).
+                if (isset($drawn['config']['arguments'])) {
+                    $copy['config']['arguments'] = $drawn['config']['arguments'];
+                }
                 $run['payload']['nodes'][$blockId . $suffix] = [
                     'id' => $blockId . $suffix, 'item' => $step['items'][$index], 'each' => $nodeId,
                 ] + $copy;
@@ -3260,8 +3363,8 @@ class ProcessRuns
                 continue;
             }
             $run['payload']['steps'][$blockId]['status'] = 'skipped';
-            $run['payload']['steps'][$blockId]['ended_at'] = time();
-            $run['payload']['history'][] = ['node' => $blockId, 'port' => 'skipped', 'at' => time()];
+            $run['payload']['steps'][$blockId]['ended_at'] = ProcessClock::now();
+            $run['payload']['history'][] = ['node' => $blockId, 'port' => 'skipped', 'at' => ProcessClock::now()];
             $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
         }
 
@@ -3287,8 +3390,12 @@ class ProcessRuns
                 }
                 // ponytail: an Agent already at work keeps working; only tasks are closed.
                 $run['payload']['steps'][$rival['to']]['status'] = 'skipped';
-                $run['payload']['steps'][$rival['to']]['ended_at'] = time();
-                $run['payload']['history'][] = ['node' => $rival['to'], 'port' => 'skipped', 'at' => time()];
+                $run['payload']['steps'][$rival['to']]['ended_at'] = ProcessClock::now();
+                $run['payload']['history'][] = [
+                    'node' => $rival['to'],
+                    'port' => 'skipped',
+                    'at' => ProcessClock::now(),
+                ];
                 $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
                 $this->closeTasks((array) ($step['wait_task_ids'] ?? array_filter([$step['wait_task_id'] ?? null])));
             }
@@ -3310,6 +3417,35 @@ class ProcessRuns
             }
         }
         $this->tasks->flush();
+    }
+
+    /** Why a step stopped, kept on it in words (28/12): the field and the step to look at, never the value. */
+    private function stopped(
+        array $run,
+        string $nodeId,
+        RuntimeException $error,
+        WorkFolderEntity $folder,
+        WorkFolderEntity $taskFolder,
+        UserEntity $launcher,
+    ): array {
+        $reason = $error->getMessage();
+        // A sentence, and not one of the codes the screen puts into words.
+        if (preg_match('/\s/', $reason) === 1) {
+            $run['payload']['steps'][$nodeId]['reason_detail'] = $reason;
+        }
+        if ($error instanceof ProcessAccessException) {
+            $run['payload']['steps'][$nodeId]['missing_access'] = $error->people();
+        }
+        if ($error instanceof ProcessActionException) {
+            $reason = 'action_' . $error->kind;
+            $run['payload']['steps'][$nodeId]['stop'] = ['kind' => $error->kind] + $error->about;
+            // Neither done nor failed: « si échec » could send it twice, so a person looks first.
+            if ($error->kind === ProcessActionException::UNCERTAIN) {
+                return $this->block($run, $nodeId, $reason, $taskFolder, $launcher);
+            }
+        }
+
+        return $this->failed($run, $nodeId, $reason, $folder, $taskFolder, $launcher);
     }
 
     /**
@@ -3369,9 +3505,17 @@ class ProcessRuns
     ): array {
         $run['payload']['steps'][$nodeId]['status'] = 'blocked';
         $run['payload']['steps'][$nodeId]['reason'] = $reason;
+        $from = (string) ($run['payload']['steps'][$nodeId]['stop']['from'] ?? '');
+        if ($from !== '') {
+            $run['payload']['steps'][$nodeId]['stop']['redo'] = self::doneSince($run['payload'], $from);
+        }
         $detail = trim((string) ($run['payload']['steps'][$nodeId]['reason_detail'] ?? ''));
-        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()]
-            + ($detail !== '' ? ['reason_detail' => $detail] : []);
+        $run['payload']['history'][] = [
+            'node' => $nodeId,
+            'port' => 'blocked',
+            'reason' => $reason,
+            'at' => ProcessClock::now(),
+        ] + ($detail !== '' ? ['reason_detail' => $detail] : []);
         if ($reason === 'no_folder_access' && !empty($run['payload']['steps'][$nodeId]['missing_access'])) {
             return $this->alertMissingAccess(
                 $run,
