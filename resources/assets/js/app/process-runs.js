@@ -1030,9 +1030,9 @@ export const folderProcesses = (initialFolderId) => ({
   },
 
   canAnswer(run, item) {
-    // Given to several people (06/11): each still waited for answers their own.
+    // Given to several people (06/11): each still waited for answers their own. An action waits for its yes (29/12).
     const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
-    return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
+    return run.status === 'active' && ['approval', 'action'].includes(item.node.type) && item.step?.status === 'active'
       && (waits || this.stands(run, item));
   },
 

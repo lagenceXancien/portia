@@ -47,7 +47,7 @@ test('An approval asked by an Agent is answered from My tasks', async ({ page, b
   await pane.getByRole('button', { name: 'Refuser' }).click();
   await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
   await pane.getByTestId('task-pane-approve').click();
-  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Autorisé.')).toBeVisible({ timeout: 30_000 });
   await expect(approval).toHaveCount(0);
 
   const answered = await (await page.request.get(`/api/work-folder-tasks/${task.id}`)).json();

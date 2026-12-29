@@ -278,17 +278,25 @@
 				<p class="text-xs text-content-dimmed">{{ __('« Send » sends this text, as you leave it, from your Outlook. Nothing leaves before.') }}</p>
 			</div>
 		</template>
+		{# An action says what it will send before anyone allows it (29/12). #}
+		<template x-if="item.step?.details?.length">
+			<ul class="flex flex-col gap-1 text-xs text-content-dimmed" data-testid="process-step-details">
+				<template x-for="(line, index) in item.step.details" :key="index">
+					<li class="break-words whitespace-pre-line" x-text="line"></li>
+				</template>
+			</ul>
+		</template>
 		<label class="sr-only" :for="`reason-${run.id}-${item.node.id}`">{{ p__('label', 'Reason') }}</label>
 		<textarea :id="`reason-${run.id}-${item.node.id}`" class="py-2 input" rows="2" maxlength="1000"
 			placeholder="{{ __('Reason (required to refuse)') }}"
 			x-model="reasons[run.id + item.node.id]"></textarea>
 		<div class="flex flex-wrap gap-2 items-center justify-end">
-			<span class="text-xs grow text-content-dimmed">{{ __('Refusing sends the step back with your word.') }}</span>
+			<span class="text-xs grow text-content-dimmed" x-show="item.node.type === 'approval'">{{ __('Refusing sends the step back with your word.') }}</span>
 			<button type="button" class="duet-pane-btn" :disabled="busy" @click="answer(run, item.node.id, 'refuse')"
 				x-text="mailFor(run, item.node.id) ? `{{ p__('button', 'Don’t send')|e('js') }}` : `{{ p__('button', 'Refuse')|e('js') }}`"></button>
 			<button type="button" class="button button-sm h-7 rounded-lg text-[13px]" :disabled="busy" @click="answer(run, item.node.id, 'approve')" data-testid="process-step-approve">
 				<i class="ti" :class="mailFor(run, item.node.id) ? 'ti-send' : 'ti-check'"></i>
-				<span x-text="mailFor(run, item.node.id) ? `{{ p__('button', 'Send')|e('js') }}` : `{{ p__('button', 'Approve')|e('js') }}`"></span>
+				<span x-text="mailFor(run, item.node.id) ? `{{ p__('button', 'Send')|e('js') }}` : `{{ p__('button', 'Allow')|e('js') }}`"></span>
 			</button>
 		</div>
 	</div>

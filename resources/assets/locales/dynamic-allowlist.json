@@ -139,6 +139,7 @@
     "The provider account is out of credit. The platform administrator needs to add more.",
     "This model isn’t available for this workspace. Choose another one.",
     "Internal Avatawork error: the model isn’t at fault. The full trace is in the logs.",
+    "Generation is temporarily unavailable: the platform team has been told.",
     "The model provider can’t be reached. Try again in a moment.",
     "The model provider rejected the request. Try again or switch models.",
     "Generation failed. Please try again.",

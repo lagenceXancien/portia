@@ -71,9 +71,18 @@ final class ProcessValues
         return array_values($last);
     }
 
-    /** Answers given again replace those before them, whatever their case; an item's own never touch the others'. */
-    public static function merged(array $answers, array $given, string $giver = '', string $scope = ''): array
-    {
+    /**
+     * Answers given again replace those before them, whatever their case; an item's own never touch the others'.
+     * An action adds, empty, what it looked for and did not find.
+     */
+    public static function merged(
+        array $answers,
+        array $given,
+        string $giver = '',
+        string $scope = '',
+        array $action = [],
+    ): array {
+        $given = [...$given, ...self::notFound($action, $given, $answers)];
         $labels = array_map('mb_strtolower', array_column($given, 'label'));
         $kept = array_filter($answers, static fn (array $answer): bool =>
             !in_array(mb_strtolower($answer['label']), $labels, true)
@@ -81,6 +90,31 @@ final class ProcessValues
         $from = ($giver === '' ? [] : ['by' => $giver]) + ($scope === '' ? [] : ['scope' => $scope]);
 
         return [...array_values($kept), ...array_map(static fn (array $answer): array => $answer + $from, $given)];
+    }
+
+    /**
+     * What an action looked for and did not find (29/12): a question then says so instead of showing the name of
+     * the value. An answer that still counts, given at launch or by another block, stays.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function notFound(array $action, array $given, array $answers): array
+    {
+        $wanted = array_column((array) ($action['config']['gives'] ?? []), 'label');
+        if ($wanted === []) {
+            return [];
+        }
+        $live = array_filter(self::visible($answers, $action), static fn (array $one): bool => empty($one['stale']));
+        $key = [ProcessTags::class, 'key'];
+        $missing = array_diff(
+            array_map($key, $wanted),
+            array_map($key, array_column([...$live, ...$given], 'label')),
+        );
+
+        return array_map(
+            static fn (int $index): array => ['label' => $wanted[$index], 'type' => 'text', 'value' => ''],
+            array_keys($missing),
+        );
     }
 
     /** A block works again: what it gave the time before no longer counts for an action or a condition. */

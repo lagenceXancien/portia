@@ -9,6 +9,25 @@ export function launchProcessPrompt(process) {
     return __('Launch the process « :name »', { ':name': name });
 }
 
+const HANDED = 'avatawork:process-launch';
+
+/** « Launch » on the Processes page: the Chat opens and launches it, with its project and its questions. */
+export function launchFromPage(process) {
+    sessionStorage.setItem(HANDED, JSON.stringify({ id: process.id, name: process.name }));
+    window.location.href = '/app/chat';
+}
+
+/** The process handed over by that page, once. */
+export function takeProcessLaunch() {
+    try {
+        const handed = JSON.parse(sessionStorage.getItem(HANDED) || 'null');
+        sessionStorage.removeItem(HANDED);
+        return handed?.name ? handed : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Process launcher mixin for the Chat component (UX PR 5):
  * - Loads top launchable processes for max-3 empty-Chat chips + `+ › Launch a process` entry.

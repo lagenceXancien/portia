@@ -34,7 +34,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
     private const KEY_PREFIX = 'composio__';
     private const MAX_KEY_LENGTH = 64;
 
-    /** Beyond this the tool list itself starts crowding the context window. */
+    /** Listed at once, or offered to an Agent by name: more crowds the context, and searching finds the rest. */
     public const MAX_ACTIONS_PER_TOOLKIT = 20;
 
     // Keep everyday mailbox operations ahead of alphabetically earlier admin
@@ -134,7 +134,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         }
     }
 
-    /** @return list<string> one line per action of this app open to the person, best matches first */
+    /** @return list<string> one line per action of this app open to the person, best matches first, 20 at a time */
     public function describe(string $toolkit, string $query): array
     {
         $words = array_filter(preg_split('/\W+/u', mb_strtolower($query)) ?: []);
@@ -144,7 +144,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
                 continue;
             }
             $text = mb_strtolower($key . ' ' . $entry['summary']);
-            $score = 0;
+            $score = str_starts_with($entry['summary'], 'DEPRECATED') ? -1 : 0;
             foreach ($words as $word) {
                 $score += str_contains($text, $word) ? 1 : 0;
             }
@@ -152,7 +152,10 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         }
         usort($lines, static fn(array $first, array $second): int => $second[0] <=> $first[0]);
 
-        return array_column($lines, 1);
+        $best = array_slice(array_column($lines, 1), 0, self::MAX_ACTIONS_PER_TOOLKIT);
+        $more = count($lines) - count($best);
+
+        return $more === 0 ? $best : [...$best, '(' . $more . ' more: list again with other words in `query`.)'];
     }
 
     /** @param list<string> $names @return list<string> the tool names now loaded */
@@ -247,7 +250,6 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
                 continue;
             }
 
-            $offered = 0;
             foreach ($actions as $action) {
                 $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
 
@@ -255,15 +257,10 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
                     continue;
                 }
 
-                if (++$offered > self::MAX_ACTIONS_PER_TOOLKIT) {
-                    break;
-                }
-
                 // The person's decision for this action (k07): never offered,
                 // run straight away, or parked on the approval card.
                 $permission = $connection->permission($action['slug'], $readOnly);
                 if ($permission === ComposioConnectionEntity::NEVER) {
-                    $offered--;
                     continue;
                 }
 

@@ -23,7 +23,7 @@ import { ItemState, isInFlight } from './item-state';
 import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
-import { processLaunchMixin } from './chat-process-launch.js';
+import { processLaunchMixin, takeProcessLaunch } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
 import { laterSheet } from './chat-sheets.js';
 import { createdBeside, createdIn } from './chat-created.js';
@@ -2680,6 +2680,12 @@ export function chat() {
 
 ${edit.text}`;
                 }
+            }
+
+            // « Launch » of the Processes page (29/12): launched as from the Chat's own list.
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                const launch = takeProcessLaunch();
+                if (launch) this.$nextTick(() => this.launchProcessInChat(launch));
             }
 
             if (artifactId) {

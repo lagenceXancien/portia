@@ -64,7 +64,11 @@ final class TurnContextFormatter
                 if ($this->isToolResultOnly($content)) {
                     continue;
                 }
-                array_unshift($content, ['type' => 'text', 'text' => $formatted]);
+                // The results of the last tools open the turn: Claude refuses
+                // the request when anything comes before them.
+                $results = array_keys(array_column($content, 'type'), 'tool_result', true);
+                $place = $results === [] ? 0 : max($results) + 1;
+                array_splice($content, $place, 0, [['type' => 'text', 'text' => $formatted]]);
                 $messages[$i]['content'] = $content;
             }
 

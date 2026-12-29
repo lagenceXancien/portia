@@ -184,6 +184,25 @@ final class ComposioClientTest extends TestCase
         }
     }
 
+    /** The account removed at Composio answers 404, live on 29/12; an unknown action answers 404 too. */
+    public function testAnAccountThatNoLongerExistsAsksForReauthorization(): void
+    {
+        foreach ([
+            'ActionExecute_ConnectedAccountNotFound' => true,
+            'ConnectedAccount_ResourceNotFound' => true,
+            'Tool_ToolNotFound' => false,
+        ] as $slug => $asks) {
+            $client = $this->client($this->transport($this->json(404, ['error' => ['message' => 'Not found', 'slug' => $slug]])));
+
+            try {
+                $client->request('POST', '/api/v3.1/tools/execute/GMAIL_FETCH_EMAILS');
+                $this->fail('A 404 must raise.');
+            } catch (ComposioRequestException $exception) {
+                $this->assertSame($asks, $exception->needsReauthorization(), $slug);
+            }
+        }
+    }
+
     public function testARateLimitIsDistinguishedFromALostAuthorization(): void
     {
         $client = $this->client($this->transport($this->json(429, [])));

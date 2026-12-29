@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Composio\Infrastructure\Http;
 
 use Composio\Application\ComposioRequestException;
+use Composio\Domain\Events\ConnectionRefusedEvent;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
@@ -43,6 +45,7 @@ final class ComposioCatalog
     public function __construct(
         private ComposioClient $client,
         private ?CacheInterface $cache = null,
+        private ?EventDispatcherInterface $events = null,
     ) {
     }
 
@@ -115,22 +118,30 @@ final class ComposioCatalog
         string $userId,
         array $arguments,
     ): array {
-        return $this->client->request(
-            'POST',
-            self::EXECUTE_PATH . rawurlencode($slug),
-            [
-                'connected_account_id' => $connectedAccountId,
-                // Naming the account is not enough: Composio wants to know on
-                // whose behalf it runs. « User ID is required with connected
-                // account » is what it answers otherwise.
-                'user_id' => $userId,
-                // An empty PHP array encodes as `[]`, and Composio answers
-                // « Expected object, received array ». Casting keeps `{}` for
-                // the many actions that take no argument at all, which is
-                // where this would have failed every single time.
-                'arguments' => (object) $arguments,
-            ],
-        );
+        try {
+            return $this->client->request(
+                'POST',
+                self::EXECUTE_PATH . rawurlencode($slug),
+                [
+                    'connected_account_id' => $connectedAccountId,
+                    // Naming the account is not enough: Composio wants to know on
+                    // whose behalf it runs. « User ID is required with connected
+                    // account » is what it answers otherwise.
+                    'user_id' => $userId,
+                    // An empty PHP array encodes as `[]`, and Composio answers
+                    // « Expected object, received array ». Casting keeps `{}` for
+                    // the many actions that take no argument at all, which is
+                    // where this would have failed every single time.
+                    'arguments' => (object) $arguments,
+                ],
+            );
+        } catch (ComposioRequestException $error) {
+            if ($error->needsReauthorization()) {
+                $this->events?->dispatch(new ConnectionRefusedEvent($userId, $connectedAccountId));
+            }
+
+            throw $error;
+        }
     }
 
     /**

@@ -239,11 +239,11 @@
 				<p class="text-sm text-failure">{{ __('The app’s actions are unavailable right now. Try again in a moment.') }}</p>
 			</template>
 
-			{# Trou n°17: the AI receives at most 20 actions per app; the person's own choices go first. #}
+			{# Trou n°17: the AI sees 20 actions per app first, the person's own choices ahead; it finds the rest by searching (29/12). #}
 			<template x-if="actions !== null && actions.length > 0">
 				<div class="flex flex-col gap-1 text-sm">
-					<span class="font-medium" x-text="`{{ __(':count actions offered to the AI out of :total')|e('js') }}`.replace(':count', offeredCount()).replace(':total', actions.length)"></span>
-					<span class="text-xs text-content-dimmed">{{ __('The AI receives at most 20 actions per app: beyond that it gets lost. Those you set to Always or Needs approval go first; set one to Never to free its place.') }}</span>
+					<span class="font-medium" x-text="`{{ __(':count actions the AI sees first, out of :total')|e('js') }}`.replace(':count', offeredCount()).replace(':total', actions.length)"></span>
+					<span class="text-xs text-content-dimmed">{{ __('The AI finds the others by searching. Those you set to Always or Needs approval go first; one set to Never is never used.') }}</span>
 				</div>
 			</template>
 
@@ -257,7 +257,7 @@
 									<i class="text-xs ti text-content-dimmed" :class="action.read_only ? 'ti-eye' : 'ti-pencil'"></i>
 								</div>
 								<p class="text-xs cursor-pointer text-content-dimmed" :class="more ? '' : 'line-clamp-1'" @click="more = !more" x-text="action.description"></p>
-								<p class="text-xs text-content-dimmed" x-show="!action.offered && action.permission != 'never'">{{ __('Not offered to the AI: the limit of 20 is reached.') }}</p>
+								<p class="text-xs text-content-dimmed" x-show="!action.offered && action.permission != 'never'">{{ __('The AI finds it by searching.') }}</p>
 							</div>
 
 							{% include 'snippets/permission-choice.twig' with {value: 'action.permission', set: "setPermission(action, '%s')"} %}

@@ -254,6 +254,7 @@ final class ProcessActionValuesTest extends TestCase
         self::assertSame('active', self::stepOf($run, 'Préparer un brouillon')['status']);
         $asked = end($this->tasks);
         self::assertStringContainsString('FAC-43', (string) $asked->getDescription());
+        self::assertContains('reference : FAC-43', self::stepOf($run, 'Préparer un brouillon')['details'], 'said under the conversation too');
 
         $run = $this->decided($run, 'Préparer un brouillon', true);
 
@@ -280,6 +281,17 @@ final class ProcessActionValuesTest extends TestCase
 
         self::assertSame([['reference' => 'FAC-42', 'resultat' => 'Valide']], $this->sent(self::DRAFT));
         self::assertSame('active', self::stepOf($run, 'Relire')['status']);
+    }
+
+    public function testAnApplicationWhoseAccountNoLongerOpensIsToBeSignedInAgain(): void
+    {
+        $this->hands = [['État' => 'Valide']];
+        $run = $this->launched(self::sheetText(' ; accord : oui'));
+        $this->connection->fail();
+
+        $run = $this->decided($run, 'Préparer un brouillon', true);
+
+        self::assertStringContainsString('must be signed in again', (string) self::stepOf($run, 'Préparer un brouillon')['reason']);
     }
 
     public function testAnotherAccountThanTheOneApprovedAsksAgain(): void
@@ -328,6 +340,28 @@ final class ProcessActionValuesTest extends TestCase
         self::assertSame('missing', self::stepOf($run, 'Préparer un brouillon')['stop']['kind']);
         $client = array_values(array_filter($run['payload']['answers'], static fn (array $one): bool => $one['label'] === 'Client'))[0];
         self::assertArrayNotHasKey('stale', $client, 'what was said at launch still counts');
+    }
+
+    /** Seen live on 29/12: a search that finds nothing asked « Le fichier trouvé est « {Nom} » ». */
+    public function testAQuestionSaysThatNothingWasFoundRatherThanTheNameOfTheValue(): void
+    {
+        $this->says['REGISTRE_GET_PIECE'] = [['piece' => []]];
+        $text = <<<'TEXT'
+            [Processus : Chercher ; au lancement, demander : Client]
+            [Action #lire : Chercher ; outil : registre / REGISTRE_GET_PIECE ; avec : dossier = « {Client} » ; rend : Référence = piece.id, Client = piece.client]
+            [Validation : Est-ce {Référence} pour {Client} ? ; qui : @lanceur ; si oui → #operation ; si non → #fin]
+            [Action #operation : Préparer un brouillon ; outil : registre / REGISTRE_CREATE_DRAFT ; avec : reference = « {Référence} » | resultat = « {Client} »]
+            [Fin #fin]
+            TEXT;
+        $run = $this->launched($text, ['Client' => 'ACME']);
+
+        $titles = array_map(static fn ($task): string => $task->getTitle(), array_values($this->tasks));
+        self::assertStringContainsString('Est-ce (nothing found) pour ACME ?', implode("\n", $titles));
+
+        $run = $this->decided($run, 'Est-ce', true);
+        $stop = self::stepOf($run, 'Préparer un brouillon')['stop'];
+        self::assertSame(['missing', 'Référence', self::nodeOf($run, 'Chercher')], [$stop['kind'], $stop['name'], $stop['from']]);
+        self::assertSame([], $this->sent(self::DRAFT));
     }
 
     /** Each item of a « For each » reads its own results, in turn or all at once. */

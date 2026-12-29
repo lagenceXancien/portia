@@ -36,6 +36,6 @@ final class ShareableFileTest extends TestCase
             static fn (string $id): ?string => $id === '01a25673-c3ed-71b7-9e17-981fce0bf327' ? 'Devis Kodjo' : null,
         );
 
-        self::assertSame(['to recipients : a@b.test', 'attachment : « Devis Kodjo »'], $lines);
+        self::assertSame(['To : a@b.test', 'Attachments : « Devis Kodjo »'], $lines);
     }
 }

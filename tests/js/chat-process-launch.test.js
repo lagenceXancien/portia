@@ -129,6 +129,14 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     expect(modalsTpl).toContain('data-testid="work-folder-tab-teams"');
   });
 
+  it('takes the process the Processes page hands over, once', async () => {
+    const mod = await import('../../resources/assets/js/app/chat-process-launch.js');
+    expect(mod.takeProcessLaunch()).toBeNull();
+    sessionStorage.setItem('avatawork:process-launch', JSON.stringify({ id: 'p-1', name: 'Onboarding' }));
+    expect(mod.takeProcessLaunch()).toEqual({ id: 'p-1', name: 'Onboarding' });
+    expect(mod.takeProcessLaunch()).toBeNull();
+  });
+
   it('intercepts process launch without a linked project, opens the project picker, and resumes once linked', async () => {
     const mod = await import('../../resources/assets/js/app/chat-process-launch.js');
     const proc = { id: 'p-1', name: 'Introduction d’un nouveau prospect' };

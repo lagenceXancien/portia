@@ -31,7 +31,7 @@ final class ComposioActionPermissions
 
     /**
      * Every action of the app, in the order the AI is offered them; « offered » says whether it is
-     * within the cap of 20 (trou n°17), so the screen shows what the AI really receives.
+     * within the first 20 (trou n°17); the AI finds the others by searching (Agents 08/12, Chat 29/12).
      *
      * @return list<array{slug:string,description:string,read_only:bool,permission:string,offered:bool}>
      */
