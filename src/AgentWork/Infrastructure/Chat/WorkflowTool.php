@@ -204,8 +204,8 @@ TXT;
         $pressed = $message->getMeta('process_launch');
 
         return isset($names[$pressed])
-            ? "The person pressed « Launch » on the process « {$names[$pressed]} », process_id {$pressed}: launch that "
-                . "very one, even when others bear the same name, and do not mention those.\n\n"
+            ? "The person pressed « Launch » on the process « {$names[$pressed]} », process_id {$pressed}: "
+                . "launch that very one, even when others bear the same name, and do not mention those.\n\n"
             : '';
     }
 
