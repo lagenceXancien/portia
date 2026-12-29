@@ -5235,6 +5235,11 @@ ${edit.text}`;
                 if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
+            // The very process pressed: two may bear the same name.
+            if (this.launchingProcess?.id) {
+                data.append('process_id', this.launchingProcess.id);
+            }
+
             // Only what the person sees there: an Agent the chat picks by itself goes by its own mode.
             if (this.showsAgentChip()) {
                 data.append('authorization_mode', this.agentModeId());

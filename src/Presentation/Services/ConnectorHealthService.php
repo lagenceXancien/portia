@@ -223,12 +223,19 @@ final class ConnectorHealthService
         try {
             $active = $this->composioAccounts?->read($accountId)['active'] ?? true;
         } catch (Throwable $error) {
-            if (!$error instanceof ComposioRequestException || ($error->statusCode !== 404 && !$error->needsReauthorization())) {
+            if (
+                !$error instanceof ComposioRequestException
+                || ($error->statusCode !== 404 && !$error->needsReauthorization())
+            ) {
                 // Transient network / 5xx / 429 error: exponential backoff, never false-positive!
                 $probe = $this->readProbe($workspaceId, $connectionId);
                 $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
-                $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
-                $this->saveProbe($workspaceId, $connectionId, $holderId, time() + $backoff, $transientCount, 'transient_error');
+                $backoff = min(
+                    self::MAX_TRANSIENT_BACKOFF_SECONDS,
+                    self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)),
+                );
+                $next = time() + $backoff;
+                $this->saveProbe($workspaceId, $connectionId, $holderId, $next, $transientCount, 'transient_error');
 
                 return false;
             }
@@ -240,7 +247,8 @@ final class ConnectorHealthService
         if (!$active) {
             $this->handleComposioExpired($connection);
         }
-        $this->saveProbe($workspaceId, $connectionId, $holderId, time() + self::PROBE_INTERVAL_SECONDS, 0, $active ? 'healthy' : 'expired');
+        $outcome = $active ? 'healthy' : 'expired';
+        $this->saveProbe($workspaceId, $connectionId, $holderId, time() + self::PROBE_INTERVAL_SECONDS, 0, $outcome);
 
         return !$active;
     }

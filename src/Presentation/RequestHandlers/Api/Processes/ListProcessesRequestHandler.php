@@ -67,7 +67,8 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         $processes = array_map(
             fn (array $process): array => $process + [
                 // Who may launch it from this page too (29/12).
-                'launchable' => ($process['published'] ?? true) !== false && $this->runs->mayOffer($process, $workspace, $user),
+                'launchable' => ($process['published'] ?? true) !== false
+                    && $this->runs->mayOffer($process, $workspace, $user),
             ] + ($figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null, 'for_me' => 0]),
             $this->templates->all((string) $workspace->getId(), $canManage, (string) $user->getId()),
         );

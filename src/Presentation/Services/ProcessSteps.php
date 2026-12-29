@@ -981,7 +981,11 @@ class ProcessSteps
                 'message' => implode("\n", $details)]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher)
-            + ['arguments' => $arguments, 'details' => $details, 'approved' => $this->fingerprint($found, $arguments, $folder)];
+            + [
+                'arguments' => $arguments,
+                'details' => $details,
+                'approved' => $this->fingerprint($found, $arguments, $folder),
+            ];
     }
 
     /** What a person says yes to: this action, from this account, with these values and documents as they stand. */

@@ -160,6 +160,9 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     host.selectedWorkFolderId = 'wf-123';
     host.launchProcessInChat(proc);
     expect(host.pendingProcessLaunch).toBeNull();
+    // The very process pressed goes with the message: another may bear its name (29/12).
+    expect(host.launchingProcess.id).toBe(proc.id);
+    expect(readFileSync(resolve(process.cwd(), 'resources/assets/js/app/chat.js'), 'utf8')).toContain("data.append('process_id', this.launchingProcess.id)");
     expect(host.prompt).toBe('Launch the process « Introduction d’un nouveau prospect »');
     expect(host.submit).toHaveBeenCalledTimes(1);
   });
