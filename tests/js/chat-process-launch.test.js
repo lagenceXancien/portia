@@ -129,6 +129,14 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     expect(modalsTpl).toContain('data-testid="work-folder-tab-teams"');
   });
 
+  it('takes the process the Processes page hands over, once', async () => {
+    const mod = await import('../../resources/assets/js/app/chat-process-launch.js');
+    expect(mod.takeProcessLaunch()).toBeNull();
+    sessionStorage.setItem('avatawork:process-launch', JSON.stringify({ id: 'p-1', name: 'Onboarding' }));
+    expect(mod.takeProcessLaunch()).toEqual({ id: 'p-1', name: 'Onboarding' });
+    expect(mod.takeProcessLaunch()).toBeNull();
+  });
+
   it('intercepts process launch without a linked project, opens the project picker, and resumes once linked', async () => {
     const mod = await import('../../resources/assets/js/app/chat-process-launch.js');
     const proc = { id: 'p-1', name: 'Introduction d’un nouveau prospect' };
@@ -152,6 +160,9 @@ describe('UX PR 5 — Launch a process from Chat (+ menu, max 3 chips, instant s
     host.selectedWorkFolderId = 'wf-123';
     host.launchProcessInChat(proc);
     expect(host.pendingProcessLaunch).toBeNull();
+    // The very process pressed goes with the message: another may bear its name (29/12).
+    expect(host.launchingProcess.id).toBe(proc.id);
+    expect(readFileSync(resolve(process.cwd(), 'resources/assets/js/app/chat.js'), 'utf8')).toContain("data.append('process_id', this.launchingProcess.id)");
     expect(host.prompt).toBe('Launch the process « Introduction d’un nouveau prospect »');
     expect(host.submit).toHaveBeenCalledTimes(1);
   });

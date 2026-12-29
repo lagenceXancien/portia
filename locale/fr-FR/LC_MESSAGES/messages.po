@@ -47237,7 +47237,7 @@ msgid "Choose what “:label” waits for."
 msgstr "Choisissez ce qu’attend « :label »."
 
 msgid "Approved."
-msgstr "Approuvé."
+msgstr "Autorisé."
 
 msgid "Refused. The process follows the refusal arrow."
 msgstr "Refusé. Le processus continue avec votre refus."
@@ -47300,7 +47300,7 @@ msgstr "En cours"
 
 msgctxt "process"
 msgid "Approved"
-msgstr "Approuvée"
+msgstr "Autorisée"
 
 msgctxt "process"
 msgid "Refused"
@@ -47455,14 +47455,14 @@ msgstr "Chaque passage modifié, avec son avant et son après, dans votre cloche
 msgid "Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting."
 msgstr "Tout le monde agira avec ce compte : les droits de chacun dans l’outil ne s’appliquent plus, et l’outil ne voit qu’un seul utilisateur. Si chacun peut avoir sa propre clé, laissez ce champ vide : chacun saisira la sienne en se connectant."
 
-msgid ":count actions offered to the AI out of :total"
-msgstr ":count actions proposées à l’IA sur :total"
+msgid ":count actions the AI sees first, out of :total"
+msgstr ":count actions vues en premier par l’IA, sur :total"
 
-msgid "The AI receives at most 20 actions per app: beyond that it gets lost. Those you set to Always or Needs approval go first; set one to Never to free its place."
-msgstr "L’IA reçoit au plus 20 actions par application : au-delà, elle s’y perd. Celles que vous réglez sur « Toujours autoriser » ou « Avec mon accord » passent en premier ; mettez-en une sur « Ne jamais autoriser » pour libérer sa place."
+msgid "The AI finds the others by searching. Those you set to Always or Needs approval go first; one set to Never is never used."
+msgstr "L’IA trouve les autres en cherchant. Celles que vous réglez sur « Toujours autoriser » ou « Avec mon accord » passent en premier ; une action sur « Ne jamais autoriser » n’est jamais utilisée."
 
-msgid "Not offered to the AI: the limit of 20 is reached."
-msgstr "Pas proposée à l’IA : la limite de 20 est atteinte."
+msgid "The AI finds it by searching."
+msgstr "L’IA la trouve en cherchant."
 
 msgid "Whoever holds this position"
 msgstr "Les titulaires de ce poste"
@@ -55311,7 +55311,7 @@ msgid "Task completed"
 msgstr "Tâche terminée"
 
 msgid "Approved and sent"
-msgstr "Approuvé et envoyé"
+msgstr "Autorisé et envoyé"
 
 msgid "Refused: :reason"
 msgstr "Refusé : :reason"
@@ -56345,3 +56345,6 @@ msgstr "Connectez d’abord « :app » : vous n’avez encore aucune application
 
 msgid "You cannot make processes in this workspace. Ask its owner to allow it."
 msgstr "Vous ne pouvez pas créer de processus dans cet espace. Demandez à son propriétaire de vous y autoriser."
+
+msgid "(nothing found)"
+msgstr "(rien trouvé)"

@@ -255,7 +255,7 @@ class ProcessSteps
         }
         $values = [];
         foreach (ProcessValues::visible($answers, $node) as $answer) {
-            $values[ProcessTags::key((string) $answer['label'])] = self::said(['whole' => null] + $answer);
+            $values[ProcessTags::key((string) $answer['label'])] = self::shown($answer);
         }
         if ($values === []) {
             return $node;
@@ -285,6 +285,14 @@ class ProcessSteps
         }
 
         return $node;
+    }
+
+    /** A value as a title or a question shows it: what a step looked for and did not find says so (29/12). */
+    private static function shown(array $answer): string
+    {
+        return isset($answer['by']) && trim((string) $answer['value']) === ''
+            ? __('(nothing found)')
+            : self::said(['whole' => null] + $answer);
     }
 
     /** An answer as people write it: « Oui », a date with its day first (11/11). Its whole text when it is kept. */
@@ -962,17 +970,22 @@ class ProcessSteps
         UserEntity $launcher,
         string $again = '',
     ): array {
+        $details = array_values(array_filter([
+            $again,
+            ...self::actionDetails($arguments, fn (string $id): ?string => $this->documentName($id, $folder)),
+        ]));
         // The application by its name only (08/12): « OUTLOOK_CREATE_DRAFT » said nothing to the person asked.
         $app = explode(' · ', (string) $found['label'])[0];
         $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $app]),
             'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true,
-                'message' => implode("\n", array_filter([
-                    $again,
-                    ...self::actionDetails($arguments, fn (string $id): ?string => $this->documentName($id, $folder)),
-                ]))]] + $node;
+                'message' => implode("\n", $details)]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher)
-            + ['arguments' => $arguments, 'approved' => $this->fingerprint($found, $arguments, $folder)];
+            + [
+                'arguments' => $arguments,
+                'details' => $details,
+                'approved' => $this->fingerprint($found, $arguments, $folder),
+            ];
     }
 
     /** What a person says yes to: this action, from this account, with these values and documents as they stand. */
@@ -2127,6 +2140,24 @@ class ProcessSteps
         return MissionTools::operationLabel($operation, $mission);
     }
 
+    /** A field of an application as a person calls it: the same words as in the Chat (agent-operations.js). */
+    private static function fieldLabel(string $key): string
+    {
+        return match (strtolower($key)) {
+            'to', 'to_email', 'recipient_email', 'to_recipients' => p__('label', 'To'),
+            'cc', 'cc_emails' => p__('label', 'Cc'),
+            'bcc', 'bcc_emails' => p__('label', 'Bcc'),
+            'subject' => p__('label', 'Subject'),
+            'body', 'message' => p__('label', 'Message'),
+            'attachment', 'attachments' => p__('label', 'Attachments'),
+            'title' => __('Title'),
+            'text' => __('Text'),
+            'content', 'markdown' => __('Content'),
+            'name' => __('Name'),
+            default => str_replace('_', ' ', $key),
+        };
+    }
+
     /**
      * What the action would send, a line per field, so the person approves knowingly: at most 8 lines, each cut
      * at 300 characters. A change in Portia shows its body, not its address.
@@ -2163,7 +2194,8 @@ class ProcessSteps
                 if (is_array($value) && array_is_list($value)) {
                     $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
                 }
-                $label = ($path === '' ? '' : $path . ' · ') . (is_int($key) ? (string) ($key + 1) : str_replace('_', ' ', $key));
+                $label = is_int($key) ? (string) ($key + 1) : self::fieldLabel($key);
+                $label = $path === '' ? $label : $path . ' · ' . lcfirst($label);
                 // A plain list (recipients…) reads as words, not as code.
                 $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
                 if (is_array($value) && !$plainList) {

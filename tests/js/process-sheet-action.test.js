@@ -20,6 +20,8 @@ describe('action tag', () => {
 describe('plain action', () => {
     it('drops the application and the underscores', () => {
         expect(plainAction('OUTLOOK_CREATE_DRAFT', 'Outlook')).toBe('Create draft');
+        expect(plainAction('GOOGLEDRIVE_FIND_FILE', 'Google Drive')).toBe('Find file');
+        expect(plainAction('GOOGLE_DRIVE_FIND_FILE', 'Google Drive')).toBe('Find file');
         expect(plainAction('send_message', 'slack')).toBe('Send message');
         expect(plainAction('', 'Outlook')).toBe('');
     });

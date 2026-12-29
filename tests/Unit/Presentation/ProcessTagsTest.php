@@ -522,6 +522,20 @@ final class ProcessTagsTest extends TestCase
         ], $agent['config']['gives']);
     }
 
+    /** Written so by the Chat on 29/12 (files[0].name), and a list sent as it is: neither is a block inside the block. */
+    public function testBracketsOfAPathOrOfAValueAreNotABlock(): void
+    {
+        $read = ProcessTags::read('[Action : Chercher ; outil : Google Drive / GOOGLEDRIVE_FIND_FILE ; avec : ids = « ["a", "b"] » ; '
+            . 'rend : Nom = files[0].name, Parent = files[0].parents[1]]');
+
+        self::assertSame([], $read['notes']);
+        $step = $read['segments'][0]['step'];
+        self::assertSame('action', $step['type']);
+        self::assertSame(['files.0.name', 'files.0.parents.1'], array_column($step['gives'], 'path'));
+        self::assertSame('["a", "b"]', $step['with']['ids']);
+        self::assertSame('todo', ProcessTags::read('[Action : Chercher [Tâche : Autre]]')['segments'][0]['step']['type']);
+    }
+
     /** 08/12: an « Action » names an application and its action, writes its fields with answers, hands on fields of its answer. */
     public function testAnActionIsReadWithItsFieldsAndWhatItHandsOn(): void
     {

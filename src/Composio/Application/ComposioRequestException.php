@@ -38,6 +38,12 @@ final class ComposioRequestException extends RuntimeException
      */
     public function needsReauthorization(): bool
     {
+        // The account was removed at Composio: seen live as ActionExecute_ConnectedAccountNotFound and
+        // ConnectedAccount_ResourceNotFound (29/12). A 404 on anything else is another matter.
+        if ($this->statusCode === 404 && stripos((string) $this->errorSlug, 'connectedaccount') !== false) {
+            return true;
+        }
+
         if ($this->statusCode !== 401 && $this->statusCode !== 403) {
             return false;
         }

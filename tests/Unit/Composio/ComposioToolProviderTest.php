@@ -71,6 +71,28 @@ final class ComposioToolProviderTest extends TestCase
         self::assertArrayNotHasKey('composio__gmail_list_thing_20', $tools);
     }
 
+    /** Seen live on 29/12: « find a file » is the 32nd action of Google Drive, so the Chat never had it. */
+    public function testAnActionPastTheFirstTwentyIsFoundByItsWordsThenLoaded(): void
+    {
+        $actions = array_map(static fn(int $i): array => ['slug' => 'GMAIL_LIST_THING_' . $i, 'description' => 'Tool about a file.'], range(1, 30));
+        array_unshift($actions, ['slug' => 'GMAIL_FIND_OLD', 'description' => 'DEPRECATED: find files with GMAIL_FIND_FILE.']);
+        $actions[] = ['slug' => 'GMAIL_FIND_FILE', 'description' => 'Search files by name.'];
+        $actions[] = ['slug' => 'GMAIL_FIND_SECRET', 'description' => 'Find files kept secret.'];
+        $this->decisions = ['GMAIL_FIND_SECRET' => ['never', true]];
+        $provider = $this->provider(toolkits: ['gmail' => ['mode' => 'read']], actions: $actions);
+        $message = $this->message(['composio' => true]);
+        iterator_to_array($provider->getToolsForMessage($message));
+
+        $list = $provider->describe('gmail', 'find files');
+
+        self::assertCount(21, $list);
+        self::assertSame('composio__gmail_find_file — Search files by name.', $list[0]);
+        self::assertStringContainsString('12 more', $list[20]);
+        self::assertStringNotContainsString('secret', implode("\n", $provider->describe('gmail', 'secret')));
+        self::assertSame(['composio__gmail_find_file'], $provider->load('gmail', ['GMAIL_FIND_FILE', 'GMAIL_FIND_SECRET']));
+        self::assertArrayHasKey('composio__gmail_find_file', iterator_to_array($provider->getToolsForMessage($message)));
+    }
+
     public function testAMessageCarriesOnlyTheLoaderUntilTheModelLoadsWhatItNeeds(): void
     {
         // 15/10: 80 actions' schemas were 87 % of every chat request.

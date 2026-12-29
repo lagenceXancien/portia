@@ -2149,6 +2149,16 @@ final class ProcessesTest extends TestCase
         $refused = $call(['action' => 'launch', 'process_id' => $process['id']]);
         self::assertStringContainsString('no project', $refused['error']);
 
+        // « Launch » pressed on a process (29/12): the Chat knows which one, turns later too, whatever its name.
+        [$model, $free] = [new \Ai\Domain\ValueObjects\Model('chat-v1'), new \Billing\Domain\ValueObjects\CreditCount(0)];
+        $say = static fn (string $text): \Ai\Domain\ValueObjects\Content => new \Ai\Domain\ValueObjects\Content($text);
+        $pressed = \Ai\Domain\Entities\MessageEntity::userMessage($conversation, $say('Launch'), $owner, $model, $free);
+        self::assertStringNotContainsString('launch that very one', (string) $tool->getSystemInstructions($pressed));
+        $pressed->addMeta('process_launch', $process['id']);
+        $answer = \Ai\Domain\Entities\MessageEntity::assistantMessage($conversation, $say('For whom?'), $pressed, $free, $model);
+        $next = \Ai\Domain\Entities\MessageEntity::userMessage($conversation, $say('Kodjo'), $owner, $model, $free, $answer);
+        self::assertStringContainsString("process_id {$process['id']}: launch that very one", (string) $tool->getSystemInstructions($next));
+
         $conversation->setWorkFolder($folder);
         self::assertSame(['Brief'], array_column($call(['action' => 'list'])['workflows'], 'name'));
         $launched = $call(['action' => 'launch', 'process_id' => $process['id']]);

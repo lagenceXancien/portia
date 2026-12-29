@@ -43,6 +43,9 @@ class GenerateMessageCommand
     /** L'Agent que la personne a activé elle-même dans le composeur. */
     public ?string $agentId = null;
 
+    /** The process whose « Launch » the person pressed: its name alone may belong to several. */
+    public ?string $processId = null;
+
     /** Les réglages du Studio choisis dans le chat (mode Image ou Vidéo), déjà nettoyés. */
     public ?array $studio = null;
 

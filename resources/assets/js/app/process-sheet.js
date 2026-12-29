@@ -32,9 +32,10 @@ const plainKey = (text) => (text || '').toLowerCase().normalize('NFD').replace(/
 
 /** « OUTLOOK_CREATE_DRAFT » of Outlook → « Create draft »: until its name in the reader's language comes. */
 export function plainAction(action, app) {
-    const prefix = String(app || '').replace(/[^a-z0-9]+/gi, '_').toUpperCase() + '_';
     const name = String(action || '');
-    const words = (app && name.toUpperCase().startsWith(prefix) ? name.slice(prefix.length) : name).replace(/[_\-.]+/g, ' ').trim().toLowerCase();
+    // « Google Drive » is GOOGLEDRIVE_ in some action names, GOOGLE_DRIVE_ in others (29/12).
+    const letters = String(app || '').replace(/[^a-z0-9]+/gi, '');
+    const words = (letters ? name.replace(new RegExp(`^${[...letters].join('_?')}_`, 'i'), '') : name).replace(/[_\-.]+/g, ' ').trim().toLowerCase();
     return words ? words[0].toUpperCase() + words.slice(1) : name;
 }
 

@@ -242,6 +242,19 @@ describe('UX PR 2 — Unified Process in Chat & Dedicated Side Pane', () => {
     vi.useRealTimers();
   });
 
+  it('offers to allow or refuse an action that waits for its yes, to that person only (29/12)', () => {
+    const card = processRuns.workflowCard({ result: '{}' });
+    const run = {
+      status: 'active', nodes: [{ id: 'start', type: 'start' }, { id: 'a', type: 'action', label: 'Préparer le brouillon' }],
+      edges: [{ from: 'start', to: 'a' }], steps: { a: { status: 'active', assignee: 'yves', details: ['Objet : Devis'] } },
+    };
+    Object.assign(card, { runs: [{ ...run, id: 'r' }], runId: 'r' });
+    card.me = 'yves';
+    expect(card.yourTurnItems(run).map((item) => card.canAnswer(run, item))).toEqual([true]);
+    card.me = 'fanta';
+    expect(card.yourTurnItems(run)).toEqual([]);
+  });
+
   it('says who an answer is awaited from instead of « Your turn », and still lets it be noted (22/12)', () => {
     const card = processRuns.workflowCard({ result: '{}' });
     card.me = 'yves';

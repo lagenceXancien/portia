@@ -162,13 +162,14 @@ final class WorkflowTool implements ToolInterface
         $langLine = $language !== null
             ? "Always write in {$language} (unless the person explicitly writes in another language)."
             : 'Always write in the language of the conversation.';
+        $pressed = $this->pressedProcess($message);
 
         return <<<TXT
 PROCESSES:
 The person, you and the workspace's Agents share one conversation: speak as a colleague would, in plain words, without
 forced enthusiasm. {$langLine}
 
-When you launch a process or report its progress with the `workflow` tool:
+{$pressed}When you launch a process or report its progress with the `workflow` tool:
 - Read `active_steps` and `next_steps` from the tool result and speak from the actual situation: the client, the
   project, the brief, the step's instructions.
 - If a human task was just created for the person (`assigned_to_user: true`): clearly explain why this task was just created for them right now (do not assume they expected a task), give the brief context, translate the step's title and instructions into concrete, practical advice tailored to this specific situation (for example suggesting a quick call, email, or WhatsApp message to gather what is needed or what to keep in mind), and state an unambiguous "Definition of Done" and that they can simply tell you here once it is done (or use the task's button) to trigger the next step automatically (mentioning concretely what comes next or who takes over from `next_steps`).
@@ -187,6 +188,25 @@ When you launch a process or report its progress with the `workflow` tool:
 - If an active process step is waiting for a document (`type: "document"`) and the person asks you to draft, structure, or file it in the project folder: call `workflow(action="save_document", document_title=..., document_content=..., folder=...)` to file the complete Markdown document straight into the project folder and automatically advance the process, then call `suggest_follow_ups` with `open_document` (using `saved_document.id`) plus the next active step's action (`open_task` or `choose_option`)!
 - A short paragraph or a few lines, no technical identifier. Mention the process name naturally so it stays clickable.
 TXT;
+    }
+
+    /** The process whose « Launch » the person pressed last here: another may bear its name (29/12). */
+    private function pressedProcess(?MessageEntity $message): string
+    {
+        while ($message !== null && !is_string($message->getMeta('process_launch'))) {
+            $message = $message->getParent();
+        }
+        $workspace = $message?->getConversation()->getWorkspace();
+        if ($workspace === null) {
+            return '';
+        }
+        $names = array_column($this->templates->all((string) $workspace->getId()), 'name', 'id');
+        $pressed = $message->getMeta('process_launch');
+
+        return isset($names[$pressed])
+            ? "The person pressed « Launch » on the process « {$names[$pressed]} », process_id {$pressed}: "
+                . "launch that very one, even when others bear the same name, and do not mention those.\n\n"
+            : '';
     }
 
     private static function resolveLanguageName(?MessageEntity $message): ?string

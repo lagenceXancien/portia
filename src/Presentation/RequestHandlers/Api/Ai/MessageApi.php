@@ -289,6 +289,8 @@ class MessageApi extends ConversationApi implements
         $cmd->authorizationMode = $authorizationMode;
         $cmd->agentId = property_exists($payload, 'agent_id') && is_string($payload->agent_id)
             && preg_match('/^[0-9a-f-]{36}$/i', $payload->agent_id) ? $payload->agent_id : null;
+        $cmd->processId = property_exists($payload, 'process_id') && is_string($payload->process_id)
+            && preg_match('/^[0-9a-f-]{36}$/i', $payload->process_id) ? $payload->process_id : null;
         // Le mode Image ou Vidéo du composeur : une liste sur un champ multipart, donc en JSON.
         if (property_exists($payload, 'studio')) {
             $studio = is_string($payload->studio) ? json_decode($payload->studio, true) : json_decode((string) json_encode($payload->studio), true);

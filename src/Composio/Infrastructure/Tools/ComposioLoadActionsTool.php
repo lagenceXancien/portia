@@ -45,7 +45,7 @@ final class ComposioLoadActionsTool implements ToolListChangingInterface
     public function getDescription(): string
     {
         return 'Use the person\'s connected apps (' . implode(', ', $this->toolkits) . '). '
-            . 'Call it with only `toolkit` to list that app\'s actions, then again with `actions` '
+            . 'Call it with `toolkit` and a `query` to list that app\'s closest actions, then again with `actions` '
             . '(at most ' . self::MAX_LOAD . ' names from the list) to load them: they then become tools you can call.';
     }
 
@@ -62,7 +62,7 @@ final class ComposioLoadActionsTool implements ToolListChangingInterface
                 ],
                 'query' => [
                     'type' => 'string',
-                    'description' => 'Optional words to narrow the list, e.g. "send email".',
+                    'description' => 'A few English words for what you want to do, e.g. "send email", "find file".',
                 ],
                 'actions' => [
                     'type' => 'array',

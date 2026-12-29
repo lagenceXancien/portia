@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Composio;
 
 use Composio\Application\ComposioRequestException;
+use Composio\Domain\Events\ConnectionRefusedEvent;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Http\ComposioClient;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -38,6 +40,31 @@ final class ComposioCatalogTest extends TestCase
         );
         $actions = (new ComposioCatalog(new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'test')))->actions('outlook');
         self::assertSame(['OUTLOOK_CREATE_DRAFT', 'OUTLOOK_LIST_MESSAGES'], array_column($actions, 'slug'));
+    }
+
+    /** @dataProvider refusals */
+    public function testARefusedAccountIsSaidAndAnyOtherFailureIsNot(int $status, string $slug, int $said): void
+    {
+        $response = new Response('php://memory', $status);
+        $response->getBody()->write('{"error":{"message":"no","slug":"' . $slug . '"}}');
+        $response->getBody()->rewind();
+        $transport = $this->createMock(ClientInterface::class);
+        $transport->method('sendRequest')->willReturn($response);
+        $events = $this->createMock(EventDispatcherInterface::class);
+        $events->expects(self::exactly($said))->method('dispatch')
+            ->with(new ConnectionRefusedEvent('user', 'ca_1'))->willReturnArgument(0);
+
+        $this->expectException(ComposioRequestException::class);
+        (new ComposioCatalog(new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'test'), null, $events))
+            ->execute('GMAIL_FETCH_EMAILS', 'ca_1', 'user', []);
+    }
+
+    /** @return iterable<string,array{int,string,int}> */
+    public static function refusals(): iterable
+    {
+        yield 'removed' => [404, 'ActionExecute_ConnectedAccountNotFound', 1];
+        yield 'no such action' => [404, 'Tool_ToolNotFound', 0];
+        yield 'too many calls' => [429, 'RateLimited', 0];
     }
 
     public function testRepeatedCursorFailsWithoutCachingIncompleteCatalogue(): void

@@ -129,7 +129,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await pane.getByRole('button', { name: 'Refuser' }).click();
   await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
   await pane.getByTestId('task-pane-approve').click();
-  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText('Autorisé.')).toBeVisible({ timeout: 30000 });
   await expect(approval).toHaveCount(0);
 
   await page.goto(`/app/work-folders/${client.id}`);
@@ -797,8 +797,8 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   await expect(card.locator('#task-pane-title')).toHaveValue('Valider le devis', { timeout: 30000 });
   await expect(card.getByTestId('task-pane-answer')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/71-fiche-decision.png' });
-  await card.getByRole('button', { name: 'Approuver' }).click();
-  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30000 });
+  await card.getByRole('button', { name: 'Autoriser' }).click();
+  await expect(page.getByText('Autorisé.')).toBeVisible({ timeout: 30000 });
   await expect(card.getByTestId('task-pane-answer')).toHaveCount(0, { timeout: 30000 });
   await expect(approval).toHaveCount(0, { timeout: 30000 });
 

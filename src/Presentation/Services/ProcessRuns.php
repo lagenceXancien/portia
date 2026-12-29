@@ -939,7 +939,7 @@ class ProcessRuns
                 return [
                     [
                         'id' => 'fu-approve-' . substr(sha1($nodeId), 0, 6),
-                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Approve')),
+                        'label' => $this->steps->localized($launcher, static fn (): string => p__('button', 'Allow')),
                         'kind' => 'process_approve',
                         'run_id' => $runId,
                         'node_id' => $nodeId,
@@ -3115,12 +3115,15 @@ class ProcessRuns
         $given = $port === 'next'
             ? $this->steps->handedOn($run['payload']['nodes'][$nodeId], $run['payload']['steps'][$nodeId], $folder)
             : [];
-        if ($given !== []) {
+        $node = $run['payload']['nodes'][$nodeId];
+        $action = $port === 'next' && $node['type'] === 'action' ? $node : [];
+        if ($given !== [] || $action !== []) {
             $run['payload']['answers'] = ProcessValues::merged(
                 (array) ($run['payload']['answers'] ?? []),
                 $given,
                 $nodeId,
-                ProcessValues::scope($run['payload']['nodes'][$nodeId]),
+                ProcessValues::scope($node),
+                $action,
             );
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';

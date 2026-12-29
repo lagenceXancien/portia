@@ -1414,6 +1414,10 @@ class GenerateMessageCommandHandler
             $message->addMeta('studio_brief', $cmd->studio);
         }
 
+        if ($cmd->processId !== null) {
+            $message->addMeta('process_launch', $cmd->processId);
+        }
+
         if ($cmd->librarySources !== []) {
             $message->addMeta('library_sources', $cmd->librarySources);
         }

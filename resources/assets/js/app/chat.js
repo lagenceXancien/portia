@@ -23,7 +23,7 @@ import { ItemState, isInFlight } from './item-state';
 import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
-import { processLaunchMixin } from './chat-process-launch.js';
+import { processLaunchMixin, takeProcessLaunch } from './chat-process-launch.js';
 import { followUpsMixin } from './chat-follow-ups.js';
 import { laterSheet } from './chat-sheets.js';
 import { createdBeside, createdIn } from './chat-created.js';
@@ -2682,6 +2682,12 @@ ${edit.text}`;
                 }
             }
 
+            // « Launch » of the Processes page (29/12): launched as from the Chat's own list.
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                const launch = takeProcessLaunch();
+                if (launch) this.$nextTick(() => this.launchProcessInChat(launch));
+            }
+
             if (artifactId) {
                 this.openCanvas({ id: artifactId });
 
@@ -5227,6 +5233,11 @@ ${edit.text}`;
             if (selectedWorkFolderId) {
                 data.append('work_folder_id', selectedWorkFolderId);
                 if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
+            }
+
+            // The very process pressed: two may bear the same name.
+            if (this.launchingProcess?.id) {
+                data.append('process_id', this.launchingProcess.id);
             }
 
             // Only what the person sees there: an Agent the chat picks by itself goes by its own mode.

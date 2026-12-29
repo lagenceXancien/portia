@@ -13,6 +13,7 @@ use Composio\Infrastructure\Http\ComposioAccounts;
 use Doctrine\ORM\EntityManagerInterface;
 use Mcp\Domain\Entities\ConnectionEntity;
 use Mcp\Domain\ValueObjects\ConnectionState;
+use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\I18n\LocaleTranslator;
 use Throwable;
 
@@ -174,34 +175,7 @@ final class ConnectorHealthService
                 }
 
                 $checked++;
-                try {
-                    $status = $this->composioAccounts->read($accountId);
-                } catch (ComposioRequestException $error) {
-                    if ($error->statusCode === 404 || $error->needsReauthorization()) {
-                        $this->handleComposioExpired($connection);
-                        $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'expired');
-                        $failed++;
-                        $dirtyEm = true;
-                    } else {
-                        // Transient network / 5xx / 429 error: exponential backoff, never false-positive!
-                        $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
-                        $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
-                        $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
-                    }
-                    continue;
-                } catch (Throwable) {
-                    $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
-                    $backoff = min(self::MAX_TRANSIENT_BACKOFF_SECONDS, self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)));
-                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + $backoff, $transientCount, 'transient_error');
-                    continue;
-                }
-
-                if ($status['active'] === true) {
-                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'healthy');
-                    $this->onComposioHealthy($workspaceId, $connectionId);
-                } else {
-                    $this->handleComposioExpired($connection);
-                    $this->saveProbe($workspaceId, $connectionId, (string) $connection->getUser()->getId(), time() + self::PROBE_INTERVAL_SECONDS, 0, 'expired');
+                if ($this->probeComposio($connection, $accountId)) {
                     $failed++;
                     $dirtyEm = true;
                 }
@@ -221,6 +195,62 @@ final class ConnectorHealthService
         }
 
         return ['checked' => $checked, 'failed' => $failed, 'skipped' => $skipped];
+    }
+
+    /** An account an action was just refused by (29/12): looked at now, whatever its next round. */
+    public function probeComposioAccount(string $userId, string $accountId): void
+    {
+        if ($this->composioAccounts?->isConfigured() !== true) {
+            return;
+        }
+        foreach ($this->composioConnections?->listForSubject(new Id($userId)) ?? [] as $connection) {
+            if (
+                $connection->isUsable()
+                && $connection->getConnectedAccountId() === $accountId
+                && $this->probeComposio($connection, $accountId)
+            ) {
+                $this->entityManager?->flush();
+            }
+        }
+    }
+
+    /** Whether the account no longer opens; a passing trouble only puts its next look off. */
+    private function probeComposio(ComposioConnectionEntity $connection, string $accountId): bool
+    {
+        $workspaceId = (string) $connection->getWorkspace()->getId();
+        $connectionId = (string) $connection->getId();
+        $holderId = (string) $connection->getUser()->getId();
+        try {
+            $active = $this->composioAccounts?->read($accountId)['active'] ?? true;
+        } catch (Throwable $error) {
+            if (
+                !$error instanceof ComposioRequestException
+                || ($error->statusCode !== 404 && !$error->needsReauthorization())
+            ) {
+                // Transient network / 5xx / 429 error: exponential backoff, never false-positive!
+                $probe = $this->readProbe($workspaceId, $connectionId);
+                $transientCount = ((int) ($probe['payload']['transient_failures'] ?? 0)) + 1;
+                $backoff = min(
+                    self::MAX_TRANSIENT_BACKOFF_SECONDS,
+                    self::TRANSIENT_BASE_BACKOFF_SECONDS * (2 ** min($transientCount - 1, 3)),
+                );
+                $next = time() + $backoff;
+                $this->saveProbe($workspaceId, $connectionId, $holderId, $next, $transientCount, 'transient_error');
+
+                return false;
+            }
+            $active = false;
+        }
+        if ($active) {
+            $this->onComposioHealthy($workspaceId, $connectionId);
+        }
+        if (!$active) {
+            $this->handleComposioExpired($connection);
+        }
+        $outcome = $active ? 'healthy' : 'expired';
+        $this->saveProbe($workspaceId, $connectionId, $holderId, time() + self::PROBE_INTERVAL_SECONDS, 0, $outcome);
+
+        return !$active;
     }
 
     private function handleComposioExpired(ComposioConnectionEntity $connection): void

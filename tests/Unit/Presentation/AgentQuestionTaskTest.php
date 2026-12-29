@@ -222,7 +222,7 @@ final class AgentQuestionTaskTest extends TestCase
         // An action in an app reads by what it sends: no envelope, no JSON for a nested argument.
         $lines = ProcessSteps::actionDetails(['app' => 'outlook', 'action' => 'OUTLOOK_SEND_EMAIL', 'what' => 'Envoyer le devis',
             'arguments' => ['subject' => 'Devis', 'is_html' => false, 'options' => ['save_to_sent' => true, 'tags' => [['name' => 'devis']]]]]);
-        self::assertSame(['subject : Devis', 'options · save to sent : true', 'options · tags · 1 · name : devis'], $lines);
+        self::assertSame(['Subject : Devis', 'options · save to sent : true', 'options · tags · 1 · name : devis'], $lines);
         self::assertStringNotContainsString('{', implode("\n", $lines));
     }
 

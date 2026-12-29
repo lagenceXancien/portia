@@ -410,7 +410,7 @@
 							<div class="flex flex-wrap gap-2">
 								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')" x-text="mail ? '{{ p__('button', 'Don’t send')|e('js') }}' : '{{ p__('button', 'Refuse')|e('js') }}'"></button>
 								<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('approve')" data-testid="task-pane-approve">
-									<i class="ti" :class="mail ? 'ti-send' : 'ti-check'"></i><span x-text="mail ? '{{ p__('button', 'Send')|e('js') }}' : '{{ p__('button', 'Approve')|e('js') }}'"></span>
+									<i class="ti" :class="mail ? 'ti-send' : 'ti-check'"></i><span x-text="mail ? '{{ p__('button', 'Send')|e('js') }}' : '{{ p__('button', 'Allow')|e('js') }}'"></span>
 								</button>
 							</div>
 						</div>

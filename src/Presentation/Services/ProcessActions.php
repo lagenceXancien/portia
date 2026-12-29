@@ -102,6 +102,16 @@ final class ProcessActions
 
     private function notConnected(string $app, WorkspaceEntity $workspace, UserEntity $user): string
     {
+        // Connected once, no longer open: signed in again, not « connected first » (29/12).
+        foreach ($this->composio->listForUser($workspace->getId(), $user->getId()) as $connection) {
+            $label = $this->toolkits->label($connection->getToolkit());
+            if (
+                $connection->getState() === ComposioConnectionState::FAILED
+                && in_array(self::key($app), [self::key($connection->getToolkit()), self::key($label)], true)
+            ) {
+                return __('The :app connection must be signed in again.', [':app' => $label]);
+            }
+        }
         $names = implode(', ', array_column($this->apps($workspace, $user), 'label'));
 
         return $names === ''
@@ -280,7 +290,15 @@ final class ProcessActions
     private function composioAction(array $app, string $action, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $connection = $this->composio->findForUserAndToolkit($workspace->getId(), $user->getId(), $app['app']);
-        $actions = $this->catalog->actions($app['app']);
+        try {
+            $actions = $this->catalog->actions($app['app']);
+        } catch (ComposioRequestException $error) {
+            // In words the person understands (29/12): the client's own are for the log.
+            throw new RuntimeException(
+                __('The connection service is unavailable right now. Try again in a moment.'),
+                previous: $error,
+            );
+        }
         foreach ($actions as $one) {
             if (self::key($one['slug']) !== self::key($action)) {
                 continue;
@@ -383,7 +401,7 @@ final class ProcessActions
                 throw new ProcessActionException(ProcessActionException::UNCERTAIN);
             }
             throw new RuntimeException($error->needsReauthorization()
-                ? __('The :app connection must be signed in again.', [':app' => $found['label']])
+                ? __('The :app connection must be signed in again.', [':app' => $this->toolkits->label($found['app'])])
                 : __('“:action” could not run: :why', [':action' => $found['label'], ':why' => mb_substr($error->getMessage(), 0, 200)]));
         }
         if (($result['successful'] ?? $result['success'] ?? null) === false) {

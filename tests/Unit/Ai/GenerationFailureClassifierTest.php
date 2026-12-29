@@ -218,4 +218,17 @@ final class GenerationFailureClassifierTest extends TestCase
             }
         };
     }
+
+    /** The screen translates these texts: one missing from its list was read in English (29/12). */
+    public function testEveryTextIsAmongThoseTheScreenTranslates(): void
+    {
+        $known = (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/locales/dynamic-allowlist.json');
+        $known = json_encode(json_decode($known, true, 512, JSON_THROW_ON_ERROR), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $texts = array_column((new \ReflectionClassConstant(GenerationFailureClassifier::class, 'CATEGORIES'))->getValue(), 'message');
+
+        self::assertNotEmpty($texts);
+        foreach ($texts as $text) {
+            self::assertStringContainsString('"' . $text . '"', (string) $known);
+        }
+    }
 }

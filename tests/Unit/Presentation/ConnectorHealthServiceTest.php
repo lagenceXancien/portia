@@ -26,8 +26,10 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Shared\Domain\ValueObjects\Id;
+use Tests\Support\Fixtures;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\ValueObjects\Name;
 
 final class ConnectorHealthServiceTest extends TestCase
 {
@@ -195,6 +197,32 @@ final class ConnectorHealthServiceTest extends TestCase
         $service->onComposioHealthy($workspaceId, $connId);
         self::assertCount(0, $this->alerts->openForUser($workspaceId, $memberId));
         self::assertCount(0, $this->alerts->openForUser($workspaceId, $ownerId));
+    }
+
+    /** 29/12: an account removed at Composio stayed « Connected » until the next round. */
+    public function testAnAccountAnActionWasRefusedByIsLookedAtAtOnce(): void
+    {
+        [$member] = Fixtures::userAndWorkspace();
+        $ws = $member->createWorkspace(new Name('Essai'));
+        [$workspaceId, $memberId] = [(string) $ws->getId(), (string) $member->getId()];
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())->method('sendRequest')->willReturn($this->psr17->createResponse(404)->withBody(
+            $this->psr17->createStream('{"error":{"message":"gone","slug":"ConnectedAccount_ResourceNotFound"}}'),
+        ));
+        $accounts = new ComposioAccounts(new ComposioClient($http, $this->psr17, $this->psr17, 'ak_test', 'test', null));
+        $gone = new ComposioConnectionEntity($ws, $member, 'gmail');
+        $gone->activate('ca_gone');
+        $other = new ComposioConnectionEntity($ws, $member, 'outlook');
+        $other->activate('ca_other');
+        $repo = $this->createMock(ComposioConnectionRepositoryInterface::class);
+        $repo->method('listForSubject')->willReturn([$gone, $other]);
+
+        (new ConnectorHealthService($this->store, $this->alerts, $accounts, $repo, null))
+            ->probeComposioAccount($memberId, 'ca_gone');
+
+        self::assertFalse($gone->isUsable());
+        self::assertTrue($other->isUsable());
+        self::assertCount(1, $this->alerts->openForUser($workspaceId, $memberId));
     }
 
     public function testComposioTransientNetworkErrorBacksOffWithoutFalsePositiveAlert(): void

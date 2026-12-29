@@ -17,6 +17,7 @@ import { blockTitle, startsKey, startsText, stepName, whoText } from './process-
 import { toText } from './process-text.jsx';
 import { readingOrder } from './process-layout.js';
 import { ProcessTriggerPanel } from './process-trigger-panel.jsx';
+import { launchFromPage } from './chat-process-launch.js';
 
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
 const quiet = { errorHandler: false };
@@ -62,6 +63,16 @@ function launchedText(seconds) {
 }
 
 const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-repeat', call: 'webhook' };
+
+/** Launches the process in the Chat, for whoever may. */
+function LaunchButton({ process, className = '' }) {
+    if (!process.launchable) return null;
+    return (
+        <button type="button" className={`button button-sm ${className}`} onClick={(event) => { event.stopPropagation(); launchFromPage(process); }} data-testid="process-launch">
+            <i className="ti ti-player-play" aria-hidden="true"></i> {p__('button', 'Launch')}
+        </button>
+    );
+}
 
 /**
  * A process read as a sentence (lot 5, 16/11), as the Chat's sheet shows it: what starts it, its steps in
@@ -151,13 +162,17 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                                     <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>
                                     <div className="flex flex-wrap gap-2 justify-end">
                                         <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
-                                        <button type="button" className="button button-sm" onClick={change} data-testid="process-change-in-chat">
+                                        <button type="button" className={`button button-sm ${process.launchable ? 'button-outline' : ''}`} onClick={change} data-testid="process-change-in-chat">
                                             <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
                                         </button>
+                                        <LaunchButton process={process} />
                                     </div>
                                 </>
                             ) : (
-                                <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
+                                <>
+                                    <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
+                                    <LaunchButton process={process} className="self-end" />
+                                </>
                             )
                         ) : (
                             <div className="flex flex-wrap gap-2 justify-end">
@@ -342,7 +357,7 @@ function ProcessesRoot() {
                                                 )}
                                             </button>
                                             {(state.can_manage || process.editable === true) && (
-                                                <div className="relative shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(event) => event.stopPropagation()}>
+                                                <div className="relative shrink-0 ms-auto opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(event) => event.stopPropagation()}>
                                                     <button type="button" className="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:bg-intermediate hover:text-content" aria-label={p__('button', 'Options')} onClick={(event) => { event.nativeEvent.stopImmediatePropagation(); setMenuId(menuId === process.id ? null : process.id); }}>
                                                         <i className="text-base ti ti-dots" aria-hidden="true"></i>
                                                     </button>
@@ -351,6 +366,7 @@ function ProcessesRoot() {
                                                     </ul>
                                                 </div>
                                             )}
+                                            <LaunchButton process={process} className="button-outline shrink-0" />
                                         </div>
                                     </li>
                                 );
@@ -361,10 +377,10 @@ function ProcessesRoot() {
                 {!state.loading && state.data.length > 0 && display === 'list' && (
                     <div className="flex flex-col gap-1 text-sm">
                         <div className="hidden gap-4 px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase whitespace-nowrap md:grid md:grid-cols-12 text-content-dimmed">
-                            <span className="col-span-5 ps-[50px]">{p__('label', 'Process')}</span>
+                            <span className="col-span-4 ps-[50px]">{p__('label', 'Process')}</span>
                             <span className="col-span-3">{p__('label', 'Starts')}</span>
                             <span className="col-span-2">{p__('label', 'Running')}</span>
-                            <span className="col-span-2">{p__('label', 'Last launch')}</span>
+                            <span className="col-span-3">{p__('label', 'Last launch')}</span>
                         </div>
                         {shown.length === 0 && <p className="p-6 text-center box text-content-dimmed">{__('No process matches.')}</p>}
                         <ul className="flex flex-col gap-0.5">
@@ -374,7 +390,7 @@ function ProcessesRoot() {
                                 return (
                                     // The whole row opens the process; its name is the button the keyboard reaches.
                                     <li key={process.id} className="gap-4 items-center px-3.5 py-3 rounded-xl cursor-pointer md:grid md:grid-cols-12 hover:bg-intermediate" data-testid="process-row" onClick={() => setOpen(process)}>
-                                        <div className="flex gap-3 items-center min-w-0 md:col-span-5">
+                                        <div className="flex gap-3 items-center min-w-0 md:col-span-4">
                                             <span className="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)]"><i className="text-lg ti ti-route text-content-dimmed"></i></span>
                                             <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
                                                 <span className="flex gap-2 items-center min-w-0 font-semibold">
@@ -395,8 +411,9 @@ function ProcessesRoot() {
                                             {/* « Ce qui m'attend » (lot 4, 16/11): its steps under way that wait for you. */}
                                             {process.for_me > 0 && <span className="inline-flex mt-1 badge badge-info" data-testid="process-for-me">{process.for_me === 1 ? __('1 for you') : __(':count for you', { ':count': process.for_me })}</span>}
                                         </div>
-                                        <div className="hidden justify-between items-center md:flex md:col-span-2">
+                                        <div className="hidden gap-2 justify-between items-center md:flex md:col-span-3">
                                             <span className={last ? '' : 'text-content-dimmed'}>{last || __('Never launched')}</span>
+                                            <LaunchButton process={process} className="button-outline shrink-0 ms-auto" />
                                             {(state.can_manage || process.editable === true) && (
                                                 <div className="relative" onClick={(event) => event.stopPropagation()}>
                                                     <button type="button" className="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.nativeEvent.stopImmediatePropagation(); setMenuId(menuId === process.id ? null : process.id); }}>

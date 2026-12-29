@@ -421,7 +421,8 @@ final class ProcessTags
 
             return self::race($type, $raw, [$title, $ref, $then], $inside, $read);
         }
-        if (str_contains($tag, '[')) {
+        // « ["a"] » in a value, files[0].name: brackets, not blocks (29/12).
+        if (self::has((string) preg_replace('/«[^»]*»/u', '', $tag))) {
             $why = __('“:tag” holds other blocks: not built yet.', [':tag' => $title]);
 
             return self::todo($raw, $title, $ref, $then, [], $why, $read);
@@ -733,7 +734,10 @@ final class ProcessTags
                 break;
             case 'gives':
                 // An action hands on fields of its answer (08/12): « rend : Id du brouillon = id ».
-                $step['gives'] = ($step['type'] ?? '') === 'action' ? self::fields($value, ',') : self::questions($value);
+                // files[0].name, as AIs write it, is files.0.name (29/12).
+                $step['gives'] = ($step['type'] ?? '') === 'action'
+                    ? self::fields((string) preg_replace('/\[(\d+)\]/', '.$1', $value), ',')
+                    : self::questions($value);
                 break;
             case 'tool':
                 // « Outlook / OUTLOOK_CREATE_DRAFT » (08/12): the application, then its action.
