@@ -215,18 +215,33 @@ final class MissionPreparations
 
     /**
      * Le coût estimé d'un travail de cet Agent pour cette consigne, en crédits :
-     * dès trois travaux réussis, le plus haut de ses dix derniers coûts réels
+     * dès trois travaux réussis avec sa composition actuelle, le plus haut de ses dix derniers coûts réels
      * (il sert aussi de budget par défaut dans le chat : la médiane arrêterait
      * au plafond un travail sur deux) ; avant, le calcul sur ses tarifs.
      */
     public static function estimate(array $definition, string $prompt, ?MissionStore $store = null): float
     {
-        $costs = $store ? $store->recentAgentCosts((string) ($definition['id'] ?? '')) : [];
+        $costs = $store ? $store->recentAgentCosts(
+            (string) ($definition['id'] ?? ''),
+            (string) ($definition['execution_profile']['combination_fingerprint'] ?? ''),
+        ) : [];
         if (count($costs) >= 3) { return max($costs); }
         $profile = $definition['execution_profile']['profile'];
         return \Ai\Infrastructure\Services\CostCalculator::estimateAgentMission($profile['credits'] ?? [],
             strlen($prompt) + strlen((string) ($profile['instructions'] ?? '')) + strlen((string) $definition['definition']['instructions']),
             ($profile['environment']['type'] ?? 'none') === 'openai_hosted');
+    }
+
+    /** The same estimate, within what the workspace can still commit. */
+    public static function affordable(
+        array $definition,
+        string $prompt,
+        MissionStore $store,
+        WorkspaceEntity $workspace,
+    ): float {
+        $estimate = self::estimate($definition, $prompt, $store);
+
+        return (float) self::proposedCap(['estimated_credits' => $estimate], $workspace);
     }
 
     /** Un budget en crédits : positif, et couvert par ce que l'espace peut encore engager. */

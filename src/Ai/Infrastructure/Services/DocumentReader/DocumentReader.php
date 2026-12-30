@@ -6,6 +6,8 @@ namespace Ai\Infrastructure\Services\DocumentReader;
 
 use Ai\Infrastructure\Exceptions\UnreadableDocumentException;
 use Ai\Infrastructure\Services\WebResearch\PublicHttpFetcher;
+use NumberFormatter;
+use PhpOffice\PhpSpreadsheet\Shared\StringHelper;
 use Psr\Container\ContainerInterface;
 use Throwable;
 
@@ -45,17 +47,32 @@ class DocumentReader
         $this->readers[] = $reader;
     }
 
-    /** What a file says, '' when it cannot be read: the file itself is what counts. */
-    public function words(string $contents, string $extension, int $max): string
+    /**
+     * What a file says, '' when it cannot be read: the file itself is what counts. Shown to a person, so the
+     * amounts of a workbook are written as in their language: « 250,000 » reads as 250 in French (30/12).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) the spreadsheet library keeps its separators there and nowhere else
+     */
+    public function words(string $contents, string $extension, int $max, ?string $locale = null): string
     {
         $extension = strtolower($extension);
         if (!in_array($extension, self::WITH_WORDS, true)) {
             return '';
         }
         try {
+            if ($locale !== null) {
+                // Western digits, as the reader writes them, whatever the language's own.
+                $numbers = new NumberFormatter($locale . '@numbers=latn', NumberFormatter::DECIMAL);
+                StringHelper::setThousandsSeparator($numbers->getSymbol(NumberFormatter::GROUPING_SEPARATOR_SYMBOL));
+                StringHelper::setDecimalSeparator($numbers->getSymbol(NumberFormatter::DECIMAL_SEPARATOR_SYMBOL));
+            }
             $words = (string) $this->read($contents, $extension === 'md' ? 'txt' : $extension, $max);
         } catch (Throwable) {
             return '';
+        } finally {
+            // Kept by the library for the whole process: the next file may be for someone else.
+            StringHelper::setThousandsSeparator(null);
+            StringHelper::setDecimalSeparator(null);
         }
 
         return mb_check_encoding($words, 'UTF-8') ? trim($words) : '';

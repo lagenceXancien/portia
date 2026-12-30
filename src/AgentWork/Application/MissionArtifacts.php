@@ -480,7 +480,7 @@ final class MissionArtifacts
             'editable' => $text !== null,
         ] + $row['payload'] + ['path' => $name];
         // The chat reads this passage, so that the conversation goes on about the deliverable itself.
-        $excerpt = $text ?? $this->wordsOf($name, $file);
+        $excerpt = $text ?? $this->wordsOf($name, $file, $owner->getLanguage()->value);
         if ($excerpt !== '') {
             $row['payload']['excerpt'] = mb_substr($excerpt, 0, 6000);
         }
@@ -496,14 +496,14 @@ final class MissionArtifacts
      * The first words of a file (Word, PDF, Excel, slides, web page…), '' when they cannot be read:
      * the file itself is what counts.
      */
-    private function wordsOf(string $name, FileEntity $file): string
+    private function wordsOf(string $name, FileEntity $file, ?string $locale): string
     {
         $format = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         if ($this->reader === null || $file->getSize()->value > 5 * 1024 * 1024) {
             return '';
         }
 
-        return $this->reader->words($this->storage->read($file->getObjectKey()->value), $format, 6000);
+        return $this->reader->words($this->storage->read($file->getObjectKey()->value), $format, 6000, $locale);
     }
 
     /**

@@ -89,7 +89,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
             throw new NotFoundException();
         }
         if (str_ends_with($request->getUri()->getPath(), '/text')) {
-            return new JsonResponse(['data' => $this->words($file)]);
+            return new JsonResponse(['data' => $this->words($file, $user->getLanguage()->value)]);
         }
 
         return new PrivateFileResponse(
@@ -103,12 +103,12 @@ final class DownloadLibraryFileRequestHandler extends Api implements
     }
 
     /** @return array{text:string,more:bool} what the file says, '' when it cannot be read */
-    private function words(AbstractFileEntity $file): array
+    private function words(AbstractFileEntity $file, ?string $locale): array
     {
         $kind = pathinfo($file->getObjectKey()->value, PATHINFO_EXTENSION);
         $text = $this->reader === null || $file->getSize()->value > self::READ
             ? ''
-            : $this->reader->words($this->files->getFileContents($file), $kind, self::SHOWN + 1);
+            : $this->reader->words($this->files->getFileContents($file), $kind, self::SHOWN + 1, $locale);
 
         return ['text' => mb_substr($text, 0, self::SHOWN), 'more' => mb_strlen($text) > self::SHOWN];
     }
