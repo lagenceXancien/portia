@@ -1,0 +1,32 @@
+{
+    "alibaba/wan-3.0": [
+        "reference_audios"
+    ],
+    "alibaba/wan-3.0-prime": [
+        "reference_audios"
+    ],
+    "fal-ai/kling-video/lipsync/audio-to-video": [
+        "audio"
+    ],
+    "fal-ai/latentsync": [
+        "audio"
+    ],
+    "fal-ai/musetalk": [
+        "audio"
+    ],
+    "fal-ai/sync-lipsync/v2": [
+        "audio"
+    ],
+    "fal-ai/sync-lipsync/v3": [
+        "audio"
+    ],
+    "minimax/h3": [
+        "reference_audios"
+    ],
+    "minimax/h3-max": [
+        "reference_audios"
+    ],
+    "veed/lipsync": [
+        "audio"
+    ]
+}

@@ -47,6 +47,7 @@ use Ramsey\Uuid\Exception\InvalidUuidStringException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Services\ModelRegistry;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Throwable;
@@ -56,6 +57,13 @@ class VideoApi extends AiServicesApi implements
     RequestHandlerInterface
 {
     private const MAX_PROVIDER_FRAME_BYTES = 25 * 1024 * 1024;
+
+    /** What a name pointing to a file ends in: what the cards' mime lists take, and the usual others. */
+    private const MEDIA_EXTENSIONS = [
+        'mp4', 'm4v', 'mov', 'qt', 'webm', 'mkv', 'avi', 'mpeg', 'mpg', 'gif',
+        'png', 'jpg', 'jpeg', 'webp', 'avif', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg',
+        'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac',
+    ];
 
     public function __construct(
         private Validator $validator,
@@ -70,6 +78,7 @@ class VideoApi extends AiServicesApi implements
         private PresetRequestComposer $composer,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
         private ?\Presentation\Services\ProjectFiling $filing = null,
+        private ?ModelRegistry $registry = null,
     ) {
     }
 
@@ -94,6 +103,18 @@ class VideoApi extends AiServicesApi implements
                 'Frame capability URLs are not accepted. Use authorized library item IDs.',
                 'frame_urls',
             );
+        }
+
+        // `video` is a key the server writes for a provider, never one a client sends: the service no
+        // longer places it, so a request carrying it would run, and be billed, without that video (#723).
+        $this->refuseRawVideo($payload, $request->getUploadedFiles());
+        // Same for text on a media input of the model's card. A locked preset names its model later:
+        // the check is repeated once it is known.
+        // The uploads are counted here without the place a source video or voice takes: that one comes
+        // once the source is resolved and its 404s are said (below).
+        if (empty($payload->preset)) {
+            $this->refuseUnplacedMedia((string) ($payload->model ?? ''), (array) $payload, []);
+            $this->refuseUnplacedMedia((string) ($payload->model ?? ''), $request->getUploadedFiles(), []);
         }
 
         $cmd = new GenerateVideoCommand(
@@ -127,6 +148,11 @@ class VideoApi extends AiServicesApi implements
 
         $this->resolveSourceVideo($cmd, $payload, $ws, $user);
         $this->resolveSourceAudio($cmd, $payload, $ws, $user);
+        // The places a source video or voice takes on an input count against its limit: said now it is
+        // resolved (a stranger's id was a 404 above), before any file is read.
+        if (empty($payload->preset)) {
+            $this->refuseUnplacedMedia((string) ($payload->model ?? ''), $request->getUploadedFiles(), $cmd->params);
+        }
 
         $frameResponseUrls = $payload->frame_response_urls ?? ($payload->{'frame_response_urls[]'} ?? null);
         if ($frameResponseUrls) {
@@ -172,6 +198,22 @@ class VideoApi extends AiServicesApi implements
             }
 
             $cmd->model = new Model($model);
+            // A locked preset names its own model, known only now: the params as composed (what the client
+            // sent, uploads included, and what the preset pins) are checked against it.
+            $this->refuseUnplacedMedia($cmd->model->value, $cmd->params, $cmd->params);
+            // Only when a source video came along: a stray target without one is ignored, with or without a preset.
+            if (
+                trim((string) ($cmd->params['source_video_id'] ?? '')) !== ''
+                && is_string($cmd->params['source_video_target'] ?? null)
+            ) {
+                $this->assertSourceVideoFitsModel($cmd->model->value, $cmd->params['source_video_target']);
+            }
+            if (
+                trim((string) ($cmd->params['source_audio_id'] ?? '')) !== ''
+                && is_string($cmd->params['source_audio_target'] ?? null)
+            ) {
+                $this->assertSourceAudioFitsModel($cmd->model->value, $cmd->params['source_audio_target']);
+            }
         }
 
         try {
@@ -241,6 +283,13 @@ class VideoApi extends AiServicesApi implements
             throw new NotFoundException(param: 'source_video_id');
         }
 
+        // Said after the 404s above, so a foreign item stays a 404, and before the file is looked at.
+        // A locked preset picks the model later; the check is repeated once it is known.
+        $target = trim((string) ($payload->source_video_target ?? '')) ?: 'media:video';
+        if (empty($payload->preset)) {
+            $this->assertSourceVideoFitsModel($cmd->model->value, $target);
+        }
+
         $file = $source->getOutputFile();
         if (!$file instanceof FileEntity) {
             throw new UnprocessableEntityException(
@@ -265,9 +314,303 @@ class VideoApi extends AiServicesApi implements
         }
 
         $cmd->param('source_video_url', $url);
-        $cmd->param(
+        $cmd->param('source_video_target', $target);
+    }
+
+    /**
+     * A source video goes to one named input of the model. One the model does not have used to be
+     * dropped without a word while the generation ran, and was billed, without it (#723).
+     */
+    private function assertSourceVideoFitsModel(string $model, string $target): void
+    {
+        $inputs = $this->videoInputKeys($model);
+        if ($inputs === null) {
+            return;
+        }
+
+        foreach ($inputs as $key) {
+            if (in_array($target, [$key, 'media:' . $key], true)) {
+                return;
+            }
+        }
+
+        throw new UnprocessableEntityException(
+            $inputs === []
+                ? __('This model has no video input: it can’t take a source video.')
+                : __('“:target” is not a video input of this model. Send source_video_target as one of: :inputs.', [
+                    ':target' => $target,
+                    ':inputs' => implode(', ', array_map(static fn (string $key): string => 'media:' . $key, $inputs)),
+                ]),
             'source_video_target',
-            trim((string) ($payload->source_video_target ?? 'media:video')) ?: 'media:video'
+        );
+    }
+
+    /**
+     * The keys of the inputs of a model's card that take a video; null when the registry has no such
+     * model, which the generation itself refuses.
+     *
+     * @return list<string>|null
+     */
+    private function videoInputKeys(string $model): ?array
+    {
+        $inputs = $this->mediaInputs($model);
+
+        return $inputs === null
+            ? null
+            : array_keys(array_filter($inputs, static fn (array $input): bool => $input['video']));
+    }
+
+    /**
+     * Every media input of a model's card, by key, with whether it takes a video (a `video/*` mime, or
+     * "video" in its key when it declares none) and how many files it takes; null when the registry has
+     * no such model.
+     *
+     * @return array<string,array{video:bool,audio:bool,limit:int}>|null
+     */
+    private function mediaInputs(string $model): ?array
+    {
+        $card = $this->videoCard($model);
+        if ($card === null) {
+            return null;
+        }
+
+        $inputs = [];
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $key = (string) ($input['key'] ?? $input['field'] ?? '');
+            $mimes = (array) ($input['mime'] ?? []);
+            $videoMimes = array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/'));
+            $audioMimes = array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'audio/'));
+            if ($key !== '') {
+                $inputs[$key] = [
+                    'video' => $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [],
+                    'audio' => $mimes === [] ? str_contains($key, 'audio') : $audioMimes !== [],
+                    'limit' => (int) ($input['limit'] ?? 1),
+                ];
+            }
+        }
+
+        return $inputs;
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    private function videoCard(string $model): ?array
+    {
+        if ($this->registry === null || $model === '') {
+            return null;
+        }
+
+        foreach ($this->registry['directory'] ?? [] as $service) {
+            foreach ($service['models'] ?? [] as $card) {
+                if (($card['key'] ?? null) === $model && ($card['type'] ?? null) === 'video') {
+                    return $card;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Files go to a media input of the model's card as `media_<key>` uploads, and nowhere else: that is the
+     * only place VideoService reads them. Whatever else a request puts on a media input would run, and be
+     * billed, without it (#723), so it is refused, naming the field:
+     * - text on `<key>` or `media_<key>`, or a file under the bare `<key>`;
+     * - a `media_<key>` for a key the card has no input for, and a bare name that is an input of other
+     *   video cards (a setting of this card with such a name, like Wan 3.0's `audio`, is not concerned);
+     * - more files than the input takes, a source video or voice aimed at it counting for one.
+     * Keys the server resolves itself (`source_*`, frames) are not concerned.
+     *
+     * @param array<array-key,mixed> $fields what is checked: the client's text, its uploads, or composed params
+     * @param array<array-key,mixed> $sources the params that say whether a source video or voice is aimed at an input
+     */
+    private function refuseUnplacedMedia(string $model, array $fields, array $sources): void
+    {
+        $card = $this->videoCard($model);
+        if ($card === null) {
+            return;
+        }
+
+        $inputs = $this->mediaInputs($model) ?? [];
+        $settings = array_column(
+            [...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])],
+            null,
+            'key'
+        );
+        $taken = [];
+        foreach (['video', 'audio'] as $kind) {
+            if (trim((string) ($sources["source_{$kind}_id"] ?? '')) !== '') {
+                $taken[] = trim((string) ($sources["source_{$kind}_target"] ?? '')) ?: 'media:' . $kind;
+            }
+        }
+
+        $count = [];
+        $sentAs = [];
+        foreach ($fields as $name => $value) {
+            if (!is_string($name) || $value === null || $value === '' || $value === []) {
+                continue;
+            }
+
+            $base = str_ends_with($name, '[]') ? substr($name, 0, -2) : $name;
+            $isMedia = str_starts_with($base, 'media_');
+            $key = $isMedia ? substr($base, 6) : $base;
+
+            // A setting of the card takes its own values: a file there is dropped (VideoService keeps only
+            // one of the setting's options) and the generation runs without it.
+            if (!$isMedia && isset($settings[$base]) && !isset($inputs[$base])) {
+                if ($this->isAFileForASetting($value, $settings[$base])) {
+                    $field = $this->inputNamedLike($inputs, $base);
+                    $params = [':key' => $name, ':field' => 'media_' . $field . '[]'];
+                    throw new UnprocessableEntityException(
+                        $field === null
+                            ? __('“:key” is a setting that takes one of its values, not a file.', $params)
+                            : __('“:key” is a setting, not a file: upload the file in :field.', $params),
+                        $name,
+                    );
+                }
+
+                continue;
+            }
+
+            if (!isset($inputs[$key])) {
+                // A bare name that is another card's input key may be that card's setting (Wan 3.0 `audio=true`
+                // is one, and is ignored here): only an upload or a file reference is a file sent to nowhere.
+                $elsewhere = !$isMedia
+                    && !isset($settings[$base])
+                    && $this->couldBeAFile($value)
+                    && $this->isAVideoInputKey($base);
+                if ($isMedia || $elsewhere) {
+                    throw new UnprocessableEntityException(
+                        __('This model has no “:key” input.', [':key' => $name]),
+                        $name,
+                    );
+                }
+
+                continue;
+            }
+
+            $items = is_array($value) ? $value : [$value];
+            $uploads = array_filter($items, static fn (mixed $item): bool => $item instanceof UploadedFileInterface);
+            if (!$isMedia || count($uploads) !== count($items)) {
+                $params = [':key' => $name, ':field' => 'media_' . $key . '[]'];
+                throw new UnprocessableEntityException(
+                    $inputs[$key]['video']
+                        ? __('“:key” takes files: upload them in :field, or use source_video_id.', $params)
+                        : __('“:key” takes files: upload them in :field.', $params),
+                    $name,
+                );
+            }
+
+            $count[$key] = ($count[$key] ?? 0) + count($uploads);
+            $sentAs[$key] = $name;
+        }
+
+        foreach ($count as $key => $files) {
+            $aimedHere = static fn (string $target): bool => in_array($target, [$key, 'media:' . $key], true);
+            $files += count(array_filter($taken, $aimedHere));
+            if ($files > $inputs[$key]['limit']) {
+                throw new UnprocessableEntityException(
+                    __('“:key” takes at most :limit file(s) in all; :sent were sent.', [
+                        ':key' => $sentAs[$key],
+                        ':limit' => $inputs[$key]['limit'],
+                        ':sent' => $files,
+                    ]),
+                    $sentAs[$key],
+                );
+            }
+        }
+    }
+
+    /**
+     * An upload, or a string that points to a file: an address (`<scheme>://`, `data:`, `blob:`), a library
+     * id (a UUID) or a name ending in a media extension. `true`, `0`, `1`, `16:9`, `v1.5`, `mp4` and plain
+     * words are settings: every pattern is anchored.
+     */
+    private function couldBeAFile(mixed $value): bool
+    {
+        $address = '^\s*([a-z][a-z0-9+.-]*://|data:|blob:)';
+        $uuid = '^\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*$';
+        $name = '\.(' . implode('|', self::MEDIA_EXTENSIONS) . ')\s*$';
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item instanceof UploadedFileInterface) {
+                return true;
+            }
+
+            if (is_string($item) && preg_match("~$address|$uuid|$name~i", $item) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether what is sent under a setting's name is a file the setting cannot take: any upload, and for a
+     * setting that lists its values, a file reference that is not one of them.
+     *
+     * @param array<string,mixed> $setting
+     */
+    private function isAFileForASetting(mixed $value, array $setting): bool
+    {
+        $allowed = array_column($setting['options'] ?? [], 'value');
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item instanceof UploadedFileInterface) {
+                return true;
+            }
+
+            if ($allowed !== [] && $this->couldBeAFile($item) && !in_array($item, $allowed, false)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The key of the first media input whose name contains the setting's (`audio` and `reference_audios`). */
+    private function inputNamedLike(array $inputs, string $setting): ?string
+    {
+        foreach (array_keys($inputs) as $key) {
+            if (str_contains((string) $key, $setting)) {
+                return (string) $key;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether a bare name is the key of a media input of some video card. */
+    private function isAVideoInputKey(string $name): bool
+    {
+        foreach ($this->registry['directory'] ?? [] as $service) {
+            foreach ($service['models'] ?? [] as $card) {
+                if (($card['type'] ?? null) !== 'video') {
+                    continue;
+                }
+                foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                    if (($input['key'] ?? $input['field'] ?? null) === $name) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<string,mixed> $uploads
+     */
+    private function refuseRawVideo(object $payload, array $uploads): void
+    {
+        $empty = static fn (mixed $value): bool => $value === null || $value === '' || $value === [];
+        if ($empty($payload->video ?? null) && $empty($uploads['video'] ?? null)) {
+            return;
+        }
+
+        throw new UnprocessableEntityException(
+            __('The “video” field is not accepted. Use source_video_id, or upload the file in a media_* field.'),
+            'video',
         );
     }
 
@@ -306,6 +649,12 @@ class VideoApi extends AiServicesApi implements
             throw new NotFoundException(param: 'source_audio_id');
         }
 
+        // As for the video: after the 404s, before the file is looked at; a locked preset's model comes later.
+        $target = trim((string) ($payload->source_audio_target ?? '')) ?: 'media:audio';
+        if (empty($payload->preset)) {
+            $this->assertSourceAudioFitsModel($cmd->model->value, $target);
+        }
+
         $file = $source->getOutputFile();
         if (!$file instanceof FileEntity) {
             throw new UnprocessableEntityException(
@@ -330,9 +679,35 @@ class VideoApi extends AiServicesApi implements
         }
 
         $cmd->param('source_audio_url', $url);
-        $cmd->param(
+        $cmd->param('source_audio_target', $target);
+    }
+
+    /**
+     * A source voice goes to one named audio input of the model, as a source video goes to a video input:
+     * aimed at one the model has not, it was placed nowhere and the generation ran without it (#723).
+     */
+    private function assertSourceAudioFitsModel(string $model, string $target): void
+    {
+        $inputs = $this->mediaInputs($model);
+        if ($inputs === null) {
+            return;
+        }
+
+        $audio = array_keys(array_filter($inputs, static fn (array $input): bool => $input['audio']));
+        foreach ($audio as $key) {
+            if (in_array($target, [$key, 'media:' . $key], true)) {
+                return;
+            }
+        }
+
+        throw new UnprocessableEntityException(
+            $audio === []
+                ? __('This model has no audio input: it can’t take a source voice.')
+                : __('“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs.', [
+                    ':target' => $target,
+                    ':inputs' => implode(', ', array_map(static fn (string $key): string => 'media:' . $key, $audio)),
+                ]),
             'source_audio_target',
-            trim((string) ($payload->source_audio_target ?? 'media:audio')) ?: 'media:audio'
         );
     }
 
