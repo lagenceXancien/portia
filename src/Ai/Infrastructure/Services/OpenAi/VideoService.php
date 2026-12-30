@@ -111,7 +111,10 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         $externalId = "openai/" . $content->id;
         $entity->setExternalId(new ExternalId($externalId));
 
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): a workspace on its own provider
+        // key, or an Agent's take paid by its mission, reserved nothing here.
+        $billable = $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
 
         return $entity;
     }

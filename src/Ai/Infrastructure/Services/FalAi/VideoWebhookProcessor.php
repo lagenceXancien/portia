@@ -121,7 +121,7 @@ class VideoWebhookProcessor
                 $reserved = new CreditCount(
                     (float) ($entity->getMeta('reserved_credit') ?: 0)
                 );
-                $ws->unallocate($reserved);
+                $this->billing->release($ws, $reserved, $entity->getModel());
 
                 return;
             }

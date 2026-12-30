@@ -8,10 +8,14 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\ValueObjects\{Model, State};
 use Ai\Infrastructure\Services\FalAi\QueueItemSynchronizer;
+use Billing\Domain\Services\BillingService;
+use Billing\Domain\Services\ByokCreditEligibility;
+use Billing\Domain\Services\UsageWindowService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Cron\Domain\Events\CronEvent;
 use Cron\Infrastructure\Listeners\EndFailedGenerations;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Tests\Support\Fixtures;
 
@@ -41,7 +45,11 @@ final class EndFailedGenerationsTest extends TestCase
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->method('dispatch')->willReturn(new \ArrayIterator([$running, $done, $lost, $orphan]));
 
-        (new EndFailedGenerations($dispatcher, $fal))(new CronEvent());
+        $byok = $this->createMock(ByokCreditEligibility::class);
+        $byok->method('willDeductCredits')->willReturn(true);
+        $billing = new BillingService(new UsageWindowService(), $byok, $this->createMock(EventDispatcherInterface::class));
+
+        (new EndFailedGenerations($dispatcher, $billing, $fal))(new CronEvent());
 
         self::assertSame(State::QUEUED, $running->getState(), 'encore en cours chez fal : on attend');
         self::assertTrue($running->hasMeta('provider_checked_at'));
