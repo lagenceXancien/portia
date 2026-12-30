@@ -120,11 +120,10 @@ class ImageGeneratorService implements ImageServiceInterface
 
         // Checked before the credits are reserved, like the xAI adapter.
         $reference = $this->referenceImage($model, $params);
-        unset($params['images']);
+        $strength = $params['strength'] ?? null;
+        unset($params['images'], $params['strength']);
         if ($reference !== null) {
-            $params['strength'] = $this->strength($params['strength'] ?? null);
-        } else {
-            unset($params['strength']);
+            $params['strength'] = $this->strength($strength);
         }
 
         $estimate = $this->calc->estimate($model, params: $params);

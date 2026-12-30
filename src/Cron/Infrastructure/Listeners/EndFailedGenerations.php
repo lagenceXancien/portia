@@ -18,6 +18,9 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Traversable;
 
+/**
+ * @SuppressWarnings(PHPMD.ShortVariable) `$em` is the name of the entity manager everywhere here
+ */
 class EndFailedGenerations
 {
     /**

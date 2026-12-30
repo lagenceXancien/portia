@@ -491,6 +491,9 @@ class VideoApi extends AiServicesApi implements
      *
      * @param array<array-key,mixed> $fields what is checked: the client's text, its uploads, or composed params
      * @param array<array-key,mixed> $sources the params that say whether a source video or voice is aimed at an input
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) one refusal per rule above, read from top to bottom
+     * @SuppressWarnings(PHPMD.NPathComplexity) same
      */
     private function refuseUnplacedMedia(string $model, array $fields, array $sources): void
     {
@@ -770,10 +773,10 @@ class VideoApi extends AiServicesApi implements
         throw new UnprocessableEntityException(
             $audio === []
                 ? __('This model has no audio input: it can’t take a source voice.')
-                : __('“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs.', [
-                    ':target' => $target,
-                    ':inputs' => implode(', ', array_map(static fn (string $key): string => 'media:' . $key, $audio)),
-                ]),
+                : __(
+                    '“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs.',
+                    [':target' => $target, ':inputs' => 'media:' . implode(', media:', $audio)],
+                ),
             'source_audio_target',
         );
     }

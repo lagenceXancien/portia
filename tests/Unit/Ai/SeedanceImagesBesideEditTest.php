@@ -225,7 +225,7 @@ final class SeedanceImagesBesideEditTest extends TestCase
 
         $cdn = $this->createMock(CdnInterface::class);
         $cdn->method('getAdapterLookupKey')->willReturn('cdn');
-        $cdn->method('getUrl')->willReturnCallback(fn (string $key) => 'https://library.example.test/' . $key);
+        $cdn->method('getTemporaryUrl')->willReturnCallback(fn (string $key) => 'https://library.example.test/' . $key);
         $cdn->method('readStream')->willReturnCallback(function () {
             $stream = fopen('php://memory', 'r+b');
             fwrite($stream, $this->mp4());

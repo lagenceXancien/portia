@@ -182,11 +182,10 @@ class VideoService implements VideoServiceInterface
         CreditCount $estimate,
         Model $model,
     ): void {
-        if ($this->billing !== null) {
-            $this->billing->release($workspace, $estimate, $model);
-        } else {
+        if ($this->billing === null) {
             $workspace->unallocate($estimate);
         }
+        $this->billing?->release($workspace, $estimate, $model);
         $this->em->flush();
     }
 
@@ -475,6 +474,10 @@ class VideoService implements VideoServiceInterface
      *
      * @return array{roles:list<string>,frame_type:string,order:list<int>}|null `order` lists, for each
      *         slot sent to the provider, the index of the image in the request (start before end).
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) one refusal per rule, read from top to bottom
+     * @SuppressWarnings(PHPMD.NPathComplexity) same
+     * @SuppressWarnings(PHPMD.BooleanArgumentFlag) the files are only looked at before the reservation
      */
     private function resolveFrameRoles(array $params, array $card, bool $checkMedia = false): ?array
     {
@@ -587,14 +590,14 @@ class VideoService implements VideoServiceInterface
     {
         $urls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
         if ($urls) {
-            $params['frame_urls'] = array_map(static fn (int $i) => $urls[$i], $order);
+            $params['frame_urls'] = array_map(static fn (int $index) => $urls[$index], $order);
 
             return $params;
         }
 
         if (is_array($params['frames'] ?? null)) {
             $frames = array_values($params['frames']);
-            $params['frames'] = array_map(static fn (int $i) => $frames[$i], $order);
+            $params['frames'] = array_map(static fn (int $index) => $frames[$index], $order);
         }
 
         return $params;

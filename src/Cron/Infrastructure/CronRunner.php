@@ -43,7 +43,8 @@ final class CronRunner
         foreach ($this->listeners->getListenersForEvent($event) as $listener) {
             if (!$this->canPersist()) {
                 $failed[] = $name = self::nameOf($listener);
-                $this->logger?->critical('Scheduled task deferred to the next run: the database connection was closed, or left in a transaction, by an earlier failure.', [
+                $this->logger?->critical('Scheduled task deferred to the next run: '
+                    . 'the database connection was closed, or left in a transaction, by an earlier failure.', [
                     'event' => 'cron_listener_deferred',
                     'listener' => $name,
                 ]);

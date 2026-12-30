@@ -36,6 +36,10 @@ final class ReferenceOrder
     {
     }
 
+    /**
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) one refusal per malformed form, read from top to bottom
+     * @SuppressWarnings(PHPMD.NPathComplexity) same
+     */
     public static function fromPayload(object $payload): self
     {
         $plain = $payload->reference_order ?? null;
@@ -63,7 +67,7 @@ final class ReferenceOrder
         $byField = [];
         $seen = [];
         foreach ($tokens as $token) {
-            if (!is_string($token) || preg_match(self::TOKEN, $token, $m) !== 1) {
+            if (!is_string($token) || preg_match(self::TOKEN, $token, $match) !== 1) {
                 throw new UnprocessableEntityException(
                     'A reference order entry must look like images:library:0 or media:<key>:file:1.',
                     'reference_order',
@@ -78,7 +82,7 @@ final class ReferenceOrder
             }
 
             $seen[$token] = true;
-            $byField[self::field($m[1])][] = [$m[2], (int) $m[3]];
+            $byField[self::field($match[1])][] = [$match[2], (int) $match[3]];
         }
 
         return new self($byField);
@@ -133,8 +137,8 @@ final class ReferenceOrder
             throw self::incomplete();
         }
 
-        foreach ($tokens as [$kind, $n]) {
-            if ($n >= ($kind === 'library' ? $library : $files)) {
+        foreach ($tokens as [$kind, $position]) {
+            if ($position >= ($kind === 'library' ? $library : $files)) {
                 throw new UnprocessableEntityException(
                     'A reference order entry points at a reference that was not sent.',
                     'reference_order',
@@ -149,8 +153,8 @@ final class ReferenceOrder
     private static function slots(string $kind, int $count): array
     {
         $slots = [];
-        for ($n = 0; $n < $count; $n++) {
-            $slots[] = [$kind, $n];
+        for ($position = 0; $position < $count; $position++) {
+            $slots[] = [$kind, $position];
         }
 
         return $slots;

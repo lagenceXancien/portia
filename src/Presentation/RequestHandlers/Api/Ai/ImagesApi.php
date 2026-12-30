@@ -67,6 +67,9 @@ class ImagesApi extends AiServicesApi implements
     ) {
     }
 
+    /**
+     * @SuppressWarnings(PHPMD.StaticAccess) ReferenceOrder is built from the request, without state
+     */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var UserEntity */
@@ -286,6 +289,9 @@ class ImagesApi extends AiServicesApi implements
      * upload field it goes to, without reading any file yet.
      *
      * @return list<array{string, ImageFileEntity}> [upload field, file] in the order sent
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) one refusal per way a pick cannot be read
+     * @SuppressWarnings(PHPMD.NPathComplexity) same
      */
     private function authorizedLibraryReferences(
         object $payload,

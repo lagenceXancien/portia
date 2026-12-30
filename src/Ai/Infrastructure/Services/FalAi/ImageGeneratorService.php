@@ -55,6 +55,9 @@ class ImageGeneratorService implements ImageServiceInterface
     ) {
     }
 
+    /**
+     * @SuppressWarnings(PHPMD.ExcessiveMethodLength) one request from its reservation to its hand back, read in order
+     */
     #[Override]
     public function generateImage(
         WorkspaceEntity $workspace,
@@ -170,11 +173,10 @@ class ImageGeneratorService implements ImageServiceInterface
         CreditCount $estimate,
         Model $model,
     ): void {
-        if ($this->billing !== null) {
-            $this->billing->release($workspace, $estimate, $model);
-        } else {
+        if ($this->billing === null) {
             $workspace->unallocate($estimate);
         }
+        $this->billing?->release($workspace, $estimate, $model);
         $this->em->flush();
     }
 
