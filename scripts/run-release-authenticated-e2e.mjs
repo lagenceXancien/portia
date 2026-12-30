@@ -52,7 +52,7 @@ try {
     .models.push({ key: 'claude-opus-5-6', name: 'Claude Opus 5.6', type: 'llm', enabled: false });
   // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
   // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); FLUX 3 (ten references) and Ideogram 4.5 (one) for
-  // studio-keep-references (#696). Both rank after Nano Banana Pro, which stays the Image studio's first
+  // studio-keep-references (#696), FLUX 3 also for a Remix, which must be seen to bring a model back (#441). Both rank after Nano Banana Pro, which stays the Image studio's first
   // model (FLUX Kontext would sort before it and change what the other studio specs open on).
   // Their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
