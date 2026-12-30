@@ -232,6 +232,18 @@ final class MissionPreparations
             ($profile['environment']['type'] ?? 'none') === 'openai_hosted');
     }
 
+    /** The same estimate, within what the workspace can still commit. */
+    public static function affordable(
+        array $definition,
+        string $prompt,
+        MissionStore $store,
+        WorkspaceEntity $workspace,
+    ): float {
+        $estimate = self::estimate($definition, $prompt, $store);
+
+        return (float) self::proposedCap(['estimated_credits' => $estimate], $workspace);
+    }
+
     /** Un budget en crédits : positif, et couvert par ce que l'espace peut encore engager. */
     public static function cap(mixed $value, WorkspaceEntity $workspace): float
     {

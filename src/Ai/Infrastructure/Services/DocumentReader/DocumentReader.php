@@ -50,6 +50,8 @@ class DocumentReader
     /**
      * What a file says, '' when it cannot be read: the file itself is what counts. Shown to a person, so the
      * amounts of a workbook are written as in their language: « 250,000 » reads as 250 in French (30/12).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) the spreadsheet library keeps its separators there and nowhere else
      */
     public function words(string $contents, string $extension, int $max, ?string $locale = null): string
     {

@@ -83,10 +83,8 @@ final class AgentSchedules
         $label = trim((string) ($input['label'] ?? ''));
         // Ce que chaque exécution peut dépenser : le montant donné, sinon l'estimation d'une exécution, bornée au
         // solde du jour (au-dessus, l'exécution serait refusée).
-        $cap = isset($input['credit_cap']) ? self::cap($input['credit_cap']) : max(1.0, min(
-            (float) ceil(MissionPreparations::estimate($definition, $task, $this->store)),
-            MissionBilling::available($workspace) ?? PHP_FLOAT_MAX,
-        ));
+        $cap = isset($input['credit_cap']) ? self::cap($input['credit_cap'])
+            : max(1.0, MissionPreparations::affordable($definition, $task, $this->store, $workspace));
         $payload = [
             'agent_id' => $definition['id'], 'agent' => $definition['definition']['name'], 'task' => $task,
             'label' => mb_substr($label !== '' ? $label : $task, 0, 120), 'every' => $every, 'first_run' => $first,
