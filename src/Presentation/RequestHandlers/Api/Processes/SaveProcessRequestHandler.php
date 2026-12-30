@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Processes;
 
 use AgentWork\Application\ProcessSheetCheck;
+use Ai\Application\Services\Context\LocalTime;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -38,6 +39,9 @@ final class SaveProcessRequestHandler extends ProcessesApi implements RequestHan
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $input = json_decode(json_encode($request->getParsedBody() ?? []), true);
+        if (is_array($input['starts'] ?? null)) {
+            $input['starts'] += ['timezone' => $request->getHeaderLine(LocalTime::HEADER)];
+        }
         // The same rule as the Chat's sheet (28/12): only the Agents open to this person.
         $this->check->assertAgents($workspace, $user, (array) $input);
 

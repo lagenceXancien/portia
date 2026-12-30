@@ -600,9 +600,43 @@ final class ProcessTagsTest extends TestCase
             [Fin]
             TEXT));
         self::assertSame(
-            ['event' => 'schedule', 'folder_type' => '', 'at' => '2026-12-01', 'every' => 'month', 'on' => 'RH / Paie'],
+            [
+                'event' => 'schedule', 'folder_type' => '', 'at' => '2026-12-01', 'time' => '08:00', 'every' => 'month',
+                'on' => 'RH / Paie', 'timezone' => 'UTC',
+            ],
             $checked['starts'],
         );
+    }
+
+    /**
+     * 30/12: the hour of a process on a date, as people write it, French or English; a folder keeps its own words.
+     *
+     * @dataProvider hours
+     */
+    public function testTheHourOfADateIsRead(string $written, string $time, string $folder): void
+    {
+        $drawn = $this->drawn("[Processus : Paie ; démarre : {$written}]\n[Tâche : Payer ; qui : @lanceur]\n[Fin]");
+        $starts = ProcessTemplates::checked($drawn)['starts'];
+        self::assertSame(['2026-12-01', $time, $folder], [$starts['at'], $starts['time'], $starts['on']]);
+    }
+
+    /** @return list<array{string, string, string}> */
+    public static function hours(): array
+    {
+        return [
+            ['le 01/12/2026 à 14:30, sur RH / Paie', '14:30', 'RH / Paie'],
+            ['chaque semaine à partir du 01/12/2026 à 7 h, sur Paie', '07:00', 'Paie'],
+            ['chaque mois à partir du 01/12/2026 à 18h05, sur Point à 9h', '18:05', 'Point à 9h'],
+            ['le 01/12/2026, sur Paie, à 14 h 30', '14:30', 'Paie'],
+            ['on 01/12/2026 at 14:30, on Payroll', '14:30', 'Payroll'],
+        ];
+    }
+
+    /** 30/12: an hour that does not exist is refused, never turned into another. */
+    public function testAnHourThatDoesNotExistIsRefused(): void
+    {
+        $this->expectException(\Presentation\Validation\ValidationException::class);
+        ProcessTemplates::starts(['event' => 'schedule', 'at' => '2026-12-01', 'time' => '25:00', 'on' => 'Paie']);
     }
 
     /** 08/11: « démarre : quand un document arrive dans RH / Fiches de poste » keeps the folder. */

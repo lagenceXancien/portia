@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Api\Missions;
 
 use AgentWork\Application\ProcessSheet;
 use AgentWork\Domain\MissionException;
+use Ai\Application\Services\Context\LocalTime;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
@@ -23,6 +24,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Makes the process the chat wrote (lot 1, 15/11): its missing Agents, its method, then the process itself.
  * Whoever makes the processes of a shared workspace (28/12): its owner, and those the owner allowed. Its Agents stay
  * the owner's to make.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) the sheet's five gestures, each with its own refusals
  */
 #[Route('/missions/process-sheet', RequestMethod::POST)]
 #[Route('/missions/process-sheet/made', RequestMethod::POST)]
@@ -85,7 +88,7 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
             return new JsonResponse($this->sheets->checked($workspace, $user, $sheet));
         }
         try {
-            $made = $this->sheets->create($user, $workspace, $sheet);
+            $made = $this->sheets->create($user, $workspace, $sheet, $request->getHeaderLine(LocalTime::HEADER));
         } catch (\InvalidArgumentException) {
             return new JsonResponse(['code' => 'process_sheet_incomplete', 'message' => __('The process needs a name and at least one step.')], StatusCode::UNPROCESSABLE_ENTITY);
         } catch (MissionException $error) {

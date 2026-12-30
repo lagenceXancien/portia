@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\MissionSchedule;
 use AgentWork\Application\RoutineEvents;
 use AgentWork\Infrastructure\Persistence\MissionStore;
+use Ai\Application\Services\Context\LocalTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use Presentation\Validation\ValidationException;
 use Throwable;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -22,6 +26,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
  * @SuppressWarnings(PHPMD.TooManyMethods)
  * @SuppressWarnings(PHPMD.TooManyPublicMethods)
  * @SuppressWarnings(PHPMD.ExcessiveClassLength)
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) every kind of start and of block is checked in one place
  * @SuppressWarnings(PHPMD.BooleanArgumentFlag) drafts are read only by whoever draws them
  */
 class ProcessTemplates
@@ -69,6 +74,8 @@ class ProcessTemplates
     /** The events a process may start alone on (07/11): not a task completed, which processes make. */
     /** Starts alone on a date (08/11), once or every week or month, on the folder written. */
     public const SCHEDULE = 'schedule';
+    /** When a process on a date starts, unless another hour is chosen (30/12). */
+    public const START_TIME = '08:00';
     public const SCHEDULE_KIND = 'process_schedule';
     /** Started by a program at its call address (08/12), as n8n's webhook: a form, a site, another tool. */
     public const CALL = 'call';
@@ -172,6 +179,13 @@ class ProcessTemplates
         $payload = self::publishable($input) + ['published_at' => time()];
         if (!empty($input['id'])) {
             $row = $this->get((string) $input['id'], $workspaceId, true);
+            $kept = (array) ($row['payload']['starts'] ?? []);
+            $sameHour = ($kept['event'] ?? '') === self::SCHEDULE
+                && ($kept['time'] ?? self::START_TIME) === ($payload['starts']['time'] ?? null);
+            if ($sameHour) {
+                // Changed by someone elsewhere, its hour left as it was: it stays the hour of whoever chose it.
+                $payload['starts']['timezone'] = $kept['timezone'] ?? 'UTC';
+            }
             $row['payload'] = $payload + ['updated_by' => $userId];
             $row['status'] = 'active';
             $row = $this->store->save($row);
@@ -391,7 +405,12 @@ class ProcessTemplates
         return $out;
     }
 
-    /** « Le 01/12/2026, sur RH / Paie », « chaque mois à partir du … » (08/11): the date, the rhythm, the folder. */
+    /**
+     * « Le 01/12/2026 à 14:30, sur RH / Paie », « chaque mois à partir du … » (08/11): the date, the hour where the
+     * person is (30/12), the rhythm, the folder.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) LocalTime only knows the names of the time zones
+     */
     private static function scheduled(array $starts): array
     {
         $date = (string) ($starts['at'] ?? '');
@@ -402,20 +421,34 @@ class ProcessTemplates
             throw new ValidationException(__('Say the date and the folder the process starts on.'), 'starts');
         }
         $every = in_array($starts['every'] ?? '', ['week', 'month'], true) ? $starts['every'] : '';
+        $time = $starts['time'] ?? self::START_TIME;
+        if (!is_string($time) || preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $time) !== 1) {
+            throw new ValidationException(__('Write the start time as 14:30.'), 'starts');
+        }
 
-        return ['event' => self::SCHEDULE, 'folder_type' => '', 'at' => $date, 'every' => $every, 'on' => $folder];
+        return [
+            'event' => self::SCHEDULE, 'folder_type' => '', 'at' => $date, 'time' => $time, 'every' => $every,
+            'on' => $folder, 'timezone' => LocalTime::zone($starts['timezone'] ?? null) ?? 'UTC',
+        ];
     }
 
-    /** The next launch of a schedule (08/11): its date at 8 a.m., then each week or month, never in the past. */
+    /**
+     * The next launch of a schedule (08/11): its date at its hour, then each week or month, never in the past. One
+     * saved before the hour could be chosen (30/12) keeps 8 a.m., UTC. The 31st is the last day of a shorter month.
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) MissionSchedule is the schedules' own arithmetic
+     */
     public static function nextLaunch(array $starts, int $after): ?int
     {
-        $when = (int) strtotime($starts['at'] . ' 08:00');
+        $zone = $starts['timezone'] ?? 'UTC';
+        $clock = ($starts['time'] ?? self::START_TIME) . ':00';
+        $when = (new DateTimeImmutable($starts['at'] . ' ' . $clock, new DateTimeZone($zone)))->getTimestamp();
         if ($starts['every'] === '') {
             return $when > $after ? $when : null;
         }
-        $step = $starts['every'] === 'week' ? '+1 week' : '+1 month';
+        $month = $starts['every'] === 'month' ? ['every' => 1, 'day' => (int) substr($starts['at'], 8)] : null;
         while ($when <= $after) {
-            $when = (int) strtotime($step, $when);
+            $when = MissionSchedule::next($when, 7 * 86400, $zone, $clock, null, $month);
         }
 
         return $when;

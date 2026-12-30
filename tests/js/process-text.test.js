@@ -5,6 +5,7 @@ vi.mock('../../resources/assets/js/base/translate', () => {
     return { __: fill, p__: (context, text, values) => fill(text, values) };
 });
 
+import { startsText } from '../../resources/assets/js/app/process-blocks.js';
 import { toText } from '../../resources/assets/js/app/process-text.jsx';
 
 // 05/11, lot 1: a drawing written back as tags, read again by the server the same way.
@@ -285,6 +286,12 @@ describe('process text', () => {
             edges: [{ from: 'start', to: 'e', port: 'next' }],
         }, choices, agents);
         expect(text.split('\n')[0]).toBe('[Process : Prospect ; starts : when a project is created]');
+    });
+
+    it('writes the hour of a process on a date, 8 a.m. for one saved before it could be chosen (30/12)', () => {
+        const starts = { event: 'schedule', at: '2026-12-01', every: 'week', on: 'RH / Paie' };
+        expect(startsText({ ...starts, time: '14:30' })).toBe('Every week from 01/12/2026 at 14:30, on RH / Paie');
+        expect(startsText(starts)).toBe('Every week from 01/12/2026 at 08:00, on RH / Paie');
     });
 
     it('writes the blocks of a phase inside it (07/11)', () => {

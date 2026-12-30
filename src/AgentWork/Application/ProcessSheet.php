@@ -135,7 +135,10 @@ How to write the sheet, then call process_sheet again with the whole of it each 
 - text: the process as tagged text, written as below. Head first: name, one-sentence description, and
   « démarre : quand un projet est créé » (or a document, a meeting, a date, or « par adresse d'appel, sur
   <folder> » when a form or another tool starts it) when it starts by itself;
-  leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
+  leave « démarre » out when someone launches it. On a date, write its hour too, where the person is:
+  « démarre : le 01/12/2026 à 14:30, sur <folder> », « démarre : chaque semaine (or chaque mois) à partir du
+  01/12/2026 à 14:30, sur <folder> »; without an hour it starts at 08:00.
+  Then one block per step, in order. A person approves:
   [Validation …]. Someone outside must answer (a client, an insurer…): [Réponse attendue … ; de : …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
   A mail to send: the Agent step prepares it (its consigne says « prépare le mail » with whom it goes to), and the
@@ -313,9 +316,10 @@ GUIDE . ($limit === '' ? '' : $limit . "\n\n") . self::TAGS;
      * Checked whole first: a sheet that cannot be made leaves nothing behind. Sent twice, or again after a cut, it
      * goes on from what was already made (28/12).
      *
+     * @param string $timezone where the person is: the hour a process starts at is theirs (30/12)
      * @return array{process: array{id:string,name:string}, agents: list<array{id:string,name:string}>, savoir_faire: ?array{id:string,name:string}}
      */
-    public function create(UserEntity $user, WorkspaceEntity $workspace, array $data): array
+    public function create(UserEntity $user, WorkspaceEntity $workspace, array $data, string $timezone = ''): array
     {
         $sheet = $this->read($workspace, $user, $data);
         if ($sheet['name'] === '' || $sheet['steps'] === []) {
@@ -332,6 +336,9 @@ GUIDE . ($limit === '' ? '' : $limit . "\n\n") . self::TAGS;
             ));
         }
         $drawing = $this->check->draft($workspace, $user, $sheet);
+        if (is_array($drawing['starts'] ?? null)) {
+            $drawing['starts']['timezone'] = $timezone;
+        }
 
         [$row, $lease] = $this->begin($workspace, $user, $data);
         try {
@@ -574,9 +581,27 @@ GUIDE . ($limit === '' ? '' : $limit . "\n\n") . self::TAGS;
             },
             'folder.document_added' => __('When a document arrives in a folder'),
             'meeting.transcribed' => __('When a meeting is transcribed'),
-            'schedule' => __('On a date'),
+            'schedule' => self::onDate($starts),
             'call' => __('At its call address'),
             default => __('Launched by hand'),
+        };
+    }
+
+    /** « Every week from 01/12/2026 at 14:30, on RH / Paie » (30/12): read before it is made, as on its page. */
+    private static function onDate(array $starts): string
+    {
+        $words = [
+            ':date' => __(':date at :time', [
+                ':date' => implode('/', array_reverse(explode('-', $starts['at']))),
+                ':time' => $starts['time'] ?? ProcessTemplates::START_TIME,
+            ]),
+            ':folder' => $starts['on'],
+        ];
+
+        return match ($starts['every']) {
+            'week' => __('Every week from :date, on :folder', $words),
+            'month' => __('Every month from :date, on :folder', $words),
+            default => __('On :date, on :folder', $words),
         };
     }
 

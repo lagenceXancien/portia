@@ -1008,7 +1008,8 @@ final class ProcessTags
 
             return ['event' => 'call', 'on' => trim($target[1], " \t\n/«»\"'")];
         }
-        // On a date (08/11): « le 01/12/2026, sur RH / Paie », « chaque mois à partir du 01/12/2026, sur Paie ».
+        // On a date (08/11): « le 01/12/2026, sur RH / Paie »,
+        // « chaque mois à partir du 01/12/2026 à 14:30, sur Paie ».
         $date = preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})#', $value, $day) === 1
             ? sprintf('%04d-%02d-%02d', $day[3], $day[2], $day[1])
             : (preg_match('/\d{4}-\d{2}-\d{2}/', $value, $iso) === 1 ? $iso[0] : null);
@@ -1016,7 +1017,13 @@ final class ProcessTags
             ? 'month'
             : ($has('chaque semaine|toutes les semaines|every week') ? 'week' : null);
         if ($date !== null || $every !== null) {
-            if (preg_match('/\b(?:sur|on)\s+(.+)$/iu', $value, $target) !== 1) {
+            // The hour (30/12), « à 14:30 » or « à 14 h 30 »: written before the folder, whose name may hold one.
+            $hour = '/,?\s*\b(?:à|at)\s+(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?=\s*(?:,|$))/iu';
+            $time = preg_match($hour, $value, $clock) === 1
+                ? ['time' => sprintf('%02d:%02d', $clock[1], $clock[2] ?? 0)] : [];
+            // « on 01/12/2026, on Payroll »: the second « on » is the folder's.
+            $place = '/\b(?:sur|on)\s+(?!\d{1,2}\/\d|\d{4}-\d)(.+)$/iu';
+            if (preg_match($place, (string) preg_replace($hour, '', $value, 1), $target) !== 1) {
                 self::warn($read, __('“:value” says no folder (« sur … »): it is launched by hand.', [':value' => $value]));
 
                 return null;
@@ -1025,7 +1032,7 @@ final class ProcessTags
             return [
                 'event' => 'schedule', 'at' => $date ?? date('Y-m-d'), 'every' => $every ?? '',
                 'on' => trim($target[1], " \t\n/«»\"'"),
-            ];
+            ] + $time;
         }
         $starts = match (true) {
             $has('document|fichier|file') => ['event' => 'folder.document_added', 'folder_type' => ''],

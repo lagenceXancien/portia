@@ -912,6 +912,35 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
   expect(errors).toEqual([]);
 });
 
+// 30/12 : un processus programmé dit son heure de départ, et on la change sur sa fiche.
+test('The hour of a process on a date is read and changed on its page', async ({ page, baseURL }) => {
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Paie ${Date.now()}`;
+  await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    starts: { event: 'schedule', at: '2099-12-01', every: 'month', on: name },
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'pay', type: 'task', label: 'Préparer la paie', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'pay' }, { from: 'pay', to: 'end' }],
+  });
+
+  await page.goto('/app/processes');
+  await page.getByPlaceholder('Rechercher…').fill(name, { timeout: 30000 });
+  await page.getByTestId('process-row').filter({ hasText: name }).click();
+  const sheet = page.getByTestId('process-window');
+  await expect(sheet).toContainText(`Chaque mois à partir du 01/12/2099 à 08:00, sur ${name}`);
+  await sheet.getByLabel('Heure de départ').fill('14:30', { timeout: 15000 });
+  await sheet.getByTestId('process-start-time').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(sheet).toContainText('01/12/2099 à 14:30');
+  await page.screenshot({ path: 'test-results/processes/107-heure-de-depart.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/processes/108-heure-de-depart-telephone.png' });
+});
+
 // Lot 6 de la refonte (09/11) : la liste dit comment chaque processus démarre, où il tourne, quand il a été lancé.
 test('The list of processes says how each one starts, where it runs and when it was last launched', async ({ page, baseURL }) => {
   const errors: string[] = [];

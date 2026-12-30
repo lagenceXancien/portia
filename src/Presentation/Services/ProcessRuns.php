@@ -2437,6 +2437,24 @@ class ProcessRuns
         }
     }
 
+    /**
+     * An Agent's work is over (30/12): the run whose step it was goes on now, not at the minute's pass, which stays
+     * the fallback. Never an obstacle to the work itself.
+     */
+    public function missionEnded(array $mission): void
+    {
+        foreach ($this->store->listByStatuses(self::KIND, $mission['workspace_id'], ['active']) as $run) {
+            if (!in_array($mission['id'], array_column((array) ($run['payload']['steps'] ?? []), 'mission_id'), true)) {
+                continue;
+            }
+            try {
+                $this->advance($run);
+            } catch (Throwable $error) {
+                error_log('process run ' . $run['id'] . ': ' . $error->getMessage());
+            }
+        }
+    }
+
     /** Reflects task-card assignee edits directly on the active process step. */
     private function syncTaskAssignees(array $run, WorkFolderTaskEntity $task, string $nodeId): array
     {
