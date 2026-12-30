@@ -59,8 +59,9 @@ try {
         // Persist data
         /** @var EntityManagerInterface $em */
         $em = $container->get(EntityManagerInterface::class);
-        // Closed by a failing task: nothing is safe to write any more.
-        if ($em->isOpen()) {
+        // Closed by a failing task, or left in a transaction: nothing is safe
+        // to write any more.
+        if ($em->isOpen() && $runner->canPersist()) {
             $em->flush();
         }
     } catch (NotFoundExceptionInterface) {
