@@ -9754,6 +9754,29 @@
                         "apikey-header-X-Api-Key": []
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "frame_roles": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "enum": [
+                                                "start",
+                                                "end",
+                                                "reference"
+                                            ]
+                                        },
+                                        "description": "Optional. The role of each image, one per image in the order the images are sent (`frames` uploads and library frames, after `frame_library_item_positions`). Allowed only for a model whose card lists `config.frames.roles` (Seedance 2.5): start and end send the images to image-to-video (`image_url`, `end_image_url`), reference sends them to reference-to-video (`image_urls`). At most one start and one end image; an end image needs a start image; start or end cannot be combined with reference images, nor with reference videos or sounds. Without this field the server keeps deducing the roles, as before. Refused with a 422 on `frame_roles`, before any credit is reserved, when a role is unknown, the count differs from the images, the model takes no roles, or the combination is not allowed. The item returns the path really taken in `meta.frame_path` (`endpoint`, `source`: user or deduced, `roles`)."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "2XX": {
                         "description": "Successful response"

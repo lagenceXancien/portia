@@ -134,6 +134,50 @@ final class StudioMcpRequestHandlerTest extends TestCase
         );
     }
 
+    public function testCreateVideoNeverPassesRolesAndItsDescriptionDoesNotPromiseAStartImage(): void
+    {
+        $handler = $this->handler();
+        $posted = null;
+        $this->videos->method('handle')->willReturnCallback(function (ServerRequestInterface $request) use (&$posted) {
+            $posted = (array) $request->getParsedBody();
+
+            return new JsonResponse(['object' => 'video', 'id' => 'v1']);
+        });
+
+        // A client that tries to give roles: they are not part of the tool, nothing passes them on.
+        $this->rpc('tools/call', ['name' => 'create_video', 'arguments' => [
+            'model' => 'bytedance/seedance-2.5',
+            'prompt' => 'a cat',
+            'image_ids' => ['a', 'b', 'c'],
+            'frame_roles' => ['start', 'end', 'reference'],
+        ]], $handler);
+
+        self::assertArrayNotHasKey('frame_roles', $posted);
+        self::assertSame(['a', 'b', 'c'], $posted['frame_library_item_ids']);
+
+        // `settings` is copied into the posted body: roles given there are left out too, in both spellings.
+        $this->rpc('tools/call', ['name' => 'create_video', 'arguments' => [
+            'model' => 'bytedance/seedance-2.5',
+            'prompt' => 'a cat',
+            'image_ids' => ['a'],
+            'settings' => ['duration' => 5, 'frame_roles' => ['start'], 'frame_roles[]' => ['start']],
+        ]], $handler);
+
+        self::assertArrayNotHasKey('frame_roles', $posted);
+        self::assertArrayNotHasKey('frame_roles[]', $posted);
+        self::assertSame(5, $posted['duration']);
+
+        $tool = array_values(array_filter(
+            $this->rpc('tools/list')['result']['tools'],
+            static fn (array $tool): bool => $tool['name'] === 'create_video'
+        ))[0];
+        $description = $tool['inputSchema']['properties']['image_ids']['description'];
+
+        self::assertStringNotContainsString('first = start image', $description);
+        self::assertStringContainsString('references', $description);
+        self::assertStringContainsString('start image is lost', $description);
+    }
+
     public function testARefusalOfTheStudioBecomesAToolErrorTheModelCanRead(): void
     {
         $handler = $this->handler();

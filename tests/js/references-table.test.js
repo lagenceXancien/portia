@@ -45,6 +45,7 @@ const fixture = {
                 { key: 'a-mode', type: 'video', name: 'Mode', config: { frames: { limit: 2, mode: 'reference' } } },
                 { key: 'a-endp', type: 'video', name: 'Endpoint', config: { frames: { limit: 4, endpoint_reference: 'x/ref' } } },
                 { key: 'a-rmode', type: 'video', name: 'RefMode', config: { frames: { limit: 1, reference_mode: true } } },
+                { key: 'a-roles', type: 'video', name: 'Roles', config: { frames: { limit: 9, endpoint_reference: 'x/ref', roles: ['start', 'end', 'reference'] } } },
             ],
         },
     ],
@@ -96,7 +97,7 @@ describe('scripts/references-table.js on a fixture registry', () => {
 
         expect(lines[0]).toBe(header);
         expect(Object.keys(table(run(dir)).rows)).toEqual([
-            'a-img', 'a-none', 'a-endp', 'a-keys', 'a-mode', 'a-rmode', 'a-solo', 'a-start', 'a-early', 'z-vid',
+            'a-img', 'a-none', 'a-endp', 'a-keys', 'a-mode', 'a-rmode', 'a-roles', 'a-solo', 'a-start', 'a-early', 'z-vid',
         ]);
     });
 
@@ -110,6 +111,8 @@ describe('scripts/references-table.js on a fixture registry', () => {
         expect(rows['a-mode'].zones).toEqual(['Frames (2), référence']);
         expect(rows['a-endp'].zones).toEqual(['Frames (4), référence']);
         expect(rows['a-rmode'].zones).toEqual(['Frames (1), référence']);
+        // The roles a card lets the user give (#443) are printed with its frames; none, nothing.
+        expect(rows['a-roles'].zones).toEqual(['Frames (9), référence, rôles départ/fin/référence']);
     });
 
     it('prints a Markdown row per model with limits, types, labels and the required flag, then the counts', () => {
@@ -120,7 +123,7 @@ describe('scripts/references-table.js on a fixture registry', () => {
         expect(lines).toContain('| Pipe \\| Video | `z-vid` | vidéo | zeta | Fam | '
             + 'Frames (2), départ/fin, image ; Vidéos (3), image/vidéo, requis ; ref_audio, audio |');
         expect(lines).toContain('| Early | `a-early` | vidéo | zeta |  | Images (1) |');
-        expect(lines.at(-1)).toBe('10 modèles image/vidéo, 1 sans aucune référence.');
+        expect(lines.at(-1)).toBe('11 modèles image/vidéo, 1 sans aucune référence.');
     });
 });
 

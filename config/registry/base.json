@@ -3877,6 +3877,8 @@
                             "reference_mode": "image_urls",
                             "reference_tag": "Image",
                             "reference_auto": true,
+                            "roles": ["start", "end", "reference"],
+                            "roles_exclusive": true,
                             "label": "Images de référence",
                             "short_label": "Images de référence",
                             "workflows": ["video.create", "video.reference"]
