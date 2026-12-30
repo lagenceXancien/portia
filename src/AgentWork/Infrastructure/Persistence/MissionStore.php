@@ -398,15 +398,22 @@ final class MissionStore
 
     /**
      * Ce qu'ont réellement coûté les derniers travaux réussis d'un Agent, du
-     * plus récent au plus ancien.
+     * plus récent au plus ancien. Seulement ceux de sa composition actuelle :
+     * de nouvelles compétences changent ce que coûte la même demande (essai du
+     * 30/12, arrêté à 198 crédits d'après des travaux d'avant).
      *
      * @return list<float>
      */
-    public function recentAgentCosts(string $agentId, int $limit = 10): array
+    public function recentAgentCosts(string $agentId, string $combination, int $limit = 10): array
     {
         $costs = [];
-        foreach ($this->db->fetchFirstColumn("SELECT payload FROM agent_work_record WHERE kind = 'mission' AND status = 'succeeded' AND payload LIKE ? ORDER BY updated_at DESC LIMIT " . max(1, min($limit, 50)),
-            ['%"agent_definition_id":' . json_encode($agentId) . '%']) as $payload) {
+        $sql = "SELECT payload FROM agent_work_record WHERE kind = 'mission' AND status = 'succeeded'"
+            . ' AND payload LIKE ? AND payload LIKE ? ORDER BY updated_at DESC LIMIT ' . max(1, min($limit, 50));
+        $made = [
+            '%"agent_definition_id":' . json_encode($agentId) . '%',
+            '%"profile_combination":' . json_encode($combination) . '%',
+        ];
+        foreach ($this->db->fetchFirstColumn($sql, $made) as $payload) {
             $charged = json_decode((string) $payload, true)['charged_credits'] ?? null;
             if (is_numeric($charged) && $charged > 0) { $costs[] = (float) $charged; }
         }

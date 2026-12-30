@@ -215,13 +215,16 @@ final class MissionPreparations
 
     /**
      * Le coût estimé d'un travail de cet Agent pour cette consigne, en crédits :
-     * dès trois travaux réussis, le plus haut de ses dix derniers coûts réels
+     * dès trois travaux réussis avec sa composition actuelle, le plus haut de ses dix derniers coûts réels
      * (il sert aussi de budget par défaut dans le chat : la médiane arrêterait
      * au plafond un travail sur deux) ; avant, le calcul sur ses tarifs.
      */
     public static function estimate(array $definition, string $prompt, ?MissionStore $store = null): float
     {
-        $costs = $store ? $store->recentAgentCosts((string) ($definition['id'] ?? '')) : [];
+        $costs = $store ? $store->recentAgentCosts(
+            (string) ($definition['id'] ?? ''),
+            (string) ($definition['execution_profile']['combination_fingerprint'] ?? ''),
+        ) : [];
         if (count($costs) >= 3) { return max($costs); }
         $profile = $definition['execution_profile']['profile'];
         return \Ai\Infrastructure\Services\CostCalculator::estimateAgentMission($profile['credits'] ?? [],

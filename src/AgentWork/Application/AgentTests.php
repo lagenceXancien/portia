@@ -36,7 +36,7 @@ final class AgentTests
         self::admin($user);
         $definition = $this->agents->resolveForMission($agentId, $workspace);
         $estimate = (float) ceil(MissionPreparations::estimate($definition, $prompt, $this->store));
-        $cap = $this->cap($definition, $estimate, $mode);
+        $cap = $this->cap($definition, $estimate, $mode, $workspace);
 
         return ['estimate' => $estimate, 'cap' => $cap, 'available' => MissionBilling::available($workspace)];
     }
@@ -48,7 +48,8 @@ final class AgentTests
         if ($prompt === '' || mb_strlen($prompt) > 20000) { throw new MissionException('task_required', 422); }
         if (!in_array($mode, self::MODES, true)) { throw new MissionException('invalid_agent_test_mode', 422); }
         $definition = $this->agents->resolveForMission($agentId, $workspace);
-        $cap = $this->cap($definition, (float) ceil(MissionPreparations::estimate($definition, $prompt, $this->store)), $mode);
+        $estimate = (float) ceil(MissionPreparations::estimate($definition, $prompt, $this->store));
+        $cap = $this->cap($definition, $estimate, $mode, $workspace);
 
         // Tous les connecteurs que l'admin permet à l'Agent, par ses propres connexions :
         // l'essai voit ce qu'une routine qui les choisit tous verrait (24/09).
@@ -108,11 +109,14 @@ final class AgentTests
         return $tests;
     }
 
-    /** Ponctuel et Automatisé : trois fois l'estimation (et le maximum de l'admin pour Automatisé) ; Long : sans plafond fixe. */
-    private function cap(array $definition, float $estimate, string $mode): ?float
+    /**
+     * Ponctuel et Automatisé : trois fois l'estimation, dans le solde de l'espace (et le maximum de l'admin
+     * pour Automatisé) ; Long : sans plafond fixe.
+     */
+    private function cap(array $definition, float $estimate, string $mode, WorkspaceEntity $workspace): ?float
     {
         if ($mode === 'long') { return null; }
-        $cap = max(1.0, 3 * $estimate);
+        $cap = max(1.0, min(3 * $estimate, MissionBilling::available($workspace) ?? PHP_FLOAT_MAX));
         $max = AgentDefinitions::automation($definition['definition'])['max_credits'];
         return $mode === 'automatise' && $max !== null ? min($cap, $max) : $cap;
     }

@@ -37,14 +37,27 @@ final class AgentCostEstimateTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
         $definition = ['id' => 'agent-1', 'definition' => ['instructions' => 'Rédige.'],
-            'execution_profile' => ['profile' => ['credits' => self::CREDITS, 'environment' => ['type' => 'anthropic_hosted']]]];
-        $run = fn (string $key, string $agent, string $status, ?float $charged) => $store->create('mission', 'ws', 'owner', $key,
-            ['configuration' => ['agent_definition_id' => $agent], 'charged_credits' => $charged], status: $status);
+            'execution_profile' => ['combination_fingerprint' => 'now',
+                'profile' => ['credits' => self::CREDITS, 'environment' => ['type' => 'anthropic_hosted']]]];
+        $run = fn (string $key, string $agent, string $status, ?float $charged, string $made = 'now') => $store->create(
+            'mission',
+            'ws',
+            'owner',
+            $key,
+            ['configuration' => ['agent_definition_id' => $agent, 'profile_combination' => $made],
+                'charged_credits' => $charged],
+            status: $status,
+        );
 
+        // Before its new skills, the same Agent cost less: that says nothing of what it costs now (30/12).
+        foreach (['x', 'y', 'z'] as $key) {
+            $run($key, 'agent-1', 'succeeded', 22, 'before');
+        }
         $run('a', 'agent-1', 'succeeded', 88);
         $run('b', 'agent-1', 'succeeded', 44);
         $calculated = MissionPreparations::estimate($definition, 'Résume mes e-mails.', $store);
         self::assertGreaterThan(154, $calculated, 'Deux exécutions ne suffisent pas : le calcul reste.');
+        $run('w', 'agent-1', 'succeeded', 900, 'before');
 
         $run('c', 'agent-1', 'succeeded', 154);
         $run('d', 'agent-1', 'cancelled', 100);
