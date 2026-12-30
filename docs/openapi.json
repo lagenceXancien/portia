@@ -6928,6 +6928,59 @@
                                 ],
                                 "x-apidog-ignore-properties": []
                             }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "description": "Same request as the JSON body (every field of the JSON body applies here too), with reference images sent as files and library picks. Reference order: the references of a zone reach the provider as one list, the library picks first and the files after, or in the order of `reference_order[]` when it is sent. That order is the order of the list, not always the @imageN the model sees: a legacy `source_image_id` aimed at `images` is placed first by the provider service, and references beyond the model's limit are dropped from the end of the list, so with an order a library pick placed last can be the one that is dropped.",
+                                "properties": {
+                                    "model": {
+                                        "type": "string",
+                                        "description": "Required unless `preset` is sent."
+                                    },
+                                    "prompt": {
+                                        "type": "string"
+                                    },
+                                    "images[]": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        },
+                                        "description": "Uploaded reference files. Other zones use `media_<key>[]`."
+                                    },
+                                    "source_image_ids[]": {
+                                        "type": "array",
+                                        "maxItems": 16,
+                                        "items": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "description": "Library images used as references. Each one needs the read permission and must belong to the workspace."
+                                    },
+                                    "source_image_targets[]": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "The zone of each `source_image_ids[]` entry, same length and order: `images` or `media:<key>`."
+                                    },
+                                    "reference_order[]": {
+                                        "type": "array",
+                                        "maxItems": 64,
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^(images|media:[a-zA-Z0-9_-]+):(library|file):(0|[1-9][0-9]{0,5})$"
+                                        },
+                                        "description": "Optional. One entry per reference, in the order wanted: `<zone>:library:<n>` is the n-th library pick sent to that zone, `<zone>:file:<n>` the n-th uploaded file of that zone (n from 0, in the order sent). A zone named here must be listed in full, each reference once (every `source_image_ids[]` entry aimed at that zone, including a project style logo, and every file of that zone); a zone not named keeps the default order. The legacy `source_image_id` is not a reference of the list. At most 64 entries. A duplicate, a missing or out-of-range reference, an unknown token, too many entries, or both `reference_order` and `reference_order[]` in one request is rejected with 422 (param `reference_order`) before any library file is read or credit reserved; a library pick the caller may not use still answers 404 first. Without the field the order is the library picks, then the files.",
+                                        "example": [
+                                            "images:file:0",
+                                            "images:library:0",
+                                            "images:file:1"
+                                        ]
+                                    }
+                                }
+                            }
                         }
                     }
                 },
