@@ -4,7 +4,7 @@
 
 services:
   phpmyadmin:
-    image: phpmyadmin:5.2.3@sha256:da3c72f9886fca93037b740c93fe1697a7924fe6790a58733814cee61ec49af8
+    image: phpmyadmin:5.2.3@sha256:f56eda31dc741a8e2e785ca74afc825e368f1f6dc4ee2f85e70e69c47de5f0c1
     container_name: avatawork_phpmyadmin
     # Started only on request: docker compose --profile dev up -d
     profiles: ["dev"]
@@ -26,7 +26,7 @@ services:
   # (see docs/infrastructure/STORAGE.md). Production uses the provider chosen
   # by the acquirer, never this container.
   storage:
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     profiles: ["s3"]
     container_name: avatawork_storage
     restart: unless-stopped
