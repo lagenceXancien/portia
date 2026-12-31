@@ -1282,6 +1282,11 @@ function announcesReferences(params = {}) {
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
  */
+const REFERENCE_HOVER_DELAY = 150;
+const REFERENCE_HOVER_WIDTH = 240;
+// See referenceHoverPlaysVideo.
+const REFERENCE_HOVER_PLAYS_VIDEO = false;
+
 export function modelParamBindings() {
     return {
         // The V5 contract (imagine.js / video.js): plain arrays rebuilt by
@@ -1568,7 +1573,7 @@ export function modelParamBindings() {
             document.querySelector(`[id="reference-input-${slot.key}"]`)?.click();
         },
 
-        /** Every attached reference, flattened for the composer's pile. */
+        /** Every attached reference, flattened for the composer's cards. */
         referenceItems() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
@@ -1699,50 +1704,163 @@ export function modelParamBindings() {
         },
 
         /**
-         * The expanded row's caption, in the thumbnail's tooltip: a held
-         * reference adds « Not sent » on the next line, then why, in that
-         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         * "role · name" ("@image2 · logo.png", "Start frame · file.jpg"): the
+         * name is what tells two references of one role apart (#450). With no
+         * name, or when the name is the role itself, the role alone.
          */
-        referenceItemTooltip(entry) {
-            const label = this.referenceItemLabel(entry);
+        referenceItemTitle(entry) {
+            const role = entry.item.positionTitle || this.referenceItemLabel(entry);
+            const name = String(entry.item.name || '').trim();
 
-            return entry.item.held
-                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
-                : label;
+            return name && name !== role ? `${role} · ${name}` : role;
+        },
+
+        // The floating preview of the reference under the pointer or focus (#450):
+        // { entry, left, bottom } or null. Set referenceHoverBlocked while
+        // something else owns the pointer (a drag, #447): no card then.
+        referenceHover: null,
+        referenceHoverBlocked: false,
+        referenceHoverTimer: null,
+
+        // The ticket's open question: a reference video on hover is a still
+        // image (false) or plays muted (true). The card reads only this.
+        referenceHoverPlaysVideo: REFERENCE_HOVER_PLAYS_VIDEO,
+
+        /** Opens the card on `entry`, above `anchor`, after a short rest. */
+        showReferenceHover(entry, anchor, delay = REFERENCE_HOVER_DELAY) {
+            this.hideReferenceHover();
+
+            if (this.referenceHoverBlocked || !entry || !anchor) {
+                return;
+            }
+
+            const open = () => {
+                // The card went while the pointer rested (the reference was removed).
+                if (!anchor.isConnected) {
+                    return;
+                }
+
+                const rect = anchor.getBoundingClientRect();
+                const left = Math.min(
+                    Math.max(8, rect.left + rect.width / 2 - REFERENCE_HOVER_WIDTH / 2),
+                    Math.max(8, window.innerWidth - REFERENCE_HOVER_WIDTH - 8),
+                );
+
+                this.referenceHover = { entry, left, bottom: window.innerHeight - rect.top + 8 };
+            };
+
+            if (delay > 0) {
+                this.referenceHoverTimer = setTimeout(open, delay);
+            } else {
+                open();
+            }
+        },
+
+        hideReferenceHover() {
+            clearTimeout(this.referenceHoverTimer);
+            this.referenceHoverTimer = null;
+            this.referenceHover = null;
         },
 
         /**
-         * A held chip of the collapsed pile gives its reason alone: the pile's
-         * own « Images » tooltip steps aside while the pointer is on the chip,
-         * and comes back when it moves on to the rest of the pile (#268).
+         * Whether the card still has its reference. A card that leaves the page
+         * (the reference is removed) fires no mouseleave nor blur: the preview
+         * would stay over nothing.
          */
-        pauseReferencePileTooltip(event, paused) {
-            const pile = event.currentTarget.closest('button');
-            const tooltip = pile?.__x_tippy;
+        referenceHoverShown() {
+            const hover = this.referenceHover;
 
-            if (!tooltip) {
-                return;
-            }
+            return !!hover
+                && this.referenceItems().some(found => found.item.key === hover.entry.item.key);
+        },
 
-            if (paused) {
-                tooltip.disable();
-
-                return;
-            }
-
-            tooltip.enable();
-
-            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
-                tooltip.show();
+        /** Forgets a preview whose card has gone, so it cannot come back later. */
+        dropStaleReferenceHover() {
+            if (this.referenceHover && !this.referenceHoverShown()) {
+                this.referenceHover = null;
             }
         },
 
-        previewReference(entry) {
-            window.preview?.open(entry.item.file || {
-                src: this.referenceItemUrl(entry.item),
+        // Which edges of the cards row hide cards beyond them: a fade there.
+        referenceOverflow: { start: false, end: false },
+
+        /**
+         * Reads the row's scroll: cards before its start, cards past its end.
+         * Called on scroll, on resize and when the references change. A
+         * right-to-left row scrolls with a negative offset.
+         */
+        measureReferenceOverflow(row) {
+            if (!row) {
+                return;
+            }
+
+            const offset = Math.abs(row.scrollLeft);
+            const start = offset > 1;
+            const end = offset + row.clientWidth < row.scrollWidth - 1;
+
+            if (start !== this.referenceOverflow.start || end !== this.referenceOverflow.end) {
+                this.referenceOverflow = { start, end };
+            }
+        },
+
+        /** The row can change width with no window resize (a side panel opens). */
+        watchReferenceOverflow(row) {
+            if (typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => this.measureReferenceOverflow(row)).observe(row);
+            }
+        },
+
+        /** Every reference in send order, with what the viewer shows for it. */
+        referenceGallery() {
+            return this.referenceItems()
+                .map(entry => ({ entry, options: this.referenceViewerItem(entry) }))
+                .filter(({ options }) => options);
+        },
+
+        /** One viewer item, or null when the viewer cannot show it. */
+        referenceViewerItem(entry) {
+            const file = entry.item.file;
+
+            if (file) {
+                return /^(image|video)\//.test(String(file.type || '')) ? file : null;
+            }
+
+            const src = this.referenceItemUrl(entry.item);
+
+            return src ? {
+                src,
                 title: entry.item.name || entry.slot.label,
                 type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
-            });
+            } : null;
+        },
+
+        /**
+         * A held reference goes to the viewer with the reason it is not sent,
+         * the one its preview card gives; any other goes as it is.
+         */
+        referenceViewerNoted({ entry, options }) {
+            if (!entry.item.held) {
+                return options;
+            }
+
+            return {
+                ...(options instanceof File ? { file: options } : options),
+                note: this.referenceHeldReason(entry.slot),
+            };
+        },
+
+        /** Opens the viewer on this reference, with every one in send order: the arrows page through them. */
+        previewReference(entry) {
+            this.hideReferenceHover();
+
+            const gallery = this.referenceGallery();
+            const index = gallery.findIndex(found => found.entry.item.key === entry.item.key);
+
+            if (index < 0) {
+                return;
+            }
+
+            window.preview?.open({ items: gallery.map(found => this.referenceViewerNoted(found)), index });
         },
 
         referencePreview(file) {
@@ -1792,6 +1910,17 @@ export function modelParamBindings() {
             }
 
             return referencePreviewUrl(item?.file);
+        },
+
+        /**
+         * Whether the card can draw the reference: a picture or a video, not a
+         * sound or a document, whose object URL in an <img> showed a broken
+         * image. Those get their icon and their name (#450).
+         */
+        referenceItemHasPicture(item) {
+            const type = String(item?.file?.type || '').split('/')[0];
+
+            return !!this.referenceItemUrl(item) && (!type || type === 'image' || type === 'video');
         },
 
         /** 23/10: a video reference drawn in an <img> showed a broken image. */

@@ -269,10 +269,11 @@ describe('the other viewer openers, with the real viewer', () => {
 
     it('a composer reference thumbnail (previewReference) pauses the page player', async () => {
         const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
-        const { previewReference } = modelParamBindings();
+        const entry = { item: { key: 'r', url: 'https://cdn.test/r.png', name: 'r' }, slot: { label: 'Reference' }, index: 0 };
+        // The composer's own bindings, with one reference in them; no pauseCreationPlayback.
+        const composer = Object.assign(modelParamBindings(), { referenceItems: () => [entry] });
 
-        // No studio mixin in `this`: the composer does not carry pauseCreationPlayback.
-        previewReference.call({}, { item: { file: { src: 'https://cdn.test/r.png', type: 'image', title: 'r' } }, slot: {} });
+        composer.previewReference(entry);
 
         expect(controller.el.classList.contains('open')).toBe(true);
         expect(paused).toContain(pagePlayer);
