@@ -74,11 +74,40 @@ function LaunchButton({ process, className = '' }) {
     );
 }
 
+/** The hour a process on a date starts at (30/12), changed here without writing the process again. */
+function StartTime({ process, time, onSaved }) {
+    const [value, setValue] = useState(time);
+    const [saving, setSaving] = useState(false);
+    useEffect(() => { setValue(time); }, [process.id, time]);
+    const save = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await api.put(`/processes/${process.id}/start-time`, { time: value }, quiet);
+            await onSaved();
+            toast.success(__('Start time saved.'));
+        } catch (error) {
+            toast.error(errorText(error));
+        } finally {
+            setSaving(false);
+        }
+    };
+    return (
+        <form className="flex gap-3 items-center" onSubmit={save} data-testid="process-start-time">
+            <label className="text-sm" htmlFor="process-start-time">{__('Start time')}</label>
+            <input id="process-start-time" type="time" required className="w-32 input input-sm" value={value} onChange={(event) => setValue(event.target.value)} />
+            {value !== time && (
+                <button type="submit" className="button button-sm" disabled={saving}>{saving ? __('Saving…') : p__('button', 'Save')}</button>
+            )}
+        </form>
+    );
+}
+
 /**
  * A process read as a sentence (lot 5, 16/11), as the Chat's sheet shows it: what starts it, its steps in
  * order and who does each. « Change it in the Chat » hands it over to the Chat, quoted, to be written again.
  */
-function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh }) {
+function ProcessWindow({ process, choices, agents, canChange, canManage, onClose, onRefresh }) {
     const ref = useRef(null);
     const [tab, setTab] = useState('overview');
     const [triggerSave, setTriggerSave] = useState(null);
@@ -140,6 +169,9 @@ function ProcessWindow({ process, choices, agents, canChange, onClose, onRefresh
                             <ProcessTriggerPanel process={process} version={version} onSaved={onRefresh} onSaveStateChange={setTriggerSave} />
                         ) : (
                             <div className="flex flex-col gap-2">
+                                {canManage && process.published !== false && version.starts?.event === 'schedule' && (
+                                    <div className="pb-3"><StartTime process={process} time={version.starts.time || '08:00'} onSaved={onRefresh} /></div>
+                                )}
                                 <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
                                 <ol className="flex flex-col gap-3">
                                     {steps.map((node, index) => (
@@ -269,7 +301,7 @@ function ProcessesRoot() {
                         </a>
                     )}
                 </div>
-                <ProcessWindow process={open} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} onClose={closeWindow} onRefresh={load} />
+                <ProcessWindow process={open && (state.data.find((one) => one.id === open.id) || open)} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} canManage={state.can_manage === true} onClose={closeWindow} onRefresh={load} />
                 {!state.loading && state.data.length > 0 && (
                     // Chantier 4, lot 4.4: calm search + segmented filters + Cards/List toggle (Claude /artifacts grammar).
                     <div className="flex flex-wrap gap-2 items-center">

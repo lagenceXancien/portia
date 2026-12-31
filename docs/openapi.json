@@ -27680,6 +27680,44 @@
                     }
                 }
             }
+        },
+        "/processes/{id}/start-time": {
+            "put": {
+                "summary": "Process Start Time",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6a69833627b83536",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\ProcessStartTimeRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -32227,8 +32265,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 526,
-        "generated_operation_count": 483,
+        "operation_count": 527,
+        "generated_operation_count": 484,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

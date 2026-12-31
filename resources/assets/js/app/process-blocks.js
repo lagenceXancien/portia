@@ -208,7 +208,7 @@ export function startsText(starts) {
     }
     if (starts?.event === 'schedule') {
         // On a date (08/11), written as the server reads it back.
-        const date = (starts.at || '').split('-').reverse().join('/');
+        const date = __(':date at :time', { ':date': (starts.at || '').split('-').reverse().join('/'), ':time': starts.time || '08:00' });
         const folder = (starts.on || '').trim();
         // Recette 09/11: the folder not written yet read « on  ».
         if (!folder) {

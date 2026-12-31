@@ -1,8 +1,12 @@
 <?php
 declare(strict_types=1);
 namespace Tests\Unit\AgentWork;
+use AgentWork\Application\MissionRunner;
+use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use AgentWork\Infrastructure\Temporal\MissionActivity;
 use PHPUnit\Framework\TestCase;
+use Presentation\Services\ProcessRuns;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 final class MissionActivityPaceTest extends TestCase
 {
     public function testAParkedJobIsPolledLessOftenThanOneThatWorks(): void
@@ -20,6 +24,38 @@ final class MissionActivityPaceTest extends TestCase
             static fn (int $missed): int => MissionActivity::delayFor('reconciliation', 5, PHP_INT_MAX, $missed),
             [1, 2, 40],
         ));
+    }
+
+    /** 30/12: the process waited for the minute's pass after each Agent. Its trouble is never the work's. */
+    public function testTheProcessOfAFinishedWorkGoesOnAtOnce(): void
+    {
+        $db = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new \Doctrine\DBAL\Schema\Schema();
+        AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) {
+            $db->executeStatement($sql);
+        }
+        $store = new MissionStore($db);
+        $mission = $store->create('mission', 'space', 'person', 'work', [], null, 'succeeded');
+        $run = $store->create('run', 'space', 'person', 'work-run', [], $mission['id'], 'done');
+        $em = $this->createMock(\Doctrine\ORM\EntityManagerInterface::class);
+        $em->method('getConnection')->willReturn($db);
+        // The run is over: the runner says so from its record alone.
+        $runner = (new \ReflectionClass(MissionRunner::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($runner, 'store'))->setValue($runner, $store);
+        $processes = $this->createMock(ProcessRuns::class);
+        $processes->expects(self::once())->method('missionEnded')
+            ->with(self::callback(static fn (array $ended): bool => $ended['id'] === $mission['id']))
+            ->willThrowException(new \RuntimeException('process_trouble'));
+        $locales = $this->createMock(LocaleTranslator::class);
+        $locales->method('within')->willReturnCallback(static fn (?string $locale, callable $work): mixed => $work());
+
+        $log = ini_set('error_log', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
+        try {
+            self::assertSame(0, (new MissionActivity($runner, $em, $store, $processes, $locales))->pace($run['id'], 5));
+        } finally {
+            ini_set('error_log', (string) $log);
+        }
     }
 
     public function testATickNeverStartsOnATransactionLeftOpen(): void

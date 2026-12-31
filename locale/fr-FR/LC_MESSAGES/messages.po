@@ -48891,6 +48891,18 @@ msgstr "« :value » ne dit pas de dossier (« sur … ») : il se lance à la m
 msgid "On a date, or every week or month"
 msgstr "À une date, ou chaque semaine ou chaque mois"
 
+msgid ":date at :time"
+msgstr ":date à :time"
+
+msgid "Write the start time as 14:30."
+msgstr "Écrivez l’heure de départ sous la forme 14:30."
+
+msgid "Start time"
+msgstr "Heure de départ"
+
+msgid "Start time saved."
+msgstr "Heure de départ enregistrée."
+
 msgid "Every week from :date, on :folder"
 msgstr "Chaque semaine à partir du :date, sur :folder"
 

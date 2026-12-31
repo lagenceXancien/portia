@@ -4,9 +4,19 @@ namespace AgentWork\Infrastructure\Temporal;
 use AgentWork\Application\MissionRunner;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Presentation\Services\ProcessRuns;
+use Shared\Infrastructure\I18n\LocaleTranslator;
 final class MissionActivity implements MissionActivityInterface
 {
-    public function __construct(private MissionRunner $runner, private EntityManagerInterface $em, private MissionStore $store) {}
+    public function __construct(
+        private MissionRunner $runner,
+        private EntityManagerInterface $em,
+        private MissionStore $store,
+        private ProcessRuns $processes,
+        private LocaleTranslator $locales,
+    ) {
+    }
+
     public function tick(string $runId): bool
     {
         $this->freshConnection();
@@ -16,8 +26,12 @@ final class MissionActivity implements MissionActivityInterface
 
     public function pace(string $runId, int $pollSeconds): int
     {
-        if ($this->tick($runId)) { return 0; }
+        $isOver = $this->tick($runId);
         $run = $this->store->get($runId);
+        if ($isOver) {
+            $this->followOn($run['parent_id']);
+            return 0;
+        }
         $mission = $this->store->get($run['parent_id']);
         return self::delayFor(
             (string) ($mission['status'] ?? ''),
@@ -25,6 +39,22 @@ final class MissionActivity implements MissionActivityInterface
             time() - (int) ($mission['payload']['waiting_since'] ?? 0),
             (int) ($mission['payload']['repeated_error']['count'] ?? 0),
         );
+    }
+
+    /**
+     * The process this work was a step of goes on at once (30/12): it waited for the cron, up to a minute at each
+     * Agent. Whatever happens here, the work is over: a process left behind is taken by the cron.
+     */
+    private function followOn(string $missionId): void
+    {
+        try {
+            $mission = $this->store->get($missionId);
+            $this->locales->within(null, fn () => $this->processes->missionEnded($mission));
+        } catch (\Throwable $error) {
+            error_log('process after mission ' . $missionId . ': ' . $error->getMessage());
+        } finally {
+            $this->em->clear();
+        }
     }
 
     /**

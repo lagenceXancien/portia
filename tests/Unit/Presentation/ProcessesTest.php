@@ -1459,6 +1459,77 @@ final class ProcessesTest extends TestCase
         self::assertSame(['done'], array_column($store->list(ProcessTemplates::SCHEDULE_KIND, $workspaceId), 'status'));
     }
 
+    /** 30/12: a process on a date starts at the hour chosen, where the person is, summer or winter. */
+    public function testADateStartsAtTheHourChosen(): void
+    {
+        $starts = ['event' => 'schedule', 'at' => '2027-03-22', 'time' => '14:30', 'every' => 'week', 'on' => 'Paie'];
+        $paris = ProcessTemplates::starts($starts + ['timezone' => 'Europe/Paris']);
+        $at = static fn (string $utc): int => (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->getTimestamp();
+        self::assertSame($at('2027-03-22 13:30'), ProcessTemplates::nextLaunch($paris, $at('2027-03-01')));
+        self::assertSame($at('2027-03-29 12:30'), ProcessTemplates::nextLaunch($paris, $at('2027-03-22 13:30')));
+
+        // The 31st falls on the last day of a shorter month, and comes back to the 31st.
+        $monthly = ['at' => '2027-01-31', 'every' => 'month'] + $paris;
+        self::assertSame($at('2027-02-28 13:30'), ProcessTemplates::nextLaunch($monthly, $at('2027-02-01')));
+        self::assertSame($at('2027-03-31 12:30'), ProcessTemplates::nextLaunch($monthly, $at('2027-03-01')));
+
+        // Saved before the hour could be chosen: 8 a.m., as before.
+        $old = ['event' => 'schedule', 'folder_type' => '', 'at' => '2027-03-22', 'every' => '', 'on' => 'Paie'];
+        self::assertSame($at('2027-03-22 08:00'), ProcessTemplates::nextLaunch($old, $at('2027-03-01')));
+    }
+
+    /** 30/12: the hour is changed alone; a colleague elsewhere who changes the rest leaves it where it was. */
+    public function testTheHourStaysTheOneOfWhoeverChoseIt(): void
+    {
+        [, $templates, $folder, $owner, , $store] = $this->engine();
+        [$space, $person] = [(string) $folder->getWorkspace()->getId(), (string) $owner->getId()];
+        $starts = ['event' => 'schedule', 'at' => '2099-01-05', 'every' => '', 'on' => 'Site'];
+        $made = $templates->save($space, $person, [
+            'starts' => $starts + ['time' => '09:00', 'timezone' => 'Africa/Abidjan'],
+        ] + self::drawing());
+        $elsewhere = $templates->save($space, $person, [
+            'id' => $made['id'], 'starts' => ['timezone' => 'Asia/Tokyo'] + $made['starts'],
+        ] + self::drawing());
+        self::assertSame('Africa/Abidjan', $elsewhere['starts']['timezone']);
+
+        $changed = ['time' => '17:15', 'timezone' => 'Asia/Tokyo'] + $made['starts'];
+        $moved = $templates->updateStarts($made['id'], $space, $person, $changed);
+        self::assertSame(['17:15', 'Asia/Tokyo'], [$moved['starts']['time'], $moved['starts']['timezone']]);
+        self::assertCount(4, $moved['nodes'], 'the rest of the process is left as it was');
+        $planned = array_filter(
+            $store->list(ProcessTemplates::SCHEDULE_KIND, $space, null, 10),
+            static fn (array $record): bool => $record['status'] === 'pending',
+        );
+        $tokyo = new \DateTimeImmutable('2099-01-05 17:15', new \DateTimeZone('Asia/Tokyo'));
+        self::assertSame([$tokyo->getTimestamp()], array_values(array_column($planned, 'next_at')));
+    }
+
+    /** 30/12: the end of an Agent's work moves its own run on at once, whatever happens to it. */
+    public function testTheEndOfAnAgentsWorkMovesItsRunOn(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps, $store] = $this->engine();
+        $isOver = false;
+        $steps->method('start')->willReturn(['mission_id' => 'mission-1']);
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$isOver): ?string {
+            return $node['type'] === 'start' || $isOver ? 'next' : null;
+        });
+        $space = (string) $folder->getWorkspace()->getId();
+        $process = $templates->save($space, (string) $owner->getId(), [
+            'name' => 'Bilan', 'nodes' => [
+                self::node('start', 'start'), self::node('write', 'agent', ['agent_id' => 'a', 'prompt' => 'Écris']),
+                self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'end']],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $isOver = true;
+
+        $runs->missionEnded(['id' => 'mission-2', 'workspace_id' => $space]);
+        self::assertSame('active', $store->get($run['id'])['status'], 'another work moves nothing');
+        $runs->missionEnded(['id' => 'mission-1', 'workspace_id' => $space]);
+        self::assertSame('done', $store->get($run['id'])['status']);
+    }
+
     /** 08/11: a phase late as a whole tells its « late_who » once, while a step of it still waits. */
     public function testALatePhaseIsToldOnce(): void
     {

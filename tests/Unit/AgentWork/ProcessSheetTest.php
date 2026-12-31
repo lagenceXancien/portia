@@ -44,6 +44,14 @@ TEXT;
         self::assertSame(['Agent Prospects'], array_column($sheet['new_agents'], 'name'));
     }
 
+    /** 30/12: whoever makes the process reads its date, its hour and its folder before, not only « on a date ». */
+    public function testTheDateAndTheHourAreSaid(): void
+    {
+        $starts = 'chaque semaine à partir du 01/12/2026 à 14:30, sur RH / Paie';
+        $sheet = ProcessSheet::sheet(['text' => "[Processus : Paie ; démarre : {$starts}]\n[Tâche : Payer]"]);
+        self::assertSame('Every week from 01/12/2026 at 14:30, on RH / Paie', $sheet['starts']);
+    }
+
     public function testAMethodWithoutStepsIsLeftOutAndOneWithStepsServesTheWholeWorkspace(): void
     {
         self::assertNull(ProcessSheet::sheet(['text' => self::TEXT, 'savoir_faire' => ['name' => 'Procédure']])['savoir_faire']);
