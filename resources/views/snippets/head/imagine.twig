@@ -3,7 +3,7 @@
    output file yet. #}
 <template x-if="item.output_file">
 	<li>
-		<a :href="item.output_file.url" :download="((item.title || 'image').replace(/[\\/:*?&quot;<>|]+/g, '-').trim().slice(0, 160) || 'image') + '.' + ((item.output_file.url || '').split('?')[0].split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'png')" target="_blank" class="menu-item" @click="closeMenu()">
+		<a :href="$mediaDownload.href(item.output_file)" :download="$mediaDownload.name(item.output_file, ((item.title || 'image').replace(/[\\/:*?&quot;<>|]+/g, '-').trim().slice(0, 160) || 'image') + '.' + ((item.output_file.url || '').split('?')[0].split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'))" target="_blank" class="menu-item" @click="closeMenu()">
 			<i class="ti ti-download"></i>
 			{{ p__('button', 'Download') }}
 		</a>

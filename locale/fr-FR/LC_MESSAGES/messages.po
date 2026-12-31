@@ -56420,3 +56420,6 @@ msgstr "Vous ne pouvez pas créer de processus dans cet espace. Demandez à son 
 
 msgid "(nothing found)"
 msgstr "(rien trouvé)"
+
+msgid "A title cannot be empty."
+msgstr "Un titre ne peut pas être vide."

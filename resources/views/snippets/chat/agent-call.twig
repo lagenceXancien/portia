@@ -272,7 +272,7 @@
 													<li><a class="menu-item" :href="`/api/editor/documents/${file.documentId}/export/${format}`" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i><span x-text="format === 'pdf' ? '{{ p__('button', 'Download as PDF')|e('js') }}' : '{{ p__('button', 'Download as Word')|e('js') }}'"></span></a></li>
 												</template>
 												<template x-if="!file.documentId || !['md', 'txt'].includes(file.extension?.toLowerCase())">
-													<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+													<li><a class="menu-item" :href="file.downloadUrl || file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
 												</template>
 												<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
 													<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>

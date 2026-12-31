@@ -19,6 +19,9 @@ class FileResource implements JsonSerializable
     public function __construct(
         private FileEntity $file,
         private ?string $contextUrl = null,
+        /** A creation's output: the name to download it under and the route serving it so. */
+        private ?string $downloadName = null,
+        private ?string $downloadUrl = null,
     ) {
     }
 
@@ -55,6 +58,8 @@ class FileResource implements JsonSerializable
             'name' => is_string($file->getMeta('name')) ? $file->getMeta('name') : null,
             'is_vectorized' => $file->isVectorized(),
             'meta' => $file->getMeta(),
+            ...($this->downloadName !== null ? ['download_name' => $this->downloadName] : []),
+            ...($this->downloadUrl !== null ? ['download_url' => $this->downloadUrl] : []),
         ];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\Middlewares;
 
 use Access\Domain\Services\AccessDecisionService;
+use Ai\Domain\Services\BatchRank;
 use DomainException;
 use Easy\Container\Attributes\Inject;
 use Firebase\JWT\BeforeValidException;
@@ -47,6 +48,7 @@ class UserMiddleware implements MiddlewareInterface
         private ?bool $isAdminApiEnabled = null,
         private ?UserPresenceRecorder $presenceRecorder = null,
         private ?AccessDecisionService $access = null,
+        private ?BatchRank $batches = null,
     ) {
     }
 
@@ -107,9 +109,11 @@ class UserMiddleware implements MiddlewareInterface
 
         AccessSerializationContext::set($user);
         $this->access?->beginRequest();
+        $this->batches?->beginRequest();
         try {
             $response = $handler->handle($request);
         } finally {
+            $this->batches?->endRequest();
             $this->access?->endRequest();
             AccessSerializationContext::clear();
         }

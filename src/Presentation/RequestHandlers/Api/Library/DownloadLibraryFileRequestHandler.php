@@ -7,11 +7,15 @@ namespace Presentation\RequestHandlers\Api\Library;
 use AgentWork\Application\MissionArtifacts;
 use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
+use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Domain\Services\BatchRank;
 use Ai\Infrastructure\Services\DocumentReader\DocumentReader;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -19,6 +23,8 @@ use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Presentation\Resources\Api\MediaDownloadName;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
@@ -31,7 +37,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 
 #[Route(
-    path: '/library/[conversations|transcriptions|isolated-voices|documents:type]'
+    path: '/library/[conversations|transcriptions|isolated-voices|documents|images|videos|compositions:type]'
         . '/[uuid:itemId]/files/[uuid:fileId]/content',
     method: RequestMethod::GET,
 )]
@@ -51,6 +57,8 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         private FileService $files,
         private EditorAssetAccess $assets,
         private ?DocumentReader $reader = null,
+        private ?WorkFolderAccessControl $folders = null,
+        private ?BatchRank $batches = null,
     ) {
     }
 
@@ -90,6 +98,26 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         }
         if (str_ends_with($request->getUri()->getPath(), '/text')) {
             return new JsonResponse(['data' => $this->words($file, $user->getLanguage()->value)]);
+        }
+
+        // A creation is named by the one rule (project, title, date, rank) and is
+        // streamed, never loaded whole: a video can be large. Its cover takes the
+        // same name, « cover » in the rank's place (#718).
+        if ($item instanceof ImageEntity || $item instanceof VideoEntity || $item instanceof CompositionEntity) {
+            $cover = !$item instanceof ImageEntity && $item->getCoverImage() === $file;
+
+            return new PrivateFileResponse(
+                $this->files->getFileStream($file),
+                MediaDownloadName::of(
+                    $item,
+                    $file,
+                    $cover ? null : MediaDownloadName::rank($item, $file, $this->batches),
+                    $user,
+                    $this->folders,
+                    $cover,
+                ),
+                false,
+            );
         }
 
         return new PrivateFileResponse(
@@ -153,6 +181,9 @@ final class DownloadLibraryFileRequestHandler extends Api implements
             'conversations' => $item instanceof ConversationEntity,
             'transcriptions' => $item instanceof TranscriptionEntity,
             'isolated-voices' => $item instanceof IsolatedVoiceEntity,
+            'images' => $item instanceof ImageEntity,
+            'videos' => $item instanceof VideoEntity,
+            'compositions' => $item instanceof CompositionEntity,
             default => false,
         };
     }
@@ -161,7 +192,17 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         AbstractLibraryItemEntity $item,
         string $fileId,
     ): ?AbstractFileEntity {
-        foreach ($item->getFiles() as $file) {
+        // The output of a creation and its cover, not what it was made from: an
+        // input file belongs to its own item and its own rights. A music gives
+        // its cover only (#718): its sound is not named by this rule.
+        $files = match (true) {
+            $item instanceof ImageEntity => $item->getOutputFiles(),
+            $item instanceof VideoEntity => array_filter([$item->getOutputFile(), $item->getCoverImage()]),
+            $item instanceof CompositionEntity => array_filter([$item->getCoverImage()]),
+            default => $item->getFiles(),
+        };
+
+        foreach ($files as $file) {
             if ((string) $file->getId() === $fileId) {
                 return $file;
             }

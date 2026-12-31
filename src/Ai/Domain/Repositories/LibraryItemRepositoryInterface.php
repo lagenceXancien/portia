@@ -122,6 +122,14 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
     public function filterByMetaValue(string $key, string $value): static;
 
     /**
+     * Narrows to the items whose request params may carry this value (a
+     * Studio batch's mark). The JSON column is matched as text, so the store
+     * can keep a few more: a caller that needs the exact key and value
+     * compares them on the entities it gets.
+     */
+    public function filterByRequestParam(string $key, string $value): static;
+
+    /**
      * @param DateTimeInterface $date
      * @return static
      */
