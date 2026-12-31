@@ -291,6 +291,23 @@ describe('the hover card on the cards', () => {
         expect(card(host)).toBeNull();
     });
 
+    it('closes without an error after the references changed under it', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { host, studio } = await cards();
+        await fire(thumb(host, 'a.png'), 'focus');
+        expect(card(host)).not.toBeNull();
+
+        // The row is drawn again while the box is open, then the box goes.
+        studio.frameItems = [...studio.frameItems, { source: 'file', file: png('d.png') }];
+        await settle();
+        studio.hideReferenceHover();
+        await settle();
+
+        expect(card(host)).toBeNull();
+        expect(warn.mock.calls.map(call => String(call[0])).filter(text => text.includes('Alpine Expression Error'))).toEqual([]);
+        warn.mockRestore();
+    });
+
     it('a reference video is a still image: loaded, muted, not playing', async () => {
         const { host, studio } = await mount('video', videoServices(2));
         studio.frameItems = [{ source: 'file', file: mp4('clip.mp4') }];

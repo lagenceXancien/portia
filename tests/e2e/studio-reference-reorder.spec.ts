@@ -118,6 +118,9 @@ test('Seedance 2.5: a card dragged onto another, then moved with the keyboard; t
     const arrows = cards.nth(2).locator('[data-reference-move]');
     const shown = cards.nth(2).locator('[data-reference-moves]');
     await expect(shown, 'the arrows show once the keyboard is on the card').toHaveCSS('opacity', '1');
+    // The role button of the card (#443) comes first, then the arrows.
+    await page.keyboard.press('Tab');
+    await expect(cards.nth(2).locator('[data-reference-role-trigger]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(arrows.first()).toBeFocused();
     if (shots) {

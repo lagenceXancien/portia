@@ -381,7 +381,7 @@ test.describe('on a phone', () => {
  * Owner's choices of 30/11 on #443.
  *  - D2: a start or end card keeps the @tag the prompt cites, its role on a second
  *    line; neither line is cut, in English nor with the French words.
- *  - D1: a card held for its role shows the chevron of its menu, dark on the amber band.
+ *  - D1: a card held for its role shows the chevron of its menu, legible on the amber band.
  *  - D3: a prompt that cites a held image is warned under the cards; the send still goes.
  */
 async function tagsRolesAndCitedHeld(page, shot: string) {
@@ -420,7 +420,7 @@ async function tagsRolesAndCitedHeld(page, shot: string) {
         await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d2-deduced-${shot}.png` });
     }
 
-    // D1: « Start » on the 2nd, the 1st is held; its chevron is dark on the amber band, beside « Not sent ».
+    // D1: « Start » on the 2nd, the 1st is held; its chevron is legible on the amber band, beside « Not sent ».
     await cards.nth(1).locator('[data-reference-role-trigger]').click();
     await cards.nth(1).locator('[data-reference-role-option="start"]').click();
     await expect.poll(() => feet(page)).toEqual(['Not sent', '@Image2 · Start']);
@@ -452,7 +452,7 @@ async function tagsRolesAndCitedHeld(page, shot: string) {
             french,
         };
     });
-    expect(chevron).toEqual({ color: 'rgb(0, 0, 0)', onTop: true, english: 'clear', french: 'clear' });
+    expect(chevron).toEqual({ color: 'rgb(255, 255, 255)', onTop: true, english: 'clear', french: 'clear' });
     if (shotsDir) {
         await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d1-held-${shot}.png` });
     }

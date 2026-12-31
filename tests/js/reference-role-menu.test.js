@@ -525,7 +525,7 @@ describe('what the server would refuse is settled on the screen', () => {
     });
 
     // D1 (30/11): the menu of a held image is the only way to give it its role back, so its chevron shows.
-    it('an image held for its role shows the chevron of its menu, dark on the amber band, clear of « Not sent »', async () => {
+    it('an image held for its role shows the chevron of its menu, legible on the amber band, clear of « Not sent »', async () => {
         const { host, studio } = await mount();
         studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
         await settle();
@@ -533,7 +533,7 @@ describe('what the server would refuse is settled on the screen', () => {
 
         const [held, start] = cards(host);
         const chevron = trigger(held);
-        expect(chevron.classList).toContain('text-black');
+        expect(chevron.classList).toContain('text-main');
         expect(chevron.classList).not.toContain('text-transparent');
         expect(chevron.querySelector('i.ti-chevron-down')).not.toBeNull();
         expect(trigger(start).classList).toContain('text-white');

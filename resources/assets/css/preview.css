@@ -89,10 +89,10 @@ x-preview {
     @apply text-base font-bold text-main truncate max-w-full;
   }
 
-  /* A remark on the item (a reference the model will not send): amber, dark
-     text, legible on the backdrop of either theme. */
+  /* A remark on the item (a reference the model will not send): on the alert
+     colour, dark in the light theme and light in the dark one, as text-main is. */
   .note {
-    @apply px-2 py-1 max-w-[min(94vw,36rem)] rounded-lg text-sm font-medium text-black bg-alert;
+    @apply px-2 py-1 max-w-[min(94vw,36rem)] rounded-lg text-sm font-medium text-main bg-alert;
   }
 
   .note[hidden] {
