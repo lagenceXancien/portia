@@ -305,7 +305,9 @@ describe('a video loaded to be edited never becomes a reference video', () => {
         body = await send();
         expect(body.get('source_video_id')).toBe('vid-1');
         expect(body.get('source_video_target')).toBe('media:video');
-        expect(names(body, 'media_reference_videos[]')).toEqual(['a.mp4']);
+        // Seedance edits one video: the reference waits, kept (#706).
+        expect(names(body, 'media_reference_videos[]')).toEqual([]);
+        expect(studio.referencePlan()['media:reference_videos'].held.map(item => item.name)).toEqual(['a.mp4']);
         expect(studio.sourceVideo).toEqual(source);
     });
 });

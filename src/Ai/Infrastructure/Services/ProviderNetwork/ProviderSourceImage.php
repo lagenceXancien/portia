@@ -53,6 +53,8 @@ final class ProviderSourceImage
      * The image to edit as an upload, its type read from its bytes, or null.
      *
      * @param array<array-key,mixed> $params
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) the storage reader is stateless too
      */
     public static function upload(CdnInterface $cdn, array $params): ?UploadedFileInterface
     {

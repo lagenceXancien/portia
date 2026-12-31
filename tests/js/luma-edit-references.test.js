@@ -42,13 +42,13 @@ const LUMA_FR = 'Ce modèle modifie l’image sans les références : elles sont
 
 const EDIT = { workflows: ['image.create', 'image.edit'] };
 
-/** The real Photon card of this branch's registry. */
+/** The real Photon card of the registry. */
 function registryCard(key) {
     const registry = JSON.parse(readFileSync(resolve(process.cwd(), 'config/registry/base.json'), 'utf8'));
     const card = findModel(registry, key);
     expect(card, key).toBeTruthy();
-    // As this branch has it; PR #675 makes it 4.
-    expect(card.config.images.limit).toBe(1);
+    // Four references in « Create »; « Edit » sends the image alone.
+    expect(card.config.images.limit).toBe(4);
 
     return card.config;
 }
@@ -287,7 +287,7 @@ describe('Image Studio: Luma Photon edits the image without references (#701)', 
         expect(names(body, 'images[]')).toEqual([]);
     });
 
-    it('the real Photon card of this branch (one reference) gives the same reason and sends the image alone', async () => {
+    it('the real Photon card (four references in « Create ») gives the same reason and sends the image alone', async () => {
         const { host, studio } = await mount([['luma/photon-1', registryCard('luma/photon-1')]]);
         await edit(studio, 'luma/photon-1', [png('a.png')]);
 

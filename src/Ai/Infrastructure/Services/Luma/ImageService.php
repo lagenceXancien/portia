@@ -93,6 +93,7 @@ class ImageService implements ImageServiceInterface
         }
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a stateless reader shared by the three adapters */
     public function generateImage(
         WorkspaceEntity $workspace,
         UserEntity $user,

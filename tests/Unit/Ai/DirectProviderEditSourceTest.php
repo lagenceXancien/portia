@@ -288,7 +288,7 @@ final class DirectProviderEditSourceTest extends TestCase
         $written = [];
         $cdn = $this->cdn();
         $cdn->method('generatePath')->willReturn('ws/input.png');
-        $cdn->method('getUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
+        $cdn->method('getTemporaryUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
         $cdn->expects(self::once())->method('write')->willReturnCallback(
             static function (string $key, string $contents, array $config = []) use (&$written): void {
                 $written = [$key, $contents, $config];
@@ -346,7 +346,7 @@ final class DirectProviderEditSourceTest extends TestCase
         });
         $cdn = $this->cdn();
         $cdn->method('generatePath')->willReturn('ws/input.png');
-        $cdn->method('getUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
+        $cdn->method('getTemporaryUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
         $cdn->expects(self::once())->method('write');
         $cdn->expects(self::once())->method('delete')->with('provider-input/luma/ws/input.png');
 
@@ -518,7 +518,7 @@ final class DirectProviderEditSourceTest extends TestCase
         $cdn->method('generatePath')->willReturnCallback(
             static fn(string $ext): string => 'u/' . uniqid('', true) . '.' . $ext,
         );
-        $cdn->method('getUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
+        $cdn->method('getTemporaryUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
         $cdn->method('getAdapterLookupKey')->willReturn('local');
         $cdn->method('write')->willReturnCallback(function (string $key, string $contents): void {
             $this->stored[$key] = $contents;

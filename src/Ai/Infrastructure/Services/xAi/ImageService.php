@@ -58,6 +58,7 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         parent::__construct($registry, 'xai', 'image');
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a stateless reader shared by the three adapters */
     #[Override]
     public function generateImage(
         WorkspaceEntity $workspace,
