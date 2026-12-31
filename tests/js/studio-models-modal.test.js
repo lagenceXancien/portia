@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The network and the toasts are the only stand-ins: the studio, its modal and Alpine are the real ones.
-vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: vi.fn(async () => ({ data: {} })), post: vi.fn() } }));
+vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: vi.fn(async () => ({ data: {} })), post: vi.fn(async () => ({})) } }));
 vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { show: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 
 import Alpine from 'alpinejs';
