@@ -40,9 +40,10 @@ final class StudioFavoriteTemplateTest extends TestCase
         // `.stop`: the tile under it opens the creation.
         self::assertSame('toggleFavorite(item)', $star->getAttribute('x-on:click.stop'));
         self::assertFalse($star->hasAttribute('x-on:click'), 'a plain click would reach the tile');
-        // Hidden until hovered, but shown to the keyboard, and kept in view once set.
+        // Hidden until hovered, but shown to the keyboard and on touch screens, and kept in view once set.
         self::assertSame(
-            "item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'",
+            "item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            . " [@media(hover:none)]:opacity-100'",
             $star->getAttribute(':class')
         );
         self::assertNotContains('opacity-0', $this->classes($star));
