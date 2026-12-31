@@ -21134,7 +21134,7 @@
                         "negative_prompt": false,
                         "images": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 4,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
@@ -21225,7 +21225,7 @@
                         "negative_prompt": false,
                         "images": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 4,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",

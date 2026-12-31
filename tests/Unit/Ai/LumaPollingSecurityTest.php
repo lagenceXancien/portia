@@ -418,7 +418,7 @@ final class LumaPollingSecurityTest extends TestCase
         self::assertIsString($imageService);
         self::assertIsString($videoService);
         self::assertStringContainsString(
-            "unset(\$storedRequest['modify_image_ref']);",
+            "unset(\$storedRequest['image_ref']);",
             $imageService,
         );
         self::assertStringContainsString(
