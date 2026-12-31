@@ -140,7 +140,8 @@ test.describe('download names (#449)', () => {
             await expect(field).toHaveValue('Affiche du banc');
             await field.fill('Affiche finale');
             await field.press('Enter');
-            await expect(field).toHaveCount(0);
+            // The window closes on the server's answer, which waits its turn behind the page's own requests.
+            await expect(field).toHaveCount(0, { timeout: 20_000 });
 
             const renamed = await creation(page, 'images', 'Affiche finale');
             const first = renamed.output_files![0];

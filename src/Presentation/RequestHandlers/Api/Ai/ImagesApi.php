@@ -9,6 +9,7 @@ use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
+use DomainException;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
@@ -21,6 +22,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\PresetAccessControl;
 use Presentation\Exceptions\AiProviderException;
 use Presentation\Exceptions\AiProviderUnreachableException;
+use Presentation\Exceptions\ModelInputRefusedException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\ImageResource;
@@ -183,6 +185,10 @@ class ImagesApi extends AiServicesApi implements
             $image = $this->dispatcher->dispatch($cmd);
         } catch (ApiException $th) {
             throw new AiProviderException($th);
+        } catch (DomainException $th) {
+            // An adapter's refusal of the request (#697): its reason, as a
+            // 422. Any other DomainException is a fault and stays a 500.
+            throw ModelInputRefusedException::fromAdapter($th) ?? $th;
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
@@ -241,20 +247,11 @@ class ImagesApi extends AiServicesApi implements
             throw new NotFoundException(param: 'source_image_id');
         }
 
-        $file = $source->getOutputFile();
-        $fileId = trim((string) ($payload->source_image_file_id ?? ''));
-        if ($fileId !== '') {
-            $file = null;
-            foreach ($source->getOutputFiles() as $candidate) {
-                if ((string) $candidate->getId() === $fileId) {
-                    $file = $candidate;
-                    break;
-                }
-            }
-            if ($file === null) {
-                throw new NotFoundException(param: 'source_image_file_id');
-            }
-        }
+        $file = $this->chosenOutputFile(
+            $source,
+            $payload->source_image_file_id ?? '',
+            'source_image_file_id',
+        );
         if (!$file instanceof ImageFileEntity) {
             throw new UnprocessableEntityException(
                 'Source image does not have an editable output file.',
@@ -308,6 +305,14 @@ class ImagesApi extends AiServicesApi implements
             ?? ($payload->{'source_image_targets[]'} ?? null);
         $ids = is_array($rawIds) ? array_values($rawIds) : [$rawIds];
         $targets = is_array($rawTargets) ? array_values($rawTargets) : [$rawTargets];
+        // Which output of each item (#701): the n-th image of a batch, sent
+        // as a reference, is that image, not the item's first. Optional; an
+        // empty value is the item's main output.
+        $rawFileIds = $payload->source_image_file_ids
+            ?? ($payload->{'source_image_file_ids[]'} ?? null);
+        $fileIds = $rawFileIds === null
+            ? []
+            : (is_array($rawFileIds) ? array_values($rawFileIds) : [$rawFileIds]);
 
         if ($ids === [] || count($ids) > 16) {
             throw new UnprocessableEntityException(
@@ -323,6 +328,13 @@ class ImagesApi extends AiServicesApi implements
             );
         }
 
+        if ($fileIds !== [] && count($fileIds) !== count($ids)) {
+            throw new UnprocessableEntityException(
+                'Every library image reference must name its file, or none may.',
+                'source_image_file_ids',
+            );
+        }
+
         $resolved = [];
         foreach ($ids as $index => $value) {
             $source = $this->authorizedLibraryImage(
@@ -332,7 +344,11 @@ class ImagesApi extends AiServicesApi implements
                 'source_image_ids',
             );
             $field = $this->referenceTargetField($targets[$index]);
-            $file = $source->getOutputFile();
+            $file = $this->chosenOutputFile(
+                $source,
+                $fileIds[$index] ?? '',
+                'source_image_file_ids',
+            );
 
             if (!$file instanceof ImageFileEntity) {
                 throw new UnprocessableEntityException(
@@ -363,6 +379,23 @@ class ImagesApi extends AiServicesApi implements
         }
 
         return $images;
+    }
+
+    /** The output the person chose (an id among the item's files), or its main one. */
+    private function chosenOutputFile(ImageEntity $source, mixed $fileId, string $param): ?ImageFileEntity
+    {
+        $fileId = is_scalar($fileId) ? trim((string) $fileId) : '';
+        if ($fileId === '') {
+            return $source->getOutputFile();
+        }
+
+        foreach ($source->getOutputFiles() as $candidate) {
+            if ((string) $candidate->getId() === $fileId) {
+                return $candidate;
+            }
+        }
+
+        throw new NotFoundException(param: $param);
     }
 
     private function authorizedLibraryImage(

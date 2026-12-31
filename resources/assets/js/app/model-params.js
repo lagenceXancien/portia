@@ -1333,12 +1333,16 @@ export function modelParamBindings() {
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
             const model = this.adapter?.model;
-            const hasActivePricingMedia = input => (this.media?.[input.key]?.length || 0) > 0
+            // The video studio prices what leaves, the files moved to another zone included (#440).
+            const { media, frames } = typeof this.sentReferenceFiles === 'function'
+                ? this.sentReferenceFiles()
+                : { media: this.media, frames: this.frameItems?.length || 0 };
+            const hasActivePricingMedia = input => (media?.[input.key]?.length || 0) > 0
                 || Boolean(this.sourceVideoMatchesInput?.(input))
                 || Boolean(this.sourceAudioMatchesInput?.(input));
 
             return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds, hasActivePricingMedia) * imageOutputCount(this.modelConfig())
-                + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
+                + referenceExtra(model, media, frames, params);
         },
 
         /**
@@ -1569,15 +1573,41 @@ export function modelParamBindings() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
 
+        /**
+         * A studio's own reason a zone's references stay home, ahead of the
+         * limit's; none here. The Image Studio gives one for a model that
+         * edits the image alone (#701).
+         */
+        studioHeldReason() {
+            return '';
+        },
+
         /** Under a zone holding more than the model takes (recette 02/11). */
         referenceZoneNotice(slot) {
             if (!slot?.heldCount) {
                 return '';
             }
 
+            const own = this.studioHeldReason(slot);
+            if (own) {
+                return own;
+            }
+
+            const excludedBy = this.referenceExcludedBy(slot);
+            if (excludedBy) {
+                return __('This model can’t take these with “:input”: they are kept until “:input” is removed.', { ':input': excludedBy });
+            }
+
             return slot.limit === 1
                 ? __('This model accepts 1 reference: only the first will be sent.')
                 : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+        },
+
+        /** The label of the filled input that holds this zone back, if one does (#706). */
+        referenceExcludedBy(slot) {
+            const input = typeof this.referenceExclusions === 'function' ? this.referenceExclusions()[slot?.key] : null;
+
+            return input ? this.referenceMeta(input).label : '';
         },
 
         /**
@@ -1586,9 +1616,19 @@ export function modelParamBindings() {
          * zone the model lacks, or one a source already fills, says so.
          */
         referenceHeldReason(slot) {
+            const own = this.studioHeldReason(slot);
+            if (own) {
+                return own;
+            }
+
             const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
             // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);
+
+            const excludedBy = this.referenceExcludedBy(slot);
+            if (excludedBy) {
+                return __('This model can’t take it with “:input”: it is kept until “:input” is removed.', { ':input': excludedBy });
+            }
 
             if (limit < 1) {
                 return __('This model does not use this reference: it is kept for another model.');
@@ -1610,6 +1650,11 @@ export function modelParamBindings() {
             return this.referenceSlots().length === 0 && kept
                 ? __('This model uses no reference: they are kept for another model.')
                 : '';
+        },
+
+        /** References moved to a zone of the same kind (#440): the video studio's, none elsewhere. */
+        referenceMovedNotices() {
+            return [];
         },
 
         /**

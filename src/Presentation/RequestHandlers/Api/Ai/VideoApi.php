@@ -30,6 +30,7 @@ use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
 use Ai\Domain\Exceptions\FrameLimitExceededException;
+use Ai\Domain\Exceptions\MediaInputExcludedException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Response\JsonResponse;
@@ -238,6 +239,16 @@ class VideoApi extends AiServicesApi implements
             );
         } catch (InvalidFrameRolesException $th) {
             throw new UnprocessableEntityException($this->frameRolesMessage($th), 'frame_roles', $th);
+        } catch (MediaInputExcludedException $th) {
+            // #706: Seedance 2.5 edits one video; its reference videos cannot go with it.
+            throw new UnprocessableEntityException(
+                __('“:excluded” and “:input” can’t be sent together on this model: remove one or the other.', [
+                    ':excluded' => $th->excludedLabel,
+                    ':input' => $th->inputLabel,
+                ]),
+                'media_' . $th->excluded,
+                $th
+            );
         } catch (ApiException | DomainException $th) {
             throw new AiProviderException($th);
         } catch (ClientExceptionInterface $th) {
