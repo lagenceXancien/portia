@@ -1,0 +1,22 @@
+{#
+  #451 Compare: picks a creation to compare, at the foot of its tile. Quiet at
+  rest, there on hover or focus (it is always in the tab order), always there
+  on a screen without hover (touch), and on every tile once something is
+  picked. The store is in creation-compare.js (creationCompare).
+
+  Takes:
+    item   JS expression of the creation
+    ready  JS expression, true when it has a picture to compare
+#}
+<template x-if="{{ ready }}">
+	<button type="button"
+		class="flex absolute bottom-2 start-2 z-20 justify-center items-center rounded-lg text-xs font-semibold opacity-0 transition-opacity size-7 backdrop-blur-md ring-1 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+		:class="[$store.creationCompare.picks.length ? '!opacity-100' : null, $store.creationCompare.has({{ item }}.id) ? 'bg-content text-main ring-content' : 'bg-black/50 text-white ring-white/40']"
+		:aria-pressed="$store.creationCompare.has({{ item }}.id) ? 'true' : 'false'"
+		aria-label="{{ __('Pick to compare') }}"
+		x-tooltip.raw="{{ __('Pick to compare') }}"
+		@click.stop.prevent="$store.creationCompare.toggle({{ item }})">
+		<span x-show="$store.creationCompare.has({{ item }}.id)" x-text="$store.creationCompare.rank({{ item }}.id)"></span>
+		<i class="ti ti-columns-2" x-show="!$store.creationCompare.has({{ item }}.id)"></i>
+	</button>
+</template>
