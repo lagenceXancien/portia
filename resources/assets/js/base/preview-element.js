@@ -15,6 +15,8 @@ import { attachZoom } from './preview-zoom.js';
  * @property {number} [size] File size in bytes, shown below the title.
  * @property {File} [file] Original file for download, copy, and share without fetching `src`.
  * @property {string} [download] URL downloaded, copied and shared when `src` is a lighter copy for the screen (a rendered film, t24).
+ * @property {string} [downloadUrl] Same-origin route that serves a creation under its server-side name (Content-Disposition, #449). Download follows it; copy and share keep `src`.
+ * @property {string} [downloadName] The name that route gives the file, repeated on the link.
  * @property {boolean} [revokeOnClose] When true, `src` is revoked with `URL.revokeObjectURL` on close. Set for blob URLs created from a `File`.
  */
 
@@ -399,6 +401,7 @@ export class PreviewController {
 
         return Boolean(
             state.file
+            || state.downloadUrl
             || PreviewController.isBlobOrSameOrigin(state.src)
         );
     }
@@ -602,6 +605,16 @@ export class PreviewController {
 
     download() {
         if (!this.state) {
+            return;
+        }
+
+        // A creation: the server streams it under its one name, whatever the
+        // origin of its stored copy.
+        if (this.state.downloadUrl && !this.state.file) {
+            const a = document.createElement('a');
+            a.href = this.state.downloadUrl;
+            a.download = this.state.downloadName || '';
+            a.click();
             return;
         }
 

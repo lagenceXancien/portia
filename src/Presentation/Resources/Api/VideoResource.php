@@ -8,6 +8,7 @@ use Ai\Domain\Entities\VideoEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
 
 class VideoResource implements JsonSerializable
 {
@@ -18,12 +19,21 @@ class VideoResource implements JsonSerializable
     {
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     #[Override]
     public function jsonSerialize(): array
     {
         $v = $this->video;
         $preset = new GenerationPresetResource($v);
         $hidden = $preset->isRecipeHidden();
+        $output = $v->getOutputFile();
+        $viewer = AccessSerializationContext::viewer();
+        $routable = MediaDownloadName::routable($v, $viewer);
+        // A video of a Studio batch ends in its rank, as the batch's images do (#718).
+        $name = $output
+            ? MediaDownloadName::of($v, $output, MediaDownloadName::rank($v, $output), $viewer)
+            : null;
+        $cover = $v->getCoverImage();
 
         return [
             'object' => 'video',
@@ -45,8 +55,24 @@ class VideoResource implements JsonSerializable
             ),
             'preset' => $preset,
             'input_files' => new InputFilesResource($v),
-            'output_file' => $v->getOutputFile() ? new FileResource($v->getOutputFile()) : null,
-            'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
+            'output_file' => $output
+                ? new FileResource(
+                    $output,
+                    null,
+                    $name,
+                    $routable ? MediaDownloadName::url($v, $output) : null,
+                )
+                : null,
+            'download_name' => $name,
+            // Downloaded under the creation's name too, « cover » in the rank's place.
+            'cover_image' => $cover
+                ? new ImageFileResource(
+                    $cover,
+                    null,
+                    MediaDownloadName::of($v, $cover, null, $viewer, null, true),
+                    $routable ? MediaDownloadName::url($v, $cover) : null,
+                )
+                : null,
             'user' => new UserResource($v->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($v->getMeta()),
             ...$this->resourceAccessEnvelope($v),

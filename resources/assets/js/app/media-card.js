@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api.js';
 import { __ } from '../base/translate.js';
 import { isInFlight, isFailed } from './item-state.js';
+import { mediaDownloadHref, mediaDownloadName } from './media-download.js';
 
 /**
  * A model's key read as a name: « fal-ai/bytedance/seedream/v5/lite/edit » → « Seedream 5 Lite ».
@@ -200,6 +201,8 @@ export function mediaCardView() {
                     state: item.state,
                     progress: item.progress,
                     url: item.output_file?.url ?? this.card.url,
+                    download_url: item.output_file?.download_url ?? this.card.download_url,
+                    download_name: item.output_file?.download_name ?? this.card.download_name,
                     width: item.output_file?.width ?? this.card.width,
                     height: item.output_file?.height ?? this.card.height,
                     blur_hash: item.output_file?.blur_hash ?? this.card.blur_hash,
@@ -337,6 +340,15 @@ export function mediaCardView() {
             }
         },
 
+        /** Download: the route that names the creation (#449), else the stored file under its label. */
+        get downloadHref() {
+            return mediaDownloadHref(this.card);
+        },
+
+        get downloadName() {
+            return mediaDownloadName(this.card, this.label);
+        },
+
         /**
          * The provider has taken the job and it now outlives this page. Until
          * then the request is still in flight and there is nothing to promise.
@@ -386,6 +398,9 @@ export function mediaCardView() {
                     src: el.dataset.mediaUrl,
                     title: el.dataset.mediaTitle || __('Generated image'),
                     type: el.dataset.mediaKind === 'video' ? 'video' : 'image',
+                    // The viewer's Download goes through the route that names it (#449).
+                    downloadUrl: el.dataset.mediaDownloadUrl || undefined,
+                    downloadName: el.dataset.mediaDownloadName || undefined,
                 }))
                 .filter((o) => o.src);
 

@@ -10,7 +10,7 @@
 
 <template x-if="item.cover_image">
 	<li>
-		<a :href="item.cover_image.url" download target="_blank" class="menu-item" @click="closeMenu()">
+		<a :href="$mediaDownload.href(item.cover_image)" :download="$mediaDownload.name(item.cover_image)" target="_blank" class="menu-item" @click="closeMenu()">
 			<i class="ti ti-photo-down"></i>
 			{{ p__('button', 'Download cover image') }}
 		</a>

@@ -14,7 +14,7 @@ vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: vi.fn()
 vi.mock('../../resources/assets/js/base/sidebar.js', () => ({}));
 
 describe('the app entry', () => {
-    it('registers the elapsed-time clock without asking for any permission', async () => {
+    it('registers the elapsed-time clock and the download links without asking for any permission', async () => {
         vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
         const requestPermission = vi.fn();
         vi.stubGlobal('Notification', { permission: 'default', requestPermission });
@@ -25,6 +25,8 @@ describe('the app entry', () => {
         const Alpine = (await import('alpinejs')).default;
 
         expect(Alpine.magic.mock.calls.map(call => call[0])).toContain('elapsed');
+        // Every image and video download button reads its link from it (#449).
+        expect(Alpine.magic.mock.calls.map(call => call[0])).toContain('mediaDownload');
         expect(requestPermission).not.toHaveBeenCalled();
     });
 });

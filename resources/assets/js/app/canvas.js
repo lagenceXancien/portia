@@ -571,7 +571,9 @@ export function canvasView() {
             if (!this.isAvailable || !['image', 'video'].includes(file?.kind) || !file?.url) return;
             this.rememberReturnPane();
             this.artifact = { title: file.name || file.path?.split('/').pop() || '', format: file.kind,
-                media: { kind: file.kind, url: file.previewUrl || file.url }, version: 1 };
+                media: { kind: file.kind, url: file.previewUrl || file.url,
+                    // Watched in its light copy, downloaded as the original, under the creation's name (#718).
+                    download: file.downloadUrl || file.url }, version: 1 };
             this.requestedVersion = null;
             this.isProcessing = false;
             sidebar.open('canvas');

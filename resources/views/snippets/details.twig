@@ -89,7 +89,7 @@
 				{# Quick actions: share row evenly when several exist, or sit cleanly as a sleek horizontal button when solo. #}
 				<div class="flex flex-wrap gap-1.5">
 					<template x-if="item.output_file?.url">
-						<a :href="item.output_file.url" target="_blank" download class="flex flex-1 min-w-[6.5rem] flex-col gap-1.5 items-center justify-center px-2 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
+						<a :href="$mediaDownload.href(item.output_file)" target="_blank" :download="$mediaDownload.name(item.output_file)" class="flex flex-1 min-w-[6.5rem] flex-col gap-1.5 items-center justify-center px-2 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
 							<i class="text-[17px] ti ti-download"></i>
 							<span>{{ p__('button', 'Download') }}</span>
 						</a>

@@ -8,6 +8,7 @@ use Ai\Domain\Entities\ImageEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
 
 class ImageResource implements JsonSerializable
 {
@@ -18,12 +19,21 @@ class ImageResource implements JsonSerializable
     {
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     #[Override]
     public function jsonSerialize(): array
     {
         $i = $this->image;
         $preset = new GenerationPresetResource($i);
         $hidden = $preset->isRecipeHidden();
+        $viewer = AccessSerializationContext::viewer();
+        $outputs = $i->getOutputFiles();
+        $routable = MediaDownloadName::routable($i, $viewer);
+        // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
+        $names = [];
+        foreach ($outputs as $index => $file) {
+            $names[$index] = MediaDownloadName::of($i, $file, MediaDownloadName::rank($i, $file), $viewer);
+        }
 
         return [
             'object' => 'image',
@@ -45,8 +55,25 @@ class ImageResource implements JsonSerializable
             ),
             'preset' => $preset,
             'input_files' => new InputFilesResource($i),
-            'output_file' => $i->getOutputFile() ? new ImageFileResource($i->getOutputFile()) : null,
-            'output_files' => array_map(static fn ($file) => new ImageFileResource($file), $i->getOutputFiles()),
+            'output_file' => $i->getOutputFile()
+                ? new ImageFileResource(
+                    $i->getOutputFile(),
+                    null,
+                    $names[0] ?? null,
+                    $routable ? MediaDownloadName::url($i, $i->getOutputFile()) : null,
+                )
+                : null,
+            'output_files' => array_map(
+                static fn ($file, int $index) => new ImageFileResource(
+                    $file,
+                    null,
+                    $names[$index],
+                    $routable ? MediaDownloadName::url($i, $file) : null,
+                ),
+                $outputs,
+                array_keys($outputs),
+            ),
+            'download_name' => $names[0] ?? null,
             'user' => new UserResource($i->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($i->getMeta()),
             ...$this->resourceAccessEnvelope($i),

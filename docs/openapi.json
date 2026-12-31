@@ -4084,7 +4084,7 @@
             "patch": {
                 "summary": "Update a library item",
                 "deprecated": false,
-                "description": "",
+                "description": "Renames the item when `title` is given (the « Rename » of a creation's menu and the head bar's title). Needs the right to edit the item: another workspace gets 404. A blank title is refused (400), as is one longer than 255 characters. For an image or a video, the answer carries the download names worked out from the new title (`download_name`, and on each output file), which the download route then uses.",
                 "operationId": "update-library-item",
                 "tags": [
                     "Library"
@@ -4100,6 +4100,7 @@
                             "enum": [
                                 "documents",
                                 "images",
+                                "videos",
                                 "transcriptions",
                                 "speeches",
                                 "conversations",
@@ -4110,6 +4111,7 @@
                                 "enumDescriptions": {
                                     "documents": "",
                                     "images": "",
+                                    "videos": "",
                                     "transcriptions": "",
                                     "speeches": "",
                                     "conversations": "",
@@ -12094,7 +12096,7 @@
         "/library/{type}/{itemId}/files/{fileId}/content": {
             "get": {
                 "summary": "Download Library File",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "description": "Streams one file of a library item as an attachment. For images and videos, `fileId` is the id of an output file (`output_files[].id` of an image, `output_file.id` of a video) or of a video's cover (`cover_image.id`); for compositions, only the cover. Input files answer 404, as does a composition's sound. The file name is the item's `download_name` (project, title, date and a rank: the image's place among those of one request, else the creation's place in the Studio batch it was launched with); a cover carries `cover` in the rank's place. Same read rights as the item; a creation of another workspace answers 404.",
                 "operationId": "route-dda7f1a6539419f9",
                 "tags": [
                     "Route inventory"
@@ -12112,7 +12114,16 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                                "conversations",
+                                "transcriptions",
+                                "isolated-voices",
+                                "documents",
+                                "images",
+                                "videos",
+                                "compositions"
+                            ]
                         }
                     },
                     {
@@ -29088,6 +29099,13 @@
                     "output_file": {
                         "$ref": "#/components/schemas/ImageFileResource"
                     },
+                    "download_name": {
+                        "description": "File name to download the creation under: project_title_date_rank.ext (project only for members of the workspace: the work folder when the viewer may open it, else the workspace; rank only in a batch: the image's place among those of one request, else the creation's place in its Studio batch, videos included). Null until an output exists. Follows a rename. Videos carry the same field.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "user": {
                         "$ref": "#/components/schemas/UserResource"
                     }
@@ -29101,6 +29119,7 @@
                     "updated_at",
                     "params",
                     "output_file",
+                    "download_name",
                     "user"
                 ],
                 "required": [
@@ -29859,6 +29878,14 @@
                     },
                     "size": {
                         "$ref": "#/components/schemas/Size"
+                    },
+                    "download_name": {
+                        "description": "Only on the output file of a video: the file name to download it under.",
+                        "type": "string"
+                    },
+                    "download_url": {
+                        "description": "Only on the output file of a video: the same-origin path that serves it under `download_name` (`/api/library/videos/{itemId}/files/{fileId}/content`).",
+                        "type": "string"
                     }
                 },
                 "x-apidog-orders": [
@@ -29868,7 +29895,9 @@
                     "storage",
                     "object_key",
                     "url",
-                    "size"
+                    "size",
+                    "download_name",
+                    "download_url"
                 ],
                 "required": [
                     "id",
@@ -29946,6 +29975,14 @@
                     },
                     "extension": {
                         "type": "string"
+                    },
+                    "download_name": {
+                        "description": "Only on the output files of an image and on a video's or a composition's cover: the file name to download this file under (its rank in the batch included; `cover` in its place for a cover).",
+                        "type": "string"
+                    },
+                    "download_url": {
+                        "description": "Only on the output files of an image and on a video's or a composition's cover, for a viewer who may read the item: the same-origin path that serves this file under `download_name` (`/api/library/{images|videos|compositions}/{itemId}/files/{fileId}/content`).",
+                        "type": "string"
                     }
                 },
                 "x-apidog-orders": [
@@ -29959,7 +29996,9 @@
                     "width",
                     "height",
                     "blur_hash",
-                    "extension"
+                    "extension",
+                    "download_name",
+                    "download_url"
                 ],
                 "required": [
                     "id",

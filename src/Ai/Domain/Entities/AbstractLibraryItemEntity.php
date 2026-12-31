@@ -416,6 +416,12 @@ abstract class AbstractLibraryItemEntity
         return $this->preset;
     }
 
+    /** A locked template keeps its recipe (prompt, model, pinned params) back from everyone. */
+    public function isRecipeWithheld(): bool
+    {
+        return $this->preset instanceof PresetEntity && $this->preset->isLocked();
+    }
+
     public function setPreset(?PresetEntity $preset): self
     {
         $this->preset = $preset;
