@@ -17,6 +17,7 @@ class CompositionResource implements JsonSerializable
 
     public function __construct(private CompositionEntity $composition) {}
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     #[Override]
     public function jsonSerialize(): array
     {

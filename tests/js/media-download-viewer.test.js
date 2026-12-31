@@ -83,7 +83,8 @@ describe('a Studio opening its creation in the viewer', () => {
         studio.viewCreation();
 
         const { items, index } = window.preview.open.mock.calls[0][0];
-        expect(index).toBe(1);
+        // Every picture of the creation is a page (#451): the other one, then its first, then the one on screen.
+        expect(index).toBe(2);
         expect(items[index]).toMatchObject({ src: 'https://cdn.other/2.png', downloadUrl: files[1].download_url, downloadName: 'Mon-Espace_Affiche_2026-11-11_2.png' });
         expect(items.find((item) => item.title === 'Autre')).toMatchObject({ downloadUrl: other.output_file.download_url });
     });

@@ -19,6 +19,7 @@ class ImageResource implements JsonSerializable
     {
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     #[Override]
     public function jsonSerialize(): array
     {

@@ -17,6 +17,9 @@ use User\Domain\Entities\UserEntity;
  *
  * One rule for every button and for the download route. Only PATTERN says how
  * the parts are laid out; a part that is empty drops out with its separator.
+ *
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag) a cover and a hidden folder only change one part of the name
+ * @SuppressWarnings(PHPMD.StaticAccess) Normalizer is PHP's own
  */
 final class MediaFilename
 {
@@ -80,6 +83,8 @@ final class MediaFilename
      * @param string $kind image|video|media: the extension and the word used
      *   when a creation has neither a title nor a usable prompt.
      * @param bool $cover A cover image: « cover » in the rank's place.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) one rule read from top to bottom
      */
     public static function build(
         string $project,

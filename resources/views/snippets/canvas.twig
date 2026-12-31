@@ -111,7 +111,7 @@
 					</template>
 					<template x-if="artifact?.media?.url">
 						<li>
-							<a class="menu-item w-full" :href="artifact.media.url" :download="artifact.title || 'media'" @click="menuOpen = false">
+							<a class="menu-item w-full" :href="artifact.media.download || artifact.media.url" :download="artifact.title || 'media'" @click="menuOpen = false">
 								<i class="ti ti-download" aria-hidden="true"></i>
 								<span>{{ p__('button', 'Download') }}</span>
 							</a>

@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import Alpine from 'alpinejs';
+import { normalizeMessageGroups } from '../../resources/assets/js/app/agent-message.js';
 
 /**
  * #449: every download button of an image or a video points at the library
@@ -326,8 +327,8 @@ describe('the chat message that builds the media card', () => {
         expect(scope, 'message.twig no longer holds the groups getter').toBeTruthy();
 
         // eslint-disable-next-line no-new-func
-        const data = new Function('message', 'isApprovalTool', 'getConnectorView', `return (${scope.getAttribute('x-data')});`)(
-            message, () => false, () => null,
+        const data = new Function('message', 'isApprovalTool', 'getConnectorView', 'normalizeMessageGroups', `return (${scope.getAttribute('x-data')});`)(
+            message, () => false, () => null, normalizeMessageGroups,
         );
 
         return data.groups;

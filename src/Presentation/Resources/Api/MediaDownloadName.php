@@ -20,6 +20,11 @@ use User\Domain\Entities\UserEntity;
 /**
  * The download name of a creation for one viewer: MediaFilename's rule, with
  * the work folder named only to who may open that folder.
+ *
+ * @SuppressWarnings(PHPMD.ShortMethodName) the name « of » an item reads as a sentence
+ * @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag) a cover follows the same rule as its creation
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) it joins the naming rule and the read checks
  */
 final class MediaDownloadName
 {

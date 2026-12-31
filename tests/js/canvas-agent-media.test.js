@@ -20,6 +20,18 @@ it('previews an Agent image in the chat right panel without creating a document'
     vi.unstubAllGlobals();
 });
 
+it('shows the light copy of a rendered film, and downloads the original', () => {
+    vi.stubGlobal('document', { documentElement: { dataset: {} } });
+    canvasView();
+    const canvas = stores.canvas;
+    const film = { kind: 'video', name: 'film.mp4', url: 'https://cdn.example.test/film.mp4', previewUrl: 'https://cdn.example.test/film-light.mp4' };
+    canvas.openMedia(film);
+    expect(canvas.artifact.media).toMatchObject({ url: film.previewUrl, download: film.url });
+    canvas.openMedia({ ...film, downloadUrl: '/api/library/videos/v/files/f/content' });
+    expect(canvas.artifact.media).toMatchObject({ url: film.previewUrl, download: '/api/library/videos/v/files/f/content' });
+    vi.unstubAllGlobals();
+});
+
 it('opens an Agent report / Library document directly inside the right Canvas Artifact pane', async () => {
     vi.stubGlobal('document', { documentElement: { dataset: {} } });
     const get = vi.fn().mockResolvedValue({

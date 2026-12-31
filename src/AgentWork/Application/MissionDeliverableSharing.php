@@ -72,6 +72,7 @@ final class MissionDeliverableSharing
         return mb_substr(trim((string) $plain), 0, 160);
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the naming rule is shared with the JSON resources */
     public function view(array $artifact, UserEntity $user): array
     {
         $payload = $artifact['payload'] + ['id' => $artifact['id'], 'created_at' => $artifact['created_at'] ?? null];

@@ -100,24 +100,8 @@ final class DownloadLibraryFileRequestHandler extends Api implements
             return new JsonResponse(['data' => $this->words($file, $user->getLanguage()->value)]);
         }
 
-        // A creation is named by the one rule (project, title, date, rank) and is
-        // streamed, never loaded whole: a video can be large. Its cover takes the
-        // same name, « cover » in the rank's place (#718).
         if ($item instanceof ImageEntity || $item instanceof VideoEntity || $item instanceof CompositionEntity) {
-            $cover = !$item instanceof ImageEntity && $item->getCoverImage() === $file;
-
-            return new PrivateFileResponse(
-                $this->files->getFileStream($file),
-                MediaDownloadName::of(
-                    $item,
-                    $file,
-                    $cover ? null : MediaDownloadName::rank($item, $file, $this->batches),
-                    $user,
-                    $this->folders,
-                    $cover,
-                ),
-                false,
-            );
+            return $this->creation($item, $file, $user);
         }
 
         return new PrivateFileResponse(
@@ -127,6 +111,28 @@ final class DownloadLibraryFileRequestHandler extends Api implements
                 default => $this->files->getFileStream($file),
             },
             self::filename($item, basename($file->getObjectKey()->value)),
+        );
+    }
+
+    /**
+     * A creation is named by the one rule (project, title, date, rank) and is
+     * streamed, never loaded whole: a video can be large. Its cover takes the
+     * same name, « cover » in the rank's place (#718).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) the naming rule is shared with the JSON resources
+     */
+    private function creation(
+        ImageEntity|VideoEntity|CompositionEntity $item,
+        AbstractFileEntity $file,
+        UserEntity $user,
+    ): PrivateFileResponse {
+        $cover = !$item instanceof ImageEntity && $item->getCoverImage() === $file;
+        $rank = $cover ? null : MediaDownloadName::rank($item, $file, $this->batches);
+
+        return new PrivateFileResponse(
+            $this->files->getFileStream($file),
+            MediaDownloadName::of($item, $file, $rank, $user, $this->folders, $cover),
+            false,
         );
     }
 

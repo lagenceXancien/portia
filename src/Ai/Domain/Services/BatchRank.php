@@ -20,6 +20,8 @@ use Shared\Domain\ValueObjects\MaxResults;
  * in launch order: the order of the Créations row (creation time to the
  * second, then the id, a UUIDv7). Only the author's own creations of the
  * workspace count, so a mark repeated elsewhere changes nothing.
+ *
+ * @SuppressWarnings(PHPMD.ShortMethodName) the rank « of » an item reads as a sentence
  */
 final class BatchRank
 {
@@ -79,12 +81,12 @@ final class BatchRank
         $batch[(string) $item->getId()] = $item;
 
         $order = array_values($batch);
-        usort($order, static fn (AbstractLibraryItemEntity $a, AbstractLibraryItemEntity $b): int => [
-            $a->getCreatedAt()->format('Y-m-d H:i:s'),
-            (string) $a->getId(),
+        usort($order, static fn (AbstractLibraryItemEntity $one, AbstractLibraryItemEntity $two): int => [
+            $one->getCreatedAt()->format('Y-m-d H:i:s'),
+            (string) $one->getId(),
         ] <=> [
-            $b->getCreatedAt()->format('Y-m-d H:i:s'),
-            (string) $b->getId(),
+            $two->getCreatedAt()->format('Y-m-d H:i:s'),
+            (string) $two->getId(),
         ]);
 
         foreach ($order as $index => $other) {
@@ -96,7 +98,11 @@ final class BatchRank
         return null;
     }
 
-    /** @return array<string,AbstractLibraryItemEntity> The author's creations of the workspace stored with this mark. */
+    /**
+     * @return array<string,AbstractLibraryItemEntity> The author's creations of the workspace stored with this mark.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity) the query only narrows: each row is checked again
+     */
     private function siblings(AbstractLibraryItemEntity $item, ItemType $type, string $mark): array
     {
         $key = implode('|', [

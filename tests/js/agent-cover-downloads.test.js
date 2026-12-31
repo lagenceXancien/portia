@@ -120,12 +120,13 @@ describe('an Agent\'s deliverables', () => {
         const root = await mount(deliverablesBlock(), cardScope(files));
 
         const links = downloadLinks(root);
-        expect(links).toHaveLength(4);
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
             route('videos', VIDEO, 'f-video'),
             route('images', IMAGE, 'f-image'),
             'https://cdn.test/old.png',
-            '/api/library/documents/d-1/files/f-doc/content',
+            // A text leaves as Word or PDF (25/12).
+            '/api/editor/documents/d-1/export/docx',
+            '/api/editor/documents/d-1/export/pdf',
         ]);
         // The route names the file: the link suggests nothing of its own.
         expect(links.every((link) => link.getAttribute('download') === '')).toBe(true);
