@@ -17,14 +17,18 @@
 	A held reference has « Not sent » written on its card, where its tag was, so a
 	touch screen reads it with no hover; the viewer then gives the reason.
 
+	A file dropped on a card replaces that reference in place, held or not, zone
+	full or not (#447): the card takes the drop, so the box around it does not add
+	the file a second time. The card's key carries the file, so it is drawn again.
+
 	Expects modelParamBindings() and the studio's referenceItems(),
-	removeReferenceItem(). The « + » and the file fields are in composer-attachments.twig.
+	removeReferenceItem(), dropOnReferenceItem(). The « + » and the file fields are in composer-attachments.twig.
 #}
 <template x-if="referenceItems().length > 0">
 	<div class="relative isolate -mt-1.5" data-reference-row>
 	<div class="flex overflow-x-auto gap-2 pt-1.5 pe-1.5" role="list" aria-label="{{ __('Images') }}" data-reference-cards @keydown.escape.window="hideReferenceHover()" x-init="watchReferenceOverflow($el)" x-effect="dropStaleReferenceHover(); referenceItems().length; $nextTick(() => measureReferenceOverflow($el))" @scroll.passive="hideReferenceHover(); measureReferenceOverflow($el)" @resize.window="measureReferenceOverflow($el)">
 		<template x-for="entry in referenceItems()" :key="entry.item.key">
-			<div role="listitem" data-reference-card :class="entry.item.held ? 'border-alert' : 'border-line'" class="relative rounded-xl border group size-16 shrink-0 bg-main">
+			<div role="listitem" data-reference-card @dragover.prevent @drop.prevent.stop="dropOnReferenceItem($event, entry.slot, entry.item)" :class="entry.item.held ? 'border-alert' : 'border-line'" class="relative rounded-xl border group size-16 shrink-0 bg-main">
 				<button type="button" @click="previewReference(entry)" :aria-label="referenceItemTitle(entry)" @mouseenter="showReferenceHover(entry, $el)" @focus="showReferenceHover(entry, $el, 0)" @mouseleave="hideReferenceHover()" @blur="hideReferenceHover()" class="flex overflow-hidden relative justify-center items-center rounded-[inherit] cursor-pointer size-full text-content-dimmed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held && 'opacity-50'">
 					<template x-if="referenceItemHasPicture(entry.item) && !referenceItemIsVideo(entry.item)">
 						<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>

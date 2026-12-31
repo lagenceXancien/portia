@@ -116,6 +116,6 @@ describe('the screen carries those names', () => {
         expect(source).toContain('Array.isArray(framesConfig.labels) ? framesConfig.labels : []');
         expect(source).toContain('nextLabel: positions[items.length]?.short || null');
         expect(read('resources/views/snippets/studio-options-fields.twig'))
-            .toContain('`@${slot.referenceTag}${index + 1}`');
+            .toContain('`@${slot.referenceTag}${item.number || index + 1}`');
     });
 });
