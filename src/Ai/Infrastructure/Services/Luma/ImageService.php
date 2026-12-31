@@ -14,6 +14,7 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderSourceImage;
 use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityManagerInterface;
 use DomainException;
@@ -115,6 +116,14 @@ class ImageService implements ImageServiceInterface
             );
         }
 
+        // « Edit » (#701): the image to edit is the one Luma modifies
+        // (`modify_image_ref`, a single image), read before the credits are
+        // reserved. A reference beside it would not be sent: refused.
+        $source = ProviderSourceImage::upload($this->cdn, $params);
+        if ($source !== null && $images !== []) {
+            throw new DomainException('Luma accepts at most one reference image.');
+        }
+
         $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
@@ -139,7 +148,7 @@ class ImageService implements ImageServiceInterface
         $temporaryInputKeys = [];
         try {
             $references = [];
-            foreach ($images as $upload) {
+            foreach ($source !== null ? [$source] : $images as $upload) {
                 $image = ProviderImageUpload::fromUploadedFile($upload);
 
                 $key = LumaTemporaryInputSweeper::temporaryPath(
@@ -162,7 +171,9 @@ class ImageService implements ImageServiceInterface
                 ];
             }
 
-            if ($references !== []) {
+            if ($source !== null) {
+                $body['modify_image_ref'] = ['url' => $references[0]['url'], 'weight' => 1];
+            } elseif ($references !== []) {
                 $body['image_ref'] = $references;
             }
 
