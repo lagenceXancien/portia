@@ -241,11 +241,11 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
             expect.stringMatching(/(1 référence|1 reference)/),
         ]);
         await page.mouse.move(0, 0);
-        const pileThumbs = composer.locator('span.group.rounded-\\[0\\.625rem\\]');
+        const pileThumbs = composer.locator('span.group.size-12');
         await expect(pileThumbs).toHaveCount(4);
         expect(await pileThumbs.evaluateAll(spans => spans.map(span => span.classList.contains('border-alert'))), 'the first is sent, the three after it held').toEqual([false, true, true, true]);
         const pileBorder = await pile.first().evaluate(el => getComputedStyle(el).borderTopColor);
-        const plainBorder = await composer.locator('span.border-line.rounded-\\[0\\.625rem\\]').first().evaluate(el => getComputedStyle(el).borderTopColor);
+        const plainBorder = await composer.locator('span.group.size-12.border-line').first().evaluate(el => getComputedStyle(el).borderTopColor);
         expect(pileBorder, 'the held border is not the plain one').not.toBe(plainBorder);
         await page.screenshot({ path: path.join(outputDir, '02-one-reference-pile.png') });
 

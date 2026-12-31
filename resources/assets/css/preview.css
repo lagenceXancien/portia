@@ -78,7 +78,7 @@ x-preview {
   }
 
   .counter {
-    @apply text-sm text-content-dimmed tabular-nums;
+    @apply text-sm text-main/80 tabular-nums;
   }
 
   .meta {
@@ -90,7 +90,7 @@ x-preview {
   }
 
   .size {
-    @apply text-sm text-content-dimmed;
+    @apply text-sm text-main/80;
   }
 
   .actions {
