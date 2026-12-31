@@ -35,6 +35,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * whose `is_favorite` is the caller's own. Unlike the pin (an edit of the item,
  * shared by the workspace), starring changes nothing on the item, so reading it
  * is all it takes -- in the member's current workspace.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) one route for two kinds of creations, each with its resource
  */
 #[Middleware(DemoEnvironmentMiddleware::class)]
 #[Route(path: '/[uuid:id]/favorite', method: RequestMethod::PUT)]
@@ -66,11 +68,10 @@ class FavoriteItemRequestHandler extends LibraryApi implements RequestHandlerInt
             throw new UnprocessableEntityException('Only images and videos can be favorites.', 'id');
         }
 
-        if ($request->getMethod() === RequestMethod::PUT->value) {
-            $this->favorites->star($user, $item);
-        } else {
-            $this->favorites->unstar($user, $item);
-        }
+        match ($request->getMethod()) {
+            RequestMethod::PUT->value => $this->favorites->star($user, $item),
+            default => $this->favorites->unstar($user, $item),
+        };
 
         return new JsonResponse(
             $item instanceof ImageEntity ? new ImageResource($item) : new VideoResource($item),

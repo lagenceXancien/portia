@@ -46,6 +46,7 @@ use Shared\Infrastructure\Repositories\DoctrineOrm\AbstractRepository;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
+/** @SuppressWarnings(PHPMD.ExcessiveClassComplexity) one short filter per question asked of the library */
 class LibraryItemRepository extends AbstractRepository implements
     LibraryItemRepositoryInterface
 {

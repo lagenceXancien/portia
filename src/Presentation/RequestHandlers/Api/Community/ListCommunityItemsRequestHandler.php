@@ -45,6 +45,7 @@ class ListCommunityItemsRequestHandler extends CommunityApi implements
         private bool $isEnabled = false,
     ) {}
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the stars are read as the resources read them, without injection */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->isEnabled) {

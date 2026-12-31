@@ -18,7 +18,7 @@ use User\Domain\Entities\UserEntity;
 
 class LibraryItemFavoriteRepository implements LibraryItemFavoriteRepositoryInterface
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
@@ -28,7 +28,7 @@ class LibraryItemFavoriteRepository implements LibraryItemFavoriteRepositoryInte
         // Two requests can both find no star and both add one. Left to the flush, the second would
         // break the unique index there, close the entity manager and answer 500. Written here, it is
         // caught: the star exists, which is all that was asked.
-        $connection = $this->em->getConnection();
+        $connection = $this->entityManager->getConnection();
         try {
             $connection->insert('library_item_favorite', [
                 'id' => $favorite->getId()->getValue()->getBytes(),
@@ -54,13 +54,13 @@ class LibraryItemFavoriteRepository implements LibraryItemFavoriteRepositoryInte
     #[Override]
     public function remove(LibraryItemFavoriteEntity $favorite): void
     {
-        $this->em->remove($favorite);
+        $this->entityManager->remove($favorite);
     }
 
     #[Override]
     public function ofUserAndItem(UserEntity $user, AbstractLibraryItemEntity $item): ?LibraryItemFavoriteEntity
     {
-        return $this->em->getRepository(LibraryItemFavoriteEntity::class)
+        return $this->entityManager->getRepository(LibraryItemFavoriteEntity::class)
             ->findOneBy(['user' => $user, 'libraryItem' => $item]);
     }
 
@@ -71,7 +71,7 @@ class LibraryItemFavoriteRepository implements LibraryItemFavoriteRepositoryInte
             return [];
         }
 
-        $rows = $this->em->createQueryBuilder()
+        $rows = $this->entityManager->createQueryBuilder()
             ->select('IDENTITY(favorite.libraryItem) AS item')
             ->from(LibraryItemFavoriteEntity::class, 'favorite')
             ->where('favorite.user = :user')

@@ -19,6 +19,8 @@ final class FavoritesPreload
     /**
      * @param iterable<mixed> $items
      * @return array<mixed> The same items, as an array (an Iterator is read once).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection
      */
     public static function page(iterable $items): array
     {

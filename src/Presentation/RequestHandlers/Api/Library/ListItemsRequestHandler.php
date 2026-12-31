@@ -55,6 +55,7 @@ class ListItemsRequestHandler extends LibraryApi implements
     ) {
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the stars are read as the resources read them, without injection */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var UserEntity */

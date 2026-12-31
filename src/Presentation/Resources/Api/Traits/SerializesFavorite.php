@@ -17,6 +17,7 @@ use Presentation\Security\AccessSerializationContext;
  */
 trait SerializesFavorite
 {
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     private function isFavoriteForViewer(AbstractLibraryItemEntity $item): bool
     {
         $viewer = AccessSerializationContext::viewer();

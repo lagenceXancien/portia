@@ -101,7 +101,7 @@ async function mount(markup, scope, wrap = (inner) => inner) {
 const links = (root) => [...root.querySelectorAll('a')].filter((a) => a.querySelector('.ti-download, .ti-photo'));
 
 const menuScope = (extra = {}) => ({
-    closeMenu() {}, menuStyle() { return ''; }, copyImgToClipboard() {}, fileIntoSharePoint() {},
+    closeMenu() {}, canFavorite() { return false; }, menuStyle() { return ''; }, copyImgToClipboard() {}, fileIntoSharePoint() {},
     montageFrom() {}, isMenuOpen() { return false; }, itemUrl(item) { return `app/x/${item.id}`; },
     pendingDelete: null, deleteItem() {}, _itemType: 'images',
     // The tile menu's « Rename » (creation-rename-menu.test.js).

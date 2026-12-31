@@ -96,6 +96,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
         return $this;
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the stars are read as the resources read them, without injection */
     private function searchDocuments(
         ListResource $list,
         UserEntity $user,
