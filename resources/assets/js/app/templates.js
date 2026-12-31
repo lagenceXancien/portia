@@ -133,7 +133,11 @@ export const toolTemplates = {
         this.creationsKind = itemType;
 
         this.watchTabScroll();
-        this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+        this.$watch('activeTab', tab => {
+            if (tab !== 'creations') return this.stopFollowingCreations();
+            this.dropUnstarred();
+            this.followCreations();
+        });
         // Another project chosen: the feed shows its creations.
         this.$watch('$store.studioProject.id', () => {
             if (this.creationsLoaded || this.creationsLoading) this.resetCreations();
@@ -452,6 +456,8 @@ export const toolTemplates = {
             return;
         }
 
+        // Nobody starred it yet: « Favorites only » would hide what was just asked for.
+        this.setCreationsFavoritesOnly(false);
         this.upsertCreation(item);
         this.followCreations();
     },

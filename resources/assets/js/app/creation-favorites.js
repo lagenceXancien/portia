@@ -40,6 +40,7 @@ export const creationFavorites = {
     /**
      * Stars or unstars at once, and puts it back, with a notice, if the save fails.
      * In the starred-only feed an unstarred creation leaves it, and comes back on failure.
+     * The open one stays until the feed is shown again: ← → start from its place.
      */
     toggleFavorite(item) {
         if (!this.canFavorite(item) || this._favoritesPending[item.id]) {
@@ -54,7 +55,8 @@ export const creationFavorites = {
         // Copied, never written in place: the mixin's object is shared by every component spread from it.
         this._favoritesPending = { ...this._favoritesPending, [id]: true };
         this.writeFavorite(id, wanted, item);
-        const leftAt = this.creationsFavoritesOnly && !wanted
+        const open = !this.activeTab && this.preview?.id === id;
+        const leftAt = this.creationsFavoritesOnly && !wanted && !open
             ? this.creations.findIndex(row => row.id === id)
             : -1;
         const left = leftAt >= 0 ? this.creations.splice(leftAt, 1)[0] : null;
@@ -73,6 +75,13 @@ export const creationFavorites = {
                 const { [id]: _done, ...rest } = this._favoritesPending;
                 this._favoritesPending = rest;
             });
+    },
+
+    /** The starred-only feed is shown again: what was unstarred while open leaves it. */
+    dropUnstarred() {
+        if (this.creationsFavoritesOnly) {
+            this.creations = this.creations.filter(row => row.is_favorite);
+        }
     },
 
     /** Every copy of the creation this page holds. */

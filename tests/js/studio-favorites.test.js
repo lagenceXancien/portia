@@ -157,6 +157,36 @@ describe.each([
         await s.toggleFavorite(s.creations[1]);
         expect(s.creations.map(row => row.id)).toEqual(['a', 'c']);
     });
+
+    it('keeps the open creation in the starred-only feed until the feed is shown again', async () => {
+        const s = studio(register, kind, object);
+        s.creationsFavoritesOnly = true;
+        s.creationsLoaded = true;
+        s.creations = s.creations.map(row => ({ ...row, is_favorite: true }));
+        s.preview = { ...s.creations[1] };
+        s.activeTab = null;
+        api.delete.mockImplementationOnce(ok);
+
+        await s.toggleFavorite(s.preview);
+        expect(s.creations.map(row => row.id)).toEqual(['a', 'b', 'c']);
+        expect(s.creationStepAvailable(1)).toBe(true);
+
+        s.dropUnstarred();
+        expect(s.creations.map(row => row.id)).toEqual(['a', 'c']);
+    });
+
+    it('shows a new generation: the filter goes off, nobody starred it yet', () => {
+        const s = studio(register, kind, object);
+        s.creationsFavoritesOnly = true;
+        s.activeTab = 'creations';
+        s.followCreations = vi.fn();
+
+        s.showGenerated({ id: 'new', object, state: 2 });
+
+        expect(s.creationsFavoritesOnly).toBe(false);
+        expect(s.creations[0].id).toBe('new');
+        expect(api.get.mock.calls.at(-1)[1].favorite).toBeUndefined();
+    });
 });
 
 describe('what can be starred', () => {

@@ -140,7 +140,8 @@ export function creationCompare() {
         },
 
         /** Opens the first two takes of a batch row, stepping through its takes. */
-        compareRow(items, origin = null) {            if (!this.rowReady(items)) return false;
+        compareRow(items, origin = null) {
+            if (!this.rowReady(items)) return false;
 
             const takes = items.filter(item => this.kinds.includes(item.object) && imagesOf(item).length);
             const list = entriesOf(takes);

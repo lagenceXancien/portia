@@ -63,6 +63,7 @@ test.describe.serial('studio favorites', () => {
     expect((await (await answer).json()).is_favorite).toBe(true);
     await expect(star(page, 'C')).toHaveAttribute('aria-pressed', 'true');
     await expect(star(page, 'B')).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({ path: 'test-results/studio-favorites/01-starred.png' });
 
     // The filter keeps the starred creation alone.
     await expect(filter(page)).toHaveAttribute('aria-pressed', 'false');
