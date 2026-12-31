@@ -106,7 +106,7 @@ describe('the screen carries those names', () => {
         expect(template).toContain('x-text="item.positionLabel');
         expect(template).toContain('slot.nextLabel || slot.shortLabel');
         // The full name is the one a tooltip can afford (a held thumbnail gives its reason instead, #268).
-        expect(template).toContain(':title="item.held ? null : (item.positionTitle || item.name || slot.label)"');
+        expect(template).toContain(':title="item.held ? null : referenceItemTitle({ slot, item, index })"');
         expect(read('resources/assets/js/app/model-params.js')).toContain('return entry.item.positionLabel');
     });
 
@@ -116,6 +116,6 @@ describe('the screen carries those names', () => {
         expect(source).toContain('Array.isArray(framesConfig.labels) ? framesConfig.labels : []');
         expect(source).toContain('nextLabel: positions[items.length]?.short || null');
         expect(read('resources/views/snippets/studio-options-fields.twig'))
-            .toContain('`@${slot.referenceTag}${index + 1}`');
+            .toContain('`@${slot.referenceTag}${item.number || index + 1}`');
     });
 });

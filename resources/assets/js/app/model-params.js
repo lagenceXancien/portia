@@ -824,6 +824,25 @@ export function referencePreviewUrl(file) {
     return referenceObjectUrls.get(file);
 }
 
+const referenceFileIds = new WeakMap();
+let referenceFileCounter = 0;
+
+/**
+ * A number that belongs to one File for as long as it lives: the key of a thumbnail, so a new file
+ * dropped on a reference with the same name, in the same place, still redraws it.
+ */
+export function referenceFileId(file) {
+    if (!(file instanceof Blob)) {
+        return '';
+    }
+
+    if (!referenceFileIds.has(file)) {
+        referenceFileIds.set(file, ++referenceFileCounter);
+    }
+
+    return referenceFileIds.get(file);
+}
+
 export function releaseReferencePreviewUrl(file) {
     if (!(file instanceof Blob) || !referenceObjectUrls.has(file)) {
         return;
@@ -1282,6 +1301,11 @@ function announcesReferences(params = {}) {
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
  */
+const REFERENCE_HOVER_DELAY = 150;
+const REFERENCE_HOVER_WIDTH = 240;
+// See referenceHoverPlaysVideo.
+const REFERENCE_HOVER_PLAYS_VIDEO = false;
+
 export function modelParamBindings() {
     return {
         // The V5 contract (imagine.js / video.js): plain arrays rebuilt by
@@ -1568,7 +1592,7 @@ export function modelParamBindings() {
             document.querySelector(`[id="reference-input-${slot.key}"]`)?.click();
         },
 
-        /** Every attached reference, flattened for the composer's pile. */
+        /** Every attached reference, flattened for the composer's cards. */
         referenceItems() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
@@ -1615,7 +1639,12 @@ export function modelParamBindings() {
          * (A1, #227). The limit is what the plan sends for that zone, so a
          * zone the model lacks, or one a source already fills, says so.
          */
-        referenceHeldReason(slot) {
+        referenceHeldReason(slot, item = null) {
+            // Held for another reason than the limit (the role of an image, #443): its own.
+            if (item?.heldReason) {
+                return item.heldReason;
+            }
+
             const own = this.studioHeldReason(slot);
             if (own) {
                 return own;
@@ -1695,54 +1724,447 @@ export function modelParamBindings() {
         /** What a reference is for: its position, its @tag, or its role. */
         referenceItemLabel(entry) {
             return entry.item.positionLabel
-                || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
+                || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.item.number || entry.index + 1}` : entry.slot.shortLabel);
         },
 
         /**
-         * The expanded row's caption, in the thumbnail's tooltip: a held
-         * reference adds « Not sent » on the next line, then why, in that
-         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         * "role · name" ("@image2 · logo.png", "Start frame · file.jpg"): the
+         * name is what tells two references of one role apart (#450). With no
+         * name, or when the name is the role itself, the role alone. An image
+         * whose card shows its @tag and its role (#443) says both:
+         * "@Image1 · Start frame · file.jpg".
          */
-        referenceItemTooltip(entry) {
-            const label = this.referenceItemLabel(entry);
+        referenceItemTitle(entry) {
+            const role = entry.item.roleLabel
+                ? `${this.referenceItemLabel(entry)} · ${entry.item.positionTitle}`
+                : (entry.item.positionTitle || this.referenceItemLabel(entry));
+            const name = String(entry.item.name || '').trim();
 
-            return entry.item.held
-                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
-                : label;
+            return name && name !== role ? `${role} · ${name}` : role;
         },
 
         /**
-         * A held chip of the collapsed pile gives its reason alone: the pile's
-         * own « Images » tooltip steps aside while the pointer is on the chip,
-         * and comes back when it moves on to the rest of the pile (#268).
+         * The roles the card of an image offers (#443): none on a model that
+         * takes no role, in another zone, or for an image past the limit, which
+         * is not in the request. An image held for its role keeps the menu: that
+         * is where it gets another one.
          */
-        pauseReferencePileTooltip(event, paused) {
-            const pile = event.currentTarget.closest('button');
-            const tooltip = pile?.__x_tippy;
-
-            if (!tooltip) {
-                return;
+        referenceRoleOptions(entry) {
+            if (typeof this.frameRoleOptions !== 'function' || entry?.slot?.key !== 'frames') {
+                return [];
             }
 
-            if (paused) {
-                tooltip.disable();
+            return entry.item.held && !entry.item.roleHeld ? [] : this.frameRoleOptions();
+        },
 
-                return;
-            }
+        referenceRoleLabel(role) {
+            return {
+                start: __('Start frame'),
+                end: __('End frame'),
+                reference: __('Reference'),
+            }[role] || role;
+        },
 
-            tooltip.enable();
+        /** The name of the button that opens the roles of a card. */
+        referenceRoleTitle(entry) {
+            return __('Image role: :name', { ':name': this.referenceItemTitle(entry) });
+        },
 
-            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
-                tooltip.show();
+        /**
+         * The prompt cites an image held back for its role (D3, #443): said under the
+         * cards while it lasts, the send still goes. '' when nothing to say, or in a
+         * studio whose images take no role.
+         */
+        referenceCitedHeldWarning() {
+            const tags = typeof this.citedRoleHeldReferences === 'function' ? this.citedRoleHeldReferences() : [];
+
+            return tags.length
+                ? __('The prompt cites :tags, which the model won’t get with these roles.', { ':tags': tags.join(', ') })
+                : '';
+        },
+
+        /**
+         * Why the card's menu offers this role unavailable, '' when it is available:
+         * start and end beside a video or sound to edit (01/12). The role stays in
+         * the menu, greyed, the reason under the roles.
+         */
+        referenceRoleUnavailable(entry, role) {
+            return role === 'reference' ? '' : (entry?.item?.keyFramesBlocked || '');
+        },
+
+        chooseReferenceRole(entry, role) {
+            if (
+                typeof this.chooseFrameRole === 'function'
+                && this.referenceRoleOptions(entry).includes(role)
+                && !this.referenceRoleUnavailable(entry, role)
+            ) {
+                this.chooseFrameRole(entry.item, role);
             }
         },
 
-        previewReference(entry) {
-            window.preview?.open(entry.item.file || {
-                src: this.referenceItemUrl(entry.item),
+        /**
+         * The role menu of a card just opened from `trigger`: the larger preview
+         * leaves, the focus goes to the current role, and the menu closes if the
+         * row scrolls its card away.
+         */
+        openReferenceRoleMenu(trigger) {
+            this.hideReferenceHover();
+
+            const box = trigger.closest('[data-reference-role]');
+
+            this.$nextTick(() => {
+                (box?.querySelector('[role="menuitemradio"][aria-checked="true"]') || box?.querySelector('[role="menuitemradio"]'))
+                    ?.focus({ preventScroll: true });
+            });
+
+            trigger.closest('[data-reference-cards]')?.addEventListener(
+                'scroll',
+                () => box?.dispatchEvent(new CustomEvent('reference-role-close')),
+                { once: true, passive: true },
+            );
+        },
+
+        /** The role menu closed from the keyboard or by a choice: the focus returns to its button. */
+        leaveReferenceRoleMenu(box) {
+            if (box?.contains(document.activeElement)) {
+                box.querySelector('[data-reference-role-trigger]')?.focus({ preventScroll: true });
+            }
+        },
+
+        /**
+         * A key in an open role menu: the arrows, Home and End move among the
+         * roles. Returns whether the menu stays open: Tab leaves it.
+         */
+        referenceRoleMenuKey(event) {
+            if (event.key === 'Tab') {
+                return false;
+            }
+
+            const items = Array.from(event.currentTarget.querySelectorAll('[role="menuitemradio"]'));
+            const at = items.indexOf(document.activeElement);
+            const to = {
+                ArrowDown: (at + 1) % items.length,
+                ArrowUp: (at <= 0 ? items.length : at) - 1,
+                Home: 0,
+                End: items.length - 1,
+            }[event.key];
+
+            if (to !== undefined && items[to]) {
+                event.preventDefault();
+                items[to].focus({ preventScroll: true });
+            }
+
+            return true;
+        },
+
+        // The floating preview of the reference under the pointer or focus (#450):
+        // { entry, left, bottom } or null. Set referenceHoverBlocked while
+        // something else owns the pointer (a drag, #447): no card then.
+        referenceHover: null,
+        referenceHoverBlocked: false,
+        referenceHoverTimer: null,
+
+        // The ticket's open question: a reference video on hover is a still
+        // image (false) or plays muted (true). The card reads only this.
+        referenceHoverPlaysVideo: REFERENCE_HOVER_PLAYS_VIDEO,
+
+        /** Opens the card on `entry`, above `anchor`, after a short rest. */
+        showReferenceHover(entry, anchor, delay = REFERENCE_HOVER_DELAY) {
+            this.hideReferenceHover();
+
+            if (this.referenceHoverBlocked || !entry || !anchor) {
+                return;
+            }
+
+            // An open role menu owns the place above the cards (#443).
+            if (anchor.closest('[data-reference-cards]')?.querySelector('[data-reference-role-trigger][aria-expanded="true"]')) {
+                return;
+            }
+
+            const open = () => {
+                // The card went while the pointer rested (the reference was removed).
+                if (!anchor.isConnected) {
+                    return;
+                }
+
+                const rect = anchor.getBoundingClientRect();
+                const left = Math.min(
+                    Math.max(8, rect.left + rect.width / 2 - REFERENCE_HOVER_WIDTH / 2),
+                    Math.max(8, window.innerWidth - REFERENCE_HOVER_WIDTH - 8),
+                );
+
+                this.referenceHover = { entry, left, bottom: window.innerHeight - rect.top + 8 };
+            };
+
+            if (delay > 0) {
+                this.referenceHoverTimer = setTimeout(open, delay);
+            } else {
+                open();
+            }
+        },
+
+        hideReferenceHover() {
+            clearTimeout(this.referenceHoverTimer);
+            this.referenceHoverTimer = null;
+            this.referenceHover = null;
+        },
+
+        /**
+         * Whether the card still has its reference. A card that leaves the page
+         * (the reference is removed) fires no mouseleave nor blur: the preview
+         * would stay over nothing.
+         */
+        referenceHoverShown() {
+            const hover = this.referenceHover;
+
+            return !!hover
+                && this.referenceItems().some(found => found.item.key === hover.entry.item.key);
+        },
+
+        /** Forgets a preview whose card has gone, so it cannot come back later. */
+        dropStaleReferenceHover() {
+            if (this.referenceHover && !this.referenceHoverShown()) {
+                this.referenceHover = null;
+            }
+        },
+
+        // The card being dragged to another place of its zone (#447):
+        // { slotKey, key, over } or null. `over` is the card it would take the place of.
+        referenceDrag: null,
+
+        /**
+         * Whether a reference can change place in its zone, or step one place
+         * (`direction` -1 or 1). Only among what the model is sent: a « Not sent »
+         * reference has no place in that order (one held for its role keeps its place, #443), and one moved in from another zone
+         * (#440) keeps the order of its own. The studio does the move itself
+         * (moveReferenceItemTo); one that has none moves nothing.
+         */
+        referenceCanMove(slot, item, direction = 0) {
+            if (!slot?.orderable || !item || (item.held && !item.roleHeld) || item.home || typeof this.moveReferenceItemTo !== 'function') {
+                return false;
+            }
+
+            const placed = slot.items.filter(candidate => (!candidate.held || candidate.roleHeld) && !candidate.home);
+            const from = placed.findIndex(candidate => candidate.key === item.key);
+            const to = from + direction;
+
+            return placed.length > 1 && from >= 0 && to >= 0 && to < placed.length;
+        },
+
+        /**
+         * A card starts to be dragged. The drag carries no file and no picture
+         * address, only a mark of ours: dropped on the prompt it writes nothing.
+         * The larger preview stays away until the drag ends.
+         */
+        startReferenceDrag($event, entry, card) {
+            if (!this.referenceCanMove(entry.slot, entry.item)) {
+                return;
+            }
+
+            this.hideReferenceHover();
+            this.referenceHoverBlocked = true;
+            this.referenceDrag = { slotKey: entry.slot.key, key: entry.item.key, over: null };
+
+            const transfer = $event.dataTransfer;
+
+            if (transfer) {
+                transfer.clearData?.();
+                transfer.setData?.('application/x-reference-card', entry.item.key);
+                transfer.effectAllowed = 'move';
+
+                if (card) {
+                    transfer.setDragImage?.(card, card.offsetWidth / 2, card.offsetHeight / 2);
+                }
+            }
+        },
+
+        endReferenceDrag() {
+            this.referenceDrag = null;
+            this.referenceHoverBlocked = false;
+        },
+
+        /** Whether the dragged card can take the place of this one. */
+        referenceDropPlace(entry) {
+            const drag = this.referenceDrag;
+
+            return !!drag
+                && drag.slotKey === entry.slot.key
+                && drag.key !== entry.item.key
+                && this.referenceCanMove(entry.slot, entry.item);
+        },
+
+        /**
+         * Something is dragged over a card. A file can always be let go there (it
+         * replaces the reference). A dragged card only where it can take the place.
+         */
+        overReferenceCard($event, entry) {
+            const drag = this.referenceDrag;
+
+            if (!drag || Array.from($event.dataTransfer?.types || []).includes('Files')) {
+                $event.preventDefault();
+                return;
+            }
+
+            // Not up to the box around the cards, which takes any drop.
+            $event.stopPropagation();
+
+            if (!this.referenceDropPlace(entry)) {
+                return;
+            }
+
+            $event.preventDefault();
+
+            if ($event.dataTransfer) {
+                $event.dataTransfer.dropEffect = 'move';
+            }
+
+            if (drag.over !== entry.item.key) {
+                drag.over = entry.item.key;
+            }
+        },
+
+        leaveReferenceCard($event, entry, card) {
+            if (this.referenceDrag?.over === entry.item.key && !card?.contains($event.relatedTarget)) {
+                this.referenceDrag.over = null;
+            }
+        },
+
+        /**
+         * Let go over a card: a file from outside replaces that reference, a card
+         * of the row takes its place. Files win: a drag of ours carries none.
+         */
+        dropOnReferenceCard($event, entry) {
+            const drag = this.referenceDrag;
+            const files = $event.dataTransfer?.files;
+
+            if (!drag || (files && files.length > 0)) {
+                this.endReferenceDrag();
+                this.dropOnReferenceItem($event, entry.slot, entry.item);
+                return;
+            }
+
+            const place = this.referenceDropPlace(entry);
+            this.endReferenceDrag();
+
+            if (!place) {
+                return;
+            }
+
+            const dragged = entry.slot.items.find(candidate => candidate.key === drag.key);
+            const to = entry.slot.items.findIndex(candidate => candidate.key === entry.item.key);
+
+            if (dragged) {
+                this.moveReferenceItemTo(entry.slot, dragged, to);
+            }
+        },
+
+        /**
+         * The card's arrows, for the keyboard: one place earlier or later. The
+         * card is drawn again at its new place, so the focus is put back on its
+         * arrow, or on the other one at an end of the row.
+         */
+        moveReferenceCard(entry, direction, button) {
+            const row = button?.closest('[data-reference-cards]');
+            const { slot, item } = entry;
+
+            if (!this.referenceCanMove(slot, item, direction) || !this.moveReferenceItem(slot, item, direction)) {
+                return;
+            }
+
+            this.hideReferenceHover();
+
+            this.$nextTick(() => {
+                const at = this.referenceItems().findIndex(found => found.slot.key === slot.key && (
+                    item.file ? found.item.file === item.file : found.item.resource?.id === item.resource?.id
+                ));
+                const card = row?.querySelectorAll('[data-reference-card]')[at];
+                const arrows = [...(card?.querySelectorAll('[data-reference-move]') || [])];
+
+                (arrows.find(arrow => Number(arrow.dataset.referenceMove) === direction && !arrow.disabled)
+                    || arrows.find(arrow => !arrow.disabled))?.focus();
+            });
+        },
+
+        // Which edges of the cards row hide cards beyond them: a fade there.
+        referenceOverflow: { start: false, end: false },
+
+        /**
+         * Reads the row's scroll: cards before its start, cards past its end.
+         * Called on scroll, on resize and when the references change. A
+         * right-to-left row scrolls with a negative offset.
+         */
+        measureReferenceOverflow(row) {
+            if (!row) {
+                return;
+            }
+
+            const offset = Math.abs(row.scrollLeft);
+            const start = offset > 1;
+            const end = offset + row.clientWidth < row.scrollWidth - 1;
+
+            if (start !== this.referenceOverflow.start || end !== this.referenceOverflow.end) {
+                this.referenceOverflow = { start, end };
+            }
+        },
+
+        /** The row can change width with no window resize (a side panel opens). */
+        watchReferenceOverflow(row) {
+            if (typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => this.measureReferenceOverflow(row)).observe(row);
+            }
+        },
+
+        /** Every reference in send order, with what the viewer shows for it. */
+        referenceGallery() {
+            return this.referenceItems()
+                .map(entry => ({ entry, options: this.referenceViewerItem(entry) }))
+                .filter(({ options }) => options);
+        },
+
+        /** One viewer item, or null when the viewer cannot show it. */
+        referenceViewerItem(entry) {
+            const file = entry.item.file;
+
+            if (file) {
+                return /^(image|video)\//.test(String(file.type || '')) ? file : null;
+            }
+
+            const src = this.referenceItemUrl(entry.item);
+
+            return src ? {
+                src,
                 title: entry.item.name || entry.slot.label,
                 type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
-            });
+            } : null;
+        },
+
+        /**
+         * A held reference goes to the viewer with the reason it is not sent,
+         * the one its preview card gives; any other goes as it is.
+         */
+        referenceViewerNoted({ entry, options }) {
+            if (!entry.item.held) {
+                return options;
+            }
+
+            return {
+                ...(options instanceof File ? { file: options } : options),
+                note: this.referenceHeldReason(entry.slot, entry.item),
+            };
+        },
+
+        /** Opens the viewer on this reference, with every one in send order: the arrows page through them. */
+        previewReference(entry) {
+            this.hideReferenceHover();
+
+            const gallery = this.referenceGallery();
+            const index = gallery.findIndex(found => found.entry.item.key === entry.item.key);
+
+            if (index < 0) {
+                return;
+            }
+
+            window.preview?.open({ items: gallery.map(found => this.referenceViewerNoted(found)), index });
         },
 
         referencePreview(file) {
@@ -1792,6 +2214,17 @@ export function modelParamBindings() {
             }
 
             return referencePreviewUrl(item?.file);
+        },
+
+        /**
+         * Whether the card can draw the reference: a picture or a video, not a
+         * sound or a document, whose object URL in an <img> showed a broken
+         * image. Those get their icon and their name (#450).
+         */
+        referenceItemHasPicture(item) {
+            const type = String(item?.file?.type || '').split('/')[0];
+
+            return !!this.referenceItemUrl(item) && (!type || type === 'image' || type === 'video');
         },
 
         /** 23/10: a video reference drawn in an <img> showed a broken image. */

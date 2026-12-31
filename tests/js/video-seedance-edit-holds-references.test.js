@@ -64,7 +64,7 @@ function options() {
 /**
  * The composer's prompt field as media-composer.twig writes it for the Video
  * Studio (video.twig passes promptPlaceholder() and tagPattern()), then its
- * pile of references, expanded: what the prompt can cite and each chip's caption.
+ * reference cards: what the prompt can cite and what each card says.
  */
 function composer() {
     let field = readFileSync(resolve(process.cwd(), 'resources/views/snippets/media-composer.twig'), 'utf8');
@@ -73,12 +73,12 @@ function composer() {
         .replace(/\{% if pattern is defined %\}:pattern="\{\{ pattern \}\}"\{% endif %\}/, ':pattern="tagPattern()"')
         .replace(/\{%[\s\S]*?%\}/g, '')
         .replace(/\{\{[\s\S]*?\}\}/g, '');
-    const pile = readFileSync(resolve(process.cwd(), 'resources/views/snippets/composer-attachments.twig'), 'utf8')
+    const cards = readFileSync(resolve(process.cwd(), 'resources/views/snippets/composer-reference-cards.twig'), 'utf8')
         .replace(/\{#[\s\S]*?#\}/g, '')
         .replace(/\{\{\s*p?__\((?:'[^']*',\s*)?'([^']*)'\)(?:\|e\('js'\))?\s*\}\}/g, '$1')
         .replace(/\{%[\s\S]*?%\}/g, '');
 
-    return field + pile;
+    return field + cards;
 }
 
 let started = false;
@@ -159,8 +159,16 @@ function promptField(host) {
     };
 }
 
-/** The tooltip of one chip of the composer's expanded pile. */
-const chipCaption = (host, name) => host.querySelector(`button > video[src="blob:${name}"]`).parentElement.__x_tippy.props.content;
+/** What one card of the composer says: its title, then « Not sent » and the reason when it is held. */
+function cardCaption(host, name) {
+    const card = host.querySelector(`[data-reference-card] video[src="blob:${name}"]`).closest('[data-reference-card]');
+    const note = card.querySelector('[role="note"]');
+
+    return [
+        card.querySelector('button').getAttribute('aria-label'),
+        ...(note ? [note.textContent.trim(), note.getAttribute('aria-label')] : []),
+    ].join('\n');
+}
 
 const CITES_ALL = { citesVideo: true, citesImage: true, placeholder: 'Use @image1, @video1 to refer to the added files' };
 const CITES_IMAGES = { citesVideo: false, citesImage: true, placeholder: 'Use @image1 to reference the added images' };
@@ -248,7 +256,6 @@ describe('Seedance 2.5: a video to edit holds the reference videos back', () => 
         // fal reads @Video1 as the video being edited: a held reference captioned @Video1, or a prompt
         // offering @video1 for it, would name a file that is not sent.
         const { host, studio } = await mount(options() + composer());
-        studio.attachmentsExpanded = true;
 
         // A video to edit alone holds nothing: the prompt field is as before.
         studio.media = { video: [mp4('clip.mp4')] };
@@ -259,38 +266,37 @@ describe('Seedance 2.5: a video to edit holds the reference videos back', () => 
         await settle();
 
         expect(captions(host)).toEqual(['@Video1', '@Video2']);
-        expect(chipCaption(host, 'dance.mp4')).toBe('@Video1');
+        expect(cardCaption(host, 'dance.mp4')).toBe('@Video1 · dance.mp4');
         expect(promptField(host)).toEqual(CITES_ALL);
 
         studio.media = { ...studio.media, video: [mp4('clip.mp4')] };
         await settle();
         expect(captions(host)).toEqual(['Vidéos', 'Vidéos']);
-        expect(chipCaption(host, 'dance.mp4')).toBe(`Vidéos
+        expect(cardCaption(host, 'dance.mp4')).toBe(`Vidéos · dance.mp4
 Not sent
 ${HELD}`);
-        expect(chipCaption(host, 'walk.mp4')).toBe(`Vidéos
+        expect(cardCaption(host, 'walk.mp4')).toBe(`Vidéos · walk.mp4
 Not sent
 ${HELD}`);
         expect(studio.tagNames()).toEqual(['image']);
         expect(promptField(host)).toEqual(CITES_IMAGES);
 
-        // The video to edit removed: the tags come back, in the panel, the pile and the prompt.
+        // The video to edit removed: the tags come back, in the panel, the cards and the prompt.
         studio.media = { ...studio.media, video: [] };
         await settle();
         expect(captions(host)).toEqual(['@Video1', '@Video2']);
-        expect(chipCaption(host, 'walk.mp4')).toBe('@Video2');
+        expect(cardCaption(host, 'walk.mp4')).toBe('@Video2 · walk.mp4');
         expect(promptField(host)).toEqual(CITES_ALL);
     });
 
     it('a Library video to edit withholds the tags the same way, and gives them back when removed', async () => {
         const { host, studio } = await mount(options() + composer());
-        studio.attachmentsExpanded = true;
         studio.sourceVideo = { id: 'vid-1', title: 'Clip', output_file: { url: 'https://cdn.test/clip.mp4' } };
         studio.media = { reference_videos: [mp4('dance.mp4')] };
         await settle();
 
         expect(captions(host)).toEqual(['Vidéos']);
-        expect(chipCaption(host, 'dance.mp4')).toBe(`Vidéos
+        expect(cardCaption(host, 'dance.mp4')).toBe(`Vidéos · dance.mp4
 Not sent
 ${HELD}`);
         expect(promptField(host)).toEqual(CITES_IMAGES);
@@ -298,7 +304,7 @@ ${HELD}`);
         studio.removeSourceVideo();
         await settle();
         expect(captions(host)).toEqual(['@Video1']);
-        expect(chipCaption(host, 'dance.mp4')).toBe('@Video1');
+        expect(cardCaption(host, 'dance.mp4')).toBe('@Video1 · dance.mp4');
         expect(promptField(host)).toEqual(CITES_ALL);
     });
 
