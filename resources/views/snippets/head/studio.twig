@@ -2,6 +2,19 @@
    editor, Avatawork's Réglages pane and the workshop mode that reopened it. The pane and the mode left with #439:
    every setting is reached from the prompt bar (its chips and « More options »), nothing takes the result's column,
    and the head bar keeps the prompt editor alone, as a button, where the page opted into the brainstorm panel. #}
+{# #451: the member's own star on the open image or video (creation-favorites.js). #}
+<template x-if="item && !activeTab && canFavorite(item) && !$itemState.inFlight(item.state)">
+	<button type="button"
+		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+		data-testid="creation-favorite-head"
+		aria-label="{{ p__('label', 'Favorite') }}"
+		:aria-pressed="item.is_favorite ? 'true' : 'false'"
+		x-tooltip.raw="{{ p__('label', 'Favorite') }}"
+		@click="toggleFavorite(item)">
+		<i class="text-xl ti" :class="item.is_favorite ? 'ti-star-filled' : 'ti-star'"></i>
+	</button>
+</template>
+
 <template x-if="form">
 	<div class="shrink-0" data-testid="studio-prompt-editor">
 		{% include "snippets/chat/brainstorm-trigger.twig" with {
