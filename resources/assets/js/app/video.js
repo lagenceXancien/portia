@@ -6,7 +6,7 @@ import Alpine from 'alpinejs';
 import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
-import { __, n__ } from '../base/translate';
+import { __, n__, p__ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
 import { reviseNotice, studioModelPickerBindings } from './model-picker';
@@ -42,6 +42,12 @@ const MAX_LIBRARY_FRAMES = 16;
  * reserved, the next file added takes it. Key frames keep the same count on their entry (`gap`).
  */
 const mediaGaps = new WeakMap();
+
+/** The role chosen for an image of a media input, while a model shows it among its key frames (#440, #443). */
+const mediaRoles = new WeakMap();
+
+/** What an image can be where the model's card lists roles (#443), as VideoApi reads `frame_roles[]`. */
+const FRAME_ROLES = ['start', 'end', 'reference'];
 
 export function videoView() {
     Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
@@ -559,7 +565,9 @@ export function videoView() {
 
             if (this.frameItems.length) {
                 zones.frames = this.frameItems.map((entry, index) => {
-                    const gap = entry.gap || 0;
+                    // `chosenRole` is what the user picked on the card (#443); it counts
+                    // only on a model that takes roles, see applyFrameRoles().
+                    const kept = { gap: entry.gap || 0, chosenRole: entry.role || null };
 
                     return entry.source === 'library'
                         ? {
@@ -569,7 +577,7 @@ export function videoView() {
                             source: 'library',
                             resource: entry.resource,
                             position: index,
-                            gap,
+                            ...kept,
                         }
                         : {
                             key: `frames:file:${index}:${entry.file.name}:${referenceFileId(entry.file)}`,
@@ -577,7 +585,7 @@ export function videoView() {
                             file: entry.file,
                             source: 'file',
                             position: index,
-                            gap,
+                            ...kept,
                         };
                 });
             }
@@ -590,6 +598,8 @@ export function videoView() {
                         file,
                         source: 'file',
                         gap: mediaGaps.get(file) || 0,
+                        // Shown among the key frames of another model (#440), an image takes a role there.
+                        chosenRole: mediaRoles.get(file) || null,
                     }));
                 }
             }
@@ -715,11 +725,11 @@ export function videoView() {
                 const tagged = this.referenceZoneTagged(key);
                 let place = 0;
 
-                return [key, items.map((item) => {
+                return [key, items.map((item, position) => {
                     const gap = tagged && !item.home ? item.gap : 0;
                     place += gap + 1;
 
-                    return { ...item, gap, number: place };
+                    return { ...item, gap, number: place, position };
                 })];
             }));
         },
@@ -784,6 +794,8 @@ export function videoView() {
                 plan[key] = { ...plan[key], sent: [], held: [...plan[key].sent, ...plan[key].held] };
             }
 
+            this.applyFrameRoles(plan);
+
             return plan;
         },
 
@@ -829,14 +841,205 @@ export function videoView() {
             return { media, frames: plan.frames?.sent.length || 0 };
         },
 
-        /** A zone's items, the ones past the limit marked as held. */
+        /**
+         * The roles the current model lets an image take (#443): none when its card
+         * lists none, and the server then deduces start, end or reference alone.
+         * A card that lists roles lists « reference », what an image is by default.
+         */
+        frameRoleOptions() {
+            const roles = this.activeFramesConfig()?.roles;
+
+            return Array.isArray(roles) ? FRAME_ROLES.filter(role => roles.includes(role)) : [];
+        },
+
+        /**
+         * Whether an input takes what the model edits -- a video or a sound to edit --
+         * and not a reference the prompt cites (Seedance 2.5: « video », not
+         * « reference_videos »).
+         */
+        editedMediaInput(input) {
+            const key = String(input?.key || '').toLowerCase();
+
+            if (key.includes('reference') || input?.reference_tag) {
+                return false;
+            }
+
+            return this.isSourceVideoInput(input) || this.isSourceAudioInput(input);
+        },
+
+        /**
+         * A video or sound to edit goes with the request (#443, 01/12): the source
+         * video or voice, or a file in an input that takes one. The server then takes
+         * no start or end image beside it (VideoService::resolveFrameRoles counts every
+         * media input, the source ones included: MIXED_WITH_MEDIA), so the images go
+         * as references.
+         */
+        frameRolesEditSource(plan) {
+            if (this.sourceVideoInUse() || this.sourceAudioInUse()) {
+                return true;
+            }
+
+            return (this.activeModelConfig()?.media_inputs || [])
+                .some(input => this.editedMediaInput(input) && (plan[`media:${input.key}`]?.sent.length || 0) > 0);
+        },
+
+        /**
+         * What the server makes of the images when no role is sent, to show it on
+         * the cards (VideoService::resolveFrameType): one image is the start, two
+         * are the start and the end; more than two, a prompt that cites a reference
+         * (@image1), a reference video or sound next to them, or a video or sound
+         * to edit, and all are references.
+         */
+        deducedFrameRoles(plan) {
+            const sent = plan.frames.sent;
+            const options = this.frameRoleOptions();
+            const cited = !!this.activeFramesConfig()?.reference_auto
+                && /[@#](image|element|video|audio)\d+/i.test(String(this.prompt || ''));
+            const media = Object.entries(plan).some(([key, zone]) => key.startsWith('media:') && zone.sent.length > 0)
+                || this.frameRolesEditSource(plan);
+            const keyFrames = sent.length <= 2
+                && !cited
+                && !media
+                && options.includes('start')
+                && (sent.length < 2 || options.includes('end'));
+
+            return sent.map((item, index) => (keyFrames ? ['start', 'end'][index] : 'reference'));
+        },
+
+        /**
+         * Gives each image the model takes its role (#443), on a model whose card lists roles.
+         *
+         * Nothing chosen: each image carries what the server will deduce, and no role is sent.
+         * Once a role is chosen on any card, every image has one (« reference » for an image
+         * added since) and the request says them. The server takes a start and an end image,
+         * or references, never both: with a start or an end image, the reference images are
+         * held back (« Not sent », with that reason on the card), and so are the reference
+         * videos and sounds when the card says so (`roles_exclusive`). Nothing is removed:
+         * giving the images back the « reference » role sends them all again.
+         *
+         * A video or sound to edit goes the other way (01/12): it stays, and the images
+         * are references. Start and end are not offered (`keyFramesBlocked` says why), an
+         * image already given one is held with that reason, and the request says
+         * « reference » for each image sent, chosen or not: without it, the server would
+         * deduce a start frame and send it where the edit does not read it.
+         */
+        applyFrameRoles(plan) {
+            const zone = plan.frames;
+            const options = this.frameRoleOptions();
+
+            if (!zone?.present || options.length === 0 || zone.sent.length === 0) {
+                return;
+            }
+
+            const chosen = zone.sent.some(item => options.includes(item.chosenRole));
+            const roles = chosen
+                ? zone.sent.map(item => (options.includes(item.chosenRole) ? item.chosenRole : 'reference'))
+                : this.deducedFrameRoles(plan);
+
+            zone.sent.forEach((item, index) => {
+                item.role = roles[index];
+            });
+
+            if (this.frameRolesEditSource(plan)) {
+                const heldReason = __('With a video or sound to edit, the images go as references: no start or end image.');
+
+                zone.keyFramesBlocked = heldReason;
+                zone.held = [
+                    ...zone.sent.filter(item => item.role !== 'reference').map(item => ({ ...item, roleHeld: true, heldReason })),
+                    ...zone.held,
+                ];
+                zone.sent = zone.sent.filter(item => item.role === 'reference');
+                zone.roles = zone.sent.map(item => item.role);
+
+                return;
+            }
+
+            if (!chosen) {
+                return;
+            }
+
+            zone.keyFrames = roles.some(role => role !== 'reference');
+
+            if (zone.keyFrames) {
+                const imagesReason = __('A start or end image can’t be combined with reference images: keep one or the other.');
+                const mediaReason = __('A start or end image can’t be combined with reference videos or sounds: keep one or the other.');
+                const hold = (item, heldReason) => ({ ...item, roleHeld: true, heldReason });
+
+                zone.held = [
+                    ...zone.sent.filter(item => item.role === 'reference').map(item => hold(item, imagesReason)),
+                    ...zone.held,
+                ];
+                zone.sent = zone.sent.filter(item => item.role !== 'reference');
+
+                if (this.activeFramesConfig()?.roles_exclusive) {
+                    for (const [key, media] of Object.entries(plan)) {
+                        if (key.startsWith('media:')) {
+                            media.held = [...media.sent.map(item => hold(item, mediaReason)), ...media.held];
+                            media.sent = [];
+                        }
+                    }
+                }
+            }
+
+            // One role per image sent, in the order of the images: `frame_roles[]`.
+            zone.roles = zone.sent.map(item => item.role);
+        },
+
+        /**
+         * The user gives an image its role (#443). The roles shown until then, chosen or
+         * deduced, become the choice, so no other card changes under the user's eyes --
+         * except that there is one start and one end image: the image that held the role
+         * returns to « reference ».
+         */
+        chooseFrameRole(item, role) {
+            const zone = this.referencePlan().frames;
+
+            if (!zone || !this.frameRoleOptions().includes(role) || (role !== 'reference' && zone.keyFramesBlocked)) {
+                return;
+            }
+
+            // An image past the limit has no role: it is not in the request.
+            const shown = [...zone.sent, ...zone.held.filter(held => held.roleHeld)];
+            const current = new Map(shown.map(found => [found.position, found.role]));
+
+            if (!current.has(item?.position)) {
+                return;
+            }
+
+            const roleAt = (position) => {
+                if (position === item.position) {
+                    return role;
+                }
+
+                const kept = current.get(position);
+
+                return role !== 'reference' && kept === role ? 'reference' : kept;
+            };
+
+            this.frameItems = this.frameItems.map((entry, index) => (current.has(index) ? { ...entry, role: roleAt(index) } : entry));
+
+            // An image shown here from a media input (#440) comes after the frames; its role goes with its file.
+            const moved = shown.filter(found => found.home);
+
+            if (moved.length) {
+                moved.forEach(found => mediaRoles.set(found.file, roleAt(found.position)));
+                this.media = { ...this.media };
+            }
+        },
+
+        /**
+         * A zone's items, the ones the model will not get marked as held. Key
+         * frames stay in the order of their list: an image held for its role can
+         * sit between two that leave.
+         */
         referenceZoneItems(plan, key) {
             const zone = plan[key] || { sent: [], held: [] };
-
-            return [
+            const items = [
                 ...zone.sent,
                 ...zone.held.map(item => ({ ...item, held: true })),
             ];
+
+            return key === 'frames' ? items.sort((a, b) => a.position - b.position) : items;
         },
 
         /**
@@ -861,16 +1064,28 @@ export function videoView() {
                 const limit = framesConfig.limit || 1;
                 const items = this.referenceZoneItems(plan, 'frames');
                 // What the zone sends, a freed number counted: only a held one is past the limit.
-                const sentCount = items.filter(item => !item.held).length;
+                // An image held for its role (#443) still takes its place.
+                const sentCount = items.filter(item => !item.held || item.roleHeld).length;
 
                 // Ce que chaque frame est, déclaré par la carte : « Image de
                 // départ », « Image de fin ». L'ordre décidait déjà du départ et
                 // de la fin, mais rien ne le disait.
                 const positions = Array.isArray(framesConfig.labels) ? framesConfig.labels : [];
+                // Why no image can be a start or end image now (01/12): its menu says so.
+                const keyFramesBlocked = plan.frames?.keyFramesBlocked || '';
 
                 items.forEach((item, index) => {
                     item.positionLabel = positions[index]?.short || null;
                     item.positionTitle = positions[index]?.label || null;
+                    item.keyFramesBlocked = keyFramesBlocked;
+
+                    // The role of a start or end image, chosen or deduced (#443), is said
+                    // under the @tag the prompt cites it by, which it keeps (D2, 30/11).
+                    item.roleLabel = null;
+                    if (!item.held && (item.role === 'start' || item.role === 'end')) {
+                        item.roleLabel = item.role === 'start' ? p__('reference-role', 'Start') : p__('reference-role', 'End');
+                        item.positionTitle = item.role === 'start' ? __('Start frame') : __('End frame');
+                    }
                 });
 
                 slots.push({
@@ -902,7 +1117,7 @@ export function videoView() {
                     nextLabel: positions[items.length]?.short || null,
                     nextTitle: positions[items.length]?.label || null,
                     positions,
-                    heldCount: items.filter(item => item.held).length,
+                    heldCount: items.filter(item => item.held && !item.roleHeld).length,
                     items,
                 });
             }
@@ -912,7 +1127,8 @@ export function videoView() {
                 const items = this.referenceZoneItems(plan, `media:${input.key}`);
                 // Held by a video to edit (#706), a reference keeps its place in the zone; held past the limit, it has none.
                 const excluded = this.referenceTagWithheld(plan, input);
-                const used = excluded ? items.length : items.filter(item => !item.held).length;
+                // So does one held for the role of the images (#443).
+                const used = excluded ? items.length : items.filter(item => !item.held || item.roleHeld).length;
                 // Held by an exclusion: captioned by the zone's name, like an untagged zone.
                 const mediaTag = !excluded && this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
                     ? input.reference_tag
@@ -935,7 +1151,7 @@ export function videoView() {
                     // A zone the prompt cites by number (@video2) can be put in order (#447).
                     orderable: limit > 1 && mediaTag !== null,
                     referenceTag: mediaTag,
-                    heldCount: items.filter(item => item.held).length,
+                    heldCount: items.filter(item => item.held && !item.roleHeld).length,
                     items,
                 });
             }
@@ -978,17 +1194,10 @@ export function videoView() {
          * and says which. A prompt that names none of them leaves as it is.
          */
         referenceHoleConflicts() {
-            // The storyboard's shots cite the references like the prompt does.
-            const storyboard = this.params?.multi_prompt;
-            const prompt = [
-                String(this.prompt || ''),
-                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
-            ].join(' ');
+            const prompt = this.referenceCitingText();
             const holes = this.openReferenceHoles();
             const named = [];
-            // The pictures answer to every name the server reads for them: @image3 is
-            // @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
-            const pictureNames = this.tagNames().filter(name => ['image', 'element'].includes(name));
+            const pictureNames = this.pictureTagNames();
 
             for (const tag of new Set(holes.map(hole => hole.tag))) {
                 const own = holes.filter(hole => hole.tag === tag);
@@ -1004,6 +1213,51 @@ export function videoView() {
             return named.length
                 ? [__('Fill the empty :tags, or remove that number and the next ones from the prompt',{ ':tags': named.join(', ') })]
                 : [];
+        },
+
+        /** What cites the references: the prompt, and the storyboard's shots, which cite them like it. */
+        referenceCitingText() {
+            const storyboard = this.params?.multi_prompt;
+
+            return [
+                String(this.prompt || ''),
+                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
+            ].join(' ');
+        },
+
+        /**
+         * The pictures answer to every name the server reads for them: @image3 is
+         * @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
+         */
+        pictureTagNames() {
+            return this.tagNames().filter(name => ['image', 'element'].includes(name));
+        },
+
+        /**
+         * The images held back for their role (#443) that the prompt or a shot still
+         * cites, by the tag of their card: ['@Image1']. The model will not get them,
+         * so the prompt points to nothing; the send is not held (D3, 30/11).
+         */
+        citedRoleHeldReferences() {
+            const slot = this.framesSlot();
+            const held = (slot?.items || []).filter(item => item.held && item.roleHeld);
+
+            if (!slot?.referenceTag || held.length === 0) {
+                return [];
+            }
+
+            const cited = this.citedPictureNumbers();
+
+            return held.filter(item => cited.has(item.number)).map(item => `@${slot.referenceTag}${item.number}`);
+        },
+
+        /** The numbers of the pictures the prompt or a shot cites, under any of their names. */
+        citedPictureNumbers() {
+            const names = this.pictureTagNames();
+
+            return new Set(names.length === 0 ? [] : [
+                ...this.referenceCitingText().matchAll(new RegExp(`[@#](?:${names.join('|')})(\\d+)`, 'gi')),
+            ].map(match => Number(match[1])));
         },
 
         /** The frames slot, for the views that still address frames directly. */
@@ -1171,7 +1425,7 @@ export function videoView() {
 
             // The number stays reserved: the entry after it carries the hole, so the
             // following ones keep theirs. A reference past the limit has no number to keep.
-            const carried = this.referenceEntryGap(slot, entries[index]) + (slot.referenceTag && !item.held ? 1 : 0);
+            const carried = this.referenceEntryGap(slot, entries[index]) + (slot.referenceTag && (!item.held || item.roleHeld) ? 1 : 0);
             if (carried > 0 && next[index]) {
                 next[index] = this.withReferenceGap(slot, next[index], this.referenceEntryGap(slot, next[index]) + carried);
             }
@@ -1194,7 +1448,16 @@ export function videoView() {
             }
 
             const old = entries[index];
-            const entry = this.withReferenceGap(slot, newEntry, this.referenceEntryGap(slot, old));
+            let entry = this.withReferenceGap(slot, newEntry, this.referenceEntryGap(slot, old));
+
+            // The role was given to this place (#443): the image that takes it has it.
+            if (slot.key === 'frames' && old.role) {
+                entry = { ...entry, role: old.role };
+            }
+
+            if (slot.key !== 'frames' && mediaRoles.has(old)) {
+                mediaRoles.set(entry, mediaRoles.get(old));
+            }
 
             if (item.file && item.file !== (entry.file || entry)) {
                 releaseReferencePreviewUrl(item.file);
@@ -1253,7 +1516,7 @@ export function videoView() {
             const entries = this.referenceEntries(current);
             // What is sent comes first in the list, so a place there is an index here. One moved in
             // from another zone (#440) comes after and keeps the order of its own zone.
-            const numbers = current.items.filter(candidate => !candidate.held && !candidate.home).map(candidate => candidate.number);
+            const numbers = current.items.filter(candidate => (!candidate.held || candidate.roleHeld) && !candidate.home).map(candidate => candidate.number);
             const from = this.referenceEntryIndex(current, item);
 
             if (from < 0 || from >= numbers.length || !Number.isInteger(to) || to < 0 || to >= numbers.length || to === from) {
@@ -1626,8 +1889,32 @@ export function videoView() {
             }
 
             conflicts.push(...this.referenceHoleConflicts());
+            conflicts.push(...this.frameRoleConflicts());
 
             return conflicts;
+        },
+
+        /**
+         * What the chosen roles leave the server to refuse (#443), said before the
+         * request: an end image alone. applyFrameRoles() settles the rest on the
+         * cards: the reference videos and sounds next to a start or end image are
+         * held back, and beside a video or sound to edit the start or end image is.
+         * There the images sent are numbered without that one: a prompt that cites an
+         * image after it would name another on the server, so the send waits.
+         */
+        frameRoleConflicts() {
+            const zone = this.referencePlan().frames;
+
+            if (zone?.keyFramesBlocked) {
+                const first = Math.min(...zone.held.filter(item => item.roleHeld).map(item => item.number));
+                const cited = this.citedPictureNumbers();
+
+                return zone.sent.some(item => item.number > first && cited.has(item.number)) ? [zone.keyFramesBlocked] : [];
+            }
+
+            return zone?.roles?.includes('end') && !zone.roles.includes('start')
+                ? [__('An end image needs a start image.')]
+                : [];
         },
 
         /**
@@ -1794,19 +2081,28 @@ export function videoView() {
             // hands the provider a real upload, so nothing is downloaded
             // client-side. Their positions say where they sit in the final list,
             // so the order shown in the references zone is the order generated.
-            sentFrames.forEach((item) => {
+            // A position counts among the images that leave: one held back before
+            // it (its role, #443) is not in the request.
+            sentFrames.forEach((item, index) => {
                 if (item.source !== 'library') {
                     return;
                 }
 
                 body.append('frame_library_item_ids[]', item.resource.id);
-                body.append('frame_library_item_positions[]', item.position);
+                body.append('frame_library_item_positions[]', index);
             });
 
             for (const item of sentFrames) {
                 if (item.source === 'file') {
                     body.append('frames[]', item.file);
                 }
+            }
+
+            // The role the user gave each image (#443), one per image that leaves and
+            // in their order. None chosen, or a model without roles: nothing is sent
+            // and the server deduces them as before.
+            for (const role of (plan.frames?.roles || [])) {
+                body.append('frame_roles[]', role);
             }
 
             for (const [zone, { sent }] of Object.entries(plan)) {

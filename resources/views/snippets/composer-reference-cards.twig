@@ -15,7 +15,10 @@
 	has some, under the « × » and out of the pointer's way.
 
 	A held reference has « Not sent » written on its card, where its tag was, so a
-	touch screen reads it with no hover; the viewer then gives the reason.
+	touch screen reads it with no hover; the viewer then gives the reason. An image
+	held for its role keeps the chevron of its role menu, dark on the amber band
+	(D1, 30/11): that menu is where it gets its role back. Its words then leave the
+	chevron its room and may take two lines (« Non envoyée » is wider than the card).
 
 	A file dropped on a card replaces that reference in place, held or not, zone
 	full or not (#447): the card takes the drop, so the box around it does not add
@@ -58,13 +61,45 @@
 						<span class="sr-only">{{ __('Video') }}</span>
 					</template>
 
-					{# What it is for: its position, its @tag or its role, over the foot of the picture. #}
-					<span class="absolute inset-x-0 bottom-0 px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white truncate bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" x-text="referenceItemLabel(entry)" data-reference-tag></span>
+					{# What it is for: its position, its @tag or its role, over the foot of the picture. A start or end image (#443) keeps the @tag the prompt cites it by, its role on a second line (D2, 30/11). #}
+					<span class="flex absolute inset-x-0 bottom-0 flex-col px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" data-reference-tag>
+						<span class="truncate" x-text="referenceItemLabel(entry)"></span>
+						<template x-if="entry.item.roleLabel">
+							<span class="font-semibold truncate" x-text="entry.item.roleLabel" data-reference-role-label></span>
+						</template>
+					</span>
 				</button>
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
 				<template x-if="entry.item.held">
-					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
+					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black pointer-events-none text-[10px] bg-alert rounded-b-[11px]" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" role="note" :aria-label="referenceHeldReason(entry.slot, entry.item)" data-reference-held>{{ __('Not sent') }}</span>
+				</template>
+
+				{# The role of an image, where the model takes one (#443): the foot of the card opens the choice, the picture above it still opens the viewer. The menu is anchored to the whole card and leaves the scrolling row (x-anchored), so the row does not cut it. #}
+				<template x-if="referenceRoleOptions(entry).length > 0">
+					<div class="absolute inset-0 pointer-events-none" x-data="{ roleMenu: false }" x-id="['reference-role-reason']" data-reference-role @click.outside="roleMenu = false" @reference-role-close="roleMenu = false" @keydown.escape.window="if (roleMenu) { roleMenu = false; leaveReferenceRoleMenu($el) }" @keydown="roleMenu = roleMenu && referenceRoleMenuKey($event)">
+						<button type="button" class="flex absolute inset-x-0 bottom-0 justify-end items-end px-0.5 pb-0.5 h-6 cursor-pointer pointer-events-auto rounded-b-[11px] hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held ? 'text-black' : 'text-white'" aria-haspopup="menu" :aria-expanded="roleMenu ? 'true' : 'false'" :aria-label="referenceRoleTitle(entry)" @click="roleMenu = !roleMenu; if (roleMenu) { openReferenceRoleMenu($el) }" @keydown.down.prevent="if (!roleMenu) { roleMenu = true; openReferenceRoleMenu($el) }" @mouseenter="showReferenceHover(entry, $el.closest('[data-reference-card]'))" @mouseleave="hideReferenceHover()" data-reference-role-trigger>
+							<i class="text-[8px] ti ti-chevron-down" aria-hidden="true"></i>
+						</button>
+
+						<div class="pointer-events-auto menu menu-tl" x-anchored :data-open="roleMenu ? '' : null" role="menu" aria-label="{{ __('Image role') }}" data-reference-role-menu>
+							<ul>
+								<template x-for="role in referenceRoleOptions(entry)" :key="role">
+									<li>
+										<button type="button" class="menu-item" :class="referenceRoleUnavailable(entry, role) && 'opacity-50 cursor-not-allowed hover:bg-transparent'" role="menuitemradio" :aria-checked="entry.item.role === role ? 'true' : 'false'" :aria-disabled="referenceRoleUnavailable(entry, role) ? 'true' : null" :aria-describedby="referenceRoleUnavailable(entry, role) ? $id('reference-role-reason') : null" :data-reference-role-option="role" @click="if (!referenceRoleUnavailable(entry, role)) { chooseReferenceRole(entry, role); roleMenu = false; leaveReferenceRoleMenu($root) }">
+											<span x-text="referenceRoleLabel(role)"></span>
+											<i class="ti ti-check ms-auto" aria-hidden="true" x-show="entry.item.role === role"></i>
+										</button>
+									</li>
+								</template>
+							</ul>
+
+							{# Start and end beside a video or sound to edit (01/12): greyed, still reachable from the keyboard, the reason here. #}
+							<template x-if="entry.item.keyFramesBlocked">
+								<p class="px-2.5 pt-1 pb-1.5 w-52 text-xs whitespace-normal text-content-dimmed" :id="$id('reference-role-reason')" x-text="entry.item.keyFramesBlocked" data-reference-role-unavailable></p>
+							</template>
+						</div>
+					</div>
 				</template>
 
 				{# Its place with the keyboard (#447): two arrows, seen only while the keyboard is on the card. Unseen, not removed: a hidden button cannot take the focus the Tab key brings it from the picture. #}
@@ -92,6 +127,12 @@
 	</div>
 </template>
 
+{# The prompt cites an image held back for its role (D3, 30/11): said under the cards while it lasts; the send still goes. #}
+<p class="flex gap-1.5 items-start -mt-2 text-xs text-content-dimmed" role="status" x-show="referenceCitedHeldWarning()" data-reference-cited-held>
+	<i class="text-sm leading-none ti ti-alert-triangle text-alert" aria-hidden="true"></i>
+	<span x-text="referenceCitedHeldWarning()"></span>
+</p>
+
 {# The enlarged reference under the pointer or focus (#450). One box, driven by referenceHover, gone with its card (the reference is removed); set referenceHoverBlocked to keep it away (a drag). A video is a still unless referenceHoverPlaysVideo says otherwise. #}
 <template x-if="referenceHoverShown()">
 	<div role="tooltip" data-reference-hover class="fixed z-50 flex flex-col gap-2 p-2 w-60 rounded-xl border shadow-lg pointer-events-none bg-main border-line" :style="`left:${referenceHover.left}px;bottom:${referenceHover.bottom}px`">
@@ -114,7 +155,7 @@
 		<template x-if="referenceHover.entry.item.held">
 			<span class="text-xs text-content-dimmed">
 				<span class="font-medium text-alert">{{ __('Not sent') }}</span>
-				<span x-text="referenceHeldReason(referenceHover.entry.slot)"></span>
+				<span x-text="referenceHeldReason(referenceHover.entry.slot, referenceHover.entry.item)"></span>
 			</span>
 		</template>
 	</div>
