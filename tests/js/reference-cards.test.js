@@ -99,8 +99,13 @@ const settle = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const png = name => new File(['x'], name, { type: 'image/png' });
 const mp4 = name => new File(['x'], name, { type: 'video/mp4' });
 const fire = async (el, type) => { el.dispatchEvent(new Event(type)); await settle(); };
-// x-show hides and shows on the next frame, not in the same tick.
-const drawn = () => settle(40);
+// x-show hides and shows on the next frame, not in the same tick: a frame asked after
+// Alpine's own, not a fixed delay a loaded machine can outrun.
+const drawn = async () => {
+    await settle(40);
+    await Alpine.nextTick();
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+};
 const cardOf = (host, name) => host.querySelector(`img[src="blob:${name}"], video[src="blob:${name}"]`).closest('[data-reference-card]');
 const cards = host => [...host.querySelectorAll('[data-reference-card]')];
 const press = key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
