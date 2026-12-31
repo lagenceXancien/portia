@@ -154,9 +154,20 @@ final class SourceKeyServerOnlyTest extends TestCase
         $image = $this->image($this->repo([]), $this->request($workspace, $user, [
             'model' => 'm', 'prompt' => 'p', 'image' => "$theirs.png", 'references' => ["$theirs.png"],
         ]));
+        // The handler refuses a raw `video` outright (#723); the service must still not read one, should a
+        // command carrying it ever reach it by another road (an Agent, a brief).
+        try {
+            $this->video($this->repo([]), $this->request($workspace, $user, [
+                'model' => 'm', 'prompt' => 'p', 'video' => "$theirs.mp4",
+            ]));
+            self::fail('A raw video field must be refused by the handler.');
+        } catch (\Presentation\Exceptions\UnprocessableEntityException $refused) {
+            self::assertSame('video', $refused->param);
+        }
         $video = $this->video($this->repo([]), $this->request($workspace, $user, [
-            'model' => 'm', 'prompt' => 'p', 'video' => "$theirs.mp4", 'audio' => "$theirs.mp3",
+            'model' => 'm', 'prompt' => 'p', 'audio' => "$theirs.mp3",
         ]));
+        $video->param('video', "$theirs.mp4");
 
         $images = (new \ReflectionClass(ImageGeneratorService::class))->newInstanceWithoutConstructor();
         $videos = (new \ReflectionClass(VideoService::class))->newInstanceWithoutConstructor();

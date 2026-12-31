@@ -51,10 +51,19 @@ try {
   registry.directory.find(service => service.key === 'anthropic')
     .models.push({ key: 'claude-opus-5-6', name: 'Claude Opus 5.6', type: 'llm', enabled: false });
   // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
-  // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); their keys are dummies and no test lets them call out.
+  // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); FLUX 3 (ten references) and Ideogram 4.5 (one) for
+  // studio-keep-references (#696), FLUX 3 also for a Remix, which must be seen to bring a model back (#441).
+  // Both rank after Nano Banana Pro, which stays the Image studio's first model (FLUX Kontext would sort before it and change what the other studio specs open on).
+  // Their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
     const fal = registry.directory.find(service => service.key === 'falai');
-    for (const key of ['fal-ai/nano-banana-pro', 'fal-ai/kling-video/o1/image-to-video', 'bytedance/seedance-2.5']) {
+    for (const key of [
+      'fal-ai/nano-banana-pro',
+      'fal-ai/kling-video/o1/image-to-video',
+      'bytedance/seedance-2.5',
+      'blackforestlabs/flux-3/text-to-image',
+      'ideogram/v4.5',
+    ]) {
       const model = fal?.models.find(candidate => candidate.key === key);
       if (model) model.enabled = true;
     }

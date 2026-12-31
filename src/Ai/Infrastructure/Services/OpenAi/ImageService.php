@@ -99,34 +99,38 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         }
 
         $resources = [];
-        if (
-            isset($params['images'])
-            && is_array($params['images'])
-            && count($params['images']) > 0
-        ) {
-            /** @var UploadedFileInterface $image */
-            foreach ($params['images'] as $image) {
-                // Read back off the CDN rather than moveTo()-ing the upload
-                // into a temp file: the move is destructive, and the copy the
-                // command handler already made is right there.
-                $key = $this->inputs
-                    ->store($image, $workspace, $user)
-                    ->getObjectKey()
-                    ->value;
-
-                $resource = $this->cdn->readStream($key);
-                $resources[] = $resource;
-
-                $data['image[]'] = $resource;
-            }
-
-            if (count($resources) > 0) {
-                $endpoint = '/v1/images/edits';
-                $headers['Content-Type'] = 'multipart/form-data';
-            }
-        }
-
+        // A file the provider cannot take, or a storage read that fails, is
+        // a failure like the request itself: the reservation goes back.
         try {
+            if (
+                isset($params['images'])
+                && is_array($params['images'])
+                && count($params['images']) > 0
+            ) {
+                /** @var UploadedFileInterface $image */
+                foreach ($params['images'] as $image) {
+                    // Read back off the CDN rather than moveTo()-ing the upload
+                    // into a temp file: the move is destructive, and the copy the
+                    // command handler already made is right there.
+                    $key = $this->inputs
+                        ->store($image, $workspace, $user)
+                        ->getObjectKey()
+                        ->value;
+
+                    $resource = $this->cdn->readStream($key);
+                    $resources[] = $resource;
+
+                    // One `image[]` part per reference: a plain key would keep
+                    // only the last image.
+                    $data['image[]'][] = $resource;
+                }
+
+                if (count($resources) > 0) {
+                    $endpoint = '/v1/images/edits';
+                    $headers['Content-Type'] = 'multipart/form-data';
+                }
+            }
+
             // The image comes back in one block, once it is drawn.
             $resp = $this->client->sendRequest(
                 'POST',

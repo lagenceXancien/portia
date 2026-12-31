@@ -2,6 +2,7 @@
 
 import api from './api';
 import { noticeGenerationEnd } from './generation-notice';
+import { imageOutputFiles } from './image-outputs';
 
 /** The studio each kind of creation opens in. */
 const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'composer' };
@@ -288,14 +289,42 @@ export const toolTemplates = {
         const feed = this.creations.filter(c => c.object === item.object && c.output_file?.url);
         const list = feed.some(c => c.id === item.id) ? feed : [item];
 
-        window.preview?.open({
-            items: list.map(c => ({
-                src: (c.id === item.id ? item : c).output_file.url,
-                title: c.title || c.params?.prompt || '',
-                type,
-            })),
-            index: Math.max(0, list.findIndex(c => c.id === item.id)),
-        });
+        // Every picture of a creation is a page of the viewer, so ← → go
+        // through them before the next creation.
+        const items = [];
+        let index = 0;
+
+        for (const c of list) {
+            const own = c.id === item.id;
+            const files = type === 'image' ? this.creationImages(own ? item : c) : [(own ? item : c).output_file];
+            const active = own ? files.findIndex(file => file.id === item.output_file.id) : -1;
+
+            if (own) {
+                index = items.length + Math.max(0, active);
+            }
+
+            for (const file of files) {
+                items.push({ src: file.url, title: c.title || c.params?.prompt || '', type });
+            }
+        }
+
+        window.preview?.open({ items, index });
+    },
+
+    /** The pictures of an image creation, in order; none for any other kind. */
+    creationImages(item) {
+        return item?.object === 'image' ? imageOutputFiles(item) : [];
+    },
+
+    /**
+     * Where ← (-1) or → (1) leads inside the open creation: the picture
+     * before or after the shown one, or null at the end of the creation.
+     */
+    creationImageStep(step, item = this.preview) {
+        const files = this.creationImages(item);
+        const at = files.findIndex(file => file.id === item?.output_file?.id);
+
+        return files.length > 1 && at >= 0 ? files[at + step] ?? null : null;
     },
 
     /**
@@ -323,7 +352,7 @@ export const toolTemplates = {
             return true;
         }
 
-        return !!this.creations[index + step] || (step > 0 && this.hasMore('creations'));
+        return !!this.creationImageStep(step) || !!this.creations[index + step] || (step > 0 && this.hasMore('creations'));
     },
 
     stepCreationByKey(event) {
@@ -351,6 +380,13 @@ export const toolTemplates = {
      * back in time, ← forward. The feed loads, or loads more, on the way.
      */
     async stepCreation(step) {
+        // Several pictures in this creation: the next one, before the next creation.
+        const file = this.creationImageStep(step);
+        if (file) {
+            this.preview = { ...this.preview, output_file: file };
+            return;
+        }
+
         if (!this.creationsLoaded || !this.creations.some(item => item.id === this.preview?.id)) {
             await this.loadTab('creations');
         }
@@ -366,7 +402,9 @@ export const toolTemplates = {
 
         const next = this.creations[index + step];
         if (next) {
-            this.openCreation(next);
+            // Coming back from the creation after: its last picture first.
+            const files = step < 0 ? this.creationImages(next) : [];
+            this.openCreation(files.length > 1 ? { ...next, output_file: files[files.length - 1] } : next);
         }
     },
 

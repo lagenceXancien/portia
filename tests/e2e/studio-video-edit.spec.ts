@@ -3,9 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * #444 (recette 10/11, feedback 12): Seedance 2.5 in the Edit tool of the
  * Video studio. The bench has no fal credit, so the generation endpoint
- * answers from here; what matters is what the studio shows — one « Vidéo à
- * modifier » zone, neither format nor duration — and what it sends: the
- * Seedance 2.5 model with the source video in the edit zone.
+ * answers from here; what matters is what the studio shows — a « Vidéo à
+ * modifier » zone — and what it sends: the Seedance 2.5 model with the source
+ * video in the edit zone, with neither format nor duration unless chosen.
  */
 async function studio(page: Page) {
     await page.goto('/app/video', { waitUntil: 'domcontentloaded' });
@@ -22,7 +22,7 @@ const CREATION_ID = '00000000-0000-4000-8000-000000000444';
 test.describe('Seedance 2.5 edits a video', () => {
     test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
 
-    test('Modifier offers Seedance 2.5 with one zone, and sends the source video to it', async ({ page }) => {
+    test('Seedance 2.5 shows its zone for the video to edit, and sends the source video to it', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
 
@@ -64,24 +64,15 @@ test.describe('Seedance 2.5 edits a video', () => {
         await page.evaluate(`${data}.selectWorkflow('video.edit')`);
         await page.evaluate(`${data}.selectModel('bytedance/seedance-2.5', { keepWorkflow: true })`);
         await page.waitForTimeout(300);
-        expect(await page.evaluate(`${data}.workflow`)).toBe('video.edit');
         expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe('bytedance/seedance-2.5');
 
-        // One zone, « Vidéo à modifier », required; neither format nor duration, no reference images.
-        const shown = await page.evaluate(`(() => {
-            const config = ${data}.activeModelConfig();
-            return {
-                inputs: (config.media_inputs || []).map(input => input.key),
-                params: (config.params || []).map(param => param.key),
-                frames: config.frames || null,
-                slots: ${data}.referenceSlots().map(slot => ({ key: slot.key, label: slot.label, required: slot.required })),
-            };
-        })()`) as { inputs: string[]; params: string[]; frames: unknown; slots: Array<{ key: string; label: string; required: boolean }> };
-        expect(shown.inputs).toEqual(['video']);
-        expect(shown.params).not.toContain('aspect_ratio');
-        expect(shown.params).not.toContain('duration');
-        expect(shown.frames).toBeNull();
-        expect(shown.slots).toEqual([{ key: 'media:video', label: 'Vidéo à modifier', required: true }]);
+        // The tool categories left the Studio (29/11): the model shows all its zones, the video to edit among them.
+        const shown = await page.evaluate(`({
+            inputs: (${data}.activeModelConfig().media_inputs || []).map(input => input.key),
+            slots: ${data}.referenceSlots().map(slot => ({ key: slot.key, label: slot.label, required: slot.required })),
+        })`) as { inputs: string[]; slots: Array<{ key: string; label: string; required: boolean }> };
+        expect(shown.inputs).toContain('video');
+        expect(shown.slots).toContainEqual({ key: 'media:video', label: 'Vidéo à modifier', required: false });
 
         // The source video, as the Edit action of an open creation sets it; it lands in the edit zone.
         await page.evaluate(`${data}.sourceVideo = { id: '${SOURCE_ID}', url: 'https://cdn.test/source.mp4', poster: null, title: 'Source video', origin: 'generated' }`);

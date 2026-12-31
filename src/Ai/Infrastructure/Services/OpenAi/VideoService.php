@@ -77,21 +77,23 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
             $data['seconds'] = $params['duration'];
         }
 
-        if (isset($params['frames'])) {
-            // Already on the CDN -- the command handler stored it before we
-            // were called, and the store hands back that same object rather
-            // than writing the bytes twice.
-            $key = $this->inputs
-                ->store($params['frames'][0], $workspace, $user)
-                ->getObjectKey()
-                ->value;
-
-            $data['input_reference'] = $this->streamFactory
-                ->createStreamFromResource($this->cdn->readStream($key));
-            $headers['Content-Type'] = 'multipart/form-data';
-        }
-
+        // A frame the provider cannot take, or a storage read that fails, is
+        // a failure like the request itself: the reservation goes back.
         try {
+            if (isset($params['frames'])) {
+                // Already on the CDN -- the command handler stored it before we
+                // were called, and the store hands back that same object rather
+                // than writing the bytes twice.
+                $key = $this->inputs
+                    ->store($params['frames'][0], $workspace, $user)
+                    ->getObjectKey()
+                    ->value;
+
+                $data['input_reference'] = $this->streamFactory
+                    ->createStreamFromResource($this->cdn->readStream($key));
+                $headers['Content-Type'] = 'multipart/form-data';
+            }
+
             $resp = $this->client->sendRequest('POST', $endpoint, $data, headers: $headers);
         } catch (Throwable $th) {
             $this->billing->release($workspace, $estimate, $model);
@@ -111,7 +113,10 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         $externalId = "openai/" . $content->id;
         $entity->setExternalId(new ExternalId($externalId));
 
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): a workspace on its own provider
+        // key, or an Agent's take paid by its mission, reserved nothing here.
+        $billable = $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
 
         return $entity;
     }

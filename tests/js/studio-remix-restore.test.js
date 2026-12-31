@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Recette 02/11, A2: Remix gave back the prompt and the settings, but not
@@ -539,5 +540,94 @@ describe('Remix in the video studio sends again what the generation sent', () =>
 
         expect(studio.media.reference_videos.map(item => item.name)).toEqual(['r2.mp4']);
         expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
+    });
+});
+
+// #723: POST /ai/videos refuses text on a file input of the model. An item an API client made with `audio=<url>`
+// on a lipsync card stored it; Remix must not send it back. On Wan 3.0 `audio` is a setting, and stays.
+describe('Remix drops a stored bare name that is a file input of the model, and keeps a setting of that name', () => {
+    const registry = JSON.parse(readFileSync(new URL('../../config/registry/base.json', import.meta.url), 'utf8'));
+    const card = key => registry.directory.flatMap(service => service.models).find(model => model.key === key);
+
+    async function remixed(modelKey, params) {
+        const current = adapter(modelKey, card(modelKey).config);
+        const studio = mount(videoView, current, []);
+        studio.preview = { id: 'gen', model: modelKey, state: 'completed', params, input_files: [] };
+        await studio.actionRemix();
+        await settle();
+
+        return studio.params;
+    }
+
+    it('audio=<url> on a lipsync card is not sent back', async () => {
+        expect(card('fal-ai/latentsync').config.media_inputs.some(input => input.key === 'audio')).toBe(true);
+
+        const params = await remixed('fal-ai/latentsync', { prompt: 'p', audio: 'https://cdn.test/a.mp3', loop_mode: 'pingpong' });
+
+        expect(params.audio).toBeUndefined();
+    });
+
+    it('audio on Wan 3.0 is a setting and comes back', async () => {
+        expect(card('alibaba/wan-3.0').config.params.some(field => field.key === 'audio')).toBe(true);
+
+        const params = await remixed('alibaba/wan-3.0', { prompt: 'p', audio: true });
+
+        expect(params.audio).toBe(true);
+    });
+
+    // The studio is on another model when Remix is clicked: the inputs read are the restored model's, not the
+    // one on screen before (restoreGeneration selects the model first, then reads its inputs).
+    async function remixedFrom(onScreen, modelKey, params) {
+        const restored = adapter(modelKey, card(modelKey).config);
+        const studio = mount(videoView, adapter(onScreen, card(onScreen).config), [restored]);
+        studio.preview = { id: 'gen', model: modelKey, state: 'completed', params, input_files: [] };
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter.model.key).toBe(modelKey);
+
+        return studio.params;
+    }
+
+    it('a lipsync recipe remixed while Wan 3.0 is on screen does not send its audio back', async () => {
+        const params = await remixedFrom('alibaba/wan-3.0', 'fal-ai/latentsync', { prompt: 'p', audio: 'https://cdn.test/a.mp3' });
+
+        expect(params.audio).toBeUndefined();
+    });
+
+    it('a Wan 3.0 recipe remixed while a lipsync model is on screen keeps its audio setting', async () => {
+        const params = await remixedFrom('fal-ai/latentsync', 'alibaba/wan-3.0', { prompt: 'p', audio: true });
+
+        expect(params.audio).toBe(true);
+    });
+
+    // The model of the recipe is not offered: the studio stays on the one it was on (Kling v4, which has no
+    // `audio` at all), and what it sends must be what POST /ai/videos takes there.
+    async function remixedOnAModelThatIsNotOffered(modelKey, params) {
+        const kling = adapter('kling/v4', card('kling/v4').config);
+        const lipsync = adapter('fal-ai/latentsync', card('fal-ai/latentsync').config);
+        const studio = mount(videoView, kling, [lipsync]);
+        studio.preview = { id: 'gen', model: modelKey, state: 'completed', params, input_files: [] };
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter.model.key).toBe('kling/v4');
+
+        return studio.params;
+    }
+
+    it('a Wan 3.0 recipe on a studio that cannot select it does not send audio=true to a model without it', async () => {
+        const params = await remixedOnAModelThatIsNotOffered('alibaba/wan-3.0', { prompt: 'p', audio: true });
+
+        expect(params.audio).toBeUndefined();
+    });
+
+    it('a lipsync recipe on a studio that cannot select it does not send its audio address', async () => {
+        const params = await remixedOnAModelThatIsNotOffered('fal-ai/sync-lipsync/v2', {
+            prompt: 'p',
+            audio: 'https://cdn.test/a.mp3',
+        });
+
+        expect(params.audio).toBeUndefined();
     });
 });
