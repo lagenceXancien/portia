@@ -673,4 +673,18 @@ describe('video: a reference shown in another zone of the new model (#440)', () 
         expect(frames(studio).items.map(item => item.number)).toEqual([1, 2]);
         expect(frames(studio).nextTag).toBeNull();
     });
+
+    it('keeps the order of its own zone: it does not move here, nor does anything past it', () => {
+        const studio = moved();
+        studio.frameItems = [png('x.png'), png('y.png')].map(file => ({ source: 'file', file }));
+        const [first, second, third] = frames(studio).items;
+        expect(zoneNames(studio)).toEqual(['x.png', 'y.png', 'a.png', 'b.png', 'c.png']);
+
+        expect(studio.referenceCanMove(frames(studio), third)).toBe(false);
+        expect(studio.moveReferenceItemTo(frames(studio), third, 0)).toBe(false);
+        expect(studio.referenceCanMove(frames(studio), second, 1)).toBe(false);
+        expect(studio.moveReferenceItemTo(frames(studio), first, 2)).toBe(false);
+        expect(studio.moveReferenceItem(frames(studio), first, 1)).toBe(true);
+        expect(zoneNames(studio)).toEqual(['y.png', 'x.png', 'a.png', 'b.png', 'c.png']);
+    });
 });
