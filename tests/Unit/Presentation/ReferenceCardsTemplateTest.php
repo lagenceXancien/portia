@@ -28,14 +28,16 @@ final class ReferenceCardsTemplateTest extends TestCase
         self::assertLessThan($field, $cards, 'the cards come before the prompt field');
     }
 
-    public function testThePlusKeepsItsPlaceInTheChipsRowAndTheOldPileIsGone(): void
+    public function testThePlusStaysBesideThePromptUnderTheCardsAndTheOldPileIsGone(): void
     {
         $html = $this->render(['attachments' => true]);
 
+        $cards = (int) strpos($html, 'data-reference-cards');
         $field = (int) strpos($html, '<x-composer-input');
         $plus = strpos($html, '@click="addReference()"');
         self::assertNotFalse($plus);
-        self::assertGreaterThan($field, $plus, 'the « + » stays in the row under the prompt');
+        self::assertGreaterThan($cards, $plus, 'the « + » stays on the prompt\'s row, under the cards');
+        self::assertLessThan($field, $plus, 'the « + » stays before the prompt field');
         self::assertStringNotContainsString('attachmentsExpanded = true', $html);
         self::assertStringNotContainsString('referenceItems().length > 3', $html);
     }
