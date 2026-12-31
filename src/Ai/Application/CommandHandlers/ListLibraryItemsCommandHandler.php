@@ -99,6 +99,13 @@ class ListLibraryItemsCommandHandler
             $items = $items->filterByPinned();
         }
 
+        // The member's own stars, on top of the access scope above: an item they can no longer read drops out.
+        if ($cmd->favorites) {
+            $items = $cmd->user !== null && $cmd->workspace !== null
+                ? $items->filterByFavoriteOf($cmd->user, $cmd->workspace)
+                : $items->filterById([]);
+        }
+
         if ($cmd->type) {
             $items = $items->filterByType($cmd->type);
         }

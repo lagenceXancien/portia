@@ -43,6 +43,15 @@
 			</div>
 		</template>
 
+		{# #451: only what this member starred (creation-favorites.js). #}
+		<button type="button" class="button button-sm shrink-0" data-testid="creations-favorites-filter"
+			:class="creationsFavoritesOnly ? '' : 'button-outline'"
+			:aria-pressed="creationsFavoritesOnly ? 'true' : 'false'"
+			@click="setCreationsFavoritesOnly(!creationsFavoritesOnly)">
+			<i class="ti" :class="creationsFavoritesOnly ? 'ti-star-filled' : 'ti-star'"></i>
+			{{ p__('button', 'Favorites only') }}
+		</button>
+
 		{# The library pages' search, same make. #}
 		<div class="relative ms-auto w-full max-w-64">
 			<input type="search" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 peer text-content" autocomplete="off"
@@ -55,9 +64,10 @@
 
 	{# Under the filter rather than at the window's foot, where the prompt bar is. #}
 	{% include "/snippets/montage-pick-bar.twig" with {place: 'sticky top-2 self-center'} %}
+	{% include "/snippets/creation-compare.twig" %}
 
 	<template x-if="!creationsLoading && creationsLoaded && creations.length === 0">
-		<p class="py-20 text-center text-content-dimmed" x-text="creationsQuery.trim() ? '{{ __('No creations match this search.')|e('js') }}' : '{{ __('Your creations will appear here.')|e('js') }}'"></p>
+		<p class="py-20 text-center text-content-dimmed" x-text="creationsQuery.trim() ? '{{ __('No creations match this search.')|e('js') }}' : creationsFavoritesOnly ? '{{ __('Star a creation to find it here.')|e('js') }}' : '{{ __('Your creations will appear here.')|e('js') }}'"></p>
 	</template>
 
 	<template x-if="creationsLoading && creations.length === 0">
@@ -91,6 +101,8 @@
 					<template x-if="row.items.length > 1">
 						<span class="badge" x-text="'{{ __(':count creations')|e('js') }}'.replace(':count', row.items.length)"></span>
 					</template>
+
+					{% include "/snippets/creation-compare-row.twig" %}
 
 					<template x-if="row.items.some(item => $itemState.inFlight(item.state))">
 						<span class="text-xs text-content-dimmed shimmer">{{ __('Generating...') }}</span>
@@ -153,12 +165,21 @@
 
 									{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
 
+									{# #451: the member's star, on the tile beside « Options » (the top-start corner is the montage pick's); kept in view once set. #}
+									<template x-if="canFavorite(item) && !$itemState.inFlight(item.state)">
+										<button type="button" class="flex absolute top-2 end-10 z-10 justify-center items-center rounded-lg transition-opacity size-7 bg-black/50 backdrop-blur-md" :class="item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'" data-testid="creation-favorite" aria-label="{{ p__('label', 'Favorite') }}" :aria-pressed="item.is_favorite ? 'true' : 'false'" @click.stop="toggleFavorite(item)">
+											<i class="text-lg text-white ti" :class="item.is_favorite ? 'ti-star-filled' : 'ti-star'"></i>
+										</button>
+									</template>
+
 									{# The library tiles' own hover control (V5). #}
 									<template x-if="!$itemState.inFlight(item.state)">
 										<button type="button" class="hidden absolute top-2 end-2 z-10 group-hover:block" :class="menu && menu.id === item.id ? '!block' : null" aria-label="{{ p__('label', 'Options') }}" @click.stop="toggleMenu(item, $event, 'end')">
 											<i class="text-2xl text-white ti ti-dots-vertical"></i>
 										</button>
 									</template>
+
+									{% include "snippets/creation-compare-pick.twig" with {item: "item", ready: "item.object === 'image' && item.output_file && $itemState.success(item.state)"} %}
 								</div>
 
 								{# A composition plays where it is, with the player of the open one. #}

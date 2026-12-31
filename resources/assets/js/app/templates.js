@@ -3,6 +3,7 @@
 import api from './api';
 import { noticeGenerationEnd } from './generation-notice';
 import { imageOutputFiles } from './image-outputs';
+import { creationFavorites } from './creation-favorites';
 
 /** The studio each kind of creation opens in. */
 const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'composer' };
@@ -29,6 +30,9 @@ const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'co
  * params the admin left free.
  */
 export const toolTemplates = {
+    // The member's own stars on creations, and the feed's « Favorites only » (#451).
+    ...creationFavorites,
+
     // The first few templates, rendered server-side for the shelf.
     shelf: [],
 
@@ -129,7 +133,11 @@ export const toolTemplates = {
         this.creationsKind = itemType;
 
         this.watchTabScroll();
-        this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+        this.$watch('activeTab', tab => {
+            if (tab !== 'creations') return this.stopFollowingCreations();
+            this.dropUnstarred();
+            this.followCreations();
+        });
         // Another project chosen: the feed shows its creations.
         this.$watch('$store.studioProject.id', () => {
             if (this.creationsLoaded || this.creationsLoading) this.resetCreations();
@@ -448,6 +456,8 @@ export const toolTemplates = {
             return;
         }
 
+        // Nobody starred it yet: « Favorites only » would hide what was just asked for.
+        this.setCreationsFavoritesOnly(false);
         this.upsertCreation(item);
         this.followCreations();
     },
@@ -588,7 +598,7 @@ export const toolTemplates = {
 
             const project = this.creationsProject();
 
-            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}) }];
+            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}), ...(this.creationsFavoritesOnly ? { favorite: 1 } : {}) }];
         }
 
         return [`/community/${this._itemType}`, {}];

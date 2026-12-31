@@ -7008,17 +7008,26 @@
                                     "properties": {
                                         "code": {
                                             "type": "string",
-                                            "examples": ["model_input_refused"]
+                                            "examples": [
+                                                "model_input_refused"
+                                            ]
                                         },
                                         "message": {
                                             "type": "string",
-                                            "examples": ["This model accepts at most 5 reference images."]
+                                            "examples": [
+                                                "This model accepts at most 5 reference images."
+                                            ]
                                         },
                                         "param": {
-                                            "type": ["string", "null"]
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
                                         }
                                     },
-                                    "required": ["message"]
+                                    "required": [
+                                        "message"
+                                    ]
                                 }
                             }
                         },
@@ -9835,6 +9844,17 @@
                         "apikey-header-X-Api-Key": []
                     }
                 ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
                 "requestBody": {
                     "content": {
                         "multipart/form-data": {
@@ -9856,17 +9876,6 @@
                                 }
                             }
                         }
-                    }
-                },
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
                     }
                 },
                 "x-avatawork-fields": {
@@ -27755,6 +27764,96 @@
                     }
                 }
             }
+        },
+        "/library/{type}?/{id}/favorite": {
+            "put": {
+                "summary": "Favorite Item",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4d4d95bdcba77267",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\FavoriteItemRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "delete": {
+                "summary": "Favorite Item",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3081b5d3ac4aaf31",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\FavoriteItemRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -32330,8 +32429,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 527,
-        "generated_operation_count": 484,
+        "operation_count": 529,
+        "generated_operation_count": 486,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

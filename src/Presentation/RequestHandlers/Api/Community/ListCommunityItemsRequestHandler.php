@@ -16,6 +16,7 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Iterator;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Resources\Api\FavoritesPreload;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Resources\ListResource;
@@ -44,6 +45,7 @@ class ListCommunityItemsRequestHandler extends CommunityApi implements
         private bool $isEnabled = false,
     ) {}
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the stars are read as the resources read them, without injection */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->isEnabled) {
@@ -87,7 +89,7 @@ class ListCommunityItemsRequestHandler extends CommunityApi implements
         }
 
         $res = new ListResource();
-        foreach ($items as $item) {
+        foreach (FavoritesPreload::page($items) as $item) {
             match (true) {
                 $item instanceof ImageEntity =>
                 $res->pushData(new ImageResource($item)),

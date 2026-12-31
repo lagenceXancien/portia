@@ -19,6 +19,7 @@ use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Resources\Api\ClassificationResource;
 use Presentation\Resources\Api\ConversationResource;
+use Presentation\Resources\Api\FavoritesPreload;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\IsolatedVoiceResource;
 use Presentation\Resources\Api\MemoryResource;
@@ -95,6 +96,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
         return $this;
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) the stars are read as the resources read them, without injection */
     private function searchDocuments(
         ListResource $list,
         UserEntity $user,
@@ -117,7 +119,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
 
         /** @var Iterator<int,AbstractLibraryItemEntity> $items */
         $items = $this->dispatcher->dispatch($cmd);
-        foreach ($items as $item) {
+        foreach (FavoritesPreload::page($items) as $item) {
             match (true) {
                 $item instanceof ImageEntity =>
                 $list->pushData(new ImageResource($item)),

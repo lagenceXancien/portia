@@ -23,6 +23,7 @@ import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-fair
 import { workflowCard, processSidePane } from './process-runs.js';
 import { waitingStore, projectsRunsPane } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
+import { creationCompare } from './creation-compare.js';
 import { studioProjectStore } from './studio-project.js';
 import { fileIntoSharePoint, sharePointFilingModal } from './sharepoint-filing.js';
 import {
@@ -398,6 +399,7 @@ async function bootstrap() {
     Alpine.data('projectsRunsPane', projectsRunsPane);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
+    creationCompare();
     Alpine.start();
     window.Alpine = Alpine;
     // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.

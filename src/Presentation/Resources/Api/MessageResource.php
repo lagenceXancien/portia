@@ -32,6 +32,7 @@ class MessageResource implements JsonSerializable
     ) {
     }
 
+    /** @SuppressWarnings(PHPMD.StaticAccess) a JSON resource has no constructor injection */
     #[Override]
     public function jsonSerialize(): array
     {
@@ -49,7 +50,7 @@ class MessageResource implements JsonSerializable
         // reload whatever it was. An unmapped kind is skipped rather than
         // fatal -- a message referencing something the client cannot draw is
         // not a reason to fail the whole response.
-        foreach ($res->getLibraryItems() as $item) {
+        foreach (FavoritesPreload::page($res->getLibraryItems()) as $item) {
             match (true) {
                 // An image a person attaches shows as an attachment; one the answer made, as its card only.
                 $item instanceof ImageEntity

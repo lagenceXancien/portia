@@ -86,6 +86,9 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
     /** Items the user pinned. */
     public function filterByPinned(): static;
 
+    /** Items this member starred (#451) in this workspace: their own stars, never anyone else's. */
+    public function filterByFavoriteOf(Id|UserEntity $user, Id|WorkspaceEntity $workspace): static;
+
     public function filterByState(State ...$states): static;
 
     /**
