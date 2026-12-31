@@ -1,0 +1,245 @@
+{
+    "about": "Image Studio, #447: one list of references per zone, Library picks and files mixed. Each case is played twice. tests/js/reference-single-list.test.js plays `steps` on the real Image Studio and checks that the screen shows `shown` and that the request carries exactly `body` (reference fields only, in the order appended). tests/Unit/Presentation/ImageReferenceOrderClientContractTest.php gives that same `body` to the real ImagesApi and checks that the model gets `model_gets`. A name is a file name without .png, or the id of a Library image.",
+    "cases": [
+        {
+            "name": "a file, a Library pick, a file",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["library", "images", "L1"], ["file", "images", "b"]],
+            "shown": { "images": ["a", "L1", "b"] },
+            "held": [],
+            "body": [
+                ["images[]", "a"],
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["images[]", "b"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:library:0"],
+                ["reference_order[]", "images:file:1"]
+            ],
+            "model_gets": { "images": ["a", "L1", "b"] }
+        },
+        {
+            "name": "Library picks then files: the request is the one of before, with no order",
+            "limits": { "images": 4 },
+            "steps": [["library", "images", "L1"], ["library", "images", "L2"], ["file", "images", "a"], ["file", "images", "b"]],
+            "shown": { "images": ["L1", "L2", "a", "b"] },
+            "held": [],
+            "body": [
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["source_image_ids[]", "L2"],
+                ["source_image_targets[]", "images"],
+                ["images[]", "a"],
+                ["images[]", "b"]
+            ],
+            "model_gets": { "images": ["L1", "L2", "a", "b"] }
+        },
+        {
+            "name": "a file dropped on the Library pick in the middle takes its place",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["library", "images", "L1"], ["file", "images", "b"], ["replace_with_file", 1, "n"]],
+            "shown": { "images": ["a", "n", "b"] },
+            "held": [],
+            "body": [["images[]", "a"], ["images[]", "n"], ["images[]", "b"]],
+            "model_gets": { "images": ["a", "n", "b"] }
+        },
+        {
+            "name": "a Library image put on the first file takes its place",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["file", "images", "b"], ["library", "images", "L1"], ["replace_with_library", 0, "L2"]],
+            "shown": { "images": ["L2", "b", "L1"] },
+            "held": [],
+            "body": [
+                ["source_image_ids[]", "L2"],
+                ["source_image_targets[]", "images"],
+                ["images[]", "b"],
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "images:library:0"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:library:1"]
+            ],
+            "model_gets": { "images": ["L2", "b", "L1"] }
+        },
+        {
+            "name": "the one in the middle removed, the others keep their order",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["library", "images", "L1"], ["file", "images", "b"], ["library", "images", "L2"], ["remove", 1]],
+            "shown": { "images": ["a", "b", "L2"] },
+            "held": [],
+            "body": [
+                ["images[]", "a"],
+                ["images[]", "b"],
+                ["source_image_ids[]", "L2"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:file:1"],
+                ["reference_order[]", "images:library:0"]
+            ],
+            "model_gets": { "images": ["a", "b", "L2"] }
+        },
+        {
+            "name": "a model that takes two: the third is not sent and is not in the order",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["library", "images", "L1"], ["file", "images", "b"], ["limits", { "images": 2 }]],
+            "shown": { "images": ["a", "L1", "b"] },
+            "held": ["b"],
+            "body": [
+                ["images[]", "a"],
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:library:0"]
+            ],
+            "model_gets": { "images": ["a", "L1"] }
+        },
+        {
+            "name": "a model that takes two: the Library pick added last is not sent, no order is needed",
+            "limits": { "images": 4 },
+            "steps": [["file", "images", "a"], ["file", "images", "b"], ["library", "images", "L1"], ["limits", { "images": 2 }]],
+            "shown": { "images": ["a", "b", "L1"] },
+            "held": ["L1"],
+            "body": [["images[]", "a"], ["images[]", "b"]],
+            "model_gets": { "images": ["a", "b"] }
+        },
+        {
+            "name": "the project's logo goes after the user's references and is in the order",
+            "limits": { "images": 4 },
+            "logo": "LOGO",
+            "steps": [["file", "images", "a"], ["library", "images", "L1"]],
+            "shown": { "images": ["a", "L1"] },
+            "held": [],
+            "body": [
+                ["images[]", "a"],
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["source_image_ids[]", "LOGO"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:library:0"],
+                ["reference_order[]", "images:library:1"]
+            ],
+            "model_gets": { "images": ["a", "L1", "LOGO"] }
+        },
+        {
+            "name": "the project's logo with files only",
+            "limits": { "images": 4 },
+            "logo": "LOGO",
+            "steps": [["file", "images", "a"], ["file", "images", "b"]],
+            "shown": { "images": ["a", "b"] },
+            "held": [],
+            "body": [
+                ["images[]", "a"],
+                ["images[]", "b"],
+                ["source_image_ids[]", "LOGO"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:file:1"],
+                ["reference_order[]", "images:library:0"]
+            ],
+            "model_gets": { "images": ["a", "b", "LOGO"] }
+        },
+        {
+            "name": "the project's logo with Library picks only: no order",
+            "limits": { "images": 4 },
+            "logo": "LOGO",
+            "steps": [["library", "images", "L1"]],
+            "shown": { "images": ["L1"] },
+            "held": [],
+            "body": [
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["source_image_ids[]", "LOGO"],
+                ["source_image_targets[]", "images"]
+            ],
+            "model_gets": { "images": ["L1", "LOGO"] }
+        },
+        {
+            "name": "two zones: only the mixed one is named",
+            "limits": { "images": 4, "media:ref_image": 3 },
+            "steps": [
+                ["library", "images", "L1"],
+                ["file", "media:ref_image", "g"],
+                ["file", "images", "a"],
+                ["library", "media:ref_image", "M1"],
+                ["file", "media:ref_image", "h"]
+            ],
+            "shown": { "images": ["L1", "a"], "media:ref_image": ["g", "M1", "h"] },
+            "held": [],
+            "body": [
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["images[]", "a"],
+                ["media_ref_image[]", "g"],
+                ["source_image_ids[]", "M1"],
+                ["source_image_targets[]", "media:ref_image"],
+                ["media_ref_image[]", "h"],
+                ["reference_order[]", "media:ref_image:file:0"],
+                ["reference_order[]", "media:ref_image:library:0"],
+                ["reference_order[]", "media:ref_image:file:1"]
+            ],
+            "model_gets": { "images": ["L1", "a"], "media_ref_image": ["g", "M1", "h"] }
+        },
+        {
+            "name": "two zones, both mixed, picks of the two zones crossed in the request",
+            "limits": { "images": 4, "media:ref_image": 3 },
+            "steps": [
+                ["file", "images", "a"],
+                ["file", "media:ref_image", "g"],
+                ["library", "media:ref_image", "M1"],
+                ["library", "images", "L1"],
+                ["library", "media:ref_image", "M2"],
+                ["file", "images", "b"],
+                ["library", "images", "L2"]
+            ],
+            "shown": { "images": ["a", "L1", "b", "L2"], "media:ref_image": ["g", "M1", "M2"] },
+            "held": [],
+            "body": [
+                ["media_ref_image[]", "g"],
+                ["source_image_ids[]", "M1"],
+                ["source_image_targets[]", "media:ref_image"],
+                ["source_image_ids[]", "M2"],
+                ["source_image_targets[]", "media:ref_image"],
+                ["images[]", "a"],
+                ["source_image_ids[]", "L1"],
+                ["source_image_targets[]", "images"],
+                ["images[]", "b"],
+                ["source_image_ids[]", "L2"],
+                ["source_image_targets[]", "images"],
+                ["reference_order[]", "media:ref_image:file:0"],
+                ["reference_order[]", "media:ref_image:library:0"],
+                ["reference_order[]", "media:ref_image:library:1"],
+                ["reference_order[]", "images:file:0"],
+                ["reference_order[]", "images:library:0"],
+                ["reference_order[]", "images:file:1"],
+                ["reference_order[]", "images:library:1"]
+            ],
+            "model_gets": { "images": ["a", "L1", "b", "L2"], "media_ref_image": ["g", "M1", "M2"] }
+        },
+        {
+            "name": "in another zone than the main one too, a replaced reference keeps its place",
+            "limits": { "images": 4, "media:ref_image": 3 },
+            "steps": [
+                ["file", "images", "a"],
+                ["file", "media:ref_image", "g"],
+                ["library", "media:ref_image", "M1"],
+                ["file", "media:ref_image", "h"],
+                ["replace_with_library", 3, "M2"],
+                ["replace_with_file", 2, "n"]
+            ],
+            "shown": { "images": ["a"], "media:ref_image": ["g", "n", "M2"] },
+            "held": [],
+            "body": [
+                ["media_ref_image[]", "g"],
+                ["media_ref_image[]", "n"],
+                ["source_image_ids[]", "M2"],
+                ["source_image_targets[]", "media:ref_image"],
+                ["images[]", "a"],
+                ["reference_order[]", "media:ref_image:file:0"],
+                ["reference_order[]", "media:ref_image:file:1"],
+                ["reference_order[]", "media:ref_image:library:0"]
+            ],
+            "model_gets": { "images": ["a"], "media_ref_image": ["g", "n", "M2"] }
+        }
+    ]
+}

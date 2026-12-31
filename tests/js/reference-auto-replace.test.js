@@ -410,11 +410,12 @@ describe('imagine: a file dropped on a reference replaces it', () => {
         studio.replaceReferenceItem(zone(studio), zone(studio).items[0], { id: 'lib-2', title: 'Two', output_file: { id: 'f2', url: 'https://cdn.test/2.png' } });
 
         expect(revoke).toHaveBeenCalledTimes(1);
-        expect(zone(studio).items.map(item => item.name)).toEqual(['Two', 'b.png', 'new.png']);
+        // Each took the place of the one it replaced: the first of the zone's single list.
+        expect(zone(studio).items.map(item => item.name)).toEqual(['Two', 'a.png', 'b.png']);
 
         const body = await sent(studio);
         expect(body.getAll('source_image_ids[]')).toEqual(['lib-2']);
-        expect(sentNames(body, 'images[]')).toEqual(['b.png', 'new.png']);
+        expect(sentNames(body, 'images[]')).toEqual(['a.png', 'b.png']);
     });
 
     it('replaces a Library image by another one in place, and a media file in place', () => {
